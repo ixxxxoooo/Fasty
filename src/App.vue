@@ -41,12 +41,6 @@ onMounted(async () => {
   applyTheme(settingsStore.theme);
   applyCompact(settingsStore.compactMode);
 
-  // 独立插件窗口入口：/?plugin=<id>
-  const standalonePlugin = typeof route.query.plugin === 'string' ? route.query.plugin : '';
-  if (standalonePlugin) {
-    await router.replace(`/plugin/${encodeURIComponent(standalonePlugin)}`);
-  }
-
   try {
     unlistenNavigate = await listen<string>('navigate', (event) => {
       if (event.payload === 'settings') {
@@ -57,14 +51,14 @@ onMounted(async () => {
     // 非 Tauri 环境忽略
   }
 
-  // 独立插件窗口：确保获得焦点
-  if (standalonePlugin) {
-    try {
-      const win = getCurrentWebviewWindow();
+  // 独立插件窗口（非 launcher）：确保获得焦点
+  try {
+    const win = getCurrentWebviewWindow();
+    if (win.label !== 'launcher') {
       await win.setFocus();
-    } catch {
-      // 非 Tauri 环境忽略
     }
+  } catch {
+    // 非 Tauri 环境忽略
   }
 });
 

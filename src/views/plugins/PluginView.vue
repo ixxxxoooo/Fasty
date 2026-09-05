@@ -98,8 +98,8 @@ async function detachToNewWindow() {
   isOpeningWindow.value = true;
   try {
     const label = `plugin-${pluginId.value}-${Date.now()}`;
-    const pluginUrl = `/?plugin=${encodeURIComponent(pluginId.value)}`;
-    logger.info('pluginView', `分离插件到独立窗口: ${label}`);
+    const pluginUrl = `/#/plugin/${encodeURIComponent(pluginId.value)}`;
+    logger.info('pluginView', `分离插件到独立窗口: ${label}, url: ${pluginUrl}`);
 
     // 获取主窗口当前位置和大小（物理像素），转换为逻辑像素
     const mainWin = getCurrentWebviewWindow();
