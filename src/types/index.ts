@@ -100,3 +100,105 @@ export interface PluginInfo extends PluginManifest {
   enabled: boolean;
   installed: boolean;
 }
+
+// ─────── 系统 API 相关类型 ───────
+
+/** 平台信息 */
+export interface PlatformInfo {
+  os: string;
+  arch: string;
+  family: string;
+}
+
+/** 窗口类型信息 */
+export interface WindowTypeInfo {
+  window_type: 'main' | 'plugin' | 'detach';
+  label: string;
+}
+
+/** 文件选择对话框过滤器 */
+export interface DialogFilter {
+  name: string;
+  extensions: string[];
+}
+
+/** 文件选择对话框选项 */
+export interface OpenDialogOptions {
+  title?: string;
+  default_path?: string;
+  filters?: DialogFilter[];
+  multiple?: boolean;
+  directory?: boolean;
+}
+
+/** 文件保存对话框选项 */
+export interface SaveDialogOptions {
+  title?: string;
+  default_path?: string;
+  filters?: DialogFilter[];
+}
+
+/** 显示器信息 */
+export interface DisplayInfo {
+  name: string | null;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  scale_factor: number;
+}
+
+/** 鼠标位置 */
+export interface CursorPosition {
+  x: number;
+  y: number;
+}
+
+/** 文件元数据 */
+export interface FileMetadataInfo {
+  size: number;
+  is_dir: boolean;
+  is_file: boolean;
+  readonly: boolean;
+  modified: string | null;
+  created: string | null;
+}
+
+/** 目录项 */
+export interface DirEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  is_file: boolean;
+  size: number;
+}
+
+/** 插件数据条目 */
+export interface PluginDataItem {
+  key: string;
+  value: string;
+  updated_at: string;
+}
+
+/** HTTP 请求选项 */
+export interface HttpRequestOptions {
+  url: string;
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+  headers?: Record<string, string>;
+  body?: string;
+  timeout?: number;
+}
+
+/** HTTP 响应 */
+export interface HttpResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** 命令执行结果 */
+export interface CommandResult {
+  stdout: string;
+  stderr: string;
+  exit_code: number | null;
+}

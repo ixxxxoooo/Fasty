@@ -1,0 +1,462 @@
+// @author ygw
+//! 统一插件 API 封装 — 类似 uTools 的 fasty 全局对象
+//! 所有插件通过 fasty 对象调用系统能力
+
+import { invoke } from '@tauri-apps/api/core';
+import { listen, emit } from '@tauri-apps/api/event';
+import type {
+  PlatformInfo,
+  WindowTypeInfo,
+  OpenDialogOptions,
+  SaveDialogOptions,
+  DisplayInfo,
+  CursorPosition,
+  FileMetadataInfo,
+  DirEntry,
+  PluginDataItem,
+  HttpRequestOptions,
+  HttpResponse,
+  CommandResult,
+  ClipboardEntry,
+} from '@/types';
+import { logger } from '@/utils/logger';
+
+// ─────────────────────── Shell / 系统 API ───────────────────────
+
+/** 系统默认程序打开文件/文件夹 */
+async function shellOpenPath(path: string): Promise<void> {
+  logger.info('fasty-api', `shellOpenPath: ${path}`);
+  return invoke('shell_open_path', { path });
+}
+
+/** 在 Finder 中显示文件 */
+async function shellShowInFolder(path: string): Promise<void> {
+  logger.info('fasty-api', `shellShowInFolder: ${path}`);
+  return invoke('shell_show_in_folder', { path });
+}
+
+/** 用默认浏览器打开 URL */
+async function shellOpenUrl(url: string): Promise<void> {
+  logger.info('fasty-api', `shellOpenUrl: ${url}`);
+  return invoke('shell_open_url', { url });
+}
+
+/** 删除文件到废纸篓 */
+async function shellTrashItem(path: string): Promise<void> {
+  logger.info('fasty-api', `shellTrashItem: ${path}`);
+  return invoke('shell_trash_item', { path });
+}
+
+/** 播放系统提示音 */
+async function shellBeep(): Promise<void> {
+  return invoke('shell_beep');
+}
+
+/** 弹出系统通知 */
+async function showNotification(title: string, body: string): Promise<void> {
+  logger.info('fasty-api', `showNotification: ${title}`);
+  return invoke('show_notification', { title, body });
+}
+
+/**
+ * 获取特殊目录路径
+ * @param name 目录名称：home / desktop / downloads / documents / temp / pictures / music / videos / app_data / cache / config
+ */
+async function getPath(name: string): Promise<string> {
+  return invoke<string>('get_path', { name });
+}
+
+/** 获取文件/扩展名的系统图标（base64 PNG） */
+async function getFileIcon(path: string): Promise<string | null> {
+  return invoke<string | null>('get_file_icon', { path });
+}
+
+/** 获取系统平台信息 */
+async function getPlatform(): Promise<PlatformInfo> {
+  return invoke<PlatformInfo>('get_platform');
+}
+
+/** 获取 Fasty 应用版本 */
+async function getAppVersion(): Promise<string> {
+  return invoke<string>('get_app_version');
+}
+
+// ─────────────────────── 窗口 API ───────────────────────
+
+/** 显示主窗口 */
+async function showMainWindow(): Promise<void> {
+  return invoke('show_main_window');
+}
+
+/** 隐藏主窗口 */
+async function hideMainWindow(): Promise<void> {
+  return invoke('hide_window');
+}
+
+/** 设置当前窗口大小（逻辑像素） */
+async function setWindowSize(width: number, height: number): Promise<void> {
+  return invoke('set_window_size', { width, height });
+}
+
+/** 设置窗口置顶 */
+async function setWindowAlwaysOnTop(flag: boolean): Promise<void> {
+  return invoke('set_window_always_on_top', { flag });
+}
+
+/** 获取当前窗口类型 */
+async function getWindowType(): Promise<WindowTypeInfo> {
+  return invoke<WindowTypeInfo>('get_window_type');
+}
+
+/** 弹出文件选择对话框 */
+async function showOpenDialog(options: OpenDialogOptions = {}): Promise<string[]> {
+  return invoke<string[]>('show_open_dialog', { options });
+}
+
+/** 弹出文件保存对话框 */
+async function showSaveDialog(options: SaveDialogOptions = {}): Promise<string | null> {
+  return invoke<string | null>('show_save_dialog', { options });
+}
+
+/** 获取当前是否深色主题 */
+async function isDarkMode(): Promise<boolean> {
+  return invoke<boolean>('is_dark_mode');
+}
+
+// ─────────────────────── 输入 API ───────────────────────
+
+/** 复制文本到剪贴板并模拟粘贴到外部应用 */
+async function pasteText(text: string): Promise<void> {
+  logger.info('fasty-api', 'pasteText');
+  return invoke('paste_text', { text });
+}
+
+/** 复制文件到剪贴板并模拟粘贴 */
+async function pasteFile(path: string): Promise<void> {
+  logger.info('fasty-api', `pasteFile: ${path}`);
+  return invoke('paste_file', { path });
+}
+
+/** 模拟键盘输入文本（逐字符） */
+async function typeString(text: string): Promise<void> {
+  logger.info('fasty-api', 'typeString');
+  return invoke('type_string', { text });
+}
+
+// ─────────────────────── 数据存储 API ───────────────────────
+
+const db = {
+  /** 存储键值对（插件隔离） */
+  async put(pluginId: string, key: string, value: string): Promise<void> {
+    return invoke('db_put', { pluginId, key, value });
+  },
+
+  /** 读取键值对 */
+  async get(pluginId: string, key: string): Promise<string | null> {
+    return invoke<string | null>('db_get', { pluginId, key });
+  },
+
+  /** 删除键值对 */
+  async remove(pluginId: string, key: string): Promise<void> {
+    return invoke('db_remove', { pluginId, key });
+  },
+
+  /** 列出插件的所有键（支持前缀筛选） */
+  async list(pluginId: string, prefix?: string): Promise<PluginDataItem[]> {
+    return invoke<PluginDataItem[]>('db_list', { pluginId, prefix });
+  },
+
+  /** 清空插件所有数据 */
+  async clear(pluginId: string): Promise<void> {
+    return invoke('db_clear', { pluginId });
+  },
+};
+
+// ─────────────────────── 剪贴板 API ───────────────────────
+
+const clipboard = {
+  /** 获取剪贴板历史 */
+  async getHistory(limit?: number, contentType?: string): Promise<ClipboardEntry[]> {
+    return invoke('get_clipboard_history', { limit: limit ?? 100, contentType });
+  },
+
+  /** 获取收藏的剪贴板条目 */
+  async getFavorites(limit?: number): Promise<ClipboardEntry[]> {
+    return invoke('get_clipboard_favorites', { limit: limit ?? 100 });
+  },
+
+  /** 搜索剪贴板历史 */
+  async search(query: string, limit?: number): Promise<ClipboardEntry[]> {
+    return invoke('search_clipboard', { query, limit: limit ?? 50 });
+  },
+
+  /** 写入系统剪贴板 */
+  async write(content: string): Promise<void> {
+    return invoke('write_to_clipboard', { content });
+  },
+
+  /** 添加条目 */
+  async add(content: string, contentType?: string): Promise<void> {
+    return invoke('add_clipboard_entry', { content, contentType: contentType ?? 'text' });
+  },
+
+  /** 删除条目 */
+  async remove(id: number): Promise<void> {
+    return invoke('delete_clipboard_entry', { id });
+  },
+
+  /** 清空历史（保留置顶和收藏） */
+  async clear(): Promise<void> {
+    return invoke('clear_clipboard_history');
+  },
+
+  /** 切换置顶 */
+  async togglePin(id: number): Promise<void> {
+    return invoke('toggle_clipboard_pin', { id });
+  },
+
+  /** 切换收藏 */
+  async toggleFavorite(id: number): Promise<void> {
+    return invoke('toggle_clipboard_favorite', { id });
+  },
+};
+
+// ─────────────────────── 屏幕 API ───────────────────────
+
+/** 获取主显示器信息 */
+async function getPrimaryDisplay(): Promise<DisplayInfo> {
+  return invoke<DisplayInfo>('get_primary_display');
+}
+
+/** 获取所有显示器信息 */
+async function getAllDisplays(): Promise<DisplayInfo[]> {
+  return invoke<DisplayInfo[]>('get_all_displays');
+}
+
+/** 获取鼠标当前位置 */
+async function getCursorPosition(): Promise<CursorPosition> {
+  return invoke<CursorPosition>('get_cursor_position');
+}
+
+/** 屏幕截图（交互式框选） */
+async function screenCapture(savePath?: string): Promise<string> {
+  return invoke<string>('screen_capture', { savePath });
+}
+
+// ─────────────────────── 文件系统 API ───────────────────────
+
+const fs = {
+  /** 读取文件内容 */
+  async readFile(path: string): Promise<string> {
+    return invoke<string>('read_file', { path });
+  },
+
+  /** 写入文件 */
+  async writeFile(path: string, content: string): Promise<void> {
+    return invoke('write_file', { path, content });
+  },
+
+  /** 读取目录列表 */
+  async readDir(path: string): Promise<DirEntry[]> {
+    return invoke<DirEntry[]>('read_dir', { path });
+  },
+
+  /** 检查文件是否存在 */
+  async fileExists(path: string): Promise<boolean> {
+    return invoke<boolean>('file_exists', { path });
+  },
+
+  /** 获取文件元数据 */
+  async fileMetadata(path: string): Promise<FileMetadataInfo> {
+    return invoke<FileMetadataInfo>('file_metadata', { path });
+  },
+};
+
+// ─────────────────────── 插件间通信 / 动态指令 API ───────────────────────
+
+/**
+ * 跳转到另一个插件并传递数据
+ * @param pluginId 目标插件 ID
+ * @param payload 传递给目标插件的数据
+ */
+async function redirect(pluginId: string, payload?: unknown): Promise<void> {
+  logger.info('fasty-api', `redirect: ${pluginId}`);
+  await emit('plugin-redirect', { pluginId, payload });
+}
+
+/**
+ * 动态注册搜索指令（运行时添加新的搜索项）
+ * @param feature 搜索特征，包含 code、explain、cmds
+ */
+async function setFeature(feature: {
+  code: string;
+  explain: string;
+  cmds: Array<{ type: string; label: string; }>;
+}): Promise<void> {
+  logger.info('fasty-api', `setFeature: ${feature.code}`);
+  await emit('feature-register', feature);
+}
+
+/**
+ * 动态移除搜索指令
+ * @param code 特征代码
+ */
+async function removeFeature(code: string): Promise<void> {
+  logger.info('fasty-api', `removeFeature: ${code}`);
+  await emit('feature-unregister', { code });
+}
+
+// ─────────────────────── HTTP / 进程 API ───────────────────────
+
+/** 发送 HTTP 请求 */
+async function httpRequest(options: HttpRequestOptions): Promise<HttpResponse> {
+  logger.info('fasty-api', `httpRequest: ${options.method ?? 'GET'} ${options.url}`);
+  return invoke<HttpResponse>('http_request', { options });
+}
+
+/** 执行系统命令并返回结果 */
+async function execCommand(cmd: string, args: string[] = []): Promise<CommandResult> {
+  logger.info('fasty-api', `execCommand: ${cmd} ${args.join(' ')}`);
+  return invoke<CommandResult>('exec_command', { cmd, args });
+}
+
+/** 启动后台进程 */
+async function spawnProcess(cmd: string, args: string[] = []): Promise<number> {
+  logger.info('fasty-api', `spawnProcess: ${cmd}`);
+  return invoke<number>('spawn_process', { cmd, args });
+}
+
+// ─────────────────────── 事件 API ───────────────────────
+
+type UnlistenFn = () => void;
+
+/** 监听插件进入事件 */
+async function onPluginEnter(callback: (payload: { pluginId: string; code: string }) => void): Promise<UnlistenFn> {
+  return listen<{ pluginId: string; code: string }>('plugin-enter', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听插件退出事件 */
+async function onPluginOut(callback: (payload: { pluginId: string }) => void): Promise<UnlistenFn> {
+  return listen<{ pluginId: string }>('plugin-out', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听插件分离事件 */
+async function onPluginDetach(callback: (payload: { pluginId: string; windowLabel: string }) => void): Promise<UnlistenFn> {
+  return listen<{ pluginId: string; windowLabel: string }>('plugin-detach', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听主题变化事件 */
+async function onThemeChanged(callback: (theme: 'dark' | 'light') => void): Promise<UnlistenFn> {
+  return listen<'dark' | 'light'>('theme-changed', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听剪贴板变化事件 */
+async function onClipboardChange(callback: (entry: ClipboardEntry) => void): Promise<UnlistenFn> {
+  return listen<ClipboardEntry>('clipboard-change', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听插件间跳转事件 */
+async function onPluginRedirect(callback: (payload: { pluginId: string; payload?: unknown }) => void): Promise<UnlistenFn> {
+  return listen<{ pluginId: string; payload?: unknown }>('plugin-redirect', (event) => {
+    callback(event.payload);
+  });
+}
+
+// ─────────────────────── 导出统一对象 ───────────────────────
+
+/**
+ * Fasty 统一插件 API 对象
+ *
+ * 类似 uTools 的 `utools` 全局对象，所有插件通过此对象
+ * 调用系统级能力。
+ *
+ * @example
+ * ```typescript
+ * import { fasty } from '@/services/fasty-api';
+ *
+ * // 打开文件
+ * await fasty.shellOpenPath('/path/to/file');
+ *
+ * // 读取插件数据
+ * const data = await fasty.db.get('my-plugin', 'config');
+ *
+ * // 发送 HTTP 请求
+ * const resp = await fasty.httpRequest({ url: 'https://api.example.com' });
+ *
+ * // 监听主题变化
+ * fasty.onThemeChanged((theme) => console.log('主题:', theme));
+ * ```
+ */
+export const fasty = {
+  // Shell / 系统
+  shellOpenPath,
+  shellShowInFolder,
+  shellOpenUrl,
+  shellTrashItem,
+  shellBeep,
+  showNotification,
+  getPath,
+  getFileIcon,
+  getPlatform,
+  getAppVersion,
+
+  // 窗口
+  showMainWindow,
+  hideMainWindow,
+  setWindowSize,
+  setWindowAlwaysOnTop,
+  getWindowType,
+  showOpenDialog,
+  showSaveDialog,
+  isDarkMode,
+
+  // 输入
+  pasteText,
+  pasteFile,
+  typeString,
+
+  // 数据存储
+  db,
+
+  // 剪贴板
+  clipboard,
+
+  // 屏幕
+  getPrimaryDisplay,
+  getAllDisplays,
+  getCursorPosition,
+  screenCapture,
+
+  // 文件系统
+  fs,
+
+  // 插件间通信
+  redirect,
+  setFeature,
+  removeFeature,
+
+  // HTTP / 进程
+  httpRequest,
+  execCommand,
+  spawnProcess,
+
+  // 事件
+  onPluginEnter,
+  onPluginOut,
+  onPluginDetach,
+  onThemeChanged,
+  onClipboardChange,
+  onPluginRedirect,
+};
+
+export default fasty;

@@ -13,18 +13,33 @@ use commands::clipboard::{
     get_clipboard_history, search_clipboard, toggle_clipboard_favorite, toggle_clipboard_pin,
     write_to_clipboard,
 };
+use commands::db::{db_clear, db_get, db_list, db_put, db_remove};
+use commands::fs::{file_exists, file_metadata, read_dir, read_file, write_file};
+use commands::http::{exec_command, http_request, spawn_process};
+use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
     disable_plugin, enable_plugin, get_plugins, install_third_party_plugin, match_content,
     pick_plugin_directory, reinstall_plugin, uninstall_plugin,
+};
+use commands::screen::{
+    get_all_displays, get_cursor_position, get_primary_display, screen_capture,
 };
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
     get_launcher_shortcut, get_plugin_shortcuts, set_launcher_shortcut, set_plugin_shortcut,
 };
+use commands::system::{
+    get_app_version, get_file_icon, get_path, get_platform, shell_beep, shell_open_path,
+    shell_open_url, shell_show_in_folder, shell_trash_item, show_notification,
+};
 use commands::tools::{
     base64_decode, base64_encode, calculate, date_to_timestamp, format_json,
     get_current_timestamp, minify_json, timestamp_to_date,
+};
+use commands::window::{
+    get_window_type, is_dark_mode, set_window_always_on_top, set_window_size, show_main_window,
+    show_open_dialog, show_save_dialog,
 };
 use log::info;
 use services::plugin_manager::init_plugin_manager;
@@ -227,6 +242,7 @@ pub fn run() {
             // 配置 launcher 窗口行为
             if let Some(window) = app.get_webview_window("launcher") {
                 let w = window.clone();
+                let app_handle_for_events = app.handle().clone();
                 window.on_window_event(move |event| {
                     match event {
                         // 关闭请求 → 隐藏（不退出进程）
@@ -239,6 +255,15 @@ pub fn run() {
                         tauri::WindowEvent::Focused(false) => {
                             save_window_geometry(&w);
                             let _ = w.hide();
+                        }
+                        // 主题变化 → 通知所有前端
+                        tauri::WindowEvent::ThemeChanged(theme) => {
+                            let theme_str = match theme {
+                                tauri::Theme::Dark => "dark",
+                                tauri::Theme::Light => "light",
+                                _ => "light",
+                            };
+                            let _ = app_handle_for_events.emit("theme-changed", theme_str);
                         }
                         _ => {}
                     }
@@ -257,15 +282,19 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            // 搜索
             search,
             search_files,
+            // 应用
             open_app,
             get_app_icon,
             refresh_apps,
+            // 设置
             get_setting,
             set_setting,
             get_all_settings,
             reset_setting,
+            // 剪贴板
             get_clipboard_history,
             get_clipboard_favorites,
             search_clipboard,
@@ -275,6 +304,7 @@ pub fn run() {
             toggle_clipboard_pin,
             toggle_clipboard_favorite,
             write_to_clipboard,
+            // 工具
             format_json,
             minify_json,
             timestamp_to_date,
@@ -283,11 +313,21 @@ pub fn run() {
             calculate,
             base64_encode,
             base64_decode,
+            // 窗口管理
             hide_window,
+            show_main_window,
+            set_window_size,
+            set_window_always_on_top,
+            get_window_type,
+            show_open_dialog,
+            show_save_dialog,
+            is_dark_mode,
+            // 快捷键
             get_launcher_shortcut,
             set_launcher_shortcut,
             get_plugin_shortcuts,
             set_plugin_shortcut,
+            // 插件管理
             get_plugins,
             enable_plugin,
             disable_plugin,
@@ -296,6 +336,42 @@ pub fn run() {
             match_content,
             install_third_party_plugin,
             pick_plugin_directory,
+            // Shell / 系统 API
+            shell_open_path,
+            shell_show_in_folder,
+            shell_open_url,
+            shell_trash_item,
+            shell_beep,
+            show_notification,
+            get_path,
+            get_file_icon,
+            get_platform,
+            get_app_version,
+            // 输入模拟
+            paste_text,
+            paste_file,
+            type_string,
+            // 插件数据库
+            db_put,
+            db_get,
+            db_remove,
+            db_list,
+            db_clear,
+            // 屏幕 API
+            get_primary_display,
+            get_all_displays,
+            get_cursor_position,
+            screen_capture,
+            // 文件系统 API
+            read_file,
+            write_file,
+            read_dir,
+            file_exists,
+            file_metadata,
+            // HTTP / 进程
+            http_request,
+            exec_command,
+            spawn_process,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

@@ -72,6 +72,14 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (plugin_id, command_name)
         );
+
+        CREATE TABLE IF NOT EXISTS plugin_data (
+            plugin_id TEXT NOT NULL,
+            key TEXT NOT NULL,
+            value TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (plugin_id, key)
+        );
         ",
     )?;
     migrate_plugins_table(conn)?;
