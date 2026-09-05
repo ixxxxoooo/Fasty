@@ -27,8 +27,12 @@ export interface ClipboardEntry {
   content_type: 'text' | 'image' | 'file';
   source_app: string | null;
   is_pinned: boolean;
+  is_favorited: boolean;
   created_at: string;
 }
+
+/** 剪贴板分类标签 */
+export type ClipboardCategory = 'all' | 'text' | 'image' | 'file' | 'favorites';
 
 /** 设置项 */
 export interface SettingItem {

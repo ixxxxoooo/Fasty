@@ -1,7 +1,7 @@
 <!-- @author ygw -->
-<!-- 剪贴板历史工具 — 浏览、搜索、复制、删除剪贴板记录 -->
+<!-- 剪贴板历史 — 分类查看、搜索、收藏、键盘导航、回车复制 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, nextTick, inject } from 'vue';
 import {
   Search,
   Copy,
@@ -9,97 +9,80 @@ import {
   Pin,
   PinOff,
   Eraser,
-  ClipboardPaste,
-  Plus,
   Check,
+  Star,
+  StarOff,
+  FileText,
+  Image,
+  File,
+  ListFilter,
 } from 'lucide-vue-next';
 import {
   getClipboardHistory,
-  addClipboardEntry,
+  getClipboardFavorites,
+  searchClipboard,
   deleteClipboardEntry,
   clearClipboardHistory,
   toggleClipboardPin,
+  toggleClipboardFavorite,
+  writeToClipboard,
 } from '@/services/tauri';
-import { useSettingsStore } from '@/stores/settings';
-import type { ClipboardEntry } from '@/types';
+import { useKeyboard } from '@/composables/useKeyboard';
+import { logger } from '@/utils/logger';
+import type { ClipboardEntry, ClipboardCategory } from '@/types';
 
-const settingsStore = useSettingsStore();
+/** 插件数据共享 */
+const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const entries = ref<ClipboardEntry[]>([]);
-const filterQuery = ref('');
+const searchQuery = ref('');
+const selectedIndex = ref(0);
 const isLoading = ref(false);
 const copiedId = ref<number | null>(null);
-const pasteInput = ref('');
-const showPasteBox = ref(false);
-const actionError = ref<string | null>(null);
+const activeCategory = ref<ClipboardCategory>('all');
 
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+const itemRefs = ref<(HTMLElement | null)[]>([]);
 
-/** 过滤后的条目列表（置顶优先） */
-const filteredEntries = computed(() => {
-  const q = filterQuery.value.trim().toLowerCase();
-  const list = [...entries.value];
-  list.sort((a, b) => {
-    if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-    const ta = new Date(a.created_at).getTime();
-    const tb = new Date(b.created_at).getTime();
-    if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
-    if (Number.isNaN(ta)) return 1;
-    if (Number.isNaN(tb)) return -1;
-    return tb - ta;
-  });
-  if (!q) return list;
-  return list.filter(
-    (e) =>
-      e.content.toLowerCase().includes(q) ||
-      e.source_app?.toLowerCase().includes(q),
-  );
-});
+/** 分类标签列表 */
+const categories: { key: ClipboardCategory; label: string; icon: any }[] = [
+  { key: 'all', label: '全部', icon: ListFilter },
+  { key: 'text', label: '文本', icon: FileText },
+  { key: 'image', label: '图片', icon: Image },
+  { key: 'file', label: '文件', icon: File },
+  { key: 'favorites', label: '收藏', icon: Star },
+];
 
-/** 加载剪贴板历史 */
-async function loadHistory() {
+/** 同步搜索词到 pluginData */
+watch(searchQuery, (val) => { pluginData.content = val; });
+
+/** 当前展示的条目列表 */
+const displayEntries = computed(() => entries.value);
+
+/** 选中的条目 */
+const selectedEntry = computed(() => displayEntries.value[selectedIndex.value] ?? null);
+
+/**
+ * 加载剪贴板数据
+ */
+async function loadEntries() {
   isLoading.value = true;
-  actionError.value = null;
   try {
-    entries.value = await getClipboardHistory(settingsStore.clipboardLimit);
+    if (searchQuery.value.trim()) {
+      entries.value = await searchClipboard(searchQuery.value.trim());
+    } else if (activeCategory.value === 'favorites') {
+      entries.value = await getClipboardFavorites();
+    } else {
+      const typeFilter = activeCategory.value === 'all' ? undefined : activeCategory.value;
+      entries.value = await getClipboardHistory(100, typeFilter);
+    }
+    selectedIndex.value = 0;
+    logger.debug('clipboard', `加载 ${entries.value.length} 条记录`);
   } catch (e) {
-    console.error('加载剪贴板历史失败:', e);
-    actionError.value = '加载剪贴板历史失败';
+    logger.error('clipboard', '加载剪贴板历史失败', e);
   } finally {
     isLoading.value = false;
-  }
-}
-
-/**
- * 从系统剪贴板粘贴到历史
- */
-async function pasteFromClipboard() {
-  try {
-    const text = await navigator.clipboard.readText();
-    if (text && text.trim()) {
-      await addClipboardEntry(text.trim(), 'text');
-      await loadHistory();
-    }
-  } catch (e) {
-    console.error('读取剪贴板失败:', e);
-    actionError.value = '读取剪贴板失败';
-  }
-}
-
-/**
- * 手动添加文本到剪贴板历史
- */
-async function addManualEntry() {
-  const text = pasteInput.value.trim();
-  if (!text) return;
-  try {
-    await addClipboardEntry(text, 'text');
-    pasteInput.value = '';
-    showPasteBox.value = false;
-    await loadHistory();
-  } catch (e) {
-    console.error('添加剪贴板条目失败:', e);
-    actionError.value = '添加失败，请重试';
   }
 }
 
@@ -109,13 +92,14 @@ async function addManualEntry() {
  */
 async function copyEntry(entry: ClipboardEntry) {
   try {
-    await navigator.clipboard.writeText(entry.content);
-  } catch {
-    return;
+    await writeToClipboard(entry.content);
+    copiedId.value = entry.id;
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copiedId.value = null), 1500);
+    logger.debug('clipboard', `已复制: ${entry.content.slice(0, 30)}...`);
+  } catch (e) {
+    logger.error('clipboard', '复制失败', e);
   }
-  copiedId.value = entry.id;
-  if (copyTimer) clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedId.value = null), 1500);
 }
 
 /**
@@ -126,9 +110,11 @@ async function deleteEntry(id: number) {
   try {
     await deleteClipboardEntry(id);
     entries.value = entries.value.filter((e) => e.id !== id);
+    if (selectedIndex.value >= entries.value.length) {
+      selectedIndex.value = Math.max(0, entries.value.length - 1);
+    }
   } catch (e) {
-    console.error('删除剪贴板条目失败:', e);
-    actionError.value = '删除失败，请重试';
+    logger.error('clipboard', '删除失败', e);
   }
 }
 
@@ -136,10 +122,9 @@ async function deleteEntry(id: number) {
 async function clearAll() {
   try {
     await clearClipboardHistory();
-    await loadHistory();
+    await loadEntries();
   } catch (e) {
-    console.error('清空剪贴板历史失败:', e);
-    actionError.value = '清空失败，请重试';
+    logger.error('clipboard', '清空失败', e);
   }
 }
 
@@ -153,10 +138,50 @@ async function togglePin(id: number) {
     const entry = entries.value.find((e) => e.id === id);
     if (entry) entry.is_pinned = !entry.is_pinned;
   } catch (e) {
-    console.error('切换置顶失败:', e);
-    actionError.value = '操作失败，请重试';
+    logger.error('clipboard', '切换置顶失败', e);
   }
 }
+
+/**
+ * 切换收藏
+ * @param id 条目 ID
+ */
+async function toggleFavorite(id: number) {
+  try {
+    await toggleClipboardFavorite(id);
+    const entry = entries.value.find((e) => e.id === id);
+    if (entry) entry.is_favorited = !entry.is_favorited;
+  } catch (e) {
+    logger.error('clipboard', '切换收藏失败', e);
+  }
+}
+
+/**
+ * 切换分类
+ * @param category 分类标识
+ */
+function switchCategory(category: ClipboardCategory) {
+  activeCategory.value = category;
+  searchQuery.value = '';
+  void loadEntries();
+}
+
+/**
+ * 搜索防抖
+ */
+function handleSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    void loadEntries();
+  }, 200);
+}
+
+/** 选中项变化时滚动到可见区域 */
+watch(selectedIndex, async () => {
+  await nextTick();
+  const el = itemRefs.value[selectedIndex.value];
+  el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
 
 /**
  * 格式化时间显示
@@ -190,95 +215,168 @@ function truncate(text: string, maxLen = 120): string {
   return text.slice(0, maxLen) + '...';
 }
 
+/** 键盘快捷键 */
+useKeyboard([
+  {
+    key: 'ArrowDown',
+    fireInInput: true,
+    handler: () => {
+      if (selectedIndex.value < displayEntries.value.length - 1) {
+        selectedIndex.value++;
+      }
+    },
+  },
+  {
+    key: 'ArrowUp',
+    fireInInput: true,
+    handler: () => {
+      if (selectedIndex.value > 0) {
+        selectedIndex.value--;
+      }
+    },
+  },
+  {
+    key: 'Enter',
+    fireInInput: true,
+    handler: () => {
+      if (selectedEntry.value) {
+        void copyEntry(selectedEntry.value);
+      }
+    },
+  },
+  {
+    key: 'Delete',
+    handler: () => {
+      if (selectedEntry.value) {
+        void deleteEntry(selectedEntry.value.id);
+      }
+    },
+  },
+  {
+    key: 'f',
+    meta: true,
+    handler: () => {
+      if (selectedEntry.value) {
+        void toggleFavorite(selectedEntry.value.id);
+      }
+    },
+    fireInInput: true,
+  },
+]);
+
+/** 定时刷新列表（每 3 秒） */
+let refreshTimer: ReturnType<typeof setInterval> | null = null;
+
 onMounted(async () => {
-  if (!settingsStore.isLoaded) {
-    await settingsStore.loadSettings();
+  if (pluginData.content) {
+    searchQuery.value = pluginData.content;
   }
-  await loadHistory();
+  await loadEntries();
+  refreshTimer = setInterval(() => {
+    if (!searchQuery.value.trim()) {
+      void loadEntries();
+    }
+  }, 3000);
 });
 
 onUnmounted(() => {
   if (copyTimer) clearTimeout(copyTimer);
+  if (searchTimer) clearTimeout(searchTimer);
+  if (refreshTimer) clearInterval(refreshTimer);
 });
 </script>
 
 <template>
   <div class="clipboard-history">
+    <!-- 工具栏：搜索 + 操作 -->
     <div class="toolbar">
       <div class="search-box">
         <Search :size="14" class="search-icon" />
         <input
-          v-model="filterQuery"
+          v-model="searchQuery"
           type="text"
           class="filter-input"
-          placeholder="搜索剪贴板历史..."
+          placeholder="搜索剪贴板..."
+          @input="handleSearchInput"
         />
       </div>
-      <button class="tool-btn" title="从系统剪贴板粘贴" @click="pasteFromClipboard">
-        <ClipboardPaste :size="15" />
-      </button>
-      <button class="tool-btn" title="手动添加" @click="showPasteBox = !showPasteBox">
-        <Plus :size="15" />
-      </button>
       <button
         class="tool-btn danger"
         :disabled="entries.length === 0"
-        title="清空全部历史"
+        title="清空历史（保留置顶和收藏）"
         @click="clearAll"
       >
         <Eraser :size="15" />
       </button>
     </div>
 
-    <!-- 手动添加输入框 -->
-    <div v-if="showPasteBox" class="paste-box">
-      <textarea
-        v-model="pasteInput"
-        class="paste-textarea"
-        placeholder="输入要添加的文本..."
-        rows="2"
-      />
-      <div class="paste-actions">
-        <button class="tool-btn accent" @click="addManualEntry" :disabled="!pasteInput.trim()">
-          添加
-        </button>
-        <button class="tool-btn" @click="showPasteBox = false">取消</button>
-      </div>
+    <!-- 分类标签栏 -->
+    <div class="category-bar">
+      <button
+        v-for="cat in categories"
+        :key="cat.key"
+        :class="['category-tab', { active: activeCategory === cat.key }]"
+        @click="switchCategory(cat.key)"
+      >
+        <component :is="cat.icon" :size="13" />
+        <span>{{ cat.label }}</span>
+      </button>
     </div>
 
-    <div v-if="actionError" class="error-bar">{{ actionError }}</div>
+    <!-- 加载中 -->
+    <div v-if="isLoading && entries.length === 0" class="empty-state">加载中...</div>
 
-    <div v-if="isLoading" class="empty-state">加载中...</div>
-
-    <div v-else-if="filteredEntries.length === 0" class="empty-state">
+    <!-- 空状态 -->
+    <div v-else-if="displayEntries.length === 0" class="empty-state">
       <div class="empty-content">
-        <p>{{ filterQuery ? '无匹配条目' : '暂无剪贴板历史' }}</p>
-        <p v-if="!filterQuery" class="empty-hint">
-          点击上方「粘贴」按钮可将剪贴板内容添加到历史记录
+        <p>{{ searchQuery ? '无匹配条目' : '暂无剪贴板历史' }}</p>
+        <p v-if="!searchQuery" class="empty-hint">
+          复制任意内容后将自动记录到这里
         </p>
       </div>
     </div>
 
+    <!-- 条目列表 -->
     <ul v-else class="entry-list">
       <li
-        v-for="entry in filteredEntries"
+        v-for="(entry, index) in displayEntries"
         :key="entry.id"
-        :class="['entry-item', { pinned: entry.is_pinned }]"
+        :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
+        :class="['entry-item', {
+          pinned: entry.is_pinned,
+          favorited: entry.is_favorited,
+          selected: index === selectedIndex,
+        }]"
         @click="copyEntry(entry)"
+        @mousedown.prevent
       >
+        <!-- 内容区 -->
         <div class="entry-content">
           <p class="entry-text">{{ truncate(entry.content) }}</p>
           <div class="entry-meta">
-            <span v-if="entry.source_app" class="entry-source">
-              {{ entry.source_app }}
+            <span v-if="entry.is_favorited" class="entry-badge fav">
+              <Star :size="10" /> 收藏
+            </span>
+            <span v-if="entry.is_pinned" class="entry-badge pin">
+              <Pin :size="10" /> 置顶
             </span>
             <span class="entry-time">{{ formatTime(entry.created_at) }}</span>
-            <span v-if="entry.content_type !== 'text'" class="entry-type">
+            <span v-if="entry.content_type !== 'text'" class="entry-type-badge">
               {{ entry.content_type }}
             </span>
           </div>
         </div>
+
+        <!-- 操作按钮 -->
         <div class="entry-actions">
+          <button
+            class="action-btn"
+            :title="entry.is_favorited ? '取消收藏' : '收藏'"
+            @click.stop="toggleFavorite(entry.id)"
+          >
+            <StarOff v-if="entry.is_favorited" :size="14" class="fav-icon" />
+            <Star v-else :size="14" />
+          </button>
           <button
             class="action-btn"
             :title="entry.is_pinned ? '取消置顶' : '置顶'"
@@ -305,6 +403,17 @@ onUnmounted(() => {
         </div>
       </li>
     </ul>
+
+    <!-- 底部状态栏 -->
+    <div class="status-bar">
+      <span class="status-item">{{ displayEntries.length }} 条记录</span>
+      <span class="status-hint">
+        <kbd>↑↓</kbd> 导航
+        <kbd>↵</kbd> 复制
+        <kbd>⌘F</kbd> 收藏
+        <kbd>⌫</kbd> 删除
+      </span>
+    </div>
   </div>
 </template>
 
@@ -315,6 +424,7 @@ onUnmounted(() => {
   height: 100%;
 }
 
+/* 工具栏 */
 .toolbar {
   display: flex;
   align-items: center;
@@ -353,7 +463,6 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   padding: 5px;
   min-width: 28px;
   border: 1px solid var(--color-border);
@@ -362,7 +471,6 @@ onUnmounted(() => {
   font-size: 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
-  white-space: nowrap;
 }
 
 .tool-btn:hover:not(:disabled) {
@@ -374,57 +482,49 @@ onUnmounted(() => {
   cursor: not-allowed;
 }
 
-.tool-btn.accent {
-  background: var(--color-accent);
-  color: #ffffff;
-  border-color: var(--color-accent);
-}
-
 .tool-btn.danger {
   color: var(--color-error);
   border-color: var(--color-error);
 }
 
-.paste-box {
-  padding: 6px 10px;
+/* 分类标签栏 */
+.category-bar {
+  display: flex;
+  gap: 2px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.category-tab {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.paste-textarea {
-  width: 100%;
-  padding: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-family: var(--font-mono);
-  resize: vertical;
-  user-select: text;
-}
-
-.paste-textarea:focus {
-  outline: none;
-  border-color: var(--color-accent);
-}
-
-.paste-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.error-bar {
-  padding: 6px 12px;
-  background: color-mix(in srgb, var(--color-error) 10%, transparent);
-  color: var(--color-error);
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
   font-size: 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.1s;
 }
 
+.category-tab:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-tertiary);
+}
+
+.category-tab.active {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-weight: 600;
+}
+
+/* 空状态 */
 .empty-state {
   flex: 1;
   display: flex;
@@ -441,9 +541,9 @@ onUnmounted(() => {
 .empty-hint {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--color-text-tertiary);
 }
 
+/* 条目列表 */
 .entry-list {
   list-style: none;
   flex: 1;
@@ -464,8 +564,16 @@ onUnmounted(() => {
   background: var(--color-bg-secondary);
 }
 
+.entry-item.selected {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
 .entry-item.pinned {
-  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  border-left: 2px solid var(--color-accent);
+}
+
+.entry-item.favorited {
+  border-left: 2px solid var(--color-warning);
 }
 
 .entry-content {
@@ -484,19 +592,37 @@ onUnmounted(() => {
 
 .entry-meta {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   font-size: 11px;
   color: var(--color-text-tertiary);
+  align-items: center;
 }
 
-.entry-source {
-  color: var(--color-text-secondary);
+.entry-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 500;
 }
 
-.entry-type {
+.entry-badge.fav {
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
+}
+
+.entry-badge.pin {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+}
+
+.entry-type-badge {
   padding: 0 4px;
   background: var(--color-bg-tertiary);
   border-radius: var(--radius-sm);
+  font-size: 10px;
 }
 
 .entry-actions {
@@ -507,7 +633,8 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-.entry-item:hover .entry-actions {
+.entry-item:hover .entry-actions,
+.entry-item.selected .entry-actions {
   opacity: 1;
 }
 
@@ -515,14 +642,13 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  position: relative;
 }
 
 .action-btn:hover {
@@ -534,7 +660,43 @@ onUnmounted(() => {
   color: var(--color-error);
 }
 
+.fav-icon {
+  color: var(--color-warning);
+}
+
 .copied-icon {
   color: var(--color-success);
+}
+
+/* 底部状态栏 */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.status-item {
+  color: var(--color-text-tertiary);
+}
+
+.status-hint {
+  display: flex;
+  gap: 8px;
+  color: var(--color-text-tertiary);
+}
+
+.status-hint kbd {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  background: var(--color-bg-tertiary);
+  border-radius: 2px;
+  border: 1px solid var(--color-border);
 }
 </style>

@@ -29,6 +29,7 @@ pub struct ClipboardEntry {
     pub content_type: String,
     pub source_app: Option<String>,
     pub is_pinned: bool,
+    pub is_favorited: bool,
     pub created_at: String,
 }
 

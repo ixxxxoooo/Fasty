@@ -1,16 +1,45 @@
 // @author ygw
-//! 剪贴板相关 Tauri 命令
+//! 剪贴板相关 Tauri 命令 — 提供给插件的系统级 API
 
 use crate::models::ClipboardEntry;
 use crate::services::clipboard_service;
 
-/// 获取剪贴板历史
+/// 获取剪贴板历史（支持按类型筛选）
+///
+/// @param limit 最大条数，默认 100
+/// @param content_type 可选类型筛选：text / image / file
 #[tauri::command]
-pub fn get_clipboard_history(limit: Option<i64>) -> Vec<ClipboardEntry> {
-    clipboard_service::get_history(limit.unwrap_or(50))
+pub fn get_clipboard_history(
+    limit: Option<i64>,
+    content_type: Option<String>,
+) -> Vec<ClipboardEntry> {
+    clipboard_service::get_history(
+        limit.unwrap_or(100),
+        content_type.as_deref(),
+    )
+}
+
+/// 获取收藏条目
+///
+/// @param limit 最大条数，默认 100
+#[tauri::command]
+pub fn get_clipboard_favorites(limit: Option<i64>) -> Vec<ClipboardEntry> {
+    clipboard_service::get_favorites(limit.unwrap_or(100))
+}
+
+/// 搜索剪贴板历史
+///
+/// @param query 搜索关键词
+/// @param limit 最大条数，默认 50
+#[tauri::command]
+pub fn search_clipboard(query: String, limit: Option<i64>) -> Vec<ClipboardEntry> {
+    clipboard_service::search_history(&query, limit.unwrap_or(50))
 }
 
 /// 添加剪贴板条目
+///
+/// @param content 内容
+/// @param content_type 类型，默认 text
 #[tauri::command]
 pub fn add_clipboard_entry(content: String, content_type: Option<String>) {
     let content_type = content_type.unwrap_or_else(|| "text".to_string());
@@ -18,19 +47,41 @@ pub fn add_clipboard_entry(content: String, content_type: Option<String>) {
 }
 
 /// 删除剪贴板条目
+///
+/// @param id 条目 ID
 #[tauri::command]
 pub fn delete_clipboard_entry(id: i64) {
     clipboard_service::delete_entry(id);
 }
 
-/// 清空剪贴板历史
+/// 清空剪贴板历史（保留置顶和收藏）
 #[tauri::command]
 pub fn clear_clipboard_history() {
     clipboard_service::clear_history();
 }
 
 /// 切换剪贴板条目置顶状态
+///
+/// @param id 条目 ID
 #[tauri::command]
 pub fn toggle_clipboard_pin(id: i64) {
     clipboard_service::toggle_pin(id);
+}
+
+/// 切换剪贴板条目收藏状态
+///
+/// @param id 条目 ID
+#[tauri::command]
+pub fn toggle_clipboard_favorite(id: i64) {
+    clipboard_service::toggle_favorite(id);
+}
+
+/// 写入系统剪贴板（供插件调用的系统级 API）
+///
+/// @param content 要写入的文本
+#[tauri::command]
+pub fn write_to_clipboard(content: String) -> Result<(), String> {
+    let mut board = arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;
+    board.set_text(&content).map_err(|e| format!("写入剪贴板失败: {e}"))?;
+    Ok(())
 }

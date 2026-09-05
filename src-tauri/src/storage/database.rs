@@ -29,6 +29,11 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
+        CREATE TABLE IF NOT EXISTS clipboard_categories (
+            name TEXT PRIMARY KEY,
+            sort_order INTEGER DEFAULT 0
+        );
+
         CREATE TABLE IF NOT EXISTS search_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             query TEXT NOT NULL,
@@ -70,6 +75,7 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
         ",
     )?;
     migrate_plugins_table(conn)?;
+    migrate_clipboard_table(conn)?;
     Ok(())
 }
 
@@ -96,6 +102,23 @@ fn migrate_plugins_table(conn: &Connection) -> SqliteResult<()> {
     if !columns.contains(&"updated_at".to_string()) {
         conn.execute(
             "ALTER TABLE plugins ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+/// 迁移 clipboard_history 表结构（增加 is_favorited 字段）
+fn migrate_clipboard_table(conn: &Connection) -> SqliteResult<()> {
+    let columns: Vec<String> = conn
+        .prepare("PRAGMA table_info(clipboard_history)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    if !columns.contains(&"is_favorited".to_string()) {
+        conn.execute(
+            "ALTER TABLE clipboard_history ADD COLUMN is_favorited INTEGER DEFAULT 0",
             [],
         )?;
     }

@@ -1,14 +1,124 @@
 // @author ygw
-//! 剪贴板历史管理服务
+//! 剪贴板历史管理服务 — 后台监听 + CRUD + 收藏 + 搜索
 
 use crate::models::ClipboardEntry;
 use crate::storage::database;
+use log::{debug, error, info, warn};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
+use std::thread;
+use std::time::Duration;
+
+/// 后台监听器运行标志
+static MONITOR_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// 上一次剪贴板内容（用于去重）
+static LAST_CONTENT: std::sync::OnceLock<Mutex<String>> = std::sync::OnceLock::new();
+
+fn last_content() -> &'static Mutex<String> {
+    LAST_CONTENT.get_or_init(|| Mutex::new(String::new()))
+}
+
+/// 启动后台剪贴板监听线程
+///
+/// 每 800ms 轮询一次系统剪贴板，发现新内容自动写入数据库。
+/// 只支持文本类型；图片/文件需系统 API 支持，预留类型字段。
+pub fn start_monitor() {
+    if MONITOR_RUNNING.swap(true, Ordering::SeqCst) {
+        debug!("[clipboard] 监听线程已在运行，跳过重复启动");
+        return;
+    }
+    info!("[clipboard] 启动后台剪贴板监听");
+
+    thread::spawn(move || {
+        let mut board = match arboard::Clipboard::new() {
+            Ok(b) => b,
+            Err(e) => {
+                error!("[clipboard] 无法初始化 arboard: {e}");
+                MONITOR_RUNNING.store(false, Ordering::SeqCst);
+                return;
+            }
+        };
+
+        loop {
+            if !MONITOR_RUNNING.load(Ordering::SeqCst) {
+                info!("[clipboard] 监听线程收到停止信号");
+                break;
+            }
+
+            // 读取系统剪贴板文本
+            match board.get_text() {
+                Ok(text) => {
+                    let trimmed = text.trim().to_string();
+                    if !trimmed.is_empty() {
+                        let mut last = last_content().lock().unwrap();
+                        if *last != trimmed {
+                            debug!("[clipboard] 检测到新内容: {}...", &trimmed[..trimmed.len().min(40)]);
+                            *last = trimmed.clone();
+                            drop(last); // 释放锁后再写库
+                            add_entry(&trimmed, "text", None);
+                        }
+                    }
+                }
+                Err(arboard::Error::ContentNotAvailable) => {
+                    // 剪贴板内容非文本（如图片），静默跳过
+                }
+                Err(e) => {
+                    warn!("[clipboard] 读取剪贴板失败: {e}");
+                }
+            }
+
+            thread::sleep(Duration::from_millis(800));
+        }
+    });
+}
+
+/// 停止后台剪贴板监听
+#[allow(dead_code)]
+pub fn stop_monitor() {
+    MONITOR_RUNNING.store(false, Ordering::SeqCst);
+    info!("[clipboard] 已发送停止信号");
+}
+
+// ========================= CRUD =========================
 
 /// 获取剪贴板历史记录
-pub fn get_history(limit: i64) -> Vec<ClipboardEntry> {
+///
+/// @param limit 最大条数
+/// @param content_type 可选按类型筛选：text / image / file
+pub fn get_history(limit: i64, content_type: Option<&str>) -> Vec<ClipboardEntry> {
+    let (sql, params): (String, Vec<Box<dyn rusqlite::ToSql>>) = match content_type {
+        Some(ct) => (
+            "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
+             FROM clipboard_history
+             WHERE content_type = ?1
+             ORDER BY is_pinned DESC, created_at DESC
+             LIMIT ?2"
+                .to_string(),
+            vec![Box::new(ct.to_string()), Box::new(limit)],
+        ),
+        None => (
+            "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
+             FROM clipboard_history
+             ORDER BY is_pinned DESC, created_at DESC
+             LIMIT ?1"
+                .to_string(),
+            vec![Box::new(limit)],
+        ),
+    };
+
+    let param_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    database::query(&sql, &param_refs, map_clipboard_row).unwrap_or_default()
+}
+
+/// 获取收藏条目
+pub fn get_favorites(limit: i64) -> Vec<ClipboardEntry> {
     database::query(
-        "SELECT id, content, content_type, source_app, is_pinned, created_at
+        "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
          FROM clipboard_history
+         WHERE is_favorited = 1
          ORDER BY is_pinned DESC, created_at DESC
          LIMIT ?1",
         &[&limit],
@@ -17,8 +127,22 @@ pub fn get_history(limit: i64) -> Vec<ClipboardEntry> {
     .unwrap_or_default()
 }
 
-/// 添加剪贴板条目
+/// 添加剪贴板条目（自动去重：与最新条目相同则跳过）
 pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) {
+    // 去重：检查最新条目
+    let latest: Option<String> = database::query_single(
+        "SELECT content FROM clipboard_history ORDER BY created_at DESC LIMIT 1",
+        &[],
+        |row| row.get(0),
+    )
+    .unwrap_or(None);
+
+    if let Some(ref last) = latest {
+        if last == content {
+            return; // 与最新条目完全相同，跳过
+        }
+    }
+
     let _ = database::execute(
         "INSERT INTO clipboard_history (content, content_type, source_app)
          VALUES (?1, ?2, ?3)",
@@ -31,9 +155,12 @@ pub fn delete_entry(id: i64) {
     let _ = database::execute("DELETE FROM clipboard_history WHERE id = ?1", &[&id]);
 }
 
-/// 清空剪贴板历史（保留置顶项）
+/// 清空剪贴板历史（保留置顶和收藏项）
 pub fn clear_history() {
-    let _ = database::execute("DELETE FROM clipboard_history WHERE is_pinned = 0", &[]);
+    let _ = database::execute(
+        "DELETE FROM clipboard_history WHERE is_pinned = 0 AND is_favorited = 0",
+        &[],
+    );
 }
 
 /// 切换置顶状态
@@ -45,21 +172,29 @@ pub fn toggle_pin(id: i64) {
     );
 }
 
-/// 搜索剪贴板历史（供后续命令层扩展使用）
-#[allow(dead_code)]
-pub fn search_history(query: &str) -> Vec<ClipboardEntry> {
+/// 切换收藏状态
+pub fn toggle_favorite(id: i64) {
+    let _ = database::execute(
+        "UPDATE clipboard_history SET is_favorited = CASE WHEN is_favorited = 1 THEN 0 ELSE 1 END
+         WHERE id = ?1",
+        &[&id],
+    );
+}
+
+/// 搜索剪贴板历史
+pub fn search_history(query: &str, limit: i64) -> Vec<ClipboardEntry> {
     if query.trim().is_empty() {
-        return get_history(50);
+        return get_history(limit, None);
     }
 
     let pattern = format!("%{}%", query);
     database::query(
-        "SELECT id, content, content_type, source_app, is_pinned, created_at
+        "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
          FROM clipboard_history
          WHERE content LIKE ?1
          ORDER BY is_pinned DESC, created_at DESC
-         LIMIT 50",
-        &[&pattern.as_str()],
+         LIMIT ?2",
+        &[&pattern.as_str(), &limit],
         map_clipboard_row,
     )
     .unwrap_or_default()
@@ -73,7 +208,8 @@ fn map_clipboard_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ClipboardEntry
         content_type: row.get(2)?,
         source_app: row.get(3)?,
         is_pinned: row.get::<_, i64>(4)? != 0,
-        created_at: row.get(5)?,
+        is_favorited: row.get::<_, i64>(5)? != 0,
+        created_at: row.get(6)?,
     })
 }
 
@@ -90,7 +226,7 @@ mod tests {
     fn test_add_and_get_history() {
         setup();
         add_entry("hello world test_add", "text", Some("Safari"));
-        let history = get_history(100);
+        let history = get_history(100, None);
         let entry = history
             .iter()
             .find(|e| e.content == "hello world test_add")
@@ -103,13 +239,13 @@ mod tests {
     fn test_delete_entry() {
         setup();
         add_entry("to delete test", "text", None);
-        let id = get_history(100)
+        let id = get_history(100, None)
             .iter()
             .find(|e| e.content == "to delete test")
             .expect("应找到条目")
             .id;
         delete_entry(id);
-        let history = get_history(100);
+        let history = get_history(100, None);
         assert!(!history.iter().any(|e| e.id == id));
     }
 
@@ -118,21 +254,21 @@ mod tests {
         setup();
         add_entry("clear me test", "text", None);
         clear_history();
-        let history = get_history(100);
-        assert!(!history.iter().any(|e| e.content == "clear me test" && !e.is_pinned));
+        let history = get_history(100, None);
+        assert!(!history.iter().any(|e| e.content == "clear me test" && !e.is_pinned && !e.is_favorited));
     }
 
     #[test]
     fn test_toggle_pin() {
         setup();
         add_entry("pin me test", "text", None);
-        let id = get_history(100)
+        let id = get_history(100, None)
             .iter()
             .find(|e| e.content == "pin me test")
             .expect("应找到条目")
             .id;
         toggle_pin(id);
-        let entry = get_history(100)
+        let entry = get_history(100, None)
             .iter()
             .find(|e| e.id == id)
             .expect("应找到条目")
@@ -141,13 +277,49 @@ mod tests {
     }
 
     #[test]
+    fn test_toggle_favorite() {
+        setup();
+        add_entry("fav me test", "text", None);
+        let id = get_history(100, None)
+            .iter()
+            .find(|e| e.content == "fav me test")
+            .expect("应找到条目")
+            .id;
+        toggle_favorite(id);
+        let entry = get_history(100, None)
+            .iter()
+            .find(|e| e.id == id)
+            .expect("应找到条目")
+            .clone();
+        assert!(entry.is_favorited);
+    }
+
+    #[test]
     fn test_search_history() {
         setup();
-        // 先添加再立即搜索，避免被其他测试的 clear_history 清除
-        let token = format!("search_test_{}", std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
+        let token = format!(
+            "search_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .subsec_nanos()
+        );
         add_entry(&token, "text", None);
-        let results = search_history(&token);
+        let results = search_history(&token, 50);
         assert!(results.iter().any(|e| e.content.contains(&token)));
+    }
+
+    #[test]
+    fn test_get_favorites() {
+        setup();
+        add_entry("favorites test", "text", None);
+        let id = get_history(100, None)
+            .iter()
+            .find(|e| e.content == "favorites test")
+            .expect("应找到条目")
+            .id;
+        toggle_favorite(id);
+        let favs = get_favorites(100);
+        assert!(favs.iter().any(|e| e.id == id && e.is_favorited));
     }
 }

@@ -9,8 +9,9 @@ mod storage;
 
 use commands::app::{get_app_icon, open_app, refresh_apps};
 use commands::clipboard::{
-    add_clipboard_entry, clear_clipboard_history, delete_clipboard_entry, get_clipboard_history,
-    toggle_clipboard_pin,
+    add_clipboard_entry, clear_clipboard_history, delete_clipboard_entry, get_clipboard_favorites,
+    get_clipboard_history, search_clipboard, toggle_clipboard_favorite, toggle_clipboard_pin,
+    write_to_clipboard,
 };
 use commands::plugin::{
     disable_plugin, enable_plugin, get_plugins, install_third_party_plugin, match_content,
@@ -212,6 +213,14 @@ pub fn run() {
                 services::app_scanner::init_app_scanner();
             });
 
+            // 启动剪贴板后台监听（由设置控制）
+            if services::settings_service::get_setting("clipboard_enabled")
+                .map(|v| v == "true")
+                .unwrap_or(true)
+            {
+                services::clipboard_service::start_monitor();
+            }
+
             // 初始化系统托盘
             setup_tray(app)?;
 
@@ -258,10 +267,14 @@ pub fn run() {
             get_all_settings,
             reset_setting,
             get_clipboard_history,
+            get_clipboard_favorites,
+            search_clipboard,
             add_clipboard_entry,
             delete_clipboard_entry,
             clear_clipboard_history,
             toggle_clipboard_pin,
+            toggle_clipboard_favorite,
+            write_to_clipboard,
             format_json,
             minify_json,
             timestamp_to_date,

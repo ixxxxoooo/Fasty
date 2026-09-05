@@ -57,9 +57,19 @@ export async function getAllSettings(): Promise<SettingItem[]> {
   return invoke('get_all_settings');
 }
 
-/** 获取剪贴板历史 */
-export async function getClipboardHistory(limit?: number): Promise<ClipboardEntry[]> {
-  return invoke('get_clipboard_history', { limit: limit ?? 50 });
+/** 获取剪贴板历史（支持按类型筛选） */
+export async function getClipboardHistory(limit?: number, contentType?: string): Promise<ClipboardEntry[]> {
+  return invoke('get_clipboard_history', { limit: limit ?? 100, contentType });
+}
+
+/** 获取收藏的剪贴板条目 */
+export async function getClipboardFavorites(limit?: number): Promise<ClipboardEntry[]> {
+  return invoke('get_clipboard_favorites', { limit: limit ?? 100 });
+}
+
+/** 搜索剪贴板历史 */
+export async function searchClipboard(query: string, limit?: number): Promise<ClipboardEntry[]> {
+  return invoke('search_clipboard', { query, limit: limit ?? 50 });
 }
 
 /** 添加剪贴板条目 */
@@ -72,7 +82,7 @@ export async function deleteClipboardEntry(id: number): Promise<void> {
   return invoke('delete_clipboard_entry', { id });
 }
 
-/** 清空剪贴板历史 */
+/** 清空剪贴板历史（保留置顶和收藏） */
 export async function clearClipboardHistory(): Promise<void> {
   return invoke('clear_clipboard_history');
 }
@@ -80,6 +90,16 @@ export async function clearClipboardHistory(): Promise<void> {
 /** 切换剪贴板条目置顶状态 */
 export async function toggleClipboardPin(id: number): Promise<void> {
   return invoke('toggle_clipboard_pin', { id });
+}
+
+/** 切换剪贴板条目收藏状态 */
+export async function toggleClipboardFavorite(id: number): Promise<void> {
+  return invoke('toggle_clipboard_favorite', { id });
+}
+
+/** 写入系统剪贴板（系统级 API） */
+export async function writeToClipboard(content: string): Promise<void> {
+  return invoke('write_to_clipboard', { content });
 }
 
 /** JSON 格式化 */

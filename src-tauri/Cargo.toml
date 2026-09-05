@@ -29,6 +29,7 @@ base64 = "0.22"
 rfd = "0.15"
 tauri-plugin-global-shortcut = "2"
 global-hotkey = "0.8"
+arboard = "3.6.1"
 
 [dev-dependencies]
 tempfile = "3"
