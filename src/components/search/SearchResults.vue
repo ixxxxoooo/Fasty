@@ -2,11 +2,11 @@
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
 import { ref, shallowRef, watch, nextTick, type Component } from 'vue';
-import { AppWindow, File, Folder, Search } from 'lucide-vue-next';
+import { AppWindow, Search } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 import { getAppIcon } from '@/services/tauri';
-import { pluginIconMap, getPluginIconComponent } from '@/utils/pluginIcons';
-import { getFileIcon, getFileIconInfo } from '@/utils/fileIcons';
+import { getPluginIconComponent } from '@/utils/pluginIcons';
+import FileIcon from '@/components/common/FileIcon.vue';
 import type { FileResult, SearchItem } from '@/types';
 
 interface Props {
@@ -211,17 +211,13 @@ function handleFileClick(file: FileResult) {
         <div v-else-if="item.item_type === 'app'" class="result-app-icon-placeholder">
           <AppWindow :size="22" />
         </div>
-        <!-- 插件/设置/文件图标：有背景框 -->
-        <div
-          v-else
-          class="result-icon-wrap"
-          :class="item.item_type === 'file' ? getFileIconInfo(item.title).colorClass : ''"
-        >
-          <component
-            :is="item.item_type === 'file' ? getFileIcon(item.title) : getLucideIcon(item.icon)"
-            :size="20"
-            class="result-icon"
-          />
+        <!-- 文件图标：使用 VSCode 专属真实彩色 SVG 图标 -->
+        <div v-else-if="item.item_type === 'file'" class="result-icon-wrap file-icon-wrap">
+          <FileIcon :name="item.title" file-type="file" :size="20" />
+        </div>
+        <!-- 插件/设置图标：有背景框 -->
+        <div v-else class="result-icon-wrap">
+          <component :is="getLucideIcon(item.icon)" :size="20" class="result-icon" />
         </div>
 
         <!-- 内容区域：统一格式 — 名称在上，副标题/路径在下 -->
@@ -245,15 +241,8 @@ function handleFileClick(file: FileResult) {
           class="file-item"
           @click="handleFileClick(file)"
         >
-          <div
-            class="result-icon-wrap"
-            :class="getFileIconInfo(file.name, file.file_type).colorClass"
-          >
-            <component
-              :is="getFileIcon(file.name, file.file_type)"
-              :size="18"
-              class="result-icon"
-            />
+          <div class="result-icon-wrap file-icon-wrap">
+            <FileIcon :name="file.name" :file-type="file.file_type" :size="20" />
           </div>
           <div class="result-content">
             <span class="result-title">{{ file.name }}</span>
@@ -454,18 +443,7 @@ function handleFileClick(file: FileResult) {
   background: var(--color-bg-secondary);
 }
 
-/* ── 文件分类图标颜色（优雅适配浅色与深色主题） ── */
-.file-icon-folder { color: #3b82f6; }
-.file-icon-code { color: #0284c7; }
-.file-icon-json { color: #d97706; }
-.file-icon-database { color: #6366f1; }
-.file-icon-terminal { color: #059669; }
-.file-icon-text { color: #64748b; }
-.file-icon-image { color: #9333ea; }
-.file-icon-audio { color: #db2777; }
-.file-icon-video { color: #dc2626; }
-.file-icon-archive { color: #ea580c; }
-.file-icon-spreadsheet { color: #16a34a; }
-.file-icon-binary { color: #475569; }
-.file-icon-default { color: var(--color-text-secondary); }
+.file-icon-wrap {
+  background: var(--color-bg-tertiary);
+}
 </style>

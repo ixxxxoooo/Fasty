@@ -1,26 +1,30 @@
 // @author ygw
-// 文件图标识别单元测试
+// 文件图标识别单元测试 — 基于 VSCode 官方图标集
 import { describe, it, expect } from 'vitest';
 import {
   getFileExtension,
-  getFileIconInfo,
   getFileIcon,
+  defaultFolderIcon,
+  defaultFileIcon,
 } from '../fileIcons';
-import {
-  Folder,
-  FileCode,
-  FileText,
-  FileImage,
-  FileAudio,
-  FileVideo,
-  FileArchive,
-  FileSpreadsheet,
-  FileJson,
-  FileTerminal,
-  FileDigit,
-  Database,
-  File,
-} from 'lucide-vue-next';
+
+import phpIcon from '@iconify-icons/vscode-icons/file-type-php';
+import jsIcon from '@iconify-icons/vscode-icons/file-type-js-official';
+import tsIcon from '@iconify-icons/vscode-icons/file-type-typescript-official';
+import reactIcon from '@iconify-icons/vscode-icons/file-type-reactjs';
+import vueIcon from '@iconify-icons/vscode-icons/file-type-vue';
+import pythonIcon from '@iconify-icons/vscode-icons/file-type-python';
+import rustIcon from '@iconify-icons/vscode-icons/file-type-rust';
+import goIcon from '@iconify-icons/vscode-icons/file-type-go';
+import javaIcon from '@iconify-icons/vscode-icons/file-type-java';
+import cIcon from '@iconify-icons/vscode-icons/file-type-c';
+import cppIcon from '@iconify-icons/vscode-icons/file-type-cpp';
+import dockerIcon from '@iconify-icons/vscode-icons/file-type-docker';
+import gitIcon from '@iconify-icons/vscode-icons/file-type-git';
+import markdownIcon from '@iconify-icons/vscode-icons/file-type-markdown';
+import pdfIcon from '@iconify-icons/vscode-icons/file-type-pdf2';
+import jsonIcon from '@iconify-icons/vscode-icons/file-type-json-official';
+import imageIcon from '@iconify-icons/vscode-icons/file-type-image';
 
 describe('fileIcons', () => {
   describe('getFileExtension', () => {
@@ -54,127 +58,75 @@ describe('fileIcons', () => {
     });
   });
 
-  describe('getFileIconInfo', () => {
-    it('识别文件夹类型', () => {
-      const info = getFileIconInfo('Documents', 'folder');
-      expect(info.icon).toBe(Folder);
-      expect(info.category).toBe('folder');
-      expect(info.colorClass).toBe('file-icon-folder');
-    });
-
-    it('识别代码文件', () => {
-      const tsInfo = getFileIconInfo('app.ts');
-      expect(tsInfo.icon).toBe(FileCode);
-      expect(tsInfo.category).toBe('code');
-      expect(tsInfo.colorClass).toBe('file-icon-code');
-
-      const vueInfo = getFileIconInfo('Component.vue');
-      expect(vueInfo.icon).toBe(FileCode);
-      expect(vueInfo.category).toBe('code');
-
-      const rsInfo = getFileIconInfo('main.rs');
-      expect(rsInfo.icon).toBe(FileCode);
-    });
-
-    it('识别 JSON 文件', () => {
-      const info = getFileIconInfo('package.json');
-      expect(info.icon).toBe(FileJson);
-      expect(info.category).toBe('json');
-      expect(info.colorClass).toBe('file-icon-json');
-    });
-
-    it('识别数据库文件', () => {
-      const info = getFileIconInfo('schema.sql');
-      expect(info.icon).toBe(Database);
-      expect(info.category).toBe('database');
-      expect(info.colorClass).toBe('file-icon-database');
-
-      const dbInfo = getFileIconInfo('app.db');
-      expect(dbInfo.icon).toBe(Database);
-    });
-
-    it('识别终端脚本', () => {
-      const info = getFileIconInfo('deploy.sh');
-      expect(info.icon).toBe(FileTerminal);
-      expect(info.category).toBe('terminal');
-      expect(info.colorClass).toBe('file-icon-terminal');
-    });
-
-    it('识别文档与文本', () => {
-      const mdInfo = getFileIconInfo('README.md');
-      expect(mdInfo.icon).toBe(FileText);
-      expect(mdInfo.category).toBe('text');
-
-      const pdfInfo = getFileIconInfo('manual.pdf');
-      expect(pdfInfo.icon).toBe(FileText);
-
-      const docInfo = getFileIconInfo('report.docx');
-      expect(docInfo.icon).toBe(FileText);
-    });
-
-    it('识别图片文件', () => {
-      const pngInfo = getFileIconInfo('avatar.png');
-      expect(pngInfo.icon).toBe(FileImage);
-      expect(pngInfo.category).toBe('image');
-      expect(pngInfo.colorClass).toBe('file-icon-image');
-
-      const svgInfo = getFileIconInfo('icon.svg');
-      expect(svgInfo.icon).toBe(FileImage);
-    });
-
-    it('识别音频文件', () => {
-      const mp3Info = getFileIconInfo('song.mp3');
-      expect(mp3Info.icon).toBe(FileAudio);
-      expect(mp3Info.category).toBe('audio');
-      expect(mp3Info.colorClass).toBe('file-icon-audio');
-    });
-
-    it('识别视频文件', () => {
-      const mp4Info = getFileIconInfo('movie.mp4');
-      expect(mp4Info.icon).toBe(FileVideo);
-      expect(mp4Info.category).toBe('video');
-      expect(mp4Info.colorClass).toBe('file-icon-video');
-    });
-
-    it('识别压缩文件', () => {
-      const zipInfo = getFileIconInfo('bundle.zip');
-      expect(zipInfo.icon).toBe(FileArchive);
-      expect(zipInfo.category).toBe('archive');
-      expect(zipInfo.colorClass).toBe('file-icon-archive');
-
-      const dmgInfo = getFileIconInfo('installer.dmg');
-      expect(dmgInfo.icon).toBe(FileArchive);
-    });
-
-    it('识别表格文件', () => {
-      const xlsxInfo = getFileIconInfo('finance.xlsx');
-      expect(xlsxInfo.icon).toBe(FileSpreadsheet);
-      expect(xlsxInfo.category).toBe('spreadsheet');
-      expect(xlsxInfo.colorClass).toBe('file-icon-spreadsheet');
-
-      const csvInfo = getFileIconInfo('users.csv');
-      expect(csvInfo.icon).toBe(FileSpreadsheet);
-    });
-
-    it('识别二进制/可执行文件', () => {
-      const exeInfo = getFileIconInfo('program.exe');
-      expect(exeInfo.icon).toBe(FileDigit);
-      expect(exeInfo.category).toBe('binary');
-    });
-
-    it('未识别扩展名回退到默认 File', () => {
-      const unknownInfo = getFileIconInfo('data.xyz123');
-      expect(unknownInfo.icon).toBe(File);
-      expect(unknownInfo.category).toBe('default');
-      expect(unknownInfo.colorClass).toBe('file-icon-default');
-    });
-  });
-
   describe('getFileIcon', () => {
-    it('便捷方法返回对应的图标组件', () => {
-      expect(getFileIcon('test.ts')).toBe(FileCode);
-      expect(getFileIcon('test.png')).toBe(FileImage);
-      expect(getFileIcon('folder', 'folder')).toBe(Folder);
+    it('识别文件夹类型', () => {
+      expect(getFileIcon('Documents', 'folder')).toBe(defaultFolderIcon);
+      expect(getFileIcon('/Users/test/folder', 'folder')).toBe(defaultFolderIcon);
+    });
+
+    it('识别专属编程语言图标 (PHP, JS, TS, Vue, Rust 等)', () => {
+      // PHP 专属图标
+      expect(getFileIcon('index.php')).toBe(phpIcon);
+      expect(getFileIcon('api.phtml')).toBe(phpIcon);
+
+      // JavaScript 专属图标
+      expect(getFileIcon('app.js')).toBe(jsIcon);
+      expect(getFileIcon('bundle.mjs')).toBe(jsIcon);
+
+      // TypeScript 专属图标
+      expect(getFileIcon('main.ts')).toBe(tsIcon);
+      expect(getFileIcon('server.mts')).toBe(tsIcon);
+
+      // React / JSX / TSX
+      expect(getFileIcon('App.tsx')).toBe(reactIcon);
+      expect(getFileIcon('Component.jsx')).toBe(reactIcon);
+
+      // Vue 专属图标
+      expect(getFileIcon('SearchResults.vue')).toBe(vueIcon);
+
+      // Python 专属图标
+      expect(getFileIcon('script.py')).toBe(pythonIcon);
+
+      // Rust 专属图标
+      expect(getFileIcon('main.rs')).toBe(rustIcon);
+
+      // Go 专属图标
+      expect(getFileIcon('server.go')).toBe(goIcon);
+
+      // Java 专属图标
+      expect(getFileIcon('App.java')).toBe(javaIcon);
+
+      // C / C++ 专属图标
+      expect(getFileIcon('main.c')).toBe(cIcon);
+      expect(getFileIcon('engine.cpp')).toBe(cppIcon);
+    });
+
+    it('识别特殊文件名（Dockerfile, .gitignore 等）', () => {
+      expect(getFileIcon('Dockerfile')).toBe(dockerIcon);
+      expect(getFileIcon('dockerfile')).toBe(dockerIcon);
+      expect(getFileIcon('/path/to/Dockerfile')).toBe(dockerIcon);
+      expect(getFileIcon('.gitignore')).toBe(gitIcon);
+      expect(getFileIcon('/project/.gitattributes')).toBe(gitIcon);
+    });
+
+    it('识别文档与数据配置', () => {
+      expect(getFileIcon('README.md')).toBe(markdownIcon);
+      expect(getFileIcon('contract.pdf')).toBe(pdfIcon);
+      expect(getFileIcon('package.json')).toBe(jsonIcon);
+      expect(getFileIcon('photo.png')).toBe(imageIcon);
+    });
+
+    it('未识别扩展名回退到默认文件图标', () => {
+      expect(getFileIcon('data.unknown123')).toBe(defaultFileIcon);
+      expect(getFileIcon('LICENSE')).toBe(defaultFileIcon);
+      expect(getFileIcon('')).toBe(defaultFileIcon);
+    });
+
+    it('所有返回的图标都具备有效的 IconifyIcon 结构', () => {
+      const icon = getFileIcon('test.php');
+      expect(icon).toHaveProperty('body');
+      expect(typeof icon.body).toBe('string');
+      expect(icon.body.length).toBeGreaterThan(0);
     });
   });
 });

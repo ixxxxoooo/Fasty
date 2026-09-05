@@ -1,12 +1,13 @@
 <!-- @author ygw -->
 <!-- 股票盯盘插件 — 管理模式（主窗口）+ 迷你模式（分离小窗） -->
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, inject, watch, nextTick } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted, inject, watch } from 'vue';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import {
   Plus, Trash2, Search, RefreshCw, Loader2, Settings2,
-  TrendingUp, TrendingDown, Minus, Eye, EyeOff, GripVertical,
+  TrendingUp, Maximize2,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -20,6 +21,8 @@ interface StockItem {
   market: number;
   /** 股票名称 */
   name: string;
+  /** 是否为内置指数（默认不可删除，但用户可选择删除） */
+  builtin?: boolean;
 }
 
 /** 股票实时行情 */
@@ -45,6 +48,19 @@ interface SuggestItem {
   market: number;
   type: string;
 }
+
+// ─────────────────────── 常量 ───────────────────────
+
+/**
+ * 默认内置指数 — 首次使用时自动添加
+ * 包含 A 股四大核心指数
+ */
+const DEFAULT_INDICES: StockItem[] = [
+  { code: '000001', market: 1, name: '上证指数', builtin: true },
+  { code: '399001', market: 0, name: '深证成指', builtin: true },
+  { code: '399006', market: 0, name: '创业板指', builtin: true },
+  { code: '000688', market: 1, name: '科创50', builtin: true },
+];
 
 // ─────────────────────── 数据 ───────────────────────
 
@@ -72,23 +88,32 @@ const showSettings = ref(false);
 /** 刷新状态 */
 const isRefreshing = ref(false);
 const lastRefreshTime = ref('');
+/** 距下次刷新的倒计时（秒） */
+const countdown = ref(0);
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
+let countdownTimer: ReturnType<typeof setInterval> | null = null;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 是否已完成首次数据初始化（防止 pluginData 为空时覆盖默认值） */
+const initialized = ref(false);
 
 // ─────────────────────── 计算属性 ───────────────────────
 
-/** 是否为交易时段（粗略判断） */
+/** 是否为交易时段（粗略判断，含集合竞价） */
 const isTradingHours = computed(() => {
   const now = new Date();
-  const h = now.getHours();
-  const m = now.getMinutes();
   const day = now.getDay();
   if (day === 0 || day === 6) return false;
-  const t = h * 60 + m;
-  return (t >= 555 && t <= 690) || (t >= 780 && t <= 900); // 9:15-11:30, 13:00-15:00
+  const t = now.getHours() * 60 + now.getMinutes();
+  // 9:15-11:30 集合竞价+上午盘, 13:00-15:00 下午盘
+  return (t >= 555 && t <= 690) || (t >= 780 && t <= 900);
 });
 
-/** 当前实际刷新间隔（非交易时段放宽到 60s） */
+/**
+ * 当前实际刷新间隔（秒）
+ * - 交易时段：用户配置值（默认 5s）
+ * - 非交易时段：60s（节省流量和 API 调用）
+ */
 const actualInterval = computed(() => isTradingHours.value ? refreshInterval.value : 60);
 
 /** 小窗透明度 CSS */
@@ -97,12 +122,25 @@ const opacityStyle = computed(() => isStandalone.value
   : {},
 );
 
+/** 刷新状态文案 */
+const refreshStatusText = computed(() => {
+  if (isRefreshing.value) return '刷新中...';
+  if (countdown.value > 0) return `${countdown.value}s 后刷新`;
+  return `每 ${actualInterval.value}s 刷新`;
+});
+
 // ─────────────────────── 数据持久化 ───────────────────────
 
-/** 从 pluginData 恢复数据 */
+/**
+ * 从 pluginData 恢复数据
+ * 首次使用（无持久化数据）时填充默认指数
+ */
 function restoreFromPluginData() {
-  if (pluginData.stocks && Array.isArray(pluginData.stocks)) {
+  if (pluginData.stocks && Array.isArray(pluginData.stocks) && pluginData.stocks.length > 0) {
     stocks.value = pluginData.stocks;
+  } else {
+    // 首次使用：填充默认四大指数
+    stocks.value = [...DEFAULT_INDICES];
   }
   if (typeof pluginData.refreshInterval === 'number') {
     refreshInterval.value = pluginData.refreshInterval;
@@ -110,10 +148,12 @@ function restoreFromPluginData() {
   if (typeof pluginData.opacity === 'number') {
     opacity.value = pluginData.opacity;
   }
+  initialized.value = true;
 }
 
 /** 保存数据到 pluginData（自动持久化） */
 function syncToPluginData() {
+  if (!initialized.value) return;
   pluginData.stocks = stocks.value;
   pluginData.refreshInterval = refreshInterval.value;
   pluginData.opacity = opacity.value;
@@ -124,11 +164,17 @@ watch([stocks, refreshInterval, opacity], syncToPluginData, { deep: true });
 // ─────────────────────── 股票数据获取 ───────────────────────
 
 /**
- * 批量获取实时行情（东方财富 API）
+ * 批量获取实时行情（东方财富 push2 API）
  *
- * API: push2.eastmoney.com/api/qt/ulist.np/get
- * 字段: f2=现价, f3=涨跌幅%, f4=涨跌额, f5=成交量, f6=成交额,
- *       f12=代码, f14=名称, f15=最高, f16=最低, f17=今开, f18=昨收
+ * 接口: https://push2.eastmoney.com/api/qt/ulist.np/get
+ * 参数:
+ *   fltt=2     — 数据已除以 100（直接可用）
+ *   fields     — 请求字段
+ *   secids     — 证券 ID 列表（market.code）
+ *
+ * 字段说明:
+ *   f2=现价, f3=涨跌幅%, f4=涨跌额, f5=成交量(手),
+ *   f12=代码, f14=名称, f15=最高, f16=最低, f17=今开, f18=昨收
  */
 async function fetchQuotes() {
   if (stocks.value.length === 0) return;
@@ -192,7 +238,6 @@ async function searchStock() {
       const list: SuggestItem[] = [];
       if (data?.QuotationCodeTable?.Data) {
         for (const item of data.QuotationCodeTable.Data) {
-          // 只要 A 股（沪深主板、创业板、科创板）
           if (item.MktNum === '1' || item.MktNum === '0') {
             list.push({
               code: item.Code,
@@ -235,16 +280,38 @@ function removeStock(idx: number) {
   if (removed.length > 0) delete quotes[removed[0].code];
 }
 
+/** 检查股票是否已在自选列表中 */
+function isStockAdded(code: string, market: number): boolean {
+  return stocks.value.some(s => s.code === code && s.market === market);
+}
+
 // ─────────────────────── 刷新控制 ───────────────────────
 
+/**
+ * 启动自动刷新
+ * 同时启动倒计时显示，让用户清楚知道刷新节奏
+ */
 function startAutoRefresh() {
   stopAutoRefresh();
   void fetchQuotes();
-  refreshTimer = setInterval(() => void fetchQuotes(), actualInterval.value * 1000);
+  countdown.value = actualInterval.value;
+
+  // 主刷新定时器
+  refreshTimer = setInterval(() => {
+    void fetchQuotes();
+    countdown.value = actualInterval.value;
+  }, actualInterval.value * 1000);
+
+  // 倒计时显示定时器（每秒 -1）
+  countdownTimer = setInterval(() => {
+    if (countdown.value > 0) countdown.value--;
+  }, 1000);
 }
 
 function stopAutoRefresh() {
   if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  countdown.value = 0;
 }
 
 /** 刷新间隔或交易时段变化时重启定时器 */
@@ -252,13 +319,34 @@ watch(actualInterval, () => {
   if (stocks.value.length > 0) startAutoRefresh();
 });
 
+// ─────────────────────── 返回主窗口 ───────────────────────
+
+/**
+ * 从迷你小窗返回主窗口的插件页面
+ * 1. 通知主窗口显示并跳转到 stock-ticker 插件
+ * 2. 关闭当前分离窗口
+ */
+async function returnToMainWindow() {
+  try {
+    // 通过事件通知主窗口跳转到本插件
+    await emit('plugin-redirect', { pluginId: 'stock-ticker' });
+    // 显示主窗口
+    await invoke('show_main_window');
+    // 关闭当前小窗
+    const win = getCurrentWebviewWindow();
+    await win.close();
+  } catch (e) {
+    logger.error('stock-ticker', '返回主窗口失败', e);
+  }
+}
+
 // ─────────────────────── 格式化工具 ───────────────────────
 
-/** 涨跌颜色 */
+/** 涨跌颜色（A 股：红涨绿跌） */
 function changeColor(pct: number): string {
-  if (pct > 0) return '#ee3b3b'; // 红涨
-  if (pct < 0) return '#00b578'; // 绿跌
-  return 'var(--color-text-secondary)'; // 平
+  if (pct > 0) return '#ee3b3b';
+  if (pct < 0) return '#00b578';
+  return 'var(--color-text-secondary)';
 }
 
 /** 涨跌幅文本 */
@@ -275,7 +363,6 @@ function formatPrice(p: number): string {
 // ─────────────────────── 生命周期 ───────────────────────
 
 onMounted(async () => {
-  // 判断是否为独立窗口
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
@@ -302,9 +389,12 @@ onUnmounted(() => {
     <!-- 迷你标题栏 -->
     <div class="mini-header" data-tauri-drag-region>
       <span class="mini-title" data-tauri-drag-region>股票盯盘</span>
-      <span v-if="lastRefreshTime" class="mini-time" data-tauri-drag-region>{{ lastRefreshTime }}</span>
-      <button class="mini-btn" title="刷新" @click="fetchQuotes">
+      <span class="mini-refresh-hint" data-tauri-drag-region>{{ refreshStatusText }}</span>
+      <button class="mini-btn" title="手动刷新" @click="fetchQuotes">
         <RefreshCw :size="10" :class="{ spin: isRefreshing }" />
+      </button>
+      <button class="mini-btn" title="返回完整界面" @click="returnToMainWindow">
+        <Maximize2 :size="10" />
       </button>
     </div>
 
@@ -312,33 +402,42 @@ onUnmounted(() => {
     <div class="mini-list">
       <div
         v-for="stock in stocks"
-        :key="stock.code"
+        :key="`${stock.market}.${stock.code}`"
         class="mini-item"
       >
-        <span class="mini-name">{{ stock.name }}</span>
+        <span class="mini-name">{{ quotes[stock.code]?.name ?? stock.name }}</span>
         <template v-if="quotes[stock.code]?.loaded">
           <span class="mini-price" :style="{ color: changeColor(quotes[stock.code].changePercent) }">
             {{ formatPrice(quotes[stock.code].price) }}
           </span>
-          <span class="mini-change" :style="{ color: changeColor(quotes[stock.code].changePercent) }">
+          <span
+            class="mini-change"
+            :style="{
+              color: changeColor(quotes[stock.code].changePercent),
+              background: quotes[stock.code].changePercent > 0
+                ? 'rgba(238,59,59,0.12)'
+                : quotes[stock.code].changePercent < 0
+                  ? 'rgba(0,181,120,0.12)'
+                  : 'var(--color-bg-secondary)'
+            }"
+          >
             {{ formatChange(quotes[stock.code].changePercent) }}
           </span>
         </template>
         <template v-else>
-          <span class="mini-price" style="color:var(--color-text-tertiary)">--</span>
-          <span class="mini-change" style="color:var(--color-text-tertiary)">--%</span>
+          <span class="mini-price loading-placeholder">--</span>
+          <span class="mini-change loading-placeholder">--%</span>
         </template>
       </div>
 
-      <div v-if="stocks.length === 0" class="mini-empty">
-        暂无自选股
-      </div>
+      <div v-if="stocks.length === 0" class="mini-empty">暂无自选股</div>
     </div>
 
     <!-- 底部状态 -->
     <div class="mini-footer" data-tauri-drag-region>
       <span v-if="!isTradingHours" class="mini-status closed">已收盘</span>
       <span v-else class="mini-status trading">交易中</span>
+      <span v-if="lastRefreshTime" class="mini-update-time" data-tauri-drag-region>{{ lastRefreshTime }}</span>
     </div>
   </div>
 
@@ -363,14 +462,17 @@ onUnmounted(() => {
           v-for="item in searchResults"
           :key="`${item.market}.${item.code}`"
           class="search-item"
+          :class="{ 'is-added': isStockAdded(item.code, item.market) }"
           @click="addStock(item)"
         >
           <div class="search-item-left">
             <span class="search-code">{{ item.code }}</span>
             <span class="search-name">{{ item.name }}</span>
           </div>
+          <span class="search-type">{{ item.type }}</span>
           <span class="search-market">{{ item.market === 1 ? '沪' : '深' }}</span>
-          <Plus :size="14" class="add-icon" />
+          <span v-if="isStockAdded(item.code, item.market)" class="added-label">已添加</span>
+          <Plus v-else :size="14" class="add-icon" />
         </div>
       </div>
     </div>
@@ -380,10 +482,11 @@ onUnmounted(() => {
       <div class="list-header">
         <span class="lh-title">自选股</span>
         <span class="lh-count">{{ stocks.length }} 只</span>
-        <button class="lh-btn" title="刷新行情" @click="fetchQuotes">
+        <span class="lh-refresh-status">{{ refreshStatusText }}</span>
+        <button class="lh-btn" title="手动刷新" @click="fetchQuotes">
           <RefreshCw :size="13" :class="{ spin: isRefreshing }" />
         </button>
-        <button class="lh-btn" title="设置" @click="showSettings = !showSettings">
+        <button class="lh-btn" :class="{ active: showSettings }" title="设置" @click="showSettings = !showSettings">
           <Settings2 :size="13" />
         </button>
       </div>
@@ -391,7 +494,7 @@ onUnmounted(() => {
       <!-- 设置面板 -->
       <div v-if="showSettings" class="settings-panel">
         <div class="setting-row">
-          <span class="setting-label">刷新间隔（秒）</span>
+          <span class="setting-label">刷新间隔</span>
           <input
             v-model.number="refreshInterval"
             type="number"
@@ -399,6 +502,8 @@ onUnmounted(() => {
             max="60"
             class="setting-input"
           />
+          <span class="setting-unit">秒</span>
+          <span class="setting-note">（非交易时段自动降为 60s）</span>
         </div>
         <div class="setting-row">
           <span class="setting-label">小窗透明度</span>
@@ -412,7 +517,7 @@ onUnmounted(() => {
           <span class="setting-val">{{ opacity }}%</span>
         </div>
         <div class="setting-hint">
-          提示：按 ⌘D 分离为迷你悬浮窗
+          💡 按 ⌘D 分离为迷你悬浮窗，自动置顶 + 自动刷新
         </div>
       </div>
 
@@ -427,11 +532,14 @@ onUnmounted(() => {
       <!-- 数据行 -->
       <div
         v-for="(stock, idx) in stocks"
-        :key="stock.code"
+        :key="`${stock.market}.${stock.code}`"
         class="stock-row"
       >
         <div class="sr-name">
-          <span class="sr-stockname">{{ stock.name }}</span>
+          <div class="sr-name-row">
+            <span class="sr-stockname">{{ quotes[stock.code]?.name ?? stock.name }}</span>
+            <span v-if="stock.builtin" class="sr-tag">指数</span>
+          </div>
           <span class="sr-code">{{ stock.code }}</span>
         </div>
         <span
@@ -463,12 +571,14 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 底部状态 -->
+    <!-- 底部状态栏 -->
     <div class="manage-footer">
       <span v-if="!isTradingHours" class="status closed">已收盘</span>
       <span v-else class="status trading">交易中</span>
-      <span v-if="lastRefreshTime" class="last-refresh">最后更新 {{ lastRefreshTime }}</span>
-      <span class="interval-hint">{{ isTradingHours ? refreshInterval : 60 }}s 刷新</span>
+      <span v-if="lastRefreshTime" class="last-refresh">{{ lastRefreshTime }} 更新</span>
+      <span class="interval-hint">
+        {{ isTradingHours ? `${refreshInterval}s` : '60s' }} 自动刷新
+      </span>
     </div>
   </div>
 </template>
@@ -488,21 +598,27 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 4px 8px 2px;
   font-size: 10px;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
   cursor: grab;
 }
-.mini-title { font-weight: 600; }
-.mini-time { margin-left: auto; font-size: 9px; }
+.mini-title { font-weight: 600; font-size: 10px; }
+.mini-refresh-hint {
+  margin-left: auto;
+  font-size: 9px;
+  color: var(--color-text-quaternary, var(--color-text-tertiary));
+  font-variant-numeric: tabular-nums;
+}
 .mini-btn {
-  width: 16px; height: 16px;
+  width: 18px; height: 18px;
   border: none; background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer; display: flex; align-items: center; justify-content: center;
   border-radius: 3px;
   -webkit-app-region: no-drag;
+  flex-shrink: 0;
 }
 .mini-btn:hover { background: var(--color-bg-secondary); color: var(--color-text-primary); }
 
@@ -515,7 +631,7 @@ onUnmounted(() => {
 .mini-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 2px 4px;
   border-radius: 4px;
   line-height: 1.4;
@@ -534,18 +650,19 @@ onUnmounted(() => {
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  min-width: 50px;
+  min-width: 52px;
   text-align: right;
 }
 .mini-change {
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  min-width: 52px;
-  text-align: right;
+  min-width: 56px;
+  text-align: center;
   padding: 1px 4px;
   border-radius: 3px;
 }
+.loading-placeholder { color: var(--color-text-tertiary) !important; }
 
 .mini-empty {
   text-align: center;
@@ -557,7 +674,8 @@ onUnmounted(() => {
 .mini-footer {
   display: flex;
   align-items: center;
-  padding: 2px 8px 3px;
+  gap: 4px;
+  padding: 2px 8px 4px;
   font-size: 9px;
   flex-shrink: 0;
   cursor: grab;
@@ -570,6 +688,11 @@ onUnmounted(() => {
 }
 .mini-status.trading { color: #ee3b3b; background: rgba(238,59,59,0.1); }
 .mini-status.closed { color: var(--color-text-tertiary); background: var(--color-bg-secondary); }
+.mini-update-time {
+  margin-left: auto;
+  font-size: 9px;
+  color: var(--color-text-quaternary, var(--color-text-tertiary));
+}
 
 /* ─────────────── 管理模式 ─────────────── */
 .manage-root {
@@ -620,11 +743,14 @@ onUnmounted(() => {
   cursor: pointer;
 }
 .search-item:hover { background: var(--color-bg-secondary); }
+.search-item.is-added { opacity: 0.5; cursor: default; }
 .search-item-left { flex: 1; display: flex; gap: 8px; align-items: baseline; }
 .search-code { font-size: 13px; font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
 .search-name { font-size: 12px; color: var(--color-text-secondary); }
+.search-type { font-size: 10px; color: var(--color-text-tertiary); }
 .search-market { font-size: 10px; padding: 1px 5px; background: var(--color-bg-secondary); border-radius: 3px; color: var(--color-text-tertiary); }
 .add-icon { color: var(--color-accent); flex-shrink: 0; }
+.added-label { font-size: 10px; color: var(--color-text-tertiary); }
 
 /* 列表 */
 .stock-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
@@ -637,7 +763,13 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .lh-title { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
-.lh-count { font-size: 11px; color: var(--color-text-tertiary); margin-right: auto; }
+.lh-count { font-size: 11px; color: var(--color-text-tertiary); }
+.lh-refresh-status {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
 .lh-btn {
   width: 26px; height: 26px;
   border: 1px solid var(--color-border); background: var(--color-bg-primary);
@@ -647,6 +779,7 @@ onUnmounted(() => {
   display: flex; align-items: center; justify-content: center;
 }
 .lh-btn:hover { background: var(--color-bg-secondary); }
+.lh-btn.active { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
 
 /* 设置面板 */
 .settings-panel {
@@ -664,9 +797,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
 }
-.setting-label { font-size: 12px; color: var(--color-text-secondary); min-width: 100px; }
+.setting-label { font-size: 12px; color: var(--color-text-secondary); min-width: 80px; }
 .setting-input {
-  width: 60px;
+  width: 52px;
   padding: 3px 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -675,6 +808,8 @@ onUnmounted(() => {
   font-size: 12px;
   text-align: center;
 }
+.setting-unit { font-size: 12px; color: var(--color-text-tertiary); }
+.setting-note { font-size: 10px; color: var(--color-text-quaternary, var(--color-text-tertiary)); }
 .setting-slider { flex: 1; accent-color: var(--color-accent); }
 .setting-val { font-size: 11px; color: var(--color-text-tertiary); min-width: 32px; text-align: right; }
 .setting-hint {
@@ -708,7 +843,17 @@ onUnmounted(() => {
 .stock-row:last-child { border-bottom: none; }
 .stock-row:hover { background: var(--color-bg-secondary); border-radius: var(--radius-sm); }
 .sr-name { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.sr-name-row { display: flex; align-items: center; gap: 4px; }
 .sr-stockname { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+.sr-tag {
+  font-size: 9px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(59,130,246,0.1);
+  color: #3b82f6;
+  font-weight: 500;
+  line-height: 16px;
+}
 .sr-code { font-size: 10px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .sr-price {
   width: 70px;
@@ -751,7 +896,7 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   font-size: 13px;
 }
-.empty-hint { font-size: 11px; color: var(--color-text-quaternary); }
+.empty-hint { font-size: 11px; color: var(--color-text-quaternary, var(--color-text-tertiary)); }
 
 /* 底部 */
 .manage-footer {
@@ -771,7 +916,7 @@ onUnmounted(() => {
 .status.trading { color: #ee3b3b; background: rgba(238,59,59,0.08); }
 .status.closed { color: var(--color-text-tertiary); background: var(--color-bg-secondary); }
 .last-refresh { font-size: 11px; color: var(--color-text-tertiary); }
-.interval-hint { font-size: 10px; color: var(--color-text-quaternary); margin-left: auto; }
+.interval-hint { font-size: 10px; color: var(--color-text-quaternary, var(--color-text-tertiary)); margin-left: auto; }
 
 /* 通用 */
 .spin { animation: spin 1s linear infinite; }

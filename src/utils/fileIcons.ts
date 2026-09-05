@@ -1,193 +1,246 @@
 // @author ygw
-// 文件类型与扩展名图标映射 — 根据文件扩展名识别对应的 Lucide 图标与颜色
+// 文件类型与扩展名专属图标映射 — 基于 VSCode 官方图标集（@iconify-icons/vscode-icons）
+// 性能优化：按需静态引入具体图标，借助 Tree-shaking 最小化打包体积，O(1) 毫秒级查表
 
-import type { Component } from 'vue';
-import {
-  File,
-  Folder,
-  FileCode,
-  FileText,
-  FileImage,
-  FileAudio,
-  FileVideo,
-  FileArchive,
-  FileSpreadsheet,
-  FileJson,
-  FileTerminal,
-  FileDigit,
-  Database,
-} from 'lucide-vue-next';
+// @ts-expect-error — @iconify/types 是 @iconify-icons/* 的嵌套依赖，类型解析可能需要路径映射
+import type { IconifyIcon } from '@iconify/types';
 
-export type FileCategory =
-  | 'folder'
-  | 'code'
-  | 'json'
-  | 'database'
-  | 'terminal'
-  | 'text'
-  | 'image'
-  | 'audio'
-  | 'video'
-  | 'archive'
-  | 'spreadsheet'
-  | 'binary'
-  | 'default';
+// ── 语言与代码图标 ──
+import phpIcon from '@iconify-icons/vscode-icons/file-type-php';
+import jsIcon from '@iconify-icons/vscode-icons/file-type-js-official';
+import tsIcon from '@iconify-icons/vscode-icons/file-type-typescript-official';
+import reactIcon from '@iconify-icons/vscode-icons/file-type-reactjs';
+import vueIcon from '@iconify-icons/vscode-icons/file-type-vue';
+import pythonIcon from '@iconify-icons/vscode-icons/file-type-python';
+import rustIcon from '@iconify-icons/vscode-icons/file-type-rust';
+import goIcon from '@iconify-icons/vscode-icons/file-type-go';
+import javaIcon from '@iconify-icons/vscode-icons/file-type-java';
+import cIcon from '@iconify-icons/vscode-icons/file-type-c';
+import cppIcon from '@iconify-icons/vscode-icons/file-type-cpp';
+import csharpIcon from '@iconify-icons/vscode-icons/file-type-csharp';
+import rubyIcon from '@iconify-icons/vscode-icons/file-type-ruby';
+import swiftIcon from '@iconify-icons/vscode-icons/file-type-swift';
+import kotlinIcon from '@iconify-icons/vscode-icons/file-type-kotlin';
+import dartIcon from '@iconify-icons/vscode-icons/file-type-dartlang';
+import shellIcon from '@iconify-icons/vscode-icons/file-type-shell';
 
-export interface FileIconInfo {
-  icon: Component;
-  category: FileCategory;
-  colorClass: string;
-}
+// ── 网页与样式 ──
+import htmlIcon from '@iconify-icons/vscode-icons/file-type-html';
+import cssIcon from '@iconify-icons/vscode-icons/file-type-css';
+import sassIcon from '@iconify-icons/vscode-icons/file-type-sass';
+import lessIcon from '@iconify-icons/vscode-icons/file-type-less';
 
-/** 扩展名到分类映射表 */
-const EXTENSION_MAP: Record<string, { icon: Component; category: FileCategory; colorClass: string }> = {
-  // ── 代码文件 ──
-  js: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  jsx: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  mjs: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  cjs: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  ts: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  tsx: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  mts: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  cts: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  vue: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  svelte: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  py: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  pyw: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  rs: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  go: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  java: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  c: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  cpp: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  cc: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  cxx: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  h: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  hpp: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  cs: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  swift: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  kt: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  kts: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  php: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  rb: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  lua: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  pl: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  r: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  dart: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  scala: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  html: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  htm: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  xhtml: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  css: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  scss: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  sass: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  less: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  styl: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  xml: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  yaml: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  yml: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
-  toml: { icon: FileCode, category: 'code', colorClass: 'file-icon-code' },
+// ── 数据与配置 ──
+import jsonIcon from '@iconify-icons/vscode-icons/file-type-json-official';
+import yamlIcon from '@iconify-icons/vscode-icons/file-type-yaml-official';
+import xmlIcon from '@iconify-icons/vscode-icons/file-type-xml';
+import tomlIcon from '@iconify-icons/vscode-icons/file-type-toml';
+import sqlIcon from '@iconify-icons/vscode-icons/file-type-sql';
+import sqliteIcon from '@iconify-icons/vscode-icons/file-type-sqlite';
 
-  // ── JSON ──
-  json: { icon: FileJson, category: 'json', colorClass: 'file-icon-json' },
-  json5: { icon: FileJson, category: 'json', colorClass: 'file-icon-json' },
-  jsonc: { icon: FileJson, category: 'json', colorClass: 'file-icon-json' },
+// ── 文本与文档 ──
+import markdownIcon from '@iconify-icons/vscode-icons/file-type-markdown';
+import textIcon from '@iconify-icons/vscode-icons/file-type-text';
+import pdfIcon from '@iconify-icons/vscode-icons/file-type-pdf2';
+import wordIcon from '@iconify-icons/vscode-icons/file-type-word';
+import excelIcon from '@iconify-icons/vscode-icons/file-type-excel';
+import powerpointIcon from '@iconify-icons/vscode-icons/file-type-powerpoint';
 
-  // ── 数据库 ──
-  sql: { icon: Database, category: 'database', colorClass: 'file-icon-database' },
-  sqlite: { icon: Database, category: 'database', colorClass: 'file-icon-database' },
-  sqlite3: { icon: Database, category: 'database', colorClass: 'file-icon-database' },
-  db: { icon: Database, category: 'database', colorClass: 'file-icon-database' },
+// ── 多媒体与压缩包 ──
+import imageIcon from '@iconify-icons/vscode-icons/file-type-image';
+import svgIcon from '@iconify-icons/vscode-icons/file-type-svg';
+import audioIcon from '@iconify-icons/vscode-icons/file-type-audio';
+import videoIcon from '@iconify-icons/vscode-icons/file-type-video';
+import zipIcon from '@iconify-icons/vscode-icons/file-type-zip';
+import binaryIcon from '@iconify-icons/vscode-icons/file-type-binary';
 
-  // ── 终端/脚本 ──
-  sh: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
-  bash: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
-  zsh: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
-  fish: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
-  bat: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
-  cmd: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
-  ps1: { icon: FileTerminal, category: 'terminal', colorClass: 'file-icon-terminal' },
+// ── 工具与系统 ──
+import dockerIcon from '@iconify-icons/vscode-icons/file-type-docker';
+import gitIcon from '@iconify-icons/vscode-icons/file-type-git';
+import defaultFolderIcon from '@iconify-icons/vscode-icons/default-folder';
+import defaultFileIcon from '@iconify-icons/vscode-icons/default-file';
 
-  // ── 文档与文本 ──
-  md: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  markdown: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  mdown: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  mkd: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  txt: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  rtf: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  log: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  pdf: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  doc: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  docx: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  pages: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  odt: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
-  tex: { icon: FileText, category: 'text', colorClass: 'file-icon-text' },
+/** 扩展名到 VSCode 图标映射表 (O(1) 极速查询) */
+const EXTENSION_MAP: Record<string, IconifyIcon> = {
+  // PHP
+  php: phpIcon,
+  phtml: phpIcon,
+  php3: phpIcon,
+  php4: phpIcon,
+  php5: phpIcon,
+  phps: phpIcon,
 
-  // ── 表格与数据 ──
-  xls: { icon: FileSpreadsheet, category: 'spreadsheet', colorClass: 'file-icon-spreadsheet' },
-  xlsx: { icon: FileSpreadsheet, category: 'spreadsheet', colorClass: 'file-icon-spreadsheet' },
-  csv: { icon: FileSpreadsheet, category: 'spreadsheet', colorClass: 'file-icon-spreadsheet' },
-  tsv: { icon: FileSpreadsheet, category: 'spreadsheet', colorClass: 'file-icon-spreadsheet' },
-  numbers: { icon: FileSpreadsheet, category: 'spreadsheet', colorClass: 'file-icon-spreadsheet' },
-  ods: { icon: FileSpreadsheet, category: 'spreadsheet', colorClass: 'file-icon-spreadsheet' },
+  // JavaScript
+  js: jsIcon,
+  mjs: jsIcon,
+  cjs: jsIcon,
 
-  // ── 图片 ──
-  png: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  jpg: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  jpeg: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  gif: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  webp: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  svg: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  ico: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  bmp: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  tiff: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  tif: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  heic: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  heif: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  avif: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  psd: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
-  ai: { icon: FileImage, category: 'image', colorClass: 'file-icon-image' },
+  // TypeScript
+  ts: tsIcon,
+  mts: tsIcon,
+  cts: tsIcon,
 
-  // ── 音频 ──
-  mp3: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  wav: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  flac: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  aac: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  ogg: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  m4a: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  wma: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  mid: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
-  midi: { icon: FileAudio, category: 'audio', colorClass: 'file-icon-audio' },
+  // React / JSX
+  jsx: reactIcon,
+  tsx: reactIcon,
 
-  // ── 视频 ──
-  mp4: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  mkv: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  avi: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  mov: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  wmv: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  flv: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  webm: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
-  m4v: { icon: FileVideo, category: 'video', colorClass: 'file-icon-video' },
+  // Vue
+  vue: vueIcon,
 
-  // ── 压缩包/镜像 ──
-  zip: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  rar: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  '7z': { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  tar: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  gz: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  bz2: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  xz: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  tgz: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  dmg: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  iso: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
-  pkg: { icon: FileArchive, category: 'archive', colorClass: 'file-icon-archive' },
+  // Python
+  py: pythonIcon,
+  pyw: pythonIcon,
+  pyc: pythonIcon,
 
-  // ── 二进制/程序 ──
-  exe: { icon: FileDigit, category: 'binary', colorClass: 'file-icon-binary' },
-  bin: { icon: FileDigit, category: 'binary', colorClass: 'file-icon-binary' },
-  dll: { icon: FileDigit, category: 'binary', colorClass: 'file-icon-binary' },
-  dylib: { icon: FileDigit, category: 'binary', colorClass: 'file-icon-binary' },
-  so: { icon: FileDigit, category: 'binary', colorClass: 'file-icon-binary' },
-  wasm: { icon: FileDigit, category: 'binary', colorClass: 'file-icon-binary' },
+  // Rust
+  rs: rustIcon,
+
+  // Go
+  go: goIcon,
+
+  // Java
+  java: javaIcon,
+  jar: javaIcon,
+  class: javaIcon,
+
+  // C / C++
+  c: cIcon,
+  h: cIcon,
+  cpp: cppIcon,
+  cc: cppIcon,
+  cxx: cppIcon,
+  hpp: cppIcon,
+  hxx: cppIcon,
+
+  // C#
+  cs: csharpIcon,
+  csx: csharpIcon,
+
+  // Ruby
+  rb: rubyIcon,
+  erb: rubyIcon,
+
+  // Swift & Kotlin & Dart
+  swift: swiftIcon,
+  kt: kotlinIcon,
+  kts: kotlinIcon,
+  dart: dartIcon,
+
+  // Shell / 脚本
+  sh: shellIcon,
+  bash: shellIcon,
+  zsh: shellIcon,
+  fish: shellIcon,
+  bat: shellIcon,
+  cmd: shellIcon,
+  ps1: shellIcon,
+
+  // 网页 & 样式
+  html: htmlIcon,
+  htm: htmlIcon,
+  xhtml: htmlIcon,
+  css: cssIcon,
+  scss: sassIcon,
+  sass: sassIcon,
+  less: lessIcon,
+
+  // 数据 & 配置
+  json: jsonIcon,
+  json5: jsonIcon,
+  jsonc: jsonIcon,
+  yaml: yamlIcon,
+  yml: yamlIcon,
+  xml: xmlIcon,
+  xsd: xmlIcon,
+  xsl: xmlIcon,
+  toml: tomlIcon,
+  sql: sqlIcon,
+  sqlite: sqliteIcon,
+  sqlite3: sqliteIcon,
+  db: sqliteIcon,
+
+  // 文档
+  md: markdownIcon,
+  markdown: markdownIcon,
+  mdown: markdownIcon,
+  txt: textIcon,
+  log: textIcon,
+  rtf: textIcon,
+  pdf: pdfIcon,
+  doc: wordIcon,
+  docx: wordIcon,
+  pages: wordIcon,
+  odt: wordIcon,
+  xls: excelIcon,
+  xlsx: excelIcon,
+  csv: excelIcon,
+  tsv: excelIcon,
+  numbers: excelIcon,
+  ppt: powerpointIcon,
+  pptx: powerpointIcon,
+  key: powerpointIcon,
+
+  // 图片
+  png: imageIcon,
+  jpg: imageIcon,
+  jpeg: imageIcon,
+  gif: imageIcon,
+  webp: imageIcon,
+  ico: imageIcon,
+  bmp: imageIcon,
+  tiff: imageIcon,
+  tif: imageIcon,
+  heic: imageIcon,
+  psd: imageIcon,
+  ai: imageIcon,
+  svg: svgIcon,
+
+  // 音频
+  mp3: audioIcon,
+  wav: audioIcon,
+  flac: audioIcon,
+  aac: audioIcon,
+  ogg: audioIcon,
+  m4a: audioIcon,
+  wma: audioIcon,
+
+  // 视频
+  mp4: videoIcon,
+  mkv: videoIcon,
+  avi: videoIcon,
+  mov: videoIcon,
+  wmv: videoIcon,
+  flv: videoIcon,
+  webm: videoIcon,
+
+  // 压缩包
+  zip: zipIcon,
+  rar: zipIcon,
+  '7z': zipIcon,
+  tar: zipIcon,
+  gz: zipIcon,
+  bz2: zipIcon,
+  xz: zipIcon,
+  dmg: zipIcon,
+  iso: zipIcon,
+  pkg: zipIcon,
+
+  // 二进制
+  exe: binaryIcon,
+  bin: binaryIcon,
+  dll: binaryIcon,
+  dylib: binaryIcon,
+  so: binaryIcon,
+  wasm: binaryIcon,
+};
+
+/** 特殊文件名映射（如 Dockerfile, .gitignore 等） */
+const SPECIAL_FILE_MAP: Record<string, IconifyIcon> = {
+  dockerfile: dockerIcon,
+  '.dockerignore': dockerIcon,
+  '.gitignore': gitIcon,
+  '.gitattributes': gitIcon,
+  '.gitmodules': gitIcon,
 };
 
 /**
@@ -206,13 +259,30 @@ export function getFileExtension(filenameOrPath: string): string {
 }
 
 /**
- * 根据文件名和文件类型获取图标组件及分类信息
+ * 获取文件 basename
+ */
+function getBasename(filenameOrPath: string): string {
+  if (!filenameOrPath) return '';
+  const trimmed = filenameOrPath.trim();
+  const lastSlash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  return (lastSlash >= 0 ? trimmed.slice(lastSlash + 1) : trimmed).toLowerCase();
+}
+
+/**
+ * 根据文件名和文件类型获取对应的 VSCode 专属图标对象
  * @param filenameOrPath 文件名或完整路径
  * @param fileType 'folder' 或 'file'
+ * @returns IconifyIcon 图标对象
  */
-export function getFileIconInfo(filenameOrPath: string, fileType?: string): FileIconInfo {
+export function getFileIcon(filenameOrPath: string, fileType?: string): IconifyIcon {
   if (fileType === 'folder') {
-    return { icon: Folder, category: 'folder', colorClass: 'file-icon-folder' };
+    return defaultFolderIcon;
+  }
+
+  // 检查特殊文件名（Dockerfile, .gitignore 等）
+  const basename = getBasename(filenameOrPath);
+  if (basename && SPECIAL_FILE_MAP[basename]) {
+    return SPECIAL_FILE_MAP[basename];
   }
 
   const ext = getFileExtension(filenameOrPath);
@@ -220,12 +290,7 @@ export function getFileIconInfo(filenameOrPath: string, fileType?: string): File
     return EXTENSION_MAP[ext];
   }
 
-  return { icon: File, category: 'default', colorClass: 'file-icon-default' };
+  return defaultFileIcon;
 }
 
-/**
- * 便捷方法：获取文件图标组件
- */
-export function getFileIcon(filenameOrPath: string, fileType?: string): Component {
-  return getFileIconInfo(filenameOrPath, fileType).icon;
-}
+export { defaultFolderIcon, defaultFileIcon };

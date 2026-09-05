@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SearchResults from '../SearchResults.vue';
+import FileIcon from '@/components/common/FileIcon.vue';
 import type { FileResult, SearchItem } from '@/types';
 
 /** Mock Tauri 接口 */
@@ -216,9 +217,10 @@ describe('SearchResults', () => {
   });
 
   /** 测试根据文件后缀渲染对应图标和分类样式 */
-  it('应根据文件类型后缀渲染对应的图标样式', () => {
+  it('应根据文件类型后缀渲染对应的文件图标', () => {
     const testFiles: FileResult[] = [
       { name: 'main.ts', path: '/test/main.ts', file_type: 'file', size: 100 },
+      { name: 'test.php', path: '/test/test.php', file_type: 'file', size: 150 },
       { name: 'photo.png', path: '/test/photo.png', file_type: 'file', size: 200 },
       { name: 'docs', path: '/test/docs', file_type: 'folder', size: null },
     ];
@@ -231,13 +233,44 @@ describe('SearchResults', () => {
     });
 
     const fileItems = wrapper.findAll('.file-item');
-    expect(fileItems).toHaveLength(3);
-    // 代码文件带 file-icon-code 类
-    expect(fileItems[0].find('.file-icon-code').exists()).toBe(true);
-    // 图片文件带 file-icon-image 类
-    expect(fileItems[1].find('.file-icon-image').exists()).toBe(true);
-    // 文件夹带 file-icon-folder 类
-    expect(fileItems[2].find('.file-icon-folder').exists()).toBe(true);
+    expect(fileItems).toHaveLength(4);
+
+    const fileIcons = wrapper.findAllComponents(FileIcon);
+    expect(fileIcons).toHaveLength(4);
+    expect(fileIcons[0].props('name')).toBe('main.ts');
+    expect(fileIcons[0].props('fileType')).toBe('file');
+    expect(fileIcons[1].props('name')).toBe('test.php');
+    expect(fileIcons[2].props('name')).toBe('photo.png');
+    expect(fileIcons[3].props('name')).toBe('docs');
+    expect(fileIcons[3].props('fileType')).toBe('folder');
+
+    // 图标 SVG 正常渲染
+    const svgs = wrapper.findAll('.file-icon-svg');
+    expect(svgs).toHaveLength(4);
+  });
+
+  /** 测试主结果列表中的文件项渲染文件图标 */
+  it('主结果列表中的文件项应渲染 FileIcon', () => {
+    const fileItem: SearchItem = {
+      id: 'file:index.php',
+      title: 'index.php',
+      subtitle: '/projects/index.php',
+      icon: 'file',
+      item_type: 'file',
+      keywords: ['php'],
+      score: 95,
+      plugin_id: null,
+    };
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: [fileItem],
+        selectedIndex: 0,
+      },
+    });
+
+    const fileIcon = wrapper.findComponent(FileIcon);
+    expect(fileIcon.exists()).toBe(true);
+    expect(fileIcon.props('name')).toBe('index.php');
   });
 
   /** 测试点击文件项触发 activateFile 事件 */
