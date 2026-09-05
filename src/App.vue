@@ -85,7 +85,7 @@ onUnmounted(() => {
 
 <template>
   <div class="app-wrapper">
-    <!-- 顶部拖拽区域（仅 launcher 主窗口需要，独立窗口由 PluginView header 拖拽） -->
+    <!-- 顶部拖拽区域（窗口标题栏替代） -->
     <div class="drag-region" data-tauri-drag-region />
     <div class="app-container">
       <router-view />
@@ -107,7 +107,7 @@ onUnmounted(() => {
   top: 0;
   left: 0;
   right: 0;
-  height: 12px;
+  height: 28px;
   z-index: 100;
   -webkit-app-region: drag;
 }

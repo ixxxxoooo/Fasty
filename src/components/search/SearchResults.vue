@@ -190,44 +190,31 @@ function handleClick(item: SearchItem, index: number) {
         :class="cn('result-item', { selected: index === selectedIndex })"
         @click="handleClick(item, index)"
       >
-        <!-- 快捷键序号 -->
-        <span v-if="index < 9" class="result-index">{{ formatShortcut('meta') }}{{ index + 1 }}</span>
-
         <!-- 图标区域 -->
-        <div class="result-icon-wrap">
-          <!-- 应用图标 -->
-          <img
-            v-if="item.item_type === 'app' && iconCache.has(item.subtitle)"
-            :src="`data:image/png;base64,${iconCache.get(item.subtitle)}`"
-            class="result-icon-img"
-            alt=""
-          />
-          <AppWindow
-            v-else-if="item.item_type === 'app'"
-            :size="20"
-            class="result-icon"
-          />
-          <!-- 插件/设置图标 -->
-          <component
-            v-else
-            :is="getLucideIcon(item.icon)"
-            :size="20"
-            class="result-icon"
-          />
+        <!-- 应用图标：原样展示，不包边框 -->
+        <img
+          v-if="item.item_type === 'app' && iconCache.has(item.subtitle)"
+          :src="`data:image/png;base64,${iconCache.get(item.subtitle)}`"
+          class="result-app-icon"
+          alt=""
+        />
+        <div v-else-if="item.item_type === 'app'" class="result-app-icon-placeholder">
+          <AppWindow :size="22" />
+        </div>
+        <!-- 插件/设置图标：有背景框 -->
+        <div v-else class="result-icon-wrap">
+          <component :is="getLucideIcon(item.icon)" :size="20" class="result-icon" />
         </div>
 
-        <!-- 内容区域 -->
+        <!-- 内容区域：统一格式 — 名称在上，副标题/路径在下 -->
         <div class="result-content">
           <span class="result-title">{{ item.title }}</span>
-          <!-- 非应用类型显示副标题 -->
-          <span v-if="item.item_type !== 'app'" class="result-subtitle">{{ item.subtitle }}</span>
+          <span class="result-subtitle">{{ item.subtitle }}</span>
         </div>
 
-        <!-- 应用类型右侧显示路径，其他显示类型标签 -->
-        <span v-if="item.item_type === 'app'" class="result-path" :title="item.subtitle">
-          {{ shortenPath(item.subtitle) }}
-        </span>
-        <span v-else class="result-type">{{ getTypeLabel(item.item_type) }}</span>
+        <!-- 右侧：类型标签 + 快捷键 -->
+        <span class="result-type">{{ getTypeLabel(item.item_type) }}</span>
+        <span v-if="index < 9" class="result-index">{{ formatShortcut('meta') }}{{ index + 1 }}</span>
       </li>
     </ul>
 
@@ -318,10 +305,6 @@ function handleClick(item: SearchItem, index: number) {
   color: #ffffff;
 }
 
-.result-item.selected .result-path {
-  color: rgba(255, 255, 255, 0.75);
-}
-
 .result-item.selected .result-icon-wrap {
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
@@ -334,15 +317,6 @@ function handleClick(item: SearchItem, index: number) {
 /* 鼠标悬停显示轻微背景但不改变选中状态 */
 .result-item:not(.selected):hover {
   background: var(--color-bg-secondary);
-}
-
-.result-index {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  color: var(--color-text-tertiary);
-  min-width: 28px;
-  flex-shrink: 0;
-  text-align: center;
 }
 
 .result-icon-wrap {
@@ -361,11 +335,33 @@ function handleClick(item: SearchItem, index: number) {
   flex-shrink: 0;
 }
 
-.result-icon-img {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
+/* 应用图标：原样展示，不包边框 */
+.result-app-icon {
+  width: 32px;
+  height: 32px;
   object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* 应用图标占位（加载前） */
+.result-app-icon-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+/* 快捷键序号（右侧显示） */
+.result-index {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  min-width: 28px;
+  flex-shrink: 0;
+  text-align: center;
 }
 
 .result-content {
@@ -401,14 +397,9 @@ function handleClick(item: SearchItem, index: number) {
   flex-shrink: 0;
 }
 
-.result-path {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-  max-width: 160px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* 应用图标占位符选中状态 */
+.result-item.selected .result-app-icon-placeholder {
+  color: rgba(255, 255, 255, 0.7);
 }
 
 /* 文件分组 */

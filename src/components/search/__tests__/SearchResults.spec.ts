@@ -167,8 +167,8 @@ describe('SearchResults', () => {
     expect(indexes[1].text()).toContain('2');
   });
 
-  /** 测试应用类型结果渲染 */
-  it('应用类型应显示应用名称和路径', () => {
+  /** 测试应用类型结果渲染 — 和插件保持同样格式 */
+  it('应用类型应显示应用名称和路径（副标题）', () => {
     const wrapper = mount(SearchResults, {
       props: {
         results: [mockAppResult],
@@ -178,7 +178,8 @@ describe('SearchResults', () => {
 
     expect(wrapper.text()).toContain('Safari');
     expect(wrapper.text()).toContain('/Applications/Safari.app');
-    expect(wrapper.find('.result-path').exists()).toBe(true);
+    // 应用路径作为副标题展示，不再有独立的 result-path
+    expect(wrapper.find('.result-subtitle').exists()).toBe(true);
   });
 
   /** 测试文件分组独立展示 */

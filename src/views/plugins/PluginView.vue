@@ -9,6 +9,7 @@ import { Effect, EffectState } from '@tauri-apps/api/window';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { usePluginsStore } from '@/stores/plugins';
+import { logger } from '@/utils/logger';
 
 const route = useRoute();
 const router = useRouter();
@@ -94,7 +95,8 @@ async function openInNewWindow() {
   isOpeningWindow.value = true;
   try {
     const label = `plugin-${pluginId.value}-${Date.now()}`;
-    new WebviewWindow(label, {
+    logger.info('pluginView', `创建独立窗口: ${label}`);
+    const win = new WebviewWindow(label, {
       url: `/?plugin=${encodeURIComponent(pluginId.value)}`,
       title: pluginName.value,
       width: 800,
@@ -113,8 +115,14 @@ async function openInNewWindow() {
         state: EffectState.Active,
       },
     });
+    win.once('tauri://created', () => {
+      logger.info('pluginView', `独立窗口已创建: ${label}`);
+    });
+    win.once('tauri://error', (err) => {
+      logger.error('pluginView', `独立窗口创建失败: ${label}`, err);
+    });
   } catch (e) {
-    console.error('打开独立窗口失败:', e);
+    logger.error('pluginView', '打开独立窗口异常', e);
   } finally {
     isOpeningWindow.value = false;
   }
