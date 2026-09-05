@@ -10,3 +10,4 @@ pub mod search_engine;
 pub mod settings_service;
 pub mod shortcut_service;
 pub mod tools_service;
+pub mod web_quick;

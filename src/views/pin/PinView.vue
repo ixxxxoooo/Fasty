@@ -4,6 +4,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { X } from 'lucide-vue-next';
 
 const route = useRoute();
@@ -18,7 +19,16 @@ const isImage = computed(() => {
     /^https?:\/\/.+\.(png|jpg|jpeg|gif|webp|svg|bmp|ico)(\?.*)?$/i.test(c);
 });
 
+/** 图片展示地址：落盘路径走 asset 协议 */
+const imageSrc = computed(() => {
+  const c = content.value.trim();
+  if (c.startsWith('data:image/') || c.startsWith('http')) return c;
+  if (c.startsWith('/')) return convertFileSrc(c);
+  return c;
+});
+
 const isFile = computed(() => {
+  if (contentType.value === 'image') return false;
   if (contentType.value === 'file') return true;
   const c = content.value.trim();
   return c.startsWith('/') && !c.includes('\n') && c.length < 500;
@@ -107,7 +117,7 @@ onMounted(async () => {
   >
     <!-- 图片模式 -->
     <template v-if="isImage">
-      <img :src="content" class="pin-img" draggable="false" data-tauri-drag-region />
+      <img :src="imageSrc" class="pin-img" draggable="false" data-tauri-drag-region />
       <transition name="fade">
         <div v-show="hovered" class="hover-actions">
           <button class="ha-btn close-ha" @click.stop="closePin" title="关闭 ESC">

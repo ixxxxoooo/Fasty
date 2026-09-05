@@ -11,6 +11,7 @@
 use crate::models::{AppInfo, ContentMatcher, PluginManifest, SearchItem};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
+use pinyin::ToPinyin;
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
@@ -35,6 +36,32 @@ struct IndexedItem {
     subtitle_lower: String,
     /// 关键词小写列表
     keywords_lower: Vec<String>,
+    /// 标题+关键词的全拼（小写，无空格）
+    pinyin_full: String,
+    /// 拼音首字母串（小写）
+    pinyin_initials: String,
+}
+
+/// 将中文转为全拼与首字母，ASCII 原样保留（小写）
+fn to_pinyin_fields(texts: &[&str]) -> (String, String) {
+    let mut full = String::new();
+    let mut initials = String::new();
+    for text in texts {
+        for ch in text.chars() {
+            if let Some(py) = ch.to_pinyin() {
+                let plain = py.plain();
+                full.push_str(plain);
+                if let Some(c) = plain.chars().next() {
+                    initials.push(c);
+                }
+            } else if ch.is_ascii_alphanumeric() {
+                let lower = ch.to_ascii_lowercase();
+                full.push(lower);
+                initials.push(lower);
+            }
+        }
+    }
+    (full, initials)
 }
 
 /// 搜索引擎实例
@@ -58,17 +85,46 @@ impl SearchEngine {
         }
     }
 
-    /// 创建索引项，预计算 lowercase 字段
+    /// 创建索引项，预计算 lowercase / 拼音字段
     fn make_indexed(item: SearchItem) -> IndexedItem {
         let title_lower = item.title.to_lowercase();
         let subtitle_lower = item.subtitle.to_lowercase();
-        let keywords_lower = item.keywords.iter().map(|k| k.to_lowercase()).collect();
+        let keywords_lower: Vec<String> =
+            item.keywords.iter().map(|k| k.to_lowercase()).collect();
+        let mut pinyin_sources: Vec<&str> = vec![item.title.as_str()];
+        for k in &item.keywords {
+            pinyin_sources.push(k.as_str());
+        }
+        let (pinyin_full, pinyin_initials) = to_pinyin_fields(&pinyin_sources);
         IndexedItem {
             item,
             title_lower,
             subtitle_lower,
             keywords_lower,
+            pinyin_full,
+            pinyin_initials,
         }
+    }
+
+    /// 注册动态搜索项（如网页快开条目，不覆盖插件本体）
+    ///
+    /// # 参数
+    /// - `item`: 搜索项
+    pub fn register_dynamic_item(&mut self, item: SearchItem) {
+        let id = item.id.clone();
+        self.items.retain(|idx| idx.item.id != id);
+        self.items.push(Self::make_indexed(item));
+    }
+
+    /// 移除指定插件的动态项（item_type = web-quick）
+    ///
+    /// # 参数
+    /// - `plugin_id`: 插件 ID
+    pub fn unregister_plugin_dynamic(&mut self, plugin_id: &str) {
+        self.items.retain(|idx| {
+            !(idx.item.plugin_id.as_deref() == Some(plugin_id)
+                && idx.item.item_type == "web-quick")
+        });
     }
 
     /// 预编译内容匹配器的正则表达式
@@ -355,6 +411,15 @@ impl SearchEngine {
                     best_score = best_score.max(150);
                 }
 
+                // 3.5 拼音全拼 / 首字母（支持「js」→ JSON、「bd」等）
+                if best_score < 140 {
+                    if idx.pinyin_full.contains(&query_lower) {
+                        best_score = best_score.max(130);
+                    } else if idx.pinyin_initials.contains(&query_lower) {
+                        best_score = best_score.max(120);
+                    }
+                }
+
                 // 4. 仅当快速匹配未命中时才使用 fuzzy（昂贵操作）
                 if best_score == 0 {
                     // 标题模糊匹配（仅 query_lower，避免重复）
@@ -362,6 +427,16 @@ impl SearchEngine {
                         self.fuzzy_matcher.fuzzy_match(&idx.title_lower, &query_lower)
                     {
                         best_score = best_score.max(score);
+                    }
+
+                    // 拼音模糊
+                    if best_score == 0 {
+                        if let Some(score) = self
+                            .fuzzy_matcher
+                            .fuzzy_match(&idx.pinyin_full, &query_lower)
+                        {
+                            best_score = best_score.max(score);
+                        }
                     }
 
                     // 副标题模糊匹配
@@ -496,6 +571,24 @@ mod tests {
         let results = engine.search("剪贴板");
         assert!(!results.is_empty());
         assert!(results[0].id.starts_with("clipboard-history"));
+    }
+
+    /// 拼音首字母 / 全拼应能命中中文标题插件
+    #[test]
+    fn test_pinyin_search() {
+        let engine = create_engine_with_plugins();
+        // 「进程管理」首字母 jcg l / 全拼片段
+        let by_initial = engine.search("jcg");
+        assert!(
+            by_initial.iter().any(|r| r.id.contains("process")),
+            "拼音首字母应命中进程管理: {:?}",
+            by_initial.iter().map(|r| &r.id).collect::<Vec<_>>()
+        );
+        let by_full = engine.search("jincheng");
+        assert!(
+            by_full.iter().any(|r| r.id.contains("process")),
+            "拼音全拼应命中进程管理"
+        );
     }
 
     #[test]

@@ -137,6 +137,17 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         return;
     }
 
+    // 网页快开：搜索/直达 — 不弹窗，读剪贴板关键字直接打开浏览器
+    if plugin_id == "web-launcher" && crate::services::web_quick::is_run_command(command) {
+        let feature_id = command.to_string();
+        std::thread::spawn(move || {
+            if let Err(e) = crate::services::web_quick::run(&feature_id, None) {
+                log::warn!("[web-quick] 快捷键执行失败: {e}");
+            }
+        });
+        return;
+    }
+
     let active = plugin_manager::is_plugin_active(plugin_id);
     if active {
         // 带 command 的导航事件

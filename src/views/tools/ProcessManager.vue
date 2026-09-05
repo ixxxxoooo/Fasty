@@ -5,7 +5,7 @@ import { ref, computed, onMounted, onUnmounted, inject, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import {
   RefreshCw, Loader2, XCircle, ArrowUpDown,
-  Cpu, MemoryStick, Clock, Activity,
+  Cpu, MemoryStick, Activity,
 } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -26,9 +26,13 @@ interface ProcessInfo {
 const processes = ref<ProcessInfo[]>([]);
 const searchQuery = ref('');
 const sortBy = ref<'cpu' | 'memory' | 'name' | 'pid'>('cpu');
-const isLoading = ref(false);
+/** 仅首次加载显示全屏 loading */
+const isInitialLoading = ref(false);
 const killingPid = ref<number | null>(null);
 const autoRefresh = ref(true);
+/** 虚拟列表：默认渲染行数 */
+const visibleCount = ref(80);
+const listRef = ref<HTMLElement | null>(null);
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 /** 子输入框监听取消函数 */
 let subInputUnlisten: (() => void) | null = null;
@@ -47,15 +51,45 @@ const filteredProcesses = computed(() => {
   );
 });
 
+/** 实际渲染的进程子集（简易虚拟化） */
+const visibleProcesses = computed(() =>
+  filteredProcesses.value.slice(0, visibleCount.value),
+);
+
+/** 是否还有更多可加载 */
+const hasMore = computed(() =>
+  visibleCount.value < filteredProcesses.value.length,
+);
+
+/** 搜索变化时重置可见行数 */
+watch(searchQuery, () => {
+  visibleCount.value = 80;
+});
+
 /** 加载进程列表 */
-async function loadProcesses() {
+async function loadProcesses(isFirst = false) {
+  if (isFirst) isInitialLoading.value = true;
   try {
     processes.value = await invoke<ProcessInfo[]>('get_processes', {
       sortBy: sortBy.value,
-      limit: 300,
+      limit: 120,
     });
   } catch (e) {
     logger.error('process-manager', '获取进程列表失败', e);
+  } finally {
+    if (isFirst) isInitialLoading.value = false;
+  }
+}
+
+/** 滚动加载更多行 */
+function onListScroll() {
+  const el = listRef.value;
+  if (!el || !hasMore.value) return;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 60) {
+    visibleCount.value = Math.min(
+      visibleCount.value + 40,
+      filteredProcesses.value.length,
+    );
   }
 }
 
@@ -78,6 +112,7 @@ async function handleKillProcess(pid: number, name: string) {
 /** 切换排序 */
 function toggleSort(field: typeof sortBy.value) {
   sortBy.value = field;
+  visibleCount.value = 80;
   void loadProcesses();
 }
 
@@ -113,14 +148,18 @@ function memColor(bytes: number): string {
   return 'var(--color-text-primary)';
 }
 
+/** 页面可见时才自动刷新 */
+function tickRefresh() {
+  if (!autoRefresh.value) return;
+  if (document.visibilityState !== 'visible') return;
+  void loadProcesses();
+}
+
 onMounted(async () => {
   if (pluginData.content) searchQuery.value = pluginData.content;
 
-  // 使用子输入框
   subInputUnlisten = await fasty.setSubInput(
-    ({ text }) => {
-      searchQuery.value = text;
-    },
+    ({ text }) => { searchQuery.value = text; },
     '搜索进程名、PID 或路径...',
     true,
   );
@@ -129,12 +168,8 @@ onMounted(async () => {
     await fasty.setSubInputValue(pluginData.content);
   }
 
-  isLoading.value = true;
-  await loadProcesses();
-  isLoading.value = false;
-  refreshTimer = setInterval(() => {
-    if (autoRefresh.value) void loadProcesses();
-  }, 5000);
+  await loadProcesses(true);
+  refreshTimer = setInterval(tickRefresh, 8000);
 });
 
 onUnmounted(() => {
@@ -163,18 +198,27 @@ onUnmounted(() => {
         <input type="checkbox" v-model="autoRefresh" />
         <span>自动刷新</span>
       </label>
-      <button class="refresh-btn" @click="loadProcesses" title="刷新">
+      <button class="refresh-btn" @click="loadProcesses()" title="刷新">
         <RefreshCw :size="13" />
       </button>
     </div>
 
     <!-- 统计栏 -->
     <div class="stats-bar">
-      <span class="stat-item"><Activity :size="12" /> {{ filteredProcesses.length }} 个进程</span>
+      <span class="stat-item">
+        <Activity :size="12" />
+        {{ filteredProcesses.length }} 个进程
+        <template v-if="hasMore"> · 显示 {{ visibleProcesses.length }}</template>
+      </span>
     </div>
 
     <!-- 进程列表 -->
-    <div class="process-list" v-if="!isLoading">
+    <div
+      v-if="!isInitialLoading"
+      ref="listRef"
+      class="process-list"
+      @scroll="onListScroll"
+    >
       <table class="proc-table">
         <thead>
           <tr>
@@ -188,11 +232,10 @@ onUnmounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="proc in filteredProcesses" :key="proc.pid" class="proc-row">
+          <tr v-for="proc in visibleProcesses" :key="proc.pid" class="proc-row">
             <td class="mono pid-cell">{{ proc.pid }}</td>
-            <td class="name-cell" :title="proc.exe">
+            <td class="name-cell" :title="proc.exe || proc.name">
               <span class="proc-name">{{ proc.name }}</span>
-              <span v-if="proc.exe" class="proc-path">{{ proc.exe }}</span>
             </td>
             <td class="mono" :style="{ color: cpuColor(proc.cpu_usage) }">
               {{ proc.cpu_usage > 0 ? proc.cpu_usage.toFixed(1) + '%' : '—' }}
@@ -216,6 +259,7 @@ onUnmounted(() => {
           </tr>
         </tbody>
       </table>
+      <div v-if="hasMore" class="load-more-hint">向下滚动加载更多…</div>
     </div>
 
     <div v-else class="loading-state">
@@ -254,9 +298,8 @@ onUnmounted(() => {
 .col-time { width:50px; }
 .col-action { width:30px; }
 .pid-cell { color:var(--color-text-tertiary); }
-.name-cell { display:flex; flex-direction:column; gap:1px; }
-.proc-name { font-size:12px; font-weight:500; color:var(--color-text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.proc-path { font-size:10px; color:var(--color-text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:200px; }
+.name-cell { max-width:0; }
+.proc-name { font-size:12px; font-weight:500; color:var(--color-text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
 .user-cell { font-size:11px; color:var(--color-text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .time-cell { color:var(--color-text-tertiary); }
 .action-cell { text-align:center; }
@@ -264,6 +307,8 @@ onUnmounted(() => {
 .proc-row:hover .kill-btn { opacity:1; }
 .kill-btn:hover { color:var(--color-error); background:color-mix(in srgb, var(--color-error) 10%, transparent); }
 .kill-btn:disabled { opacity:0.5; }
+
+.load-more-hint { text-align:center; padding:8px; font-size:10px; color:var(--color-text-tertiary); }
 
 .loading-state { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; color:var(--color-text-tertiary); }
 .spin { animation:spin 1s linear infinite; }

@@ -1,0 +1,21 @@
+{
+  "id": "dns-switch",
+  "name": "DNS 切换",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "快速切换 macOS 网络 DNS 服务器",
+  "icon": "network",
+  "builtin": true,
+  "category": "network",
+  "pluginSetting": { "height": 480 },
+  "commands": [
+    {
+      "name": "switch",
+      "title": "DNS 切换",
+      "subtitle": "一键切换 DNS 服务器",
+      "keywords": ["dns", "域名", "网络", "8.8.8.8", "cloudflare"]
+    }
+  ],
+  "permissions": ["shell.execute"],
+  "contentMatch": []
+}

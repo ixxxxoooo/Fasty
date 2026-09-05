@@ -1,5 +1,5 @@
 <!-- @author ygw -->
-<!-- 快捷键录制组件 — 点击后捕获按键组合，输出 Tauri accelerator 格式（如 Command+Shift+K） -->
+<!-- 快捷键录制组件 — 点击后捕获按键组合，输出 Tauri accelerator 格式 -->
 <script setup lang="ts">
 import { ref, onUnmounted, computed } from 'vue';
 import { X } from 'lucide-vue-next';
@@ -17,7 +17,7 @@ const props = withDefaults(
     disabled?: boolean;
   }>(),
   {
-    placeholder: '未设置',
+    placeholder: '点击录制',
     allowClear: false,
     disabled: false,
   },
@@ -37,7 +37,7 @@ const display = computed(() => {
   if (recording.value) {
     return pendingTokens.value.length > 0
       ? formatShortcut(pendingTokens.value.join('+'))
-      : '按下快捷键组合...';
+      : '按下组合键…';
   }
   return props.modelValue ? formatShortcut(props.modelValue) : props.placeholder;
 });
@@ -119,7 +119,6 @@ function onKeyDown(event: KeyboardEvent) {
   event.preventDefault();
   event.stopPropagation();
 
-  // 未按下主键时仅按 Esc 取消录制
   if (event.key === 'Escape' && pendingTokens.value.length === 0) {
     stopRecording();
     return;
@@ -132,7 +131,6 @@ function onKeyDown(event: KeyboardEvent) {
     return;
   }
 
-  // 仅修饰键：更新实时提示，继续等待主键
   const mods: string[] = [];
   if (event.metaKey) mods.push('Command');
   if (event.ctrlKey) mods.push('Control');
@@ -155,7 +153,7 @@ function clearShortcut() {
   emit('update:modelValue', '');
 }
 
-/** 阻止点击后的默认行为（避免焦点丢失后首个按键丢失） */
+/** 阻止点击后的默认行为 */
 function handleMousedown(event: MouseEvent) {
   event.preventDefault();
 }
@@ -172,12 +170,12 @@ onUnmounted(() => {
     <button
       type="button"
       class="recorder-btn"
-      :class="{ recording }"
+      :class="{ recording, filled: !!modelValue }"
       :disabled="disabled"
       @mousedown="handleMousedown"
       @click="startRecording"
     >
-      <kbd class="recorder-keys">{{ display }}</kbd>
+      <span class="recorder-keys">{{ display }}</span>
     </button>
     <button
       v-if="allowClear && modelValue"
@@ -200,10 +198,28 @@ onUnmounted(() => {
 }
 
 .recorder-btn {
-  padding: 0;
-  border: none;
-  background: transparent;
+  min-width: 140px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-primary);
   cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.recorder-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.recorder-btn.filled {
+  background: var(--color-bg-tertiary);
+}
+
+.recorder-btn.recording {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary));
 }
 
 .recorder-btn:disabled {
@@ -212,38 +228,28 @@ onUnmounted(() => {
 }
 
 .recorder-keys {
-  display: inline-block;
-  padding: 4px 10px;
+  display: block;
   font-size: 12px;
   font-family: var(--font-mono);
   color: var(--color-text-primary);
-  background: var(--color-bg-tertiary);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  transition: border-color 0.15s ease, background 0.15s ease;
   white-space: nowrap;
-}
-
-.recorder-btn:hover .recorder-keys {
-  border-color: var(--color-accent);
+  text-align: center;
 }
 
 .recorder-btn.recording .recorder-keys {
-  border-color: var(--color-accent);
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-tertiary));
 }
 
 .clear-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   cursor: pointer;
 }
 

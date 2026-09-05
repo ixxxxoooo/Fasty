@@ -1,9 +1,9 @@
 <!-- @author ygw -->
 <!-- Hosts 切换 — 管理多套 hosts 方案，一键切换 -->
 <script setup lang="ts">
-import { ref, onMounted, computed, inject, type Ref } from 'vue';
+import { ref, onMounted, computed, inject, watch, type Ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
-import { Plus, Trash2, Check, Copy, Edit3, Power, PowerOff, Save, X } from 'lucide-vue-next';
+import { Plus, Trash2, Save, ChevronDown, ChevronRight, Play } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
 interface HostsScheme {
@@ -17,34 +17,47 @@ interface HostsScheme {
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
 const schemes = ref<HostsScheme[]>([]);
 const currentHosts = ref('');
-const editingId = ref<string | null>(null);
-const editContent = ref('');
+const selectedId = ref<string | null>(null);
 const editName = ref('');
-const showAdd = ref(false);
-const newName = ref('');
-const newContent = ref('');
-const copied = ref('');
-let copyTimer: ReturnType<typeof setTimeout> | null = null;
+const editContent = ref('');
+const showSystemPreview = ref(false);
+const isApplying = ref(false);
 
-/** 加载数据 */
+/** 默认 hosts 模板 */
+const DEFAULT_CONTENT = '# 在此添加 hosts 记录\n# 格式：IP 域名\n# 例如：127.0.0.1 example.com\n';
+
+/** 加载插件数据 */
 function loadData() {
   if (pluginData?.value?.schemes) {
     schemes.value = pluginData.value.schemes;
   }
 }
 
+/** 持久化方案列表 */
 function saveData() {
   if (pluginData?.value) {
     pluginData.value.schemes = schemes.value;
   }
 }
 
+/** 统计方案有效记录数（非空、非注释行） */
+function countRecords(content: string): number {
+  return content.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).length;
+}
+
+/** 当前选中的方案 */
+const selectedScheme = computed(() =>
+  schemes.value.find(s => s.id === selectedId.value) ?? null,
+);
+
 /** 读取系统 /etc/hosts */
 async function readSystemHosts(): Promise<string> {
   try {
     const result = await fasty.execCommand('cat', ['/etc/hosts']);
     return result.stdout;
-  } catch { return ''; }
+  } catch {
+    return '';
+  }
 }
 
 /** 写入系统 /etc/hosts — 需要 sudo，使用 osascript 提权 */
@@ -59,39 +72,70 @@ async function flushDns() {
   try {
     const script = 'do shell script "dscacheutil -flushcache && killall -HUP mDNSResponder 2>/dev/null || true" with administrator privileges';
     await fasty.execCommand('osascript', ['-e', script]);
-  } catch {}
+  } catch { /* 忽略 DNS 刷新失败 */ }
 }
 
-/** 添加方案 */
-function addScheme() {
-  if (!newName.value.trim()) return;
-  schemes.value.push({
-    id: `scheme-${Date.now()}`,
-    name: newName.value.trim(),
-    content: newContent.value || '# 在此添加 hosts 记录\n# 格式：IP 域名\n# 例如：127.0.0.1 example.com\n',
-    enabled: false,
-    createdAt: Date.now(),
-  });
-  newName.value = '';
-  newContent.value = '';
-  showAdd.value = false;
+/** 选中方案并加载到编辑区 */
+function selectScheme(scheme: HostsScheme) {
+  selectedId.value = scheme.id;
+  editName.value = scheme.name;
+  editContent.value = scheme.content;
+}
+
+/** 同步编辑内容到当前方案对象 */
+function syncEditToScheme() {
+  const s = selectedScheme.value;
+  if (!s) return;
+  s.name = editName.value.trim() || s.name;
+  s.content = editContent.value;
+}
+
+/** 保存当前方案（不写入系统） */
+function saveCurrentScheme() {
+  syncEditToScheme();
   saveData();
 }
 
-/** 删除方案 */
+/** 新建方案 */
+function createScheme() {
+  const scheme: HostsScheme = {
+    id: `scheme-${Date.now()}`,
+    name: `方案 ${schemes.value.length + 1}`,
+    content: DEFAULT_CONTENT,
+    enabled: false,
+    createdAt: Date.now(),
+  };
+  schemes.value.push(scheme);
+  saveData();
+  selectScheme(scheme);
+}
+
+/** 删除方案（需确认） */
 function removeScheme(id: string) {
+  const scheme = schemes.value.find(s => s.id === id);
+  if (!scheme) return;
+  if (!confirm(`确定删除方案「${scheme.name}」吗？`)) return;
   schemes.value = schemes.value.filter(s => s.id !== id);
+  if (selectedId.value === id) {
+    selectedId.value = schemes.value[0]?.id ?? null;
+    if (selectedScheme.value) selectScheme(selectedScheme.value);
+    else {
+      editName.value = '';
+      editContent.value = '';
+    }
+  }
   saveData();
 }
 
 /** 切换方案启用状态并应用到系统 */
-async function toggleScheme(scheme: HostsScheme) {
+async function toggleScheme(scheme: HostsScheme, enabled: boolean) {
+  const prev = scheme.enabled;
   try {
-    scheme.enabled = !scheme.enabled;
+    scheme.enabled = enabled;
     await applySchemes();
     saveData();
   } catch (e) {
-    scheme.enabled = !scheme.enabled;
+    scheme.enabled = prev;
     logger.error('hosts-switch', '切换失败', e);
   }
 }
@@ -108,119 +152,457 @@ async function applySchemes() {
   currentHosts.value = await readSystemHosts();
 }
 
-/** 编辑方案 */
-function startEdit(scheme: HostsScheme) {
-  editingId.value = scheme.id;
-  editName.value = scheme.name;
-  editContent.value = scheme.content;
-}
-function saveEdit() {
-  const s = schemes.value.find(s => s.id === editingId.value);
-  if (s) {
-    s.name = editName.value.trim() || s.name;
-    s.content = editContent.value;
-    saveData();
+/** 保存并应用到系统 */
+async function saveAndApply() {
+  syncEditToScheme();
+  saveData();
+  isApplying.value = true;
+  try {
+    await applySchemes();
+  } catch (e) {
+    logger.error('hosts-switch', '应用失败', e);
+  } finally {
+    isApplying.value = false;
   }
-  editingId.value = null;
-}
-function cancelEdit() { editingId.value = null; }
-
-function showCopied(id: string) {
-  copied.value = id;
-  if (copyTimer) clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copied.value = ''), 1200);
 }
 
-async function copyContent(text: string, id: string) {
-  try { await navigator.clipboard.writeText(text); showCopied(id); } catch {}
-}
-
-const enabledCount = computed(() => schemes.value.filter(s => s.enabled).length);
+/** 选中项变化时同步编辑区 */
+watch(selectedId, (id) => {
+  const s = schemes.value.find(x => x.id === id);
+  if (s) {
+    editName.value = s.name;
+    editContent.value = s.content;
+  }
+});
 
 onMounted(async () => {
   loadData();
   currentHosts.value = await readSystemHosts();
+  if (schemes.value.length) {
+    selectScheme(schemes.value[0]);
+  }
 });
 </script>
 
 <template>
   <div class="hosts-switch">
-    <!-- 头部 -->
-    <div class="header">
-      <span class="stat">{{ schemes.length }} 个方案 · {{ enabledCount }} 个启用</span>
-      <button class="add-btn" @click="showAdd = !showAdd"><Plus :size="14" /> 新增</button>
-    </div>
-
-    <!-- 新增面板 -->
-    <div v-if="showAdd" class="add-panel">
-      <input v-model="newName" class="input" placeholder="方案名称" @keydown.enter="addScheme" />
-      <textarea v-model="newContent" class="textarea" placeholder="127.0.0.1 example.com" rows="4" />
-      <div class="add-actions">
-        <button class="btn primary" @click="addScheme" :disabled="!newName.trim()"><Plus :size="13" /> 添加</button>
-        <button class="btn" @click="showAdd = false"><X :size="13" /> 取消</button>
+    <!-- 左侧：方案列表 -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">方案</span>
+        <span class="sidebar-count">{{ schemes.length }}</span>
       </div>
-    </div>
-
-    <!-- 编辑面板 -->
-    <div v-if="editingId" class="edit-panel">
-      <input v-model="editName" class="input" placeholder="方案名称" />
-      <textarea v-model="editContent" class="textarea" rows="10" />
-      <div class="add-actions">
-        <button class="btn primary" @click="saveEdit"><Save :size="13" /> 保存</button>
-        <button class="btn" @click="cancelEdit"><X :size="13" /> 取消</button>
-      </div>
-    </div>
-
-    <!-- 方案列表 -->
-    <div v-if="!editingId" class="scheme-list">
-      <div v-for="s in schemes" :key="s.id" :class="['scheme-item', { enabled: s.enabled }]">
-        <button class="toggle-btn" :class="{ on: s.enabled }" @click="toggleScheme(s)" :title="s.enabled ? '点击禁用' : '点击启用'">
-          <Power v-if="s.enabled" :size="14" /><PowerOff v-else :size="14" />
-        </button>
-        <div class="scheme-info">
-          <span class="scheme-name">{{ s.name }}</span>
-          <span class="scheme-lines">{{ s.content.split('\n').filter(l => l.trim() && !l.startsWith('#')).length }} 条记录</span>
+      <div class="scheme-list">
+        <div
+          v-for="s in schemes"
+          :key="s.id"
+          :class="['scheme-item', { active: selectedId === s.id, enabled: s.enabled }]"
+          @click="selectScheme(s)"
+        >
+          <div class="scheme-row">
+            <span class="scheme-name">{{ s.name }}</span>
+            <label class="switch" @click.stop>
+              <input
+                type="checkbox"
+                :checked="s.enabled"
+                @change="toggleScheme(s, ($event.target as HTMLInputElement).checked)"
+              />
+              <span class="switch-track" />
+            </label>
+          </div>
+          <span class="scheme-meta">{{ countRecords(s.content) }} 条记录</span>
         </div>
-        <button class="icon-btn" @click="startEdit(s)" title="编辑"><Edit3 :size="12" /></button>
-        <button class="icon-btn" @click="copyContent(s.content, s.id)" title="复制">
-          <Check v-if="copied === s.id" :size="12" class="ok" /><Copy v-else :size="12" />
-        </button>
-        <button class="icon-btn del" @click="removeScheme(s.id)" title="删除"><Trash2 :size="12" /></button>
+        <div v-if="!schemes.length" class="empty-hint">暂无方案</div>
       </div>
-      <div v-if="!schemes.length" class="empty">暂无方案，点击上方"新增"创建</div>
-    </div>
+      <button class="new-btn" @click="createScheme">
+        <Plus :size="14" /> 新建方案
+      </button>
+    </aside>
+
+    <!-- 右侧：编辑区 -->
+    <main class="editor-panel">
+      <!-- 系统 hosts 只读预览（可折叠） -->
+      <div class="system-preview">
+        <button class="preview-toggle" @click="showSystemPreview = !showSystemPreview">
+          <ChevronDown v-if="showSystemPreview" :size="14" />
+          <ChevronRight v-else :size="14" />
+          <span>当前系统 hosts</span>
+        </button>
+        <pre v-if="showSystemPreview" class="preview-content">{{ currentHosts || '（无法读取）' }}</pre>
+      </div>
+
+      <template v-if="selectedScheme">
+        <div class="editor-toolbar">
+          <input
+            v-model="editName"
+            class="name-input"
+            placeholder="方案名称"
+            @blur="saveCurrentScheme"
+          />
+          <div class="toolbar-actions">
+            <button
+              class="icon-action del"
+              title="删除方案"
+              @click="removeScheme(selectedScheme.id)"
+            >
+              <Trash2 :size="14" />
+            </button>
+          </div>
+        </div>
+        <textarea
+          v-model="editContent"
+          class="content-editor"
+          spellcheck="false"
+          placeholder="127.0.0.1 example.com"
+        />
+        <div class="editor-footer">
+          <button class="btn" @click="saveCurrentScheme">
+            <Save :size="13" /> 保存
+          </button>
+          <button class="btn primary" :disabled="isApplying" @click="saveAndApply">
+            <Play :size="13" /> {{ isApplying ? '应用中…' : '保存并应用到系统' }}
+          </button>
+        </div>
+      </template>
+
+      <div v-else class="empty-editor">
+        <p>选择左侧方案进行编辑，或新建方案</p>
+        <button class="btn primary" @click="createScheme">
+          <Plus :size="13" /> 新建方案
+        </button>
+      </div>
+    </main>
   </div>
 </template>
 
 <style scoped>
-.hosts-switch { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 10px; gap: 8px; }
-.header { display: flex; align-items: center; justify-content: space-between; }
-.stat { font-size: 11px; color: var(--color-text-tertiary); }
-.add-btn { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--color-accent); border-radius: var(--radius-sm); background: transparent; color: var(--color-accent); font-size: 11px; cursor: pointer; }
-.add-btn:hover { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
-.add-panel, .edit-panel { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--color-bg-tertiary); border-radius: var(--radius-md); }
-.input { padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 12px; background: var(--color-bg-primary); color: var(--color-text-primary); outline: none; }
-.input:focus { border-color: var(--color-accent); }
-.textarea { padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 11px; font-family: 'SF Mono', Menlo, monospace; background: var(--color-bg-primary); color: var(--color-text-primary); outline: none; resize: vertical; }
-.textarea:focus { border-color: var(--color-accent); }
-.add-actions { display: flex; gap: 6px; }
-.btn { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-primary); color: var(--color-text-secondary); font-size: 11px; cursor: pointer; }
-.btn:hover { background: var(--color-bg-tertiary); }
-.btn.primary { border-color: var(--color-accent); color: var(--color-accent); }
-.btn.primary:hover { background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary)); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.scheme-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.scheme-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-bg-primary); transition: all 0.12s; }
-.scheme-item.enabled { border-color: var(--color-success); background: color-mix(in srgb, var(--color-success) 4%, var(--color-bg-primary)); }
-.toggle-btn { width: 28px; height: 28px; border: none; border-radius: var(--radius-sm); background: var(--color-bg-tertiary); color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.toggle-btn.on { background: var(--color-success); color: #fff; }
-.toggle-btn:hover { opacity: 0.8; }
-.scheme-info { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.scheme-name { font-size: 12px; font-weight: 500; color: var(--color-text-primary); }
-.scheme-lines { font-size: 9px; color: var(--color-text-tertiary); }
-.icon-btn { width: 22px; height: 22px; border: none; border-radius: 3px; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.icon-btn:hover { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
-.icon-btn.del:hover { background: var(--color-error); color: #fff; }
-.ok { color: var(--color-success); }
-.empty { text-align: center; padding: 30px; font-size: 11px; color: var(--color-text-tertiary); }
+.hosts-switch {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+}
+
+/* ---- 左侧方案列表 ---- */
+.sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.sidebar-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.sidebar-count {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-tertiary);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.scheme-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.scheme-item {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  transition: background 0.1s, border-color 0.1s;
+}
+
+.scheme-item:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.scheme-item.active {
+  background: var(--color-bg-primary);
+  border-color: var(--color-border);
+}
+
+.scheme-item.enabled .scheme-name {
+  color: var(--color-success);
+}
+
+.scheme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.scheme-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.scheme-meta {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  margin-top: 2px;
+  display: block;
+}
+
+/* 开关 */
+.switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border);
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  left: 2px;
+  top: 2px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.15s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.switch input:checked + .switch-track {
+  background: var(--color-success);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(12px);
+}
+
+.new-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 8px;
+  padding: 7px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.new-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+}
+
+.empty-hint {
+  text-align: center;
+  padding: 24px 8px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+/* ---- 右侧编辑区 ---- */
+.editor-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.system-preview {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.preview-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 12px;
+  border: none;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.preview-toggle:hover {
+  color: var(--color-text-secondary);
+}
+
+.preview-content {
+  margin: 0;
+  padding: 8px 12px;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 10px;
+  font-family: 'SF Mono', Menlo, monospace;
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-secondary);
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+  flex-shrink: 0;
+}
+
+.name-input {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+.name-input:focus {
+  border-color: var(--color-accent);
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.icon-action {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-action:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+}
+
+.icon-action.del:hover {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+}
+
+.content-editor {
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  border: none;
+  resize: none;
+  font-size: 12px;
+  font-family: 'SF Mono', Menlo, monospace;
+  line-height: 1.5;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  outline: none;
+  min-height: 0;
+}
+
+.editor-footer {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border-light);
+  flex-shrink: 0;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.btn.primary {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.empty-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
 </style>

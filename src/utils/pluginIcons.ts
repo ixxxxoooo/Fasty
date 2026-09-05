@@ -33,6 +33,7 @@ import {
   CheckSquare,
   ExternalLink,
   TrendingUp,
+  StickyNote,
 } from 'lucide-vue-next';
 
 /**
@@ -72,6 +73,7 @@ export const pluginIconMap: Record<string, Component> = {
   'check-square': CheckSquare,
   'external-link': ExternalLink,
   'trending-up': TrendingUp,
+  'sticky-note': StickyNote,
 };
 
 /**

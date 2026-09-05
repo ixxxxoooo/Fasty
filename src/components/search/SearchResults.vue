@@ -60,6 +60,8 @@ function getTypeLabel(type: SearchItem['item_type']): string {
   switch (type) {
     case 'plugin':
       return '插件';
+    case 'web-quick':
+      return '快开';
     case 'setting':
       return '设置';
     case 'app':

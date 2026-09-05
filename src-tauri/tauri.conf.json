@@ -35,7 +35,16 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$HOME/.fasty/clipboard/**",
+            "$HOME/.fasty/screenshots/**"
+          ]
+        }
+      }
     }
   },
   "bundle": {

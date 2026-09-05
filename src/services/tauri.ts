@@ -102,6 +102,14 @@ export async function writeToClipboard(content: string): Promise<void> {
   return invoke('write_to_clipboard', { content });
 }
 
+/**
+ * 将本地图片文件写回系统剪贴板
+ * @param path 图片绝对路径
+ */
+export async function writeImageFileToClipboard(path: string): Promise<void> {
+  return invoke('write_image_file_to_clipboard', { path });
+}
+
 /** JSON 格式化 */
 export async function formatJson(input: string, indent?: number): Promise<ToolResult> {
   return invoke('format_json', { input, indent: indent ?? 2 });

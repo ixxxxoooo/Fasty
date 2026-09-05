@@ -1,219 +1,509 @@
 <!-- @author ygw -->
-<!-- 网页快开 — 收藏常用网页，快速搜索并打开 -->
+<!-- 网页快开 — 搜索引擎模板 + 直达链接；支持快捷键读剪贴板关键字搜索 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, nextTick, type Ref } from 'vue';
-import { fasty } from '@/services/fasty-api';
+import { ref, computed, onMounted, inject, type Ref } from 'vue';
+import { invoke } from '@tauri-apps/api/core';
 import { useRoute } from 'vue-router';
-import { Plus, Trash2, ExternalLink, Star, Search, Edit3, Save, X, Globe, Check } from 'lucide-vue-next';
+import { Plus, Trash2, ExternalLink, Search, Save, X, Zap, Link2 } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
-interface WebBookmark {
+/** 快开条目 */
+interface WebQuickFeature {
   id: string;
   name: string;
+  keyword: string;
   url: string;
-  icon: string;
-  pinned: boolean;
-  category: string;
-  visits: number;
-  createdAt: number;
+  kind: 'search' | 'link';
+  enabled: boolean;
 }
 
 const route = useRoute();
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
-const bookmarks = ref<WebBookmark[]>([]);
+const features = ref<WebQuickFeature[]>([]);
 const query = ref('');
 const showAdd = ref(false);
 const editingId = ref<string | null>(null);
-const newName = ref('');
-const newUrl = ref('');
-const newCategory = ref('常用');
-const inputRef = ref<HTMLInputElement | null>(null);
 
-const categories = computed(() => {
-  const set = new Set(bookmarks.value.map(b => b.category));
-  return Array.from(set).sort();
+const form = ref({
+  name: '',
+  keyword: '',
+  url: '',
+  kind: 'search' as 'search' | 'link',
 });
+
+const DEFAULT_FEATURES: WebQuickFeature[] = [
+  { id: 'google', name: 'Google 搜索', keyword: 'gg', url: 'https://www.google.com/search?q=%s', kind: 'search', enabled: true },
+  { id: 'baidu', name: '百度搜索', keyword: 'bd', url: 'https://www.baidu.com/s?wd=%s', kind: 'search', enabled: true },
+  { id: 'bing', name: 'Bing 搜索', keyword: 'bing', url: 'https://www.bing.com/search?q=%s', kind: 'search', enabled: true },
+  { id: 'github', name: 'GitHub', keyword: 'gh', url: 'https://github.com', kind: 'link', enabled: true },
+  { id: 'chatgpt', name: 'ChatGPT', keyword: 'gpt', url: 'https://chatgpt.com', kind: 'link', enabled: true },
+];
 
 const filtered = computed(() => {
-  let list = [...bookmarks.value];
-  if (query.value.trim()) {
-    const q = query.value.toLowerCase();
-    list = list.filter(b => b.name.toLowerCase().includes(q) || b.url.toLowerCase().includes(q) || b.category.toLowerCase().includes(q));
-  }
-  list.sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    return b.visits - a.visits;
-  });
-  return list;
+  const q = query.value.trim().toLowerCase();
+  if (!q) return features.value;
+  return features.value.filter(
+    (f) =>
+      f.name.toLowerCase().includes(q) ||
+      f.keyword.toLowerCase().includes(q) ||
+      f.url.toLowerCase().includes(q),
+  );
 });
 
-const groupedBookmarks = computed(() => {
-  const map: Record<string, WebBookmark[]> = {};
-  for (const b of filtered.value) {
-    (map[b.category] ??= []).push(b);
+/** 持久化并同步搜索索引 */
+async function persist() {
+  if (pluginData?.value) {
+    pluginData.value.features = features.value;
   }
-  return map;
-});
+  try {
+    await invoke('sync_web_quick_features');
+  } catch (e) {
+    logger.error('web-launcher', '同步搜索索引失败', e);
+  }
+}
 
 function loadData() {
-  if (pluginData?.value?.bookmarks) {
-    bookmarks.value = pluginData.value.bookmarks;
+  if (Array.isArray(pluginData?.value?.features) && pluginData.value.features.length > 0) {
+    features.value = pluginData.value.features;
+  } else if (Array.isArray(pluginData?.value?.bookmarks) && pluginData.value.bookmarks.length > 0) {
+    // 兼容旧书签数据
+    features.value = pluginData.value.bookmarks.map((b: any, i: number) => ({
+      id: b.id || `legacy-${i}`,
+      name: b.name || '未命名',
+      keyword: (b.name || 'web').slice(0, 2).toLowerCase(),
+      url: b.url || '',
+      kind: (b.url || '').includes('%s') ? 'search' : 'link',
+      enabled: true,
+    }));
+    void persist();
   } else {
-    /* 默认预置一些常用网址 */
-    bookmarks.value = [
-      { id: 'b1', name: 'Google', url: 'https://www.google.com', icon: '🔍', pinned: true, category: '搜索', visits: 0, createdAt: Date.now() },
-      { id: 'b2', name: 'GitHub', url: 'https://github.com', icon: '🐙', pinned: true, category: '开发', visits: 0, createdAt: Date.now() },
-      { id: 'b3', name: 'Stack Overflow', url: 'https://stackoverflow.com', icon: '📚', pinned: false, category: '开发', visits: 0, createdAt: Date.now() },
-      { id: 'b4', name: '百度', url: 'https://www.baidu.com', icon: '🔎', pinned: false, category: '搜索', visits: 0, createdAt: Date.now() },
-      { id: 'b5', name: 'bilibili', url: 'https://www.bilibili.com', icon: '📺', pinned: false, category: '娱乐', visits: 0, createdAt: Date.now() },
-      { id: 'b6', name: 'ChatGPT', url: 'https://chat.openai.com', icon: '🤖', pinned: true, category: 'AI', visits: 0, createdAt: Date.now() },
-    ];
-    saveData();
+    features.value = structuredClone(DEFAULT_FEATURES);
+    void persist();
   }
 }
-function saveData() {
-  if (pluginData?.value) pluginData.value.bookmarks = bookmarks.value;
-}
 
-/** 打开网址 */
-async function openUrl(bookmark: WebBookmark) {
-  bookmark.visits++;
-  saveData();
-  try { await fasty.shellOpenUrl(bookmark.url); } catch (e) { logger.error('web-launcher', '打开失败', e); }
-}
-
-/** 直接打开输入的 URL */
-async function openDirectUrl(url: string) {
-  if (!url.trim()) return;
-  let finalUrl = url.trim();
-  if (!finalUrl.startsWith('http')) finalUrl = 'https://' + finalUrl;
-  try { await fasty.shellOpenUrl(finalUrl); } catch {}
-}
-
-function addBookmark() {
-  if (!newName.value.trim() || !newUrl.value.trim()) return;
-  let url = newUrl.value.trim();
-  if (!url.startsWith('http')) url = 'https://' + url;
-  bookmarks.value.push({
-    id: `bm-${Date.now()}`,
-    name: newName.value.trim(),
-    url,
-    icon: '🌐',
-    pinned: false,
-    category: newCategory.value || '常用',
-    visits: 0,
-    createdAt: Date.now(),
-  });
-  newName.value = '';
-  newUrl.value = '';
-  showAdd.value = false;
-  saveData();
-}
-
-function removeBookmark(id: string) {
-  bookmarks.value = bookmarks.value.filter(b => b.id !== id);
-  saveData();
-}
-
-function togglePin(b: WebBookmark) {
-  b.pinned = !b.pinned;
-  saveData();
-}
-
-function getFavicon(url: string): string {
+/** 用可选关键字打开 */
+async function runFeature(f: WebQuickFeature, text?: string) {
   try {
-    const u = new URL(url);
-    return `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=32`;
-  } catch { return ''; }
+    await invoke('web_quick_run', {
+      featureId: f.id,
+      query: text?.trim() || null,
+    });
+  } catch (e) {
+    logger.error('web-launcher', '打开失败', e);
+    // 无关键字时对 search 类给出提示，对 link 直接用前端打开
+    if (f.kind === 'link' || !f.url.includes('%s')) {
+      try {
+        await fasty.shellOpenUrl(f.url);
+      } catch {}
+    } else {
+      alert(String(e));
+    }
+  }
 }
 
-onMounted(() => {
+function resetForm() {
+  form.value = { name: '', keyword: '', url: '', kind: 'search' };
+  editingId.value = null;
+  showAdd.value = false;
+}
+
+function startAdd() {
+  resetForm();
+  showAdd.value = true;
+}
+
+function startEdit(f: WebQuickFeature) {
+  form.value = {
+    name: f.name,
+    keyword: f.keyword,
+    url: f.url,
+    kind: f.kind,
+  };
+  editingId.value = f.id;
+  showAdd.value = true;
+}
+
+async function saveForm() {
+  const name = form.value.name.trim();
+  const keyword = form.value.keyword.trim().toLowerCase();
+  let url = form.value.url.trim();
+  if (!name || !keyword || !url) return;
+  if (!url.startsWith('http')) url = 'https://' + url;
+  if (form.value.kind === 'search' && !url.includes('%s')) {
+    alert('搜索类型的网址必须包含 %s 作为关键字占位符\n例如：https://www.baidu.com/s?wd=%s');
+    return;
+  }
+
+  if (editingId.value) {
+    const target = features.value.find((x) => x.id === editingId.value);
+    if (target) {
+      target.name = name;
+      target.keyword = keyword;
+      target.url = url;
+      target.kind = form.value.kind;
+    }
+  } else {
+    features.value.push({
+      id: `feat-${Date.now()}`,
+      name,
+      keyword,
+      url,
+      kind: form.value.kind,
+      enabled: true,
+    });
+  }
+  resetForm();
+  await persist();
+}
+
+async function removeFeature(id: string) {
+  features.value = features.value.filter((f) => f.id !== id);
+  await persist();
+}
+
+async function toggleEnabled(f: WebQuickFeature) {
+  f.enabled = !f.enabled;
+  await persist();
+}
+
+onMounted(async () => {
   loadData();
+  await persist();
+
   const initialContent = route.query.initialContent;
   if (typeof initialContent === 'string' && initialContent.startsWith('http')) {
-    void openDirectUrl(initialContent);
+    try {
+      await fasty.shellOpenUrl(initialContent);
+    } catch {}
+  }
+
+  // 从启动器带 command 进入时，若是条目 id 则直接执行
+  const cmd = route.query.command;
+  if (typeof cmd === 'string' && cmd && cmd !== 'open') {
+    const f = features.value.find((x) => x.id === cmd);
+    if (f) {
+      const payload = typeof route.query.q === 'string' ? route.query.q : undefined;
+      await runFeature(f, payload);
+    }
   }
 });
 </script>
 
 <template>
-  <div class="web-launcher">
-    <!-- 搜索栏 -->
-    <div class="search-bar">
-      <Search :size="13" class="search-icon" />
-      <input
-        ref="inputRef"
-        v-model="query"
-        class="search-input"
-        placeholder="搜索或输入网址..."
-        @keydown.enter="query.startsWith('http') ? openDirectUrl(query) : undefined"
-      />
-      <button class="add-trigger" @click="showAdd = !showAdd" title="添加书签"><Plus :size="14" /></button>
+  <div class="web-quick">
+    <div class="tip">
+      <Zap :size="12" />
+      <span>
+        用法：在设置里把快捷键绑到「百度搜索」等条目 → 选中/复制文字 → 按快捷键即可搜索。
+        URL 中用 <code>%s</code> 表示关键字。
+      </span>
     </div>
 
-    <!-- 添加面板 -->
-    <div v-if="showAdd" class="add-panel">
-      <input v-model="newName" class="input" placeholder="名称" />
-      <input v-model="newUrl" class="input" placeholder="网址 https://..." />
-      <input v-model="newCategory" class="input" placeholder="分类" />
-      <div class="add-actions">
-        <button class="btn primary" @click="addBookmark" :disabled="!newName.trim() || !newUrl.trim()"><Plus :size="13" /> 添加</button>
-        <button class="btn" @click="showAdd = false"><X :size="13" /> 取消</button>
+    <div class="toolbar">
+      <div class="search-wrap">
+        <Search :size="13" />
+        <input v-model="query" class="search-input" placeholder="筛选名称 / 关键字..." />
+      </div>
+      <button class="btn-accent" @click="startAdd"><Plus :size="13" /> 添加</button>
+    </div>
+
+    <div v-if="showAdd" class="editor">
+      <div class="kind-tabs">
+        <button :class="['tab', { active: form.kind === 'search' }]" @click="form.kind = 'search'">
+          <Search :size="12" /> 搜索引擎
+        </button>
+        <button :class="['tab', { active: form.kind === 'link' }]" @click="form.kind = 'link'">
+          <Link2 :size="12" /> 直达链接
+        </button>
+      </div>
+      <div class="form-grid">
+        <input v-model="form.name" class="field" placeholder="名称（如：百度搜索）" />
+        <input v-model="form.keyword" class="field" placeholder="短码关键字（如：bd）" />
+        <input
+          v-model="form.url"
+          class="field full"
+          :placeholder="form.kind === 'search' ? 'https://www.baidu.com/s?wd=%s' : 'https://example.com'"
+        />
+      </div>
+      <div class="form-actions">
+        <button class="btn-accent" @click="saveForm"><Save :size="12" /> 保存</button>
+        <button class="btn-ghost" @click="resetForm"><X :size="12" /> 取消</button>
       </div>
     </div>
 
-    <!-- 书签列表 -->
     <div class="list">
-      <template v-for="(items, cat) in groupedBookmarks" :key="cat">
-        <div class="cat-head">{{ cat }}</div>
-        <div v-for="b in items" :key="b.id" class="bm-item" @click="openUrl(b)">
-          <img :src="getFavicon(b.url)" class="bm-favicon" @error="($event.target as HTMLImageElement).style.display='none'" />
-          <Globe v-if="!getFavicon(b.url)" :size="14" class="bm-globe" />
-          <div class="bm-info">
-            <span class="bm-name">{{ b.name }}</span>
-            <span class="bm-url">{{ b.url }}</span>
+      <div
+        v-for="f in filtered"
+        :key="f.id"
+        :class="['row', { off: !f.enabled }]"
+      >
+        <button class="toggle" :class="{ on: f.enabled }" @click="toggleEnabled(f)" :title="f.enabled ? '禁用' : '启用'">
+          <span class="dot" />
+        </button>
+        <div class="meta" @click="runFeature(f)">
+          <div class="title-row">
+            <span class="name">{{ f.name }}</span>
+            <kbd class="kw">{{ f.keyword }}</kbd>
+            <span class="badge">{{ f.kind === 'search' ? '搜索' : '直达' }}</span>
           </div>
-          <Star v-if="b.pinned" :size="11" class="pin-star" />
-          <div class="bm-actions">
-            <button class="ibtn" @click.stop="togglePin(b)" :title="b.pinned ? '取消置顶' : '置顶'"><Star :size="11" /></button>
-            <button class="ibtn del" @click.stop="removeBookmark(b.id)" title="删除"><Trash2 :size="11" /></button>
-          </div>
+          <span class="url">{{ f.url }}</span>
         </div>
-      </template>
-      <div v-if="!filtered.length" class="empty">{{ query ? '未找到匹配的书签' : '添加一些常用网址吧！' }}</div>
+        <button class="icon-btn" title="试运行" @click="runFeature(f)"><ExternalLink :size="12" /></button>
+        <button class="icon-btn" title="编辑" @click="startEdit(f)">✎</button>
+        <button class="icon-btn del" title="删除" @click="removeFeature(f.id)"><Trash2 :size="12" /></button>
+      </div>
+      <div v-if="!filtered.length" class="empty">暂无条目</div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.web-launcher { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 10px; gap: 8px; }
-.search-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-primary); }
-.search-bar:focus-within { border-color: var(--color-accent); }
-.search-icon { color: var(--color-text-tertiary); flex-shrink: 0; }
-.search-input { flex: 1; border: none; background: transparent; font-size: 12px; color: var(--color-text-primary); outline: none; }
-.add-trigger { width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.add-trigger:hover { background: var(--color-bg-tertiary); color: var(--color-accent); }
-.add-panel { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--color-bg-tertiary); border-radius: var(--radius-md); }
-.input { padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 12px; background: var(--color-bg-primary); color: var(--color-text-primary); outline: none; }
-.input:focus { border-color: var(--color-accent); }
-.add-actions { display: flex; gap: 6px; }
-.btn { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-primary); color: var(--color-text-secondary); font-size: 11px; cursor: pointer; }
-.btn.primary { border-color: var(--color-accent); color: var(--color-accent); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.list { flex: 1; overflow-y: auto; }
-.cat-head { font-size: 10px; font-weight: 600; color: var(--color-text-tertiary); padding: 8px 4px 3px; }
-.bm-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.1s; }
-.bm-item:hover { background: var(--color-bg-tertiary); }
-.bm-favicon { width: 16px; height: 16px; border-radius: 2px; flex-shrink: 0; }
-.bm-globe { color: var(--color-text-tertiary); flex-shrink: 0; }
-.bm-info { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.bm-name { font-size: 12px; font-weight: 500; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bm-url { font-size: 9px; color: var(--color-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pin-star { color: #f59e0b; flex-shrink: 0; }
-.bm-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s; }
-.bm-item:hover .bm-actions { opacity: 1; }
-.ibtn { width: 20px; height: 20px; border: none; border-radius: 3px; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.ibtn:hover { background: var(--color-bg-secondary); }
-.ibtn.del:hover { background: var(--color-error); color: #fff; }
-.empty { text-align: center; padding: 30px; font-size: 12px; color: var(--color-text-tertiary); }
+.web-quick {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+.tip {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+.tip code {
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.search-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-tertiary);
+}
+.search-wrap:focus-within {
+  border-color: var(--color-accent);
+}
+.search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--color-text-primary);
+}
+.btn-accent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+.editor {
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.kind-tabs {
+  display: flex;
+  gap: 4px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  cursor: pointer;
+}
+.tab.active {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.field {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  outline: none;
+}
+.field.full {
+  grid-column: 1 / -1;
+}
+.field:focus {
+  border-color: var(--color-accent);
+}
+.form-actions {
+  display: flex;
+  gap: 6px;
+}
+.list {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  transition: background 0.12s;
+}
+.row:hover {
+  background: var(--color-bg-tertiary);
+}
+.row.off {
+  opacity: 0.45;
+}
+.toggle {
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--color-border);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle.on {
+  background: var(--color-accent);
+}
+.toggle .dot {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+.toggle.on .dot {
+  left: 14px;
+}
+.meta {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.kw {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+}
+.badge {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+.url {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-btn:hover {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+.icon-btn.del:hover {
+  background: var(--color-error);
+  color: #fff;
+}
+.empty {
+  text-align: center;
+  padding: 32px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
 </style>

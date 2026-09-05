@@ -11,7 +11,8 @@ use commands::app::{get_app_icon, open_app, refresh_apps};
 use commands::clipboard::{
     add_clipboard_entry, clear_clipboard_history, delete_clipboard_entry, get_clipboard_favorites,
     get_clipboard_history, is_clipboard_monitoring, search_clipboard, set_clipboard_monitor,
-    toggle_clipboard_favorite, toggle_clipboard_pin, write_to_clipboard,
+    toggle_clipboard_favorite, toggle_clipboard_pin, write_image_file_to_clipboard,
+    write_to_clipboard,
 };
 use commands::db::{db_clear, db_get, db_list, db_put, db_remove};
 use commands::fs::{file_exists, file_metadata, read_dir, read_file, write_file};
@@ -222,6 +223,9 @@ pub fn run() {
             // 初始化插件管理器并注册搜索索引
             init_plugin_manager();
 
+            // 同步网页快开条目到搜索索引
+            services::web_quick::sync_search_index();
+
             // 初始化全局快捷键（唤起 Launcher + 自定义插件快捷键）
             shortcut_service::init_global_shortcuts(app.handle());
 
@@ -307,6 +311,7 @@ pub fn run() {
             toggle_clipboard_pin,
             toggle_clipboard_favorite,
             write_to_clipboard,
+            write_image_file_to_clipboard,
             set_clipboard_monitor,
             is_clipboard_monitoring,
             // 工具
@@ -345,6 +350,10 @@ pub fn run() {
             pick_plugin_directory,
             execute_main_hide_command,
             check_plugin_permission,
+            // 网页快开
+            commands::web_quick::list_web_quick_features,
+            commands::web_quick::sync_web_quick_features,
+            commands::web_quick::web_quick_run,
             // Shell / 系统 API
             shell_open_path,
             shell_show_in_folder,

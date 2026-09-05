@@ -4,7 +4,9 @@
 use log::{debug, error, warn};
 use serde::Serialize;
 use std::process::Command;
-use sysinfo::{Disks, Networks, System};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use sysinfo::{Disks, Networks, ProcessesToUpdate, System, Uid, Users};
 
 // ============ 系统信息 ============
 
@@ -208,6 +210,96 @@ pub async fn get_system_info() -> FullSystemInfo {
 
 // ============ 进程管理 ============
 
+/// 缓存的 System 实例，避免每次 new_all + refresh_all
+static PROCESS_SYSTEM: OnceLock<Mutex<System>> = OnceLock::new();
+
+/// 用户名缓存（TTL 120s）
+struct UsersCache {
+    users: Users,
+    refreshed_at: Instant,
+}
+
+static USERS_CACHE: OnceLock<Mutex<UsersCache>> = OnceLock::new();
+
+const USERS_TTL: Duration = Duration::from_secs(120);
+
+/// 获取缓存的 System 实例
+fn process_system() -> &'static Mutex<System> {
+    PROCESS_SYSTEM.get_or_init(|| {
+        let mut sys = System::new();
+        sys.refresh_processes(ProcessesToUpdate::All, true);
+        sys.refresh_cpu_usage();
+        Mutex::new(sys)
+    })
+}
+
+/// 根据 UID 解析用户名，查不到返回空字符串
+fn resolve_user_name(uid: &Uid) -> String {
+    let cache = USERS_CACHE.get_or_init(|| {
+        Mutex::new(UsersCache {
+            users: Users::new_with_refreshed_list(),
+            refreshed_at: Instant::now(),
+        })
+    });
+    let mut guard = cache.lock().unwrap();
+    if guard.refreshed_at.elapsed() > USERS_TTL {
+        guard.users = Users::new_with_refreshed_list();
+        guard.refreshed_at = Instant::now();
+    }
+    guard
+        .users
+        .get_user_by_id(uid)
+        .map(|u| u.name().to_string())
+        .unwrap_or_default()
+}
+
+/// 构建进程列表（在阻塞线程中执行）
+fn build_process_list(sort_by: Option<String>, limit: Option<usize>) -> Vec<ProcessInfo> {
+    let mut sys = process_system().lock().unwrap();
+    sys.refresh_processes(ProcessesToUpdate::All, true);
+    sys.refresh_cpu_usage();
+
+    let mut procs: Vec<ProcessInfo> = sys
+        .processes()
+        .iter()
+        .map(|(pid, p)| {
+            let user = p
+                .user_id()
+                .map(|uid| resolve_user_name(uid))
+                .unwrap_or_default();
+            ProcessInfo {
+                pid: pid.as_u32(),
+                name: p.name().to_string_lossy().to_string(),
+                cpu_usage: (p.cpu_usage() * 10.0).round() / 10.0,
+                memory: p.memory(),
+                status: format!("{:?}", p.status()),
+                exe: p
+                    .exe()
+                    .map(|e| e.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                run_time: p.run_time(),
+                user,
+            }
+        })
+        .collect();
+
+    let sort_field = sort_by.unwrap_or_else(|| "cpu".to_string());
+    match sort_field.as_str() {
+        "memory" => procs.sort_by(|a, b| b.memory.cmp(&a.memory)),
+        "name" => procs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+        "pid" => procs.sort_by(|a, b| a.pid.cmp(&b.pid)),
+        _ => procs.sort_by(|a, b| {
+            b.cpu_usage
+                .partial_cmp(&a.cpu_usage)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }),
+    }
+
+    let max = limit.unwrap_or(120);
+    procs.truncate(max);
+    procs
+}
+
 /// 进程信息
 #[derive(Debug, Serialize)]
 pub struct ProcessInfo {
@@ -237,55 +329,9 @@ pub struct ProcessInfo {
 #[tauri::command]
 pub async fn get_processes(sort_by: Option<String>, limit: Option<usize>) -> Vec<ProcessInfo> {
     debug!("[sysmon] 获取进程列表");
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut sys = System::new_all();
-        sys.refresh_all();
-        sys.refresh_cpu_usage();
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-
-        let users = sysinfo::Users::new_with_refreshed_list();
-        let mut procs: Vec<ProcessInfo> = sys
-            .processes()
-            .iter()
-            .map(|(pid, p)| {
-                let user = p
-                    .user_id()
-                    .and_then(|uid| users.iter().find(|u| u.id() == uid).map(|u| u.name().to_string()))
-                    .unwrap_or_default();
-                ProcessInfo {
-                    pid: pid.as_u32(),
-                    name: p.name().to_string_lossy().to_string(),
-                    cpu_usage: (p.cpu_usage() * 10.0).round() / 10.0,
-                    memory: p.memory(),
-                    status: format!("{:?}", p.status()),
-                    exe: p
-                        .exe()
-                        .map(|e| e.to_string_lossy().to_string())
-                        .unwrap_or_default(),
-                    run_time: p.run_time(),
-                    user,
-                }
-            })
-            .collect();
-
-        let sort_field = sort_by.unwrap_or_else(|| "cpu".to_string());
-        match sort_field.as_str() {
-            "memory" => procs.sort_by(|a, b| b.memory.cmp(&a.memory)),
-            "name" => procs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
-            "pid" => procs.sort_by(|a, b| a.pid.cmp(&b.pid)),
-            _ => procs.sort_by(|a, b| {
-                b.cpu_usage
-                    .partial_cmp(&a.cpu_usage)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            }),
-        }
-
-        let max = limit.unwrap_or(200);
-        procs.truncate(max);
-        procs
-    })
-    .await
-    .unwrap_or_default()
+    tauri::async_runtime::spawn_blocking(move || build_process_list(sort_by, limit))
+        .await
+        .unwrap_or_default()
 }
 
 /// 终止指定进程

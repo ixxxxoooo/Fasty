@@ -1,33 +1,40 @@
 // @author ygw
 //! 剪贴板历史管理服务 — 后台监听（文本+图片） + CRUD + 收藏 + 搜索
+//!
+//! 图片存储策略（业界常见做法，参考 Maccy / Paste）：
+//! - 图片以 PNG 文件落盘到 ~/.fasty/clipboard/
+//! - SQLite 仅存文件路径与元数据，避免 base64 膨胀塞库
+//! - 用指纹去重，同一剪贴板内容只处理一次（含跳过场景）
 
 use crate::models::ClipboardEntry;
 use crate::storage::database;
 use log::{debug, error, info, warn};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Mutex, OnceLock,
 };
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 
 /// 后台监听器运行标志
 static MONITOR_RUNNING: AtomicBool = AtomicBool::new(false);
 
-/// 上一次剪贴板内容（用于去重）
-static LAST_CONTENT: OnceLock<Mutex<String>> = OnceLock::new();
+/// 上一次内容指纹（文本全文 / 图片指纹）
+static LAST_FINGERPRINT: OnceLock<Mutex<String>> = OnceLock::new();
 
 /// 应用句柄（用于 emit clipboard-change）
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 
-/// 单条图片最大原始字节数
-const MAX_IMAGE_BYTES: usize = 1_500_000;
 /// 文本单条最大字符数
 const MAX_TEXT_CHARS: usize = 500_000;
+/// 落盘 PNG 最大字节数（25MB，磁盘存图可远大于 base64-in-DB）
+const MAX_PNG_BYTES: usize = 25 * 1024 * 1024;
 
-fn last_content() -> &'static Mutex<String> {
-    LAST_CONTENT.get_or_init(|| Mutex::new(String::new()))
+fn last_fingerprint() -> &'static Mutex<String> {
+    LAST_FINGERPRINT.get_or_init(|| Mutex::new(String::new()))
 }
 
 /// 注册 AppHandle 供监听线程发事件
@@ -46,6 +53,93 @@ pub fn set_monitor_enabled(enabled: bool) {
         start_monitor();
     } else {
         stop_monitor();
+    }
+}
+
+/// 剪贴板图片存储目录 `~/.fasty/clipboard/`
+fn clipboard_image_dir() -> Result<PathBuf, String> {
+    let home = dirs::home_dir().ok_or_else(|| "无法获取 home 目录".to_string())?;
+    let dir = home.join(".fasty/clipboard");
+    fs::create_dir_all(&dir).map_err(|e| format!("创建剪贴板图片目录失败: {e}"))?;
+    Ok(dir)
+}
+
+/// 计算图片指纹（尺寸 + 采样哈希），用于去重且不依赖整图 base64
+fn image_fingerprint(img: &arboard::ImageData) -> String {
+    let bytes = &img.bytes;
+    let len = bytes.len();
+    let mut hash: u64 = 0xcbf29ce484222325;
+    // FNV-1a 采样：头/中/尾各最多 2KB
+    let sample = |start: usize, end: usize, h: &mut u64| {
+        for b in &bytes[start.min(len)..end.min(len)] {
+            *h ^= u64::from(*b);
+            *h = h.wrapping_mul(0x100000001b3);
+        }
+    };
+    sample(0, 2048, &mut hash);
+    if len > 4096 {
+        let mid = len / 2;
+        sample(mid.saturating_sub(1024), mid + 1024, &mut hash);
+        sample(len.saturating_sub(2048), len, &mut hash);
+    }
+    format!("img:{}x{}:{}:{:x}", img.width, img.height, len, hash)
+}
+
+/// 若指纹与上次相同则返回 true；否则更新并返回 false
+fn is_duplicate_and_mark(fingerprint: &str) -> bool {
+    let mut last = last_fingerprint().lock().unwrap();
+    if *last == fingerprint {
+        return true;
+    }
+    *last = fingerprint.to_string();
+    false
+}
+
+/// 将 RGBA 图片编码并写入磁盘，返回绝对路径
+fn save_image_to_disk(img_data: &arboard::ImageData) -> Result<String, String> {
+    use image::{ImageBuffer, RgbaImage};
+
+    let width = img_data.width as u32;
+    let height = img_data.height as u32;
+    let img: RgbaImage = ImageBuffer::from_raw(width, height, img_data.bytes.to_vec())
+        .ok_or_else(|| format!("图片数据无效: {width}x{height}"))?;
+
+    let mut png_bytes = Vec::new();
+    {
+        let mut cursor = std::io::Cursor::new(&mut png_bytes);
+        img.write_to(&mut cursor, image::ImageFormat::Png)
+            .map_err(|e| format!("PNG 编码失败: {e}"))?;
+    }
+
+    if png_bytes.len() > MAX_PNG_BYTES {
+        return Err(format!(
+            "PNG 过大: {} bytes (上限 {MAX_PNG_BYTES})",
+            png_bytes.len()
+        ));
+    }
+
+    let dir = clipboard_image_dir()?;
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let path = dir.join(format!("clip_{ts}.png"));
+    fs::write(&path, &png_bytes).map_err(|e| format!("写入剪贴板图片失败: {e}"))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+/// 删除落盘图片（仅限 clipboard 目录内）
+fn maybe_delete_image_file(content: &str) {
+    let path = Path::new(content);
+    if !path.is_absolute() || !path.exists() {
+        return;
+    }
+    if let Ok(dir) = clipboard_image_dir() {
+        if path.starts_with(&dir) {
+            if let Err(e) = fs::remove_file(path) {
+                warn!("[clipboard] 删除图片文件失败: {e}");
+            }
+        }
     }
 }
 
@@ -78,14 +172,11 @@ pub fn start_monitor() {
                 Ok(text) => {
                     let trimmed = text.trim().to_string();
                     if !trimmed.is_empty() {
-                        let mut last = last_content().lock().unwrap();
-                        if *last != trimmed {
+                        if !is_duplicate_and_mark(&format!("text:{trimmed}")) {
                             debug!(
                                 "[clipboard] 检测到新文本: {}...",
                                 &trimmed[..trimmed.len().min(40)]
                             );
-                            *last = trimmed.clone();
-                            drop(last);
                             if let Some(entry) = add_entry(&trimmed, "text", None) {
                                 emit_clipboard_change(&entry);
                             }
@@ -102,27 +193,23 @@ pub fn start_monitor() {
             if !handled {
                 match board.get_image() {
                     Ok(img_data) => {
-                        let raw_len = img_data.bytes.len();
-                        if raw_len > MAX_IMAGE_BYTES {
-                            warn!(
-                                "[clipboard] 图片过大已跳过: {} bytes (上限 {MAX_IMAGE_BYTES})",
-                                raw_len
-                            );
+                        let fp = image_fingerprint(&img_data);
+                        // 无论保存成功与否，先标记指纹，避免每轮轮询刷屏
+                        if is_duplicate_and_mark(&fp) {
+                            // 同一张图，静默跳过
                         } else {
-                            let base64_str = encode_image_to_base64(&img_data);
-                            if !base64_str.is_empty() {
-                                let mut last = last_content().lock().unwrap();
-                                let prefix = &base64_str[..base64_str.len().min(200)];
-                                if !last.starts_with(prefix) {
+                            match save_image_to_disk(&img_data) {
+                                Ok(path) => {
                                     debug!(
-                                        "[clipboard] 检测到新图片 ({}x{})",
-                                        img_data.width, img_data.height
+                                        "[clipboard] 检测到新图片 ({}x{}) -> {}",
+                                        img_data.width, img_data.height, path
                                     );
-                                    *last = base64_str.clone();
-                                    drop(last);
-                                    if let Some(entry) = add_entry(&base64_str, "image", None) {
+                                    if let Some(entry) = add_entry(&path, "image", None) {
                                         emit_clipboard_change(&entry);
                                     }
+                                }
+                                Err(e) => {
+                                    warn!("[clipboard] 保存图片失败: {e}");
                                 }
                             }
                         }
@@ -153,37 +240,6 @@ fn emit_clipboard_change(entry: &ClipboardEntry) {
     }
 }
 
-fn encode_image_to_base64(img_data: &arboard::ImageData) -> String {
-    use base64::Engine;
-    use image::{ImageBuffer, RgbaImage};
-
-    let width = img_data.width as u32;
-    let height = img_data.height as u32;
-
-    let img: Option<RgbaImage> = ImageBuffer::from_raw(width, height, img_data.bytes.to_vec());
-    match img {
-        Some(buffer) => {
-            let mut png_bytes = Vec::new();
-            let mut cursor = std::io::Cursor::new(&mut png_bytes);
-            if buffer.write_to(&mut cursor, image::ImageFormat::Png).is_ok() {
-                if png_bytes.len() > MAX_IMAGE_BYTES {
-                    warn!("[clipboard] PNG 过大已跳过: {} bytes", png_bytes.len());
-                    return String::new();
-                }
-                let b64 = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
-                format!("data:image/png;base64,{b64}")
-            } else {
-                warn!("[clipboard] PNG 编码失败");
-                String::new()
-            }
-        }
-        None => {
-            warn!("[clipboard] 图片数据格式无效: {width}x{height}");
-            String::new()
-        }
-    }
-}
-
 fn history_limit_setting() -> i64 {
     crate::services::settings_service::get_setting("clipboard_limit")
         .and_then(|v| v.parse::<i64>().ok())
@@ -205,6 +261,18 @@ fn enforce_history_limit() {
         return;
     }
     let to_delete = count - limit;
+
+    // 先取出将被删除的图片路径，再删库并清理文件
+    let doomed: Vec<(i64, String, String)> = database::query(
+        "SELECT id, content, content_type FROM clipboard_history
+         WHERE is_pinned = 0 AND is_favorited = 0
+         ORDER BY created_at ASC
+         LIMIT ?1",
+        &[&to_delete],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )
+    .unwrap_or_default();
+
     let _ = database::execute(
         "DELETE FROM clipboard_history
          WHERE id IN (
@@ -215,6 +283,12 @@ fn enforce_history_limit() {
          )",
         &[&to_delete],
     );
+
+    for (_, content, ctype) in doomed {
+        if ctype == "image" {
+            maybe_delete_image_file(&content);
+        }
+    }
 }
 
 /// 获取剪贴板历史记录
@@ -266,10 +340,6 @@ pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) ->
         );
         return None;
     }
-    if content_type == "image" && content.len() > MAX_IMAGE_BYTES * 2 {
-        warn!("[clipboard] 图片 data URL 过大已跳过");
-        return None;
-    }
 
     let latest: Option<String> = database::query_single(
         "SELECT content FROM clipboard_history ORDER BY created_at DESC LIMIT 1",
@@ -303,17 +373,41 @@ pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) ->
     .flatten()
 }
 
-/// 删除指定剪贴板条目
+/// 删除指定剪贴板条目（同步清理落盘图片）
 pub fn delete_entry(id: i64) {
+    if let Some((content, ctype)) = database::query_single(
+        "SELECT content, content_type FROM clipboard_history WHERE id = ?1",
+        &[&id],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+    )
+    .ok()
+    .flatten()
+    {
+        if ctype == "image" {
+            maybe_delete_image_file(&content);
+        }
+    }
     let _ = database::execute("DELETE FROM clipboard_history WHERE id = ?1", &[&id]);
 }
 
 /// 清空剪贴板历史（保留置顶和收藏项）
 pub fn clear_history() {
+    let doomed: Vec<String> = database::query(
+        "SELECT content FROM clipboard_history
+         WHERE is_pinned = 0 AND is_favorited = 0 AND content_type = 'image'",
+        &[],
+        |row| row.get(0),
+    )
+    .unwrap_or_default();
+
     let _ = database::execute(
         "DELETE FROM clipboard_history WHERE is_pinned = 0 AND is_favorited = 0",
         &[],
     );
+
+    for path in doomed {
+        maybe_delete_image_file(&path);
+    }
 }
 
 /// 切换置顶状态
@@ -334,7 +428,7 @@ pub fn toggle_favorite(id: i64) {
     );
 }
 
-/// 搜索剪贴板历史（跳过图片大字段）
+/// 搜索剪贴板历史（跳过图片路径噪声）
 pub fn search_history(query: &str, limit: i64) -> Vec<ClipboardEntry> {
     if query.trim().is_empty() {
         return get_history(limit, None);
@@ -351,6 +445,25 @@ pub fn search_history(query: &str, limit: i64) -> Vec<ClipboardEntry> {
         map_clipboard_row,
     )
     .unwrap_or_default()
+}
+
+/// 将历史中的图片文件写回系统剪贴板
+pub fn write_image_file_to_clipboard(path: &str) -> Result<(), String> {
+    use image::GenericImageView;
+
+    let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
+    let (w, h) = img.dimensions();
+    let rgba = img.to_rgba8();
+    let mut board = arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;
+    let data = arboard::ImageData {
+        width: w as usize,
+        height: h as usize,
+        bytes: std::borrow::Cow::Borrowed(rgba.as_raw()),
+    };
+    board
+        .set_image(data)
+        .map_err(|e| format!("写入图片到剪贴板失败: {e}"))?;
+    Ok(())
 }
 
 fn map_clipboard_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ClipboardEntry> {
@@ -392,8 +505,8 @@ mod tests {
         setup();
         let unique = format!(
             "to delete test {}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos()
         );
@@ -421,5 +534,33 @@ mod tests {
         setup();
         let huge = "x".repeat(MAX_TEXT_CHARS + 10);
         assert!(add_entry(&huge, "text", None).is_none());
+    }
+
+    #[test]
+    fn test_fingerprint_stable() {
+        let bytes = vec![1u8, 2, 3, 4, 5, 6, 7, 8];
+        let img = arboard::ImageData {
+            width: 2,
+            height: 1,
+            bytes: std::borrow::Cow::Owned(bytes.clone()),
+        };
+        let a = image_fingerprint(&img);
+        let img2 = arboard::ImageData {
+            width: 2,
+            height: 1,
+            bytes: std::borrow::Cow::Owned(bytes),
+        };
+        let b = image_fingerprint(&img2);
+        assert_eq!(a, b);
+        assert!(a.starts_with("img:2x1:"));
+    }
+
+    #[test]
+    fn test_duplicate_mark() {
+        let fp = "test-fp-unique-xyz";
+        // 重置
+        *last_fingerprint().lock().unwrap() = String::new();
+        assert!(!is_duplicate_and_mark(fp));
+        assert!(is_duplicate_and_mark(fp));
     }
 }

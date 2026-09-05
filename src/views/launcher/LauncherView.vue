@@ -108,6 +108,35 @@ async function activateItem(item: SearchItem) {
     } catch (e) {
       logger.error('launcher', '打开应用失败', e);
     }
+  } else if (item.item_type === 'web-quick' || (item.plugin_id === 'web-launcher' && item.id.includes(':'))) {
+    // 网页快开条目：隐藏窗口后直接打开；输入框里「bd hello」会把 hello 作为关键字
+    const parts = item.id.split(':');
+    const featureId = parts.length > 1 ? parts[1] : '';
+    if (!featureId) return;
+
+    const rawQuery = searchStore.query.trim();
+    let payload = '';
+    const kw = (item.keywords || []).find((k) => k.length <= 8) || '';
+    if (kw) {
+      const lower = rawQuery.toLowerCase();
+      const kwLower = kw.toLowerCase();
+      if (lower.startsWith(kwLower + ' ')) {
+        payload = rawQuery.slice(kw.length).trim();
+      } else if (lower.startsWith(featureId.toLowerCase() + ' ')) {
+        payload = rawQuery.slice(featureId.length).trim();
+      }
+    }
+
+    await handleHideWindow();
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('web_quick_run', {
+        featureId,
+        query: payload || null,
+      });
+    } catch (e) {
+      logger.error('launcher', `网页快开失败: ${featureId}`, e);
+    }
   } else if (item.plugin_id) {
     // 提取命令名称：多命令插件的 id 格式为 "pluginId:commandName"
     const parts = item.id.split(':');

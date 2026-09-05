@@ -18,7 +18,6 @@ import {
   MonitorSmartphone,
   Search,
   Eye,
-  Layout,
   Trash2,
   Power,
   CheckCircle2,
@@ -35,6 +34,7 @@ import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import ShortcutRecorder from '@/components/settings/ShortcutRecorder.vue';
 import type { PluginInfo } from '@/types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
+import { invoke } from '@tauri-apps/api/core';
 
 const router = useRouter();
 const settingsStore = useSettingsStore();
@@ -162,6 +162,41 @@ let bindingIdCounter = 0;
 /** 关键字搜索输入的当前匹配结果 */
 const keywordSearchResults = ref<Record<number, Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[] }>>>({});
 
+/** 网页快开动态条目（用于快捷键绑定） */
+const webQuickCommands = ref<Array<{
+  pluginId: string;
+  commandName: string;
+  title: string;
+  pluginName: string;
+  keywords: string[];
+  icon: string;
+}>>([]);
+
+/** 加载网页快开条目到可绑定列表 */
+async function loadWebQuickCommands() {
+  try {
+    const list = await invoke<Array<{
+      id: string;
+      name: string;
+      keyword: string;
+      kind: string;
+      enabled: boolean;
+    }>>('list_web_quick_features');
+    webQuickCommands.value = (list || [])
+      .filter((f) => f.enabled)
+      .map((f) => ({
+        pluginId: 'web-launcher',
+        commandName: f.id,
+        title: f.name,
+        pluginName: '网页快开',
+        keywords: [f.keyword, f.name, f.kind === 'search' ? '搜索' : '直达'],
+        icon: 'external-link',
+      }));
+  } catch {
+    webQuickCommands.value = [];
+  }
+}
+
 /** 构建所有可搜索的命令列表 */
 const allSearchableCommands = computed(() => {
   const list: Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[]; icon: string }> = [];
@@ -178,6 +213,8 @@ const allSearchableCommands = computed(() => {
       });
     }
   }
+  // 追加网页快开动态条目（可绑定快捷键直接搜索）
+  list.push(...webQuickCommands.value);
   return list;
 });
 
@@ -378,20 +415,28 @@ async function handleDropInstall(paths: string[]) {
 /** 加载自定义插件快捷键到绑定列表 */
 async function loadPluginShortcuts() {
   try {
+    // 确保网页快开条目已加载，便于解析绑定标签
+    if (webQuickCommands.value.length === 0) {
+      await loadWebQuickCommands();
+    }
     const list = await getPluginShortcuts();
     const bindings: ShortcutBinding[] = [];
     for (const item of list) {
       if (!item.shortcut) continue;
-      // 从已安装插件中查找对应的命令信息
       const plugin = pluginsStore.plugins.find(p => p.id === item.plugin_id);
       const cmd = plugin?.commands.find(c => c.name === item.command_name);
+      const webCmd = webQuickCommands.value.find(
+        (c) => c.pluginId === item.plugin_id && c.commandName === item.command_name,
+      );
+      const title = cmd?.title || webCmd?.title || item.command_name;
+      const pluginName = plugin?.name || webCmd?.pluginName || item.plugin_id;
       bindings.push({
         id: ++bindingIdCounter,
         shortcut: item.shortcut,
-        keyword: cmd?.title || item.command_name,
+        keyword: title,
         pluginId: item.plugin_id,
         commandName: item.command_name,
-        matchLabel: plugin ? `${plugin.name} → ${cmd?.title || item.command_name}` : item.plugin_id,
+        matchLabel: `${pluginName} → ${title}`,
       });
     }
     shortcutBindings.value = bindings;
@@ -421,6 +466,7 @@ onMounted(async () => {
   settingsStore.loadSettings();
   pluginsStore.loadPlugins();
   void loadPluginShortcuts();
+  void loadWebQuickCommands();
 
   try {
     const win = getCurrentWebviewWindow();
@@ -545,27 +591,6 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
-
-          <div class="setting-group">
-            <h3 class="group-title">布局</h3>
-            <div class="setting-row">
-              <div class="setting-info">
-                <Layout :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">紧凑模式</span>
-                  <span class="setting-desc">减小间距，在同一屏幕内显示更多内容</span>
-                </div>
-              </div>
-              <label class="toggle">
-                <input
-                  type="checkbox"
-                  :checked="settingsStore.compactMode"
-                  @change="settingsStore.updateSetting('compact_mode', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
-                />
-                <span class="toggle-slider" />
-              </label>
-            </div>
-          </div>
         </section>
 
         <!-- ═══════════ 搜索 ═══════════ -->
@@ -605,7 +630,7 @@ onUnmounted(() => {
             <Keyboard :size="20" class="section-header-icon" />
             <div>
               <h2 class="section-title">快捷键</h2>
-              <p class="section-desc">配置全局快捷键与关键字联动，快速触发插件功能</p>
+              <p class="section-desc">全局唤起与插件命令绑定；网页快开可绑到「百度搜索」等条目，选中文字后一键搜索</p>
             </div>
           </div>
 
@@ -614,95 +639,98 @@ onUnmounted(() => {
             {{ shortcutError }}
           </p>
 
-          <!-- 全局固定快捷键 -->
           <div class="setting-group">
-            <h3 class="group-title">全局快捷键</h3>
-            <div class="shortcut-table">
+            <h3 class="group-title">系统快捷键</h3>
+            <div class="hotkey-card-list">
               <div
                 v-for="shortcut in globalShortcuts"
                 :key="shortcut.action"
-                class="shortcut-row"
+                class="hotkey-card"
               >
-                <span class="shortcut-action">{{ shortcut.action }}</span>
+                <div class="hotkey-card-info">
+                  <span class="hotkey-card-title">{{ shortcut.action }}</span>
+                  <span v-if="shortcut.editable" class="hotkey-card-hint">点击右侧录制新组合</span>
+                </div>
                 <ShortcutRecorder
                   v-if="shortcut.editable"
                   :model-value="settingsStore.globalShortcut"
                   @update:model-value="handleSetLauncherShortcut"
                 />
-                <kbd v-else class="shortcut-keys">{{ shortcut.keys }}</kbd>
+                <kbd v-else class="hotkey-fixed">{{ shortcut.keys }}</kbd>
               </div>
             </div>
           </div>
 
-          <!-- 快捷键 + 关键字绑定 -->
           <div class="setting-group">
             <div class="group-title-row">
-              <h3 class="group-title">快捷键 + 关键字</h3>
+              <h3 class="group-title">插件命令绑定</h3>
               <button class="add-binding-btn" @click="addBinding" title="添加快捷键绑定">
-                <Plus :size="14" /> 添加
+                <Plus :size="14" /> 添加绑定
               </button>
             </div>
-            <p class="group-desc">输入关键字匹配插件命令，按下快捷键直接触发对应功能</p>
+            <p class="group-desc">
+              先录制快捷键，再输入关键字（如「百度」「gg」）匹配命令。网页快开的搜索项会读剪贴板关键字并打开浏览器。
+            </p>
 
-            <div v-if="shortcutBindings.length > 0" class="binding-list">
+            <div v-if="shortcutBindings.length > 0" class="binding-card-list">
               <div
-                v-for="binding in shortcutBindings"
+                v-for="(binding, idx) in shortcutBindings"
                 :key="binding.id"
-                class="binding-row"
+                class="binding-card"
               >
-                <!-- 快捷键输入 -->
-                <div class="binding-shortcut">
-                  <ShortcutRecorder
-                    :model-value="binding.shortcut"
-                    allow-clear
-                    @update:model-value="(val: string) => saveBindingShortcut(binding, val)"
-                  />
+                <div class="binding-card-head">
+                  <span class="binding-index">#{{ idx + 1 }}</span>
+                  <button class="binding-remove-btn" @click="removeBinding(binding)" title="删除绑定">
+                    <X :size="14" />
+                  </button>
                 </div>
-
-                <!-- 关键字输入 + 自动匹配 -->
-                <div class="binding-keyword-wrap">
-                  <input
-                    type="text"
-                    class="binding-keyword-input"
-                    v-model="binding.keyword"
-                    @input="onKeywordInput(binding)"
-                    placeholder="输入关键字搜索插件命令..."
-                  />
-                  <!-- 匹配结果下拉 -->
-                  <div
-                    v-if="keywordSearchResults[binding.id]?.length"
-                    class="keyword-dropdown"
-                  >
-                    <div
-                      v-for="match in keywordSearchResults[binding.id]"
-                      :key="`${match.pluginId}-${match.commandName}`"
-                      class="keyword-match"
-                      @click="selectMatch(binding, match)"
-                    >
-                      <component :is="getPluginIcon(allSearchableCommands.find(c => c.pluginId === match.pluginId)?.icon || 'puzzle')" :size="14" />
-                      <span class="match-plugin">{{ match.pluginName }}</span>
-                      <span class="match-arrow">→</span>
-                      <span class="match-title">{{ match.title }}</span>
-                    </div>
+                <div class="binding-card-body">
+                  <div class="binding-field">
+                    <label class="binding-label">快捷键</label>
+                    <ShortcutRecorder
+                      :model-value="binding.shortcut"
+                      allow-clear
+                      placeholder="点击录制"
+                      @update:model-value="(val: string) => saveBindingShortcut(binding, val)"
+                    />
                   </div>
-                  <!-- 已匹配标签 -->
-                  <span v-if="binding.matchLabel" class="binding-match-label">{{ binding.matchLabel }}</span>
+                  <div class="binding-field binding-keyword-wrap">
+                    <label class="binding-label">关键字 / 命令</label>
+                    <input
+                      type="text"
+                      class="binding-keyword-input"
+                      v-model="binding.keyword"
+                      @input="onKeywordInput(binding)"
+                      placeholder="输入「百度」「进程」等匹配命令..."
+                    />
+                    <div
+                      v-if="keywordSearchResults[binding.id]?.length"
+                      class="keyword-dropdown"
+                    >
+                      <div
+                        v-for="match in keywordSearchResults[binding.id]"
+                        :key="`${match.pluginId}-${match.commandName}`"
+                        class="keyword-match"
+                        @click="selectMatch(binding, match)"
+                      >
+                        <component :is="getPluginIcon(allSearchableCommands.find(c => c.pluginId === match.pluginId)?.icon || 'puzzle')" :size="14" />
+                        <span class="match-plugin">{{ match.pluginName }}</span>
+                        <span class="match-arrow">→</span>
+                        <span class="match-title">{{ match.title }}</span>
+                      </div>
+                    </div>
+                    <span v-if="binding.matchLabel" class="binding-match-label">{{ binding.matchLabel }}</span>
+                  </div>
                 </div>
-
-                <!-- 删除按钮 -->
-                <button class="binding-remove-btn" @click="removeBinding(binding)" title="删除绑定">
-                  <X :size="14" />
-                </button>
               </div>
             </div>
 
             <p v-else class="empty-hint">
-              暂无自定义快捷键绑定，点击"添加"创建新绑定
+              暂无自定义绑定。示例：快捷键 + 关键字「百度搜索」→ 选中文字后一键百度搜索。
             </p>
 
-            <!-- 可用插件命令参考 -->
             <details v-if="allSearchableCommands.length > 0" class="command-reference">
-              <summary class="reference-summary">查看可用关键字参考</summary>
+              <summary class="reference-summary">查看可用命令参考</summary>
               <div class="reference-list">
                 <div
                   v-for="cmd in allSearchableCommands"
@@ -1275,43 +1303,52 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
 }
 
-.shortcut-table {
+.hotkey-card-list,
+.binding-card-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
 }
-.shortcut-row {
+.hotkey-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
 }
-.shortcut-info-col {
+.hotkey-card-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
-.shortcut-action {
-  font-size: 14px;
-  font-weight: 500;
+.hotkey-card-title {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--color-text-primary);
 }
-.shortcut-plugin-label {
+.hotkey-card-hint {
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
-.shortcut-keys {
-  padding: 4px 10px;
+.hotkey-fixed {
+  min-width: 140px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
   font-size: 12px;
   font-family: var(--font-mono);
+  color: var(--color-text-secondary);
   background: var(--color-bg-tertiary);
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   border: 1px solid var(--color-border);
-  white-space: nowrap;
 }
 
-/* ─── 快捷键 + 关键字绑定 ─── */
 .group-title-row {
   display: flex;
   align-items: center;
@@ -1321,14 +1358,15 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--color-text-tertiary);
   margin: 4px 0 12px;
+  line-height: 1.45;
 }
 .add-binding-btn {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 12px;
+  padding: 6px 12px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   background: var(--color-bg-primary);
   color: var(--color-accent);
   font-size: 12px;
@@ -1339,44 +1377,61 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
   border-color: var(--color-accent);
 }
-.binding-list {
+.binding-card {
+  border: 1px solid var(--color-border-light);
+  border-radius: 10px;
+  background: var(--color-bg-secondary);
+  padding: 10px 12px 12px;
+}
+.binding-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.binding-index {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+}
+.binding-card-body {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+}
+.binding-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
-.binding-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
-}
-.binding-shortcut {
-  flex: 0 0 180px;
+.binding-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 .binding-keyword-wrap {
-  flex: 1;
   position: relative;
 }
 .binding-keyword-input {
   width: 100%;
-  padding: 5px 10px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: 12px;
   outline: none;
-  transition: border-color 0.15s;
   box-sizing: border-box;
 }
 .binding-keyword-input:focus {
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 .binding-keyword-input::placeholder {
   color: var(--color-text-tertiary);
 }
+
 .keyword-dropdown {
   position: absolute;
   top: 100%;

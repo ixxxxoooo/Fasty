@@ -86,6 +86,12 @@ pub fn write_to_clipboard(content: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 将本地图片文件写回系统剪贴板（用于历史中的 image 路径条目）
+#[tauri::command]
+pub fn write_image_file_to_clipboard(path: String) -> Result<(), String> {
+    clipboard_service::write_image_file_to_clipboard(&path)
+}
+
 /// 启停剪贴板后台监听（与设置 clipboard_enabled 同步）
 ///
 /// # 参数

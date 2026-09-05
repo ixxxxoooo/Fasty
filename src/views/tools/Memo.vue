@@ -1,0 +1,439 @@
+<!-- @author ygw -->
+<!-- 备忘录 — 左侧列表 + 右侧编辑，支持置顶、搜索 -->
+<script setup lang="ts">
+import { ref, computed, onMounted, inject, watch, type Ref } from 'vue';
+import { Plus, Trash2, Pin, Search, FileText } from 'lucide-vue-next';
+
+/** 单条备忘录 */
+interface MemoNote {
+  id: string;
+  title: string;
+  content: string;
+  pinned: boolean;
+  updatedAt: number;
+}
+
+const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+const notes = ref<MemoNote[]>([]);
+const activeId = ref<string | null>(null);
+const searchQuery = ref('');
+
+/** 加载持久化数据 */
+function loadData() {
+  if (pluginData?.value?.notes) {
+    notes.value = pluginData.value.notes;
+  }
+}
+
+/** 保存到 pluginData */
+function saveData() {
+  if (pluginData?.value) {
+    pluginData.value.notes = notes.value;
+  }
+}
+
+/** 当前选中的备忘录 */
+const activeNote = computed(() => notes.value.find(n => n.id === activeId.value) ?? null);
+
+/** 过滤并排序后的列表（置顶优先，再按更新时间倒序） */
+const filteredNotes = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  let list = [...notes.value];
+  if (q) {
+    list = list.filter(n =>
+      n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q),
+    );
+  }
+  list.sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.updatedAt - a.updatedAt;
+  });
+  return list;
+});
+
+/** 格式化更新时间 */
+function formatTime(ts: number): string {
+  const d = new Date(ts);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  if (isToday) {
+    return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+}
+
+/** 从正文提取默认标题 */
+function deriveTitle(content: string): string {
+  const line = content.split('\n').find(l => l.trim());
+  return line?.trim().slice(0, 40) || '无标题';
+}
+
+/** 新增备忘录 */
+function addNote() {
+  const note: MemoNote = {
+    id: `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: '无标题',
+    content: '',
+    pinned: false,
+    updatedAt: Date.now(),
+  };
+  notes.value.unshift(note);
+  activeId.value = note.id;
+  saveData();
+}
+
+/** 删除备忘录 */
+function deleteNote(id: string) {
+  notes.value = notes.value.filter(n => n.id !== id);
+  if (activeId.value === id) {
+    activeId.value = filteredNotes.value[0]?.id ?? null;
+  }
+  saveData();
+}
+
+/** 切换置顶 */
+function togglePin(note: MemoNote) {
+  note.pinned = !note.pinned;
+  note.updatedAt = Date.now();
+  saveData();
+}
+
+/** 更新备忘录字段 */
+function touchNote(note: MemoNote) {
+  note.updatedAt = Date.now();
+  if (!note.title.trim()) {
+    note.title = deriveTitle(note.content);
+  }
+  saveData();
+}
+
+/** 选中备忘录 */
+function selectNote(id: string) {
+  activeId.value = id;
+}
+
+onMounted(() => {
+  loadData();
+  if (notes.value.length && !activeId.value) {
+    activeId.value = filteredNotes.value[0]?.id ?? null;
+  }
+});
+
+/** 列表变化时确保选中项有效 */
+watch(filteredNotes, (list) => {
+  if (activeId.value && !list.some(n => n.id === activeId.value)) {
+    activeId.value = list[0]?.id ?? null;
+  }
+});
+</script>
+
+<template>
+  <div class="memo">
+    <!-- 左侧列表 -->
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="search-wrap">
+          <Search :size="13" class="search-icon" />
+          <input v-model="searchQuery" class="search-input" placeholder="搜索备忘录..." />
+        </div>
+        <button class="add-btn" title="新建" @click="addNote"><Plus :size="14" /></button>
+      </div>
+
+      <div class="note-list">
+        <button
+          v-for="note in filteredNotes"
+          :key="note.id"
+          :class="['note-item', { active: note.id === activeId }]"
+          @click="selectNote(note.id)"
+        >
+          <div class="note-item-top">
+            <span class="note-title">{{ note.title || '无标题' }}</span>
+            <Pin v-if="note.pinned" :size="10" class="pin-icon" />
+          </div>
+          <span class="note-preview">{{ note.content || '暂无内容' }}</span>
+          <span class="note-time">{{ formatTime(note.updatedAt) }}</span>
+        </button>
+        <div v-if="!filteredNotes.length" class="empty-list">
+          {{ searchQuery ? '无匹配结果' : '点击 + 新建备忘录' }}
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧编辑 -->
+    <main class="editor">
+      <template v-if="activeNote">
+        <div class="editor-head">
+          <input
+            v-model="activeNote.title"
+            class="title-input"
+            placeholder="标题"
+            @input="touchNote(activeNote)"
+          />
+          <div class="editor-actions">
+            <button
+              :class="['icon-btn', { pinned: activeNote.pinned }]"
+              title="置顶"
+              @click="togglePin(activeNote)"
+            >
+              <Pin :size="13" />
+            </button>
+            <button class="icon-btn del" title="删除" @click="deleteNote(activeNote.id)">
+              <Trash2 :size="13" />
+            </button>
+          </div>
+        </div>
+        <textarea
+          v-model="activeNote.content"
+          class="content-area"
+          placeholder="开始输入..."
+          @input="touchNote(activeNote)"
+        />
+      </template>
+      <div v-else class="empty-editor">
+        <FileText :size="32" class="empty-icon" />
+        <p>选择或新建一条备忘录</p>
+      </div>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.memo {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ── 左侧列表 ── */
+.sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+}
+
+.sidebar-head {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.search-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.search-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 11px;
+  color: var(--color-text-primary);
+  min-width: 0;
+}
+
+.search-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.add-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.add-btn:hover {
+  opacity: 0.9;
+}
+
+.note-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.note-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.note-item:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.note-item.active {
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-primary));
+}
+
+.note-item-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.note-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pin-icon {
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.note-preview {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-time {
+  font-size: 9px;
+  color: var(--color-text-tertiary);
+}
+
+.empty-list {
+  text-align: center;
+  padding: 24px 8px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+/* ── 右侧编辑 ── */
+.editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px;
+  gap: 8px;
+}
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+.title-input:focus {
+  border-color: var(--color-accent);
+}
+
+.editor-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+}
+
+.icon-btn.pinned {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.icon-btn.del:hover {
+  border-color: var(--color-error);
+  background: var(--color-error);
+  color: #fff;
+}
+
+.content-area {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  outline: none;
+  resize: none;
+}
+
+.content-area:focus {
+  border-color: var(--color-accent);
+}
+
+.empty-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
+
+.empty-icon {
+  opacity: 0.4;
+}
+</style>

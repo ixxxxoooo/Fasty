@@ -1,19 +1,19 @@
 {
   "id": "web-launcher",
   "name": "网页快开",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "ygw",
-  "description": "收藏常用网页，快速搜索并打开",
+  "description": "配置搜索引擎与直达链接；选中文字 + 快捷键即可搜索",
   "icon": "external-link",
   "builtin": true,
   "category": "utility",
-  "pluginSetting": { "height": 460 },
+  "pluginSetting": { "height": 520 },
   "commands": [
     {
       "name": "open",
       "title": "网页快开",
-      "subtitle": "快速打开收藏网页",
-      "keywords": ["网页", "网站", "快开", "bookmark", "收藏", "url"]
+      "subtitle": "管理搜索引擎与快捷链接",
+      "keywords": ["网页", "网站", "快开", "搜索", "web", "url", "google", "百度"]
     }
   ],
   "permissions": ["shell.execute"],

@@ -28,8 +28,10 @@ import {
   toggleClipboardPin,
   toggleClipboardFavorite,
   writeToClipboard,
+  writeImageFileToClipboard,
 } from '@/services/tauri';
 import { fasty } from '@/services/fasty-api';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -104,7 +106,15 @@ async function loadEntries() {
 /** 复制条目内容 */
 async function copyEntry(entry: ClipboardEntry) {
   try {
-    await writeToClipboard(entry.content);
+    if (isImageFileEntry(entry)) {
+      await writeImageFileToClipboard(entry.content.trim());
+    } else if (entry.content.startsWith('data:image/')) {
+      // 兼容旧版 base64 条目：走截图模块的 copy 命令
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('copy_image_to_clipboard', { data: entry.content });
+    } else {
+      await writeToClipboard(entry.content);
+    }
     copiedId.value = entry.id;
     if (copyTimer) clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copiedId.value = null), 1500);
@@ -222,7 +232,14 @@ function handleSearchInput() {
   searchTimer = setTimeout(() => void loadEntries(), 200);
 }
 
-/** 判断内容是否为图片（base64 或 URL） */
+/** 判断是否为落盘图片路径条目 */
+function isImageFileEntry(entry: ClipboardEntry): boolean {
+  if (entry.content_type !== 'image') return false;
+  const c = entry.content.trim();
+  return c.startsWith('/') && !c.startsWith('data:');
+}
+
+/** 判断内容是否为图片（落盘路径 / base64 / URL） */
 function isImageContent(entry: ClipboardEntry): boolean {
   if (entry.content_type === 'image') return true;
   const content = entry.content.trim();
@@ -230,8 +247,17 @@ function isImageContent(entry: ClipboardEntry): boolean {
     /^https?:\/\/.+\.(png|jpg|jpeg|gif|webp|svg|bmp|ico)(\?.*)?$/i.test(content);
 }
 
-/** 判断内容是否为文件路径 */
+/** 图片预览 src：路径走 asset 协议，旧 base64 原样使用 */
+function imagePreviewSrc(entry: ClipboardEntry): string {
+  const c = entry.content.trim();
+  if (c.startsWith('data:image/') || c.startsWith('http')) return c;
+  if (c.startsWith('/')) return convertFileSrc(c);
+  return c;
+}
+
+/** 判断内容是否为文件路径（非剪贴板图片） */
 function isFilePath(entry: ClipboardEntry): boolean {
+  if (entry.content_type === 'image') return false;
   if (entry.content_type === 'file') return true;
   const content = entry.content.trim();
   return content.startsWith('/') && !content.includes('\n') && content.length < 500;
@@ -459,7 +485,7 @@ onUnmounted(() => {
         <div class="entry-content">
           <!-- 图片预览 -->
           <div v-if="isImageContent(entry)" class="entry-image-preview">
-            <img :src="entry.content" alt="图片预览" class="preview-img" />
+            <img :src="imagePreviewSrc(entry)" alt="图片预览" class="preview-img" />
           </div>
 
           <!-- 文件路径展示 -->
