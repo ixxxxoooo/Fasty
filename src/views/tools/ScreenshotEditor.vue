@@ -1,5 +1,5 @@
 <!-- @author ygw -->
-<!-- 独立截图编辑器窗口 — Snipaste 风格：可拖拽、编辑标注、钉到桌面 -->
+<!-- 独立截图编辑器窗口 — Snipaste 风格：可拖拽、编辑标注、高亮、步骤标注、钉到桌面 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
@@ -8,7 +8,7 @@ import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewW
 import {
   Copy, Check, Download, Pin, X,
   Square, Circle, Minus, ArrowRight, PenTool,
-  Type, Grid3x3, Hash,
+  Type, Grid3x3, Highlighter,
   Undo2, Redo2, Eraser,
   ZoomIn, ZoomOut,
 } from 'lucide-vue-next';
@@ -16,7 +16,7 @@ import { logger } from '@/utils/logger';
 
 // ═══════════ 类型 ═══════════
 
-type Tool = 'select' | 'rect' | 'circle' | 'arrow' | 'line' | 'text' | 'pen' | 'mosaic' | 'step';
+type Tool = 'select' | 'rect' | 'circle' | 'arrow' | 'line' | 'text' | 'pen' | 'mosaic' | 'highlight' | 'step';
 
 interface DrawShape {
   type: Tool;
@@ -35,7 +35,6 @@ interface DrawShape {
 const route = useRoute();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const editImage = ref<HTMLImageElement | null>(null);
-const editImageSrc = ref('');
 const editFilePath = ref('');
 const currentTool = ref<Tool>('select');
 const currentColor = ref('#ff3b30');
@@ -60,6 +59,9 @@ const textInputY = ref(0);
 const textInputValue = ref('');
 const isSaving = ref(false);
 const stepCounter = ref(0);
+/** 原始图片宽高（不含缩放） */
+const imgNatW = ref(0);
+const imgNatH = ref(0);
 
 const colors = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#5856d6', '#af52de', '#000000', '#ffffff'];
 const zoomPercent = computed(() => Math.round(zoomLevel.value * 100));
@@ -71,11 +73,12 @@ const tools: { key: Tool; icon: any; label: string }[] = [
   { key: 'line', icon: Minus, label: '直线' },
   { key: 'pen', icon: PenTool, label: '画笔' },
   { key: 'text', icon: Type, label: '文字' },
+  { key: 'highlight', icon: Highlighter, label: '高亮标注' },
   { key: 'mosaic', icon: Grid3x3, label: '马赛克' },
-  { key: 'step', icon: Hash, label: '步骤标注' },
+  { key: 'step', icon: null, label: '步骤标注' },
 ];
 
-// ═══════════ 窗口关闭 ═══════════
+// ═══════════ 窗口关闭与钉住 ═══════════
 
 async function closeEditor() {
   try {
@@ -86,25 +89,32 @@ async function closeEditor() {
   }
 }
 
+/** 原地钉住 — 将编辑器窗口变为 always-on-top，大小不变 */
+async function pinInPlace() {
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.setAlwaysOnTop(true);
+    copiedField.value = 'pin';
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
+  } catch (e) {
+    logger.error('screenshot-editor', '钉住失败', e);
+  }
+}
+
 // ═══════════ 编辑器加载 ═══════════
 
 async function openEditor(filePath: string) {
   editFilePath.value = filePath;
   const dataUrl = await invoke<string>('read_image_as_base64', { path: filePath });
-  editImageSrc.value = dataUrl;
   dpr.value = window.devicePixelRatio || 2;
 
   const img = new Image();
   img.onload = () => {
     editImage.value = img;
-    // 适配容器的初始缩放
-    const containerW = window.innerWidth - 40;
-    const containerH = window.innerHeight - 110;
-    const fitScale = Math.min(containerW / img.width, containerH / img.height, 1);
-    zoomLevel.value = fitScale;
-    canvasScale.value = fitScale;
-    canvasWidth.value = Math.floor(img.width * fitScale);
-    canvasHeight.value = Math.floor(img.height * fitScale);
+    imgNatW.value = img.width;
+    imgNatH.value = img.height;
+    recalcCanvas();
     shapes.value = [];
     undoStack.value = [];
     redoStack.value = [];
@@ -114,14 +124,33 @@ async function openEditor(filePath: string) {
   img.src = dataUrl;
 }
 
+/** 根据窗口大小和原始图片大小，按比例适配画布 */
+function recalcCanvas() {
+  if (!editImage.value) return;
+  const containerW = window.innerWidth - 20;
+  const containerH = window.innerHeight - 80;
+  const fitScale = Math.min(containerW / imgNatW.value, containerH / imgNatH.value, 1);
+  zoomLevel.value = fitScale;
+  canvasScale.value = fitScale;
+  canvasWidth.value = Math.floor(imgNatW.value * fitScale);
+  canvasHeight.value = Math.floor(imgNatH.value * fitScale);
+}
+
+// ═══════════ 窗口 resize 时保持图片比例 ═══════════
+
+function onWindowResize() {
+  recalcCanvas();
+  nextTick(() => redrawCanvas());
+}
+
 // ═══════════ 缩放 ═══════════
 
 function setZoom(level: number) {
   if (!editImage.value) return;
   zoomLevel.value = Math.max(0.1, Math.min(5, level));
   canvasScale.value = zoomLevel.value;
-  canvasWidth.value = Math.floor(editImage.value.width * zoomLevel.value);
-  canvasHeight.value = Math.floor(editImage.value.height * zoomLevel.value);
+  canvasWidth.value = Math.floor(imgNatW.value * zoomLevel.value);
+  canvasHeight.value = Math.floor(imgNatH.value * zoomLevel.value);
   nextTick(() => redrawCanvas());
 }
 
@@ -221,13 +250,22 @@ function drawShapeOnCanvas(ctx: CanvasRenderingContext2D, shape: DrawShape) {
         ctx.fillText(shape.text, shape.x, shape.y);
       }
       break;
+    case 'highlight': {
+      // 半透明高亮矩形
+      ctx.globalAlpha = 0.35;
+      const hx = Math.min(shape.x, shape.x2 ?? shape.x);
+      const hy = Math.min(shape.y, shape.y2 ?? shape.y);
+      const hw = Math.abs((shape.x2 ?? shape.x) - shape.x);
+      const hh = Math.abs((shape.y2 ?? shape.y) - shape.y);
+      ctx.fillRect(hx, hy, hw, hh);
+      ctx.globalAlpha = 1;
+      break;
+    }
     case 'step': {
-      // 步骤标注 — 带序号的圆形标记
       const radius = Math.max(12, shape.lineWidth * 4);
       ctx.beginPath();
       ctx.arc(shape.x, shape.y, radius, 0, Math.PI * 2);
       ctx.fill();
-      // 白色数字
       ctx.fillStyle = '#fff';
       ctx.font = `bold ${radius}px -apple-system, system-ui, sans-serif`;
       ctx.textAlign = 'center';
@@ -362,7 +400,6 @@ function undo() {
   if (undoStack.value.length === 0) return;
   redoStack.value.push([...shapes.value]);
   shapes.value = undoStack.value.pop()!;
-  // 重新计算步骤计数
   stepCounter.value = shapes.value.filter(s => s.type === 'step').length;
   redrawCanvas();
 }
@@ -434,37 +471,6 @@ async function saveFile() {
   }
 }
 
-async function pinToDesktop() {
-  try {
-    const dataUrl = getCanvasDataUrl();
-    const win = getCurrentWebviewWindow();
-    const pos = await win.outerPosition();
-    const sf = await win.scaleFactor();
-    const logicalX = pos.x / sf;
-    const logicalY = pos.y / sf;
-
-    const pinId = `pin-${Date.now()}`;
-    const encodedData = encodeURIComponent(dataUrl);
-
-    new WebviewWindow(pinId, {
-      url: `/#/pin?type=image&content=${encodedData}`,
-      width: Math.min(canvasWidth.value + 40, 800),
-      height: Math.min(canvasHeight.value + 60, 600),
-      x: logicalX + 20,
-      y: logicalY + 20,
-      decorations: false,
-      transparent: true,
-      alwaysOnTop: true,
-      shadow: true,
-      resizable: true,
-      skipTaskbar: true,
-    });
-    showCopied('pin');
-  } catch (e) {
-    logger.error('screenshot-editor', '钉到桌面失败', e);
-  }
-}
-
 function showCopied(field: string) {
   copiedField.value = field;
   if (copyTimer) clearTimeout(copyTimer);
@@ -479,6 +485,11 @@ function handleKeydown(e: KeyboardEvent) {
       textInputVisible.value = false;
       return;
     }
+    void closeEditor();
+  }
+  // Cmd+W 关闭
+  if ((e.metaKey || e.ctrlKey) && e.key === 'w') {
+    e.preventDefault();
     void closeEditor();
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
@@ -499,8 +510,8 @@ function handleKeydown(e: KeyboardEvent) {
 
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown);
+  window.addEventListener('resize', onWindowResize);
 
-  // 从 URL 中获取截图文件路径
   const fileParam = route.query.file;
   if (typeof fileParam === 'string' && fileParam) {
     const decoded = decodeURIComponent(fileParam);
@@ -510,34 +521,46 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('resize', onWindowResize);
   if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
 
 <template>
   <div class="screenshot-editor">
-    <!-- 拖拽标题栏 -->
+    <!-- 拖拽标题栏 + 右上角钉住和关闭 -->
     <div class="editor-titlebar" data-tauri-drag-region>
       <span class="titlebar-text" data-tauri-drag-region>截图编辑器</span>
       <div class="titlebar-spacer" data-tauri-drag-region />
-      <button class="titlebar-close" @click="closeEditor" title="关闭 (ESC)">
-        <X :size="12" />
+      <button class="titlebar-btn pin-btn" :class="{ pinned: copiedField === 'pin' }" @click="pinInPlace" title="钉住窗口">
+        <Check v-if="copiedField === 'pin'" :size="11" />
+        <Pin v-else :size="11" />
+      </button>
+      <button class="titlebar-btn close-btn" @click="closeEditor" title="关闭 (ESC / ⌘W)">
+        <X :size="11" />
       </button>
     </div>
 
-    <!-- 工具栏 -->
+    <!-- 工具栏（绘图工具 + 颜色 + 线宽 + 撤销重做 + 操作按钮） -->
     <div class="editor-toolbar">
+      <!-- 绘图工具 -->
       <button
         v-for="tool in tools" :key="tool.key"
-        :class="['toolbar-btn', { active: currentTool === tool.key }]"
+        :class="['tb-btn', { active: currentTool === tool.key }]"
         @click="currentTool = tool.key"
         :title="tool.label"
       >
-        <component :is="tool.icon" :size="14" />
+        <component v-if="tool.icon" :is="tool.icon" :size="14" />
+        <!-- 步骤标注使用 SVG 圆圈+数字 -->
+        <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <text x="12" y="16" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor" stroke="none">1</text>
+        </svg>
       </button>
 
-      <div class="toolbar-divider" />
+      <div class="tb-sep" />
 
+      <!-- 颜色选择 -->
       <div class="color-picker">
         <button
           v-for="c in colors" :key="c"
@@ -547,9 +570,9 @@ onUnmounted(() => {
         />
       </div>
 
-      <div class="toolbar-divider" />
+      <div class="tb-sep" />
 
-      <select v-model.number="currentLineWidth" class="line-width-select">
+      <select v-model.number="currentLineWidth" class="line-select">
         <option :value="1">1px</option>
         <option :value="2">2px</option>
         <option :value="3">3px</option>
@@ -557,11 +580,32 @@ onUnmounted(() => {
         <option :value="8">8px</option>
       </select>
 
-      <div class="toolbar-spacer" />
+      <div class="tb-sep" />
 
-      <button class="toolbar-btn" @click="undo" :disabled="undoStack.length === 0" title="撤销 (⌘Z)"><Undo2 :size="14" /></button>
-      <button class="toolbar-btn" @click="redo" :disabled="redoStack.length === 0" title="重做 (⌘⇧Z)"><Redo2 :size="14" /></button>
-      <button class="toolbar-btn" @click="clearAnnotations" :disabled="shapes.length === 0" title="清除标注"><Eraser :size="14" /></button>
+      <!-- 撤销/重做/清除 -->
+      <button class="tb-btn" @click="undo" :disabled="undoStack.length === 0" title="撤销 ⌘Z"><Undo2 :size="14" /></button>
+      <button class="tb-btn" @click="redo" :disabled="redoStack.length === 0" title="重做 ⌘⇧Z"><Redo2 :size="14" /></button>
+      <button class="tb-btn" @click="clearAnnotations" :disabled="shapes.length === 0" title="清除标注"><Eraser :size="14" /></button>
+
+      <div class="tb-spacer" />
+
+      <!-- 缩放控制 -->
+      <button class="tb-btn sm" @click="setZoom(zoomLevel - 0.1)" :disabled="zoomLevel <= 0.1" title="缩小"><ZoomOut :size="13" /></button>
+      <span class="zoom-label">{{ zoomPercent }}%</span>
+      <button class="tb-btn sm" @click="setZoom(zoomLevel + 0.1)" :disabled="zoomLevel >= 5" title="放大"><ZoomIn :size="13" /></button>
+      <button class="tb-btn sm" @click="setZoom(1)" title="原始尺寸">1:1</button>
+
+      <div class="tb-sep" />
+
+      <!-- 操作按钮（原来在底部，移到工具栏右侧） -->
+      <button class="tb-btn action" @click="copyToClipboard" title="复制 ⌘C">
+        <Check v-if="copiedField === 'copy'" :size="14" class="copied" />
+        <Copy v-else :size="14" />
+      </button>
+      <button class="tb-btn action" @click="saveFile" :disabled="isSaving" title="保存 ⌘S">
+        <Check v-if="copiedField === 'save'" :size="14" class="copied" />
+        <Download v-else :size="14" />
+      </button>
     </div>
 
     <!-- 画布区域 -->
@@ -587,35 +631,6 @@ onUnmounted(() => {
         placeholder="输入文字..."
       />
     </div>
-
-    <!-- 底部操作栏 -->
-    <div class="editor-actions">
-      <div class="zoom-controls">
-        <button class="action-btn small" @click="setZoom(zoomLevel - 0.1)" title="缩小" :disabled="zoomLevel <= 0.1">
-          <ZoomOut :size="14" />
-        </button>
-        <span class="zoom-label">{{ zoomPercent }}%</span>
-        <button class="action-btn small" @click="setZoom(zoomLevel + 0.1)" title="放大" :disabled="zoomLevel >= 5">
-          <ZoomIn :size="14" />
-        </button>
-        <button class="action-btn small" @click="setZoom(1)" title="原始尺寸">1:1</button>
-      </div>
-
-      <div class="action-spacer" />
-
-      <button class="action-btn" @click="copyToClipboard" title="复制到剪贴板 (⌘C)">
-        <Check v-if="copiedField === 'copy'" :size="16" class="copied" />
-        <Copy v-else :size="16" />
-      </button>
-      <button class="action-btn" @click="saveFile" :disabled="isSaving" title="保存到文件 (⌘S)">
-        <Check v-if="copiedField === 'save'" :size="16" class="copied" />
-        <Download v-else :size="16" />
-      </button>
-      <button class="action-btn" @click="pinToDesktop" title="钉到桌面">
-        <Check v-if="copiedField === 'pin'" :size="16" class="copied" />
-        <Pin v-else :size="16" />
-      </button>
-    </div>
   </div>
 </template>
 
@@ -631,72 +646,87 @@ onUnmounted(() => {
 
 /* 标题栏 — 可拖拽 */
 .editor-titlebar {
-  height: 32px;
+  height: 30px;
   display: flex;
   align-items: center;
-  padding: 0 8px 0 14px;
+  padding: 0 6px 0 12px;
   background: var(--color-bg-secondary, #f5f5f5);
   border-bottom: 1px solid var(--color-border-light, #e0e0e0);
-  cursor: grab;
   flex-shrink: 0;
   -webkit-app-region: drag;
   user-select: none;
 }
 .titlebar-text {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--color-text-secondary, #666);
+  color: var(--color-text-tertiary, #999);
   pointer-events: none;
 }
 .titlebar-spacer { flex: 1; }
-.titlebar-close {
+.titlebar-btn {
   width: 20px;
   height: 20px;
   border: none;
   border-radius: 50%;
-  background: rgba(0,0,0,0.06);
+  background: transparent;
   color: var(--color-text-tertiary, #999);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   -webkit-app-region: no-drag;
+  margin-left: 4px;
 }
-.titlebar-close:hover { background: rgba(255,59,48,0.8); color: #fff; }
+.titlebar-btn:hover { background: rgba(0,0,0,0.08); }
+.pin-btn:hover { color: var(--color-accent, #007aff); }
+.pin-btn.pinned { color: var(--color-success, #34c759); }
+.close-btn:hover { background: rgba(255,59,48,0.8); color: #fff; }
 
-/* 工具栏 */
+/* 工具栏 — 所有功能按钮在一行 */
 .editor-toolbar {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 5px 8px;
+  gap: 2px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--color-border-light, #e0e0e0);
   background: var(--color-bg-secondary, #f5f5f5);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
-.toolbar-btn {
+.tb-btn {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px 6px;
+  justify-content: center;
+  padding: 4px 5px;
   border: none;
   background: transparent;
   color: var(--color-text-secondary, #666);
   border-radius: 4px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 600;
 }
-.toolbar-btn:hover:not(:disabled) { background: var(--color-bg-tertiary, #eee); color: var(--color-text-primary, #333); }
-.toolbar-btn.active { background: var(--color-accent, #007aff); color: #fff; }
-.toolbar-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.toolbar-divider { width: 1px; height: 18px; background: var(--color-border-light, #e0e0e0); margin: 0 3px; flex-shrink: 0; }
-.toolbar-spacer { flex: 1; }
+.tb-btn:hover:not(:disabled) { background: var(--color-bg-tertiary, #eee); color: var(--color-text-primary, #333); }
+.tb-btn.active { background: var(--color-accent, #007aff); color: #fff; }
+.tb-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.tb-btn.sm { padding: 3px 4px; }
+.tb-btn.action {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border-light, #e0e0e0);
+  border-radius: 6px;
+  background: var(--color-bg-primary, #fff);
+}
+.tb-btn.action:hover:not(:disabled) { border-color: var(--color-accent, #007aff); color: var(--color-accent, #007aff); }
+.tb-sep { width: 1px; height: 18px; background: var(--color-border-light, #e0e0e0); margin: 0 2px; flex-shrink: 0; }
+.tb-spacer { flex: 1; }
 .color-picker { display: flex; gap: 2px; align-items: center; }
-.color-dot { width: 14px; height: 14px; border: 1.5px solid transparent; border-radius: 50%; cursor: pointer; transition: transform 0.1s; }
+.color-dot { width: 13px; height: 13px; border: 1.5px solid transparent; border-radius: 50%; cursor: pointer; transition: transform 0.1s; }
 .color-dot.active { border-color: var(--color-text-primary, #333); transform: scale(1.2); }
 .color-dot:hover { transform: scale(1.15); }
-.line-width-select { padding: 2px 4px; border: 1px solid var(--color-border, #ddd); border-radius: 4px; font-size: 10px; color: var(--color-text-primary, #333); background: var(--color-bg-primary, #fff); cursor: pointer; outline: none; }
+.line-select { padding: 2px 4px; border: 1px solid var(--color-border, #ddd); border-radius: 4px; font-size: 10px; color: var(--color-text-primary, #333); background: var(--color-bg-primary, #fff); cursor: pointer; outline: none; }
+.zoom-label { font-size: 10px; color: var(--color-text-tertiary, #999); min-width: 32px; text-align: center; user-select: none; }
+.copied { color: var(--color-success, #34c759); }
 
 /* 画布 */
 .editor-canvas-wrap {
@@ -712,9 +742,9 @@ onUnmounted(() => {
 }
 .editor-canvas {
   border: 1px solid var(--color-border-light, #e0e0e0);
-  border-radius: 4px;
+  border-radius: 3px;
   background: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  box-shadow: 0 1px 8px rgba(0,0,0,0.06);
 }
 .editor-canvas.crosshair { cursor: crosshair; }
 .text-input-overlay {
@@ -726,36 +756,4 @@ onUnmounted(() => {
   min-width: 60px;
   padding: 2px 4px;
 }
-
-/* 操作栏 */
-.editor-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 8px;
-  border-top: 1px solid var(--color-border-light, #e0e0e0);
-  flex-shrink: 0;
-}
-.action-spacer { flex: 1; }
-.zoom-controls { display: flex; align-items: center; gap: 2px; }
-.zoom-label { font-size: 11px; color: var(--color-text-tertiary, #999); min-width: 36px; text-align: center; user-select: none; }
-.action-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--color-border-light, #e0e0e0);
-  border-radius: 6px;
-  background: var(--color-bg-primary, #fff);
-  color: var(--color-text-secondary, #666);
-  cursor: pointer;
-  transition: all 0.1s;
-  font-size: 11px;
-  font-weight: 600;
-}
-.action-btn.small { width: 26px; height: 26px; font-size: 10px; }
-.action-btn:hover:not(:disabled) { border-color: var(--color-accent, #007aff); color: var(--color-accent, #007aff); }
-.action-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.copied { color: var(--color-success, #34c759); }
 </style>

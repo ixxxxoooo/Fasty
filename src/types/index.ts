@@ -14,7 +14,7 @@ export interface SearchItem {
   title: string;
   subtitle: string;
   icon: string;
-  item_type: 'plugin' | 'setting' | 'app' | 'file';
+  item_type: 'plugin' | 'setting' | 'app' | 'file' | 'push';
   keywords: string[];
   score: number;
   plugin_id: string | null;

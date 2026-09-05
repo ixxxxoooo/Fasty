@@ -26,9 +26,16 @@ const fileResults = ref<FileResult[]>([]);
 let fileSearchTimer: ReturnType<typeof setTimeout> | null = null;
 const FILE_SEARCH_DEBOUNCE_MS = 300;
 
+/** 合并 mainPush 推送结果到搜索结果列表前面 */
+const mergedResults = computed(() => {
+  const push = searchStore.pushResults;
+  if (push.length === 0) return searchStore.results;
+  return [...push, ...searchStore.results];
+});
+
 /** 当前选中项 */
 const selectedItem = computed(() => {
-  return searchStore.results[searchStore.selectedIndex] ?? null;
+  return mergedResults.value[searchStore.selectedIndex] ?? null;
 });
 
 /** 是否启用文件搜索 */
@@ -74,6 +81,24 @@ const actions = computed<ActionItem[]>(() => [
  */
 async function activateItem(item: SearchItem) {
   logger.info('launcher', `激活项: ${item.title} (${item.item_type})`);
+
+  // mainPush 推送结果 — 复制到剪贴板
+  if (item.item_type === 'push') {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      // 计算结果取 "= xxx" 后面的值
+      const text = item.id === '__calc_result__'
+        ? item.title.replace(/^=\s*/, '')
+        : item.title.replace(/\.\.\.$/,'');
+      await invoke('write_to_clipboard', { content: text, contentType: 'text' });
+      logger.info('launcher', `已复制推送结果: ${text}`);
+      await handleHideWindow();
+    } catch (e) {
+      logger.error('launcher', '复制推送结果失败', e);
+    }
+    return;
+  }
+
   if (item.item_type === 'app') {
     try {
       await openApp(item.subtitle);
@@ -247,7 +272,7 @@ onUnmounted(() => {
       @paste="handlePaste"
     />
     <SearchResults
-      :results="searchStore.results"
+      :results="mergedResults"
       :file-results="fileResults"
       :selected-index="searchStore.selectedIndex"
       :is-loading="searchStore.isLoading"
