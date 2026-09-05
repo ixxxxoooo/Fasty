@@ -1,0 +1,21 @@
+{
+  "id": "todo-list",
+  "name": "ToDo 待办",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "轻量待办清单，支持分组、优先级和快速添加",
+  "icon": "check-square",
+  "builtin": true,
+  "category": "utility",
+  "pluginSetting": { "height": 500 },
+  "commands": [
+    {
+      "name": "list",
+      "title": "ToDo 待办",
+      "subtitle": "管理待办事项",
+      "keywords": ["待办", "todo", "任务", "清单", "task"]
+    }
+  ],
+  "permissions": [],
+  "contentMatch": []
+}

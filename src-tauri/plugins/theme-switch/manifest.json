@@ -1,0 +1,21 @@
+{
+  "id": "theme-switch",
+  "name": "深色与浅色模式切换",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "一键切换系统深色/浅色/自动模式",
+  "icon": "sun-moon",
+  "builtin": true,
+  "category": "utility",
+  "pluginSetting": { "height": 200, "single": true },
+  "commands": [
+    {
+      "name": "toggle",
+      "title": "深色与浅色模式切换",
+      "subtitle": "切换系统外观模式",
+      "keywords": ["主题", "深色", "浅色", "暗黑", "dark", "light", "theme", "模式"]
+    }
+  ],
+  "permissions": ["shell.execute"],
+  "contentMatch": []
+}

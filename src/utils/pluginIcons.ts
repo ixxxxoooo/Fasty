@@ -28,6 +28,10 @@ import {
   Wrench,
   AppWindow,
   File,
+  SunMoon,
+  Server,
+  CheckSquare,
+  ExternalLink,
 } from 'lucide-vue-next';
 
 /**
@@ -62,6 +66,10 @@ export const pluginIconMap: Record<string, Component> = {
   plugin: Puzzle,
   app: AppWindow,
   file: File,
+  'sun-moon': SunMoon,
+  server: Server,
+  'check-square': CheckSquare,
+  'external-link': ExternalLink,
 };
 
 /**

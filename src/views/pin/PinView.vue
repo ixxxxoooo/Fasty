@@ -1,5 +1,5 @@
 <!-- @author ygw -->
-<!-- 钉住浮窗 — 只显示图片，鼠标悬停显示按钮，支持滚轮缩放和拖拽 -->
+<!-- 钉住浮窗 — 只显示图片，悬停显示关闭按钮，原生拖拽，滚轮缩放 -->
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
@@ -28,47 +28,8 @@ async function closePin() {
   try { await getCurrentWebviewWindow().destroy(); } catch { window.close(); }
 }
 
-// ═══════════ 拖拽移动 ═══════════
-
-let dragStartX = 0, dragStartY = 0;
-let winStartX = 0, winStartY = 0;
-let isDragging = false;
-
-async function startDrag(e: MouseEvent) {
-  if (e.button !== 0) return;
-  isDragging = true;
-  dragStartX = e.screenX;
-  dragStartY = e.screenY;
-  try {
-    const win = getCurrentWebviewWindow();
-    const pos = await win.outerPosition();
-    const sf = await win.scaleFactor();
-    winStartX = pos.x / sf;
-    winStartY = pos.y / sf;
-  } catch {}
-  document.addEventListener('mousemove', onDrag);
-  document.addEventListener('mouseup', stopDrag);
-}
-
-async function onDrag(e: MouseEvent) {
-  if (!isDragging) return;
-  const dx = e.screenX - dragStartX;
-  const dy = e.screenY - dragStartY;
-  try {
-    const { LogicalPosition } = await import('@tauri-apps/api/dpi');
-    await getCurrentWebviewWindow().setPosition(new LogicalPosition(winStartX + dx, winStartY + dy));
-  } catch {}
-}
-
-function stopDrag() {
-  isDragging = false;
-  document.removeEventListener('mousemove', onDrag);
-  document.removeEventListener('mouseup', stopDrag);
-}
-
 // ═══════════ 滚轮缩放 — 等比缩放窗口大小 ═══════════
 
-/** 原始窗口宽高（首次记录） */
 let baseW = 0;
 let baseH = 0;
 let currentScale = 1;
@@ -88,8 +49,6 @@ async function onWheel(e: WheelEvent) {
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-
-// ═══════════ 初始化 ═══════════
 
 onMounted(async () => {
   const rawData = route.query.data;
@@ -112,7 +71,6 @@ onMounted(async () => {
     contentType.value = (typeof rawType === 'string' ? rawType : 'text');
   }
 
-  /* 如果没有传入宽高参数，用当前窗口大小作为基准 */
   if (!baseW || !baseH) {
     try {
       const win = getCurrentWebviewWindow();
@@ -136,16 +94,20 @@ onMounted(async () => {
 </script>
 
 <template>
+  <!--
+    使用 data-tauri-drag-region 实现原生拖拽，避免 JS 异步 setPosition 导致的"躲鼠标"问题
+    按钮通过 -webkit-app-region: no-drag 排除拖拽区域
+  -->
   <div
     :class="['pin-root', { 'is-image': isImage }]"
     @mouseenter="hovered = true"
     @mouseleave="hovered = false"
-    @mousedown="startDrag"
     @wheel.prevent="onWheel"
+    data-tauri-drag-region
   >
     <!-- 图片模式 -->
     <template v-if="isImage">
-      <img :src="content" class="pin-img" draggable="false" />
+      <img :src="content" class="pin-img" draggable="false" data-tauri-drag-region />
       <transition name="fade">
         <div v-show="hovered" class="hover-actions">
           <button class="ha-btn close-ha" @click.stop="closePin" title="关闭 ESC">
@@ -177,9 +139,8 @@ onMounted(async () => {
   background: rgba(255,255,255,0.88);
   -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
   box-shadow: 0 2px 12px rgba(0,0,0,0.12);
-  cursor: grab; user-select: none;
+  user-select: none;
 }
-.pin-root:active { cursor: grabbing; }
 
 .pin-root.is-image {
   background: transparent;
@@ -195,7 +156,7 @@ onMounted(async () => {
   pointer-events: none;
 }
 
-/* 悬停操作层 */
+/* 悬停操作层 — 按钮排除拖拽区域 */
 .hover-actions {
   position: absolute; top: 4px; right: 4px;
   display: flex; gap: 4px; z-index: 10;
@@ -206,6 +167,7 @@ onMounted(async () => {
   cursor: pointer; display: flex; align-items: center; justify-content: center;
   transition: background 0.15s;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  -webkit-app-region: no-drag;
 }
 .close-ha:hover { background: rgba(255,59,48,0.85); color: #fff; }
 
@@ -214,7 +176,12 @@ onMounted(async () => {
 
 /* 文本模式 */
 .pin-bar { height: 22px; display: flex; align-items: center; padding: 0 4px; flex-shrink: 0; }
-.bar-btn { width: 16px; height: 16px; border: none; border-radius: 50%; background: rgba(0,0,0,0.06); color: rgba(0,0,0,0.4); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.bar-btn {
+  width: 16px; height: 16px; border: none; border-radius: 50%;
+  background: rgba(0,0,0,0.06); color: rgba(0,0,0,0.4);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  -webkit-app-region: no-drag;
+}
 .bar-btn:hover { background: rgba(255,59,48,0.8); color: #fff; }
 .pin-body { flex: 1; overflow: auto; padding: 0 8px 8px; }
 .pin-file { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; color: rgba(0,0,0,0.7); word-break: break-all; padding: 6px; }

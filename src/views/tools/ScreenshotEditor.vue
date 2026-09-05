@@ -242,9 +242,15 @@ function redrawCanvas() {
 
   ctx.drawImage(editImage.value, 0, 0, w, h);
 
-  /* 标注在原图坐标系下绘制，统一 scale 确保与图片同步 */
+  /**
+   * 标注在原图坐标系下绘制
+   * 用实际渲染尺寸 w/imgW 作为缩放比，而非理论值 fitScale*viewScale
+   * 避免 Math.floor 导致的亚像素偏差累积
+   */
+  const renderScaleX = w / imgW.value;
+  const renderScaleY = h / imgH.value;
   ctx.save();
-  ctx.scale(totalScale, totalScale);
+  ctx.scale(renderScaleX, renderScaleY);
   for (const shape of shapes.value) drawShape(ctx, shape);
   if (currentShape.value) drawShape(ctx, currentShape.value);
   ctx.restore();

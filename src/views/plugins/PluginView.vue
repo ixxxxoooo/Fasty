@@ -79,6 +79,10 @@ const pluginNames: Record<string, string> = {
   'translator': '翻译助手',
   'batch-rename': '批量重命名',
   'screenshot': '截图工具',
+  'theme-switch': '深色与浅色模式切换',
+  'hosts-switch': 'Hosts 切换',
+  'todo-list': 'ToDo 待办',
+  'web-launcher': '网页快开',
 };
 
 /** 插件组件映射 — 所有插件前端组件注册 */
@@ -104,6 +108,10 @@ const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
   'translator': defineAsyncComponent(() => import('@/views/tools/Translator.vue')),
   'batch-rename': defineAsyncComponent(() => import('@/views/tools/BatchRename.vue')),
   'screenshot': defineAsyncComponent(() => import('@/views/tools/Screenshot.vue')),
+  'theme-switch': defineAsyncComponent(() => import('@/views/tools/ThemeSwitch.vue')),
+  'hosts-switch': defineAsyncComponent(() => import('@/views/tools/HostsSwitch.vue')),
+  'todo-list': defineAsyncComponent(() => import('@/views/tools/TodoList.vue')),
+  'web-launcher': defineAsyncComponent(() => import('@/views/tools/WebLauncher.vue')),
 };
 
 /** 当前插件名称 */
