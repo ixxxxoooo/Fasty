@@ -139,8 +139,8 @@ describe('SearchResults', () => {
     expect(wrapper.emitted('select')).toBeFalsy();
   });
 
-  /** 测试加载状态 */
-  it('加载中应显示加载提示', () => {
+  /** 测试加载状态 — 无旧结果时显示空状态，有旧结果时保留旧结果（不闪烁） */
+  it('加载中但无结果时不应显示空状态（避免闪烁）', () => {
     const wrapper = mount(SearchResults, {
       props: {
         results: [],
@@ -149,7 +149,8 @@ describe('SearchResults', () => {
       },
     });
 
-    expect(wrapper.text()).toContain('搜索中');
+    // loading 期间也不显示空状态（避免闪→结果→闪的循环）
+    expect(wrapper.find('.empty-state').exists()).toBe(false);
   });
 
   /** 测试类型标签显示 */

@@ -25,7 +25,10 @@ export const useSearchStore = defineStore('search', () => {
    */
   async function runSearch(q: string) {
     const seq = ++requestSeq;
-    isLoading.value = true;
+    // 仅首次加载（无旧结果）时才显示 loading，避免输入过程中结果区域闪烁
+    if (results.value.length === 0) {
+      isLoading.value = true;
+    }
     logger.debug('search', `开始搜索: "${q}" (seq=${seq})`);
     try {
       const items = await searchItems(q);

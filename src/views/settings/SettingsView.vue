@@ -1,4 +1,5 @@
 <!-- @author ygw -->
+<!-- 设置页面 — 分类丰富、样式规范 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, type Component } from 'vue';
 import { useRouter } from 'vue-router';
@@ -19,6 +20,13 @@ import {
   ChevronDown,
   ChevronRight,
   FolderPlus,
+  Info,
+  MonitorSmartphone,
+  Globe,
+  Search,
+  Eye,
+  Layout,
+  FileDiff,
 } from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
@@ -49,37 +57,39 @@ const customPluginShortcuts = ref<Record<string, string>>({});
 
 let unlistenDragDrop: UnlistenFn | null = null;
 
-/** 设置分类列表 */
+/** 设置分类列表 — 更丰富的分组 */
 const sections = [
   { id: 'general', label: '通用', icon: Settings },
   { id: 'appearance', label: '外观', icon: Palette },
+  { id: 'search', label: '搜索', icon: Search },
   { id: 'shortcuts', label: '快捷键', icon: Keyboard },
   { id: 'clipboard', label: '剪贴板', icon: Clipboard },
   { id: 'plugins', label: '插件', icon: Puzzle },
+  { id: 'about', label: '关于', icon: Info },
 ];
 
-/** 全局快捷键列表（Launcher 唤起支持自定义） */
+/** 全局快捷键列表 */
 const globalShortcuts = computed(() => [
   {
-    action: '打开 Launcher',
+    action: '打开 / 隐藏 Launcher',
     keys: formatShortcut(settingsStore.globalShortcut || 'Option+Space'),
     editable: true,
   },
   { action: '操作面板', keys: formatShortcut('meta+k'), editable: false },
   { action: '打开设置', keys: formatShortcut('meta+,'), editable: false },
-  { action: '关闭窗口', keys: 'Esc', editable: false },
+  { action: '关闭 / 返回', keys: 'Esc', editable: false },
+  { action: '分离插件窗口', keys: formatShortcut('meta+d'), editable: false },
 ]);
 
-/** 自定义插件快捷键的 Map 键 */
+/** 插件快捷键 Map 键 */
 function pluginShortcutKey(pluginId: string, commandName: string): string {
   return `${pluginId}:${commandName}`;
 }
 
 /**
- * 获取命令生效的快捷键（自定义覆盖 manifest 默认值）
+ * 获取命令生效的快捷键
  * @param plugin 插件信息
  * @param command 插件命令
- * @returns 生效快捷键
  */
 function effectiveShortcut(plugin: PluginInfo, command: { name: string; shortcut: string }): string {
   const custom = customPluginShortcuts.value[pluginShortcutKey(plugin.id, command.name)];
@@ -119,12 +129,10 @@ const pluginIconMap: Record<string, Component> = {
   'clipboard-list': ClipboardList,
   binary: Binary,
   puzzle: Puzzle,
+  'file-diff': FileDiff,
 };
 
-/**
- * 获取插件图标组件
- * @param iconName 图标名称
- */
+/** 获取插件图标组件 */
 function getPluginIcon(iconName: string): Component {
   return pluginIconMap[iconName] ?? Puzzle;
 }
@@ -134,10 +142,7 @@ function goBack() {
   router.push('/');
 }
 
-/**
- * 更新主题设置
- * @param theme 主题模式
- */
+/** 更新主题设置 */
 async function updateTheme(theme: ThemeMode) {
   try {
     await settingsStore.updateSetting('theme', theme);
@@ -146,10 +151,7 @@ async function updateTheme(theme: ThemeMode) {
   }
 }
 
-/**
- * 更新语言设置
- * @param lang 语言代码
- */
+/** 更新语言设置 */
 async function updateLanguage(lang: string) {
   try {
     await settingsStore.updateSetting('language', lang);
@@ -158,18 +160,12 @@ async function updateLanguage(lang: string) {
   }
 }
 
-/**
- * 切换插件展开状态
- * @param id 插件 ID
- */
+/** 切换插件展开状态 */
 function toggleExpand(id: string) {
   expandedPluginId.value = expandedPluginId.value === id ? null : id;
 }
 
-/**
- * 切换插件启用状态
- * @param plugin 插件信息
- */
+/** 切换插件启用状态 */
 async function handleTogglePlugin(plugin: PluginInfo) {
   try {
     await pluginsStore.togglePlugin(plugin.id, !plugin.enabled);
@@ -178,10 +174,7 @@ async function handleTogglePlugin(plugin: PluginInfo) {
   }
 }
 
-/**
- * 重新安装插件
- * @param id 插件 ID
- */
+/** 重新安装插件 */
 async function handleReinstall(id: string) {
   try {
     await pluginsStore.installPlugin(id);
@@ -190,19 +183,16 @@ async function handleReinstall(id: string) {
   }
 }
 
-/**
- * 从目录路径安装第三方插件
- * @param sourcePath 插件目录路径
- */
+/** 从目录路径安装第三方插件 */
 async function installFromPath(sourcePath: string) {
   if (!sourcePath || isInstalling.value) return;
   isInstalling.value = true;
   installMessage.value = null;
   try {
     const id = await pluginsStore.installThirdParty(sourcePath);
-    installMessage.value = `插件 ${id} 安装成功`;
+    installMessage.value = `✅ 插件 ${id} 安装成功`;
   } catch (e) {
-    installMessage.value = e instanceof Error ? e.message : '安装失败';
+    installMessage.value = `❌ ${e instanceof Error ? e.message : '安装失败'}`;
     console.error('安装插件失败:', e);
   } finally {
     isInstalling.value = false;
@@ -213,9 +203,7 @@ async function installFromPath(sourcePath: string) {
 async function handleInstallPlugin() {
   try {
     const path = await pickPluginDirectory();
-    if (path) {
-      await installFromPath(path);
-    }
+    if (path) await installFromPath(path);
   } catch (e) {
     installMessage.value = e instanceof Error ? e.message : '选择目录失败';
   }
@@ -241,10 +229,7 @@ async function loadPluginShortcuts() {
   }
 }
 
-/**
- * 更新全局唤起快捷键
- * @param shortcut 新快捷键
- */
+/** 更新全局唤起快捷键 */
 async function handleSetLauncherShortcut(shortcut: string) {
   shortcutError.value = null;
   try {
@@ -254,12 +239,7 @@ async function handleSetLauncherShortcut(shortcut: string) {
   }
 }
 
-/**
- * 更新插件命令快捷键
- * @param pluginId 插件 ID
- * @param commandName 命令名称
- * @param shortcut 新快捷键（空字符串清除）
- */
+/** 更新插件命令快捷键 */
 async function handleSetPluginShortcut(pluginId: string, commandName: string, shortcut: string) {
   shortcutError.value = null;
   try {
@@ -279,11 +259,7 @@ async function handleSetPluginShortcut(pluginId: string, commandName: string, sh
 
 /** Esc 返回 */
 useKeyboard([
-  {
-    key: 'Escape',
-    handler: () => goBack(),
-    fireInInput: true,
-  },
+  { key: 'Escape', handler: () => goBack(), fireInInput: true },
 ]);
 
 onMounted(async () => {
@@ -310,16 +286,15 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  if (unlistenDragDrop) {
-    void unlistenDragDrop();
-  }
+  if (unlistenDragDrop) void unlistenDragDrop();
 });
 </script>
 
 <template>
   <div class="settings-view">
+    <!-- 顶栏 -->
     <header class="settings-header" data-tauri-drag-region>
-      <button class="back-btn" @click="goBack">
+      <button class="back-btn" @click="goBack" title="返回">
         <ArrowLeft :size="16" />
       </button>
       <h1 class="settings-title" data-tauri-drag-region>设置</h1>
@@ -341,210 +316,264 @@ onUnmounted(() => {
 
       <!-- 右侧内容 -->
       <main class="settings-content">
-        <!-- 通用设置 -->
+
+        <!-- ═══════════ 通用 ═══════════ -->
         <section v-if="activeSection === 'general'" class="settings-section">
-          <h2 class="section-title">通用</h2>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-label">主题</span>
-              <span class="setting-desc">选择应用外观主题</span>
+          <div class="section-header">
+            <Settings :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">通用</h2>
+              <p class="section-desc">基本应用设置</p>
             </div>
-            <select
-              :value="settingsStore.theme"
-              class="setting-select"
-              @change="updateTheme(($event.target as HTMLSelectElement).value as ThemeMode)"
-            >
-              <option value="system">跟随系统</option>
-              <option value="light">浅色</option>
-              <option value="dark">深色</option>
-            </select>
           </div>
 
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-label">语言</span>
-              <span class="setting-desc">界面显示语言</span>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="setting-info">
+                <Globe :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">语言</span>
+                  <span class="setting-desc">界面显示语言</span>
+                </div>
+              </div>
+              <select
+                :value="settingsStore.language"
+                class="setting-select"
+                @change="updateLanguage(($event.target as HTMLSelectElement).value)"
+              >
+                <option value="zh-CN">简体中文</option>
+                <option value="en-US">English</option>
+              </select>
             </div>
-            <select
-              :value="settingsStore.language"
-              class="setting-select"
-              @change="updateLanguage(($event.target as HTMLSelectElement).value)"
-            >
-              <option value="zh-CN">简体中文</option>
-              <option value="en-US">English</option>
-            </select>
-          </div>
 
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-label">文件搜索</span>
-              <span class="setting-desc">在搜索结果中包含本地文件（使用 macOS Spotlight）</span>
+            <div class="setting-row">
+              <div class="setting-info">
+                <MonitorSmartphone :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">启动行为</span>
+                  <span class="setting-desc">应用启动后自动隐藏到菜单栏</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" checked disabled />
+                <span class="toggle-slider" />
+              </label>
             </div>
-            <label class="toggle">
-              <input
-                type="checkbox"
-                :checked="settingsStore.fileSearchEnabled"
-                @change="
-                  settingsStore.updateSetting(
-                    'file_search_enabled',
-                    ($event.target as HTMLInputElement).checked ? 'true' : 'false',
-                  )
-                "
-              />
-              <span class="toggle-slider" />
-            </label>
           </div>
         </section>
 
-        <!-- 外观设置 -->
+        <!-- ═══════════ 外观 ═══════════ -->
         <section v-if="activeSection === 'appearance'" class="settings-section">
-          <h2 class="section-title">外观</h2>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-label">紧凑模式</span>
-              <span class="setting-desc">减小间距，显示更多内容</span>
+          <div class="section-header">
+            <Palette :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">外观</h2>
+              <p class="section-desc">主题和视觉相关设置</p>
             </div>
-            <label class="toggle">
-              <input
-                type="checkbox"
-                :checked="settingsStore.compactMode"
-                @change="
-                  settingsStore.updateSetting(
-                    'compact_mode',
-                    ($event.target as HTMLInputElement).checked ? 'true' : 'false',
-                  )
-                "
-              />
-              <span class="toggle-slider" />
-            </label>
+          </div>
+
+          <div class="setting-group">
+            <h3 class="group-title">主题</h3>
+            <div class="theme-picker">
+              <button
+                v-for="opt in [
+                  { value: 'system', label: '跟随系统', desc: '自动匹配 macOS 外观' },
+                  { value: 'light', label: '浅色', desc: '始终使用浅色主题' },
+                  { value: 'dark', label: '深色', desc: '始终使用深色主题' },
+                ]"
+                :key="opt.value"
+                :class="['theme-option', { active: settingsStore.theme === opt.value }]"
+                @click="updateTheme(opt.value as ThemeMode)"
+              >
+                <span class="theme-label">{{ opt.label }}</span>
+                <span class="theme-desc">{{ opt.desc }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <h3 class="group-title">布局</h3>
+            <div class="setting-row">
+              <div class="setting-info">
+                <Layout :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">紧凑模式</span>
+                  <span class="setting-desc">减小间距，在同一屏幕内显示更多内容</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.compactMode"
+                  @change="settingsStore.updateSetting('compact_mode', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
           </div>
         </section>
 
-        <!-- 快捷键设置 -->
+        <!-- ═══════════ 搜索 ═══════════ -->
+        <section v-if="activeSection === 'search'" class="settings-section">
+          <div class="section-header">
+            <Search :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">搜索</h2>
+              <p class="section-desc">搜索范围和行为设置</p>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="setting-info">
+                <Eye :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">文件搜索</span>
+                  <span class="setting-desc">在搜索结果中包含本地文件（使用 macOS Spotlight）</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.fileSearchEnabled"
+                  @change="settingsStore.updateSetting('file_search_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══════════ 快捷键 ═══════════ -->
         <section v-if="activeSection === 'shortcuts'" class="settings-section">
-          <h2 class="section-title">快捷键</h2>
-          <p class="section-desc">点击快捷键后按下新的组合键即可自定义（需包含 Command / Control / Option）</p>
+          <div class="section-header">
+            <Keyboard :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">快捷键</h2>
+              <p class="section-desc">点击快捷键区域后按下新组合键完成设置（需包含 ⌘ / ⌃ / ⌥）</p>
+            </div>
+          </div>
           <p v-if="shortcutError" class="shortcut-error">{{ shortcutError }}</p>
 
-          <h3 class="subsection-title">全局快捷键</h3>
-          <ul class="shortcut-list">
-            <li
-              v-for="shortcut in globalShortcuts"
-              :key="shortcut.action"
-              class="shortcut-item"
-            >
-              <span class="shortcut-action">{{ shortcut.action }}</span>
-              <ShortcutRecorder
-                v-if="shortcut.editable"
-                :model-value="settingsStore.globalShortcut"
-                @update:model-value="handleSetLauncherShortcut"
-              />
-              <kbd v-else class="shortcut-keys">{{ shortcut.keys }}</kbd>
-            </li>
-          </ul>
-
-          <h3 class="subsection-title">插件快捷键</h3>
-          <ul v-if="editablePluginShortcuts.length > 0" class="shortcut-list">
-            <li
-              v-for="(shortcut, index) in editablePluginShortcuts"
-              :key="`${shortcut.pluginId}-${shortcut.commandName}-${index}`"
-              class="shortcut-item"
-            >
-              <div class="shortcut-info">
-                <span class="shortcut-action">{{ shortcut.title }}</span>
-                <span class="shortcut-plugin">{{ shortcut.pluginName }}</span>
+          <div class="setting-group">
+            <h3 class="group-title">全局快捷键</h3>
+            <div class="shortcut-table">
+              <div
+                v-for="shortcut in globalShortcuts"
+                :key="shortcut.action"
+                class="shortcut-row"
+              >
+                <span class="shortcut-action">{{ shortcut.action }}</span>
+                <ShortcutRecorder
+                  v-if="shortcut.editable"
+                  :model-value="settingsStore.globalShortcut"
+                  @update:model-value="handleSetLauncherShortcut"
+                />
+                <kbd v-else class="shortcut-keys">{{ shortcut.keys }}</kbd>
               </div>
-              <ShortcutRecorder
-                :model-value="shortcut.effective"
-                allow-clear
-                @update:model-value="
-                  (value: string) =>
-                    handleSetPluginShortcut(shortcut.pluginId, shortcut.commandName, value)
-                "
-              />
-            </li>
-          </ul>
-          <p v-else class="section-desc">暂无可用插件</p>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <h3 class="group-title">插件快捷键</h3>
+            <div v-if="editablePluginShortcuts.length > 0" class="shortcut-table">
+              <div
+                v-for="(shortcut, index) in editablePluginShortcuts"
+                :key="`${shortcut.pluginId}-${shortcut.commandName}-${index}`"
+                class="shortcut-row"
+              >
+                <div class="shortcut-info-col">
+                  <span class="shortcut-action">{{ shortcut.title }}</span>
+                  <span class="shortcut-plugin-label">{{ shortcut.pluginName }}</span>
+                </div>
+                <ShortcutRecorder
+                  :model-value="shortcut.effective"
+                  allow-clear
+                  @update:model-value="(value: string) => handleSetPluginShortcut(shortcut.pluginId, shortcut.commandName, value)"
+                />
+              </div>
+            </div>
+            <p v-else class="empty-hint">暂无已启用的插件</p>
+          </div>
         </section>
 
-        <!-- 剪贴板设置 -->
+        <!-- ═══════════ 剪贴板 ═══════════ -->
         <section v-if="activeSection === 'clipboard'" class="settings-section">
-          <h2 class="section-title">剪贴板</h2>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-label">记录剪贴板历史</span>
-              <span class="setting-desc">自动保存复制的文本内容</span>
+          <div class="section-header">
+            <Clipboard :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">剪贴板</h2>
+              <p class="section-desc">剪贴板历史记录和行为设置</p>
             </div>
-            <label class="toggle">
-              <input
-                type="checkbox"
-                :checked="settingsStore.clipboardEnabled"
-                @change="
-                  settingsStore.updateSetting(
-                    'clipboard_enabled',
-                    ($event.target as HTMLInputElement).checked ? 'true' : 'false',
-                  )
-                "
-              />
-              <span class="toggle-slider" />
-            </label>
           </div>
 
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-label">历史记录数量</span>
-              <span class="setting-desc">最多保存的条目数</span>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="setting-info">
+                <ClipboardList :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">记录剪贴板历史</span>
+                  <span class="setting-desc">自动保存复制的文本内容到历史记录</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.clipboardEnabled"
+                  @change="settingsStore.updateSetting('clipboard_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                />
+                <span class="toggle-slider" />
+              </label>
             </div>
-            <select
-              :value="settingsStore.clipboardLimit"
-              class="setting-select"
-              @change="
-                settingsStore.updateSetting(
-                  'clipboard_limit',
-                  ($event.target as HTMLSelectElement).value,
-                )
-              "
-            >
-              <option :value="25">25 条</option>
-              <option :value="50">50 条</option>
-              <option :value="100">100 条</option>
-              <option :value="200">200 条</option>
-            </select>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <Settings :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">历史记录数量</span>
+                  <span class="setting-desc">最多保存的剪贴板条目数</span>
+                </div>
+              </div>
+              <select
+                :value="settingsStore.clipboardLimit"
+                class="setting-select"
+                @change="settingsStore.updateSetting('clipboard_limit', ($event.target as HTMLSelectElement).value)"
+              >
+                <option :value="25">25 条</option>
+                <option :value="50">50 条</option>
+                <option :value="100">100 条</option>
+                <option :value="200">200 条</option>
+                <option :value="500">500 条</option>
+              </select>
+            </div>
           </div>
         </section>
 
-        <!-- 插件设置 -->
+        <!-- ═══════════ 插件 ═══════════ -->
         <section v-if="activeSection === 'plugins'" class="settings-section">
-          <h2 class="section-title">插件</h2>
-          <p class="section-desc">管理已安装的插件，或安装第三方插件</p>
+          <div class="section-header">
+            <Puzzle :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">插件</h2>
+              <p class="section-desc">管理已安装插件或安装第三方插件</p>
+            </div>
+          </div>
 
-          <div
-            class="install-zone"
-            :class="{ 'drag-over': isDragOver }"
-          >
-            <button
-              class="install-btn"
-              :disabled="isInstalling"
-              @click="handleInstallPlugin"
-            >
+          <!-- 安装区域 -->
+          <div class="install-zone" :class="{ 'drag-over': isDragOver }">
+            <button class="install-btn" :disabled="isInstalling" @click="handleInstallPlugin">
               <FolderPlus :size="16" />
-              {{ isInstalling ? '安装中...' : '安装插件' }}
+              {{ isInstalling ? '安装中...' : '选择目录安装' }}
             </button>
-            <span class="install-hint">或将插件目录拖拽到此处</span>
+            <span class="install-hint">或将插件目录直接拖拽到此处</span>
             <p v-if="installMessage" class="install-message">{{ installMessage }}</p>
           </div>
 
-          <div v-if="pluginsStore.isLoading" class="loading-text">加载中...</div>
+          <!-- 插件列表 -->
+          <div v-if="pluginsStore.isLoading" class="empty-hint">加载插件中...</div>
 
           <ul v-else class="plugin-list">
-            <li
-              v-for="plugin in pluginsStore.plugins"
-              :key="plugin.id"
-              class="plugin-item"
-            >
+            <li v-for="plugin in pluginsStore.plugins" :key="plugin.id" class="plugin-item">
               <div class="plugin-header" @click="toggleExpand(plugin.id)">
                 <div class="plugin-icon-wrap">
                   <component :is="getPluginIcon(plugin.icon)" :size="20" />
@@ -553,7 +582,8 @@ onUnmounted(() => {
                   <div class="plugin-name-row">
                     <span class="plugin-name">{{ plugin.name }}</span>
                     <span class="plugin-version">v{{ plugin.version }}</span>
-                    <span v-if="plugin.builtin" class="plugin-badge">内置</span>
+                    <span v-if="plugin.builtin" class="plugin-badge builtin">内置</span>
+                    <span v-if="!plugin.builtin" class="plugin-badge third-party">第三方</span>
                   </div>
                   <span class="plugin-desc">{{ plugin.description }}</span>
                 </div>
@@ -567,11 +597,7 @@ onUnmounted(() => {
                     重新安装
                   </button>
                   <label v-else class="toggle">
-                    <input
-                      type="checkbox"
-                      :checked="plugin.enabled"
-                      @change="handleTogglePlugin(plugin)"
-                    />
+                    <input type="checkbox" :checked="plugin.enabled" @change="handleTogglePlugin(plugin)" />
                     <span class="toggle-slider" />
                   </label>
                 </div>
@@ -584,24 +610,28 @@ onUnmounted(() => {
 
               <!-- 插件详情 -->
               <div v-if="expandedPluginId === plugin.id" class="plugin-detail">
-                <div class="detail-row">
-                  <span class="detail-label">作者</span>
-                  <span class="detail-value">{{ plugin.author }}</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">权限</span>
-                  <span class="detail-value">
-                    {{ plugin.permissions.length ? plugin.permissions.join(', ') : '无' }}
-                  </span>
+                <div class="detail-grid">
+                  <div class="detail-item">
+                    <span class="detail-label">作者</span>
+                    <span class="detail-value">{{ plugin.author }}</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">版本</span>
+                    <span class="detail-value">{{ plugin.version }}</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">类型</span>
+                    <span class="detail-value">{{ plugin.builtin ? '内置插件' : '第三方插件' }}</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">权限</span>
+                    <span class="detail-value">{{ plugin.permissions.length ? plugin.permissions.join(', ') : '无' }}</span>
+                  </div>
                 </div>
                 <div v-if="plugin.commands.length > 0" class="commands-section">
-                  <span class="detail-label">命令与快捷键</span>
+                  <span class="detail-section-title">命令与快捷键</span>
                   <ul class="command-list">
-                    <li
-                      v-for="cmd in plugin.commands"
-                      :key="cmd.name"
-                      class="command-item"
-                    >
+                    <li v-for="cmd in plugin.commands" :key="cmd.name" class="command-item">
                       <div class="command-info">
                         <span class="command-title">{{ cmd.title }}</span>
                         <span class="command-subtitle">{{ cmd.subtitle }}</span>
@@ -617,6 +647,42 @@ onUnmounted(() => {
             </li>
           </ul>
         </section>
+
+        <!-- ═══════════ 关于 ═══════════ -->
+        <section v-if="activeSection === 'about'" class="settings-section">
+          <div class="section-header">
+            <Info :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">关于 Fasty</h2>
+              <p class="section-desc">macOS 效率工具平台</p>
+            </div>
+          </div>
+
+          <div class="about-card">
+            <div class="about-logo">⚡</div>
+            <div class="about-info">
+              <h3 class="about-name">Fasty</h3>
+              <p class="about-version">版本 0.1.0</p>
+              <p class="about-desc">基于 Tauri 2 + Vue 3 + Rust 构建的 macOS 效率工具平台</p>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="about-row">
+              <span class="detail-label">框架</span>
+              <span class="detail-value">Tauri 2 + Vue 3 + TypeScript + Rust</span>
+            </div>
+            <div class="about-row">
+              <span class="detail-label">作者</span>
+              <span class="detail-value">ygw</span>
+            </div>
+            <div class="about-row">
+              <span class="detail-label">许可</span>
+              <span class="detail-value">MIT</span>
+            </div>
+          </div>
+        </section>
+
       </main>
     </div>
   </div>
@@ -629,13 +695,15 @@ onUnmounted(() => {
   height: 100%;
 }
 
+/* ─── 顶栏 ─── */
 .settings-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
+  flex-shrink: 0;
 }
 
 .back-btn {
@@ -647,14 +715,11 @@ onUnmounted(() => {
   border: none;
   background: transparent;
   color: var(--color-accent);
-  font-size: 13px;
   border-radius: var(--radius-md);
   cursor: pointer;
+  transition: background 0.1s;
 }
-
-.back-btn:hover {
-  background: var(--color-bg-tertiary);
-}
+.back-btn:hover { background: var(--color-bg-tertiary); }
 
 .settings-title {
   font-size: 14px;
@@ -662,20 +727,23 @@ onUnmounted(() => {
   user-select: none;
 }
 
+/* ─── 布局 ─── */
 .settings-body {
   flex: 1;
   display: flex;
   overflow: hidden;
 }
 
+/* ─── 左侧导航 ─── */
 .settings-nav {
-  width: 180px;
-  padding: 8px;
+  width: 160px;
+  padding: 12px 8px;
   border-right: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .nav-item {
@@ -690,78 +758,94 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   cursor: pointer;
   text-align: left;
-  transition: all 0.1s ease;
+  transition: all 0.1s;
 }
-
 .nav-item:hover {
   background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
 }
-
 .nav-item.active {
   background: var(--color-accent);
   color: #ffffff;
 }
 
-.nav-icon {
-  flex-shrink: 0;
-}
+.nav-icon { flex-shrink: 0; }
 
+/* ─── 右侧内容 ─── */
 .settings-content {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 20px;
+  padding: 20px 24px;
 }
 
 .settings-section {
-  max-width: 560px;
+  max-width: 600px;
 }
 
+/* ─── Section Header ─── */
+.section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.section-header-icon {
+  margin-top: 2px;
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
 .section-title {
   font-size: 18px;
   font-weight: 600;
-  margin-bottom: 4px;
+  line-height: 1.3;
 }
-
 .section-desc {
   font-size: 13px;
   color: var(--color-text-tertiary);
-  margin-bottom: 16px;
+  margin-top: 2px;
 }
 
-.shortcut-error {
+/* ─── Setting Group ─── */
+.setting-group {
+  margin-bottom: 24px;
+}
+.group-title {
   font-size: 12px;
-  color: var(--color-error);
-  margin: -8px 0 12px;
-}
-
-.subsection-title {
-  font-size: 13px;
   font-weight: 600;
-  color: var(--color-text-secondary);
-  margin: 16px 0 6px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border-light);
 }
 
+/* ─── Setting Row ─── */
 .setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--color-border-light);
+  padding: 12px 0;
   gap: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 50%, transparent);
 }
+.setting-row:last-child { border-bottom: none; }
 
 .setting-info {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
-
+.setting-row-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
 .setting-label {
   font-size: 14px;
   font-weight: 500;
 }
-
 .setting-desc {
   font-size: 12px;
   color: var(--color-text-tertiary);
@@ -775,31 +859,26 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 13px;
   min-width: 120px;
+  cursor: pointer;
 }
 
-/* Toggle 开关 */
+/* ─── Toggle 开关 ─── */
 .toggle {
   position: relative;
   display: inline-block;
   width: 44px;
   height: 24px;
   cursor: pointer;
+  flex-shrink: 0;
 }
-
-.toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
+.toggle input { opacity: 0; width: 0; height: 0; }
 .toggle-slider {
   position: absolute;
   inset: 0;
   background: var(--color-bg-tertiary);
   border-radius: 12px;
-  transition: background 0.2s ease;
+  transition: background 0.2s;
 }
-
 .toggle-slider::before {
   content: '';
   position: absolute;
@@ -809,60 +888,103 @@ onUnmounted(() => {
   bottom: 2px;
   background: #ffffff;
   border-radius: 50%;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s;
   box-shadow: var(--shadow-sm);
 }
-
 .toggle input:checked + .toggle-slider {
   background: var(--color-accent);
 }
-
 .toggle input:checked + .toggle-slider::before {
   transform: translateX(20px);
 }
 
-/* 快捷键列表 */
-.shortcut-list {
-  list-style: none;
+/* ─── 主题选择器 ─── */
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.theme-option {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.shortcut-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 12px;
+  border: 2px solid var(--color-border-light);
   border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-primary);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
 }
-
-.shortcut-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.theme-option:hover {
+  border-color: var(--color-accent);
 }
-
-.shortcut-action {
-  font-size: 14px;
+.theme-option.active {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
 }
-
-.shortcut-plugin {
+.theme-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.theme-desc {
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
 
+/* ─── 快捷键 ─── */
+.shortcut-error {
+  font-size: 12px;
+  color: var(--color-error);
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-bg-primary));
+  border-radius: var(--radius-md);
+}
+
+.shortcut-table {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+.shortcut-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shortcut-action {
+  font-size: 14px;
+  font-weight: 500;
+}
+.shortcut-plugin-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
 .shortcut-keys {
-  padding: 4px 8px;
+  padding: 4px 10px;
   font-size: 12px;
   font-family: var(--font-mono);
   background: var(--color-bg-tertiary);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
+  white-space: nowrap;
 }
 
-/* 插件安装区 */
+.empty-hint {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  padding: 12px 0;
+}
+
+/* ─── 插件安装区 ─── */
 .install-zone {
   display: flex;
   flex-direction: column;
@@ -873,67 +995,55 @@ onUnmounted(() => {
   border: 2px dashed var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: all 0.15s;
 }
-
 .install-zone.drag-over {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
+  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-secondary));
 }
 
 .install-btn {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
-  border: 1px solid var(--color-accent);
+  padding: 8px 20px;
+  border: none;
   background: var(--color-accent);
   color: #ffffff;
   font-size: 13px;
+  font-weight: 500;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background 0.1s ease;
+  transition: background 0.1s;
 }
-
-.install-btn:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
-.install-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.install-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.install-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .install-hint {
   font-size: 12px;
   color: var(--color-text-tertiary);
 }
-
 .install-message {
   font-size: 12px;
   color: var(--color-text-secondary);
   margin-top: 4px;
 }
 
-/* 插件列表 */
-.loading-text {
-  color: var(--color-text-tertiary);
-  font-size: 13px;
-  padding: 20px 0;
-}
-
+/* ─── 插件列表 ─── */
 .plugin-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .plugin-item {
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md);
   overflow: hidden;
+  transition: border-color 0.1s;
 }
+.plugin-item:hover { border-color: var(--color-border); }
 
 .plugin-header {
   display: flex;
@@ -941,12 +1051,9 @@ onUnmounted(() => {
   gap: 12px;
   padding: 12px 16px;
   cursor: pointer;
-  transition: background 0.1s ease;
+  transition: background 0.1s;
 }
-
-.plugin-header:hover {
-  background: var(--color-bg-secondary);
-}
+.plugin-header:hover { background: var(--color-bg-secondary); }
 
 .plugin-icon-wrap {
   display: flex;
@@ -956,7 +1063,7 @@ onUnmounted(() => {
   height: 36px;
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  color: var(--color-text-secondary);
+  color: var(--color-accent);
   flex-shrink: 0;
 }
 
@@ -970,23 +1077,27 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
 }
-
 .plugin-name {
   font-size: 14px;
   font-weight: 500;
 }
-
 .plugin-version {
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
-
 .plugin-badge {
   font-size: 10px;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+.plugin-badge.builtin {
+  background: color-mix(in srgb, var(--color-accent) 15%, var(--color-bg-primary));
+  color: var(--color-accent);
+}
+.plugin-badge.third-party {
+  background: color-mix(in srgb, #f59e0b 15%, var(--color-bg-primary));
+  color: #b45309;
 }
 
 .plugin-desc {
@@ -999,9 +1110,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.plugin-actions {
-  flex-shrink: 0;
-}
+.plugin-actions { flex-shrink: 0; }
 
 .reinstall-btn {
   display: flex;
@@ -1014,8 +1123,8 @@ onUnmounted(() => {
   font-size: 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
+  transition: background 0.1s;
 }
-
 .reinstall-btn:hover {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
@@ -1025,40 +1134,51 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+/* ─── 插件详情 ─── */
 .plugin-detail {
-  padding: 12px 16px 16px 64px;
+  padding: 14px 16px 16px 64px;
   border-top: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
 }
 
-.detail-row {
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.detail-item {
   display: flex;
-  gap: 12px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  flex-direction: column;
+  gap: 2px;
 }
-
 .detail-label {
+  font-size: 11px;
   color: var(--color-text-tertiary);
-  min-width: 60px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
 }
-
 .detail-value {
+  font-size: 13px;
   color: var(--color-text-primary);
 }
 
-.commands-section {
-  margin-top: 12px;
+.detail-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: 6px;
+  display: block;
 }
+
+.commands-section { margin-top: 8px; }
 
 .command-list {
   list-style: none;
-  margin-top: 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-
 .command-item {
   display: flex;
   align-items: center;
@@ -1067,23 +1187,19 @@ onUnmounted(() => {
   background: var(--color-bg-primary);
   border-radius: var(--radius-md);
 }
-
 .command-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-
 .command-title {
   font-size: 13px;
   font-weight: 500;
 }
-
 .command-subtitle {
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
-
 .command-shortcut {
   padding: 3px 8px;
   font-size: 11px;
@@ -1092,9 +1208,56 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
 }
-
 .no-shortcut {
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
+
+/* ─── 关于页 ─── */
+.about-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+}
+.about-logo {
+  font-size: 36px;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.about-info { flex: 1; }
+.about-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+.about-version {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  margin-top: 2px;
+}
+.about-desc {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-top: 6px;
+}
+
+.about-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 50%, transparent);
+  font-size: 13px;
+}
+.about-row:last-child { border-bottom: none; }
 </style>

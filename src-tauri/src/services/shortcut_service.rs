@@ -97,12 +97,23 @@ fn save_plugin_shortcut(plugin_id: &str, command_name: &str, shortcut: &str) {
 }
 
 /// 唤起窗口并跳转到插件
+///
+/// 为避免先看到主窗口再闪到插件，采用「先导航、后显示」策略：
+/// 1. 先 emit 导航事件，让前端切换到插件路由
+/// 2. 短暂延迟后再显示窗口，此时前端已渲染完插件视图
 fn open_plugin(app: &AppHandle, plugin_id: &str) {
-    // 插件被禁用/卸载时退化为仅唤起 Launcher
     let active = plugin_manager::is_plugin_active(plugin_id);
-    crate::show_window(app);
     if active {
+        // 先发导航事件，前端收到后切换路由
         let _ = app.emit_to("launcher", "navigate", format!("plugin:{plugin_id}"));
+        // 延迟 50ms 后显示窗口，给前端足够时间完成路由切换
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            crate::show_window(&app_clone);
+        });
+    } else {
+        crate::show_window(app);
     }
 }
 

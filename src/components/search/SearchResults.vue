@@ -169,18 +169,13 @@ function handleClick(item: SearchItem, index: number) {
 
 <template>
   <div ref="listRef" class="search-results">
-    <!-- 加载状态 -->
-    <div v-if="isLoading" class="empty-state">
-      <span class="loading-text">搜索中...</span>
-    </div>
-
-    <!-- 空状态 -->
-    <div v-else-if="results.length === 0 && fileResults.length === 0" class="empty-state">
+    <!-- 空状态：仅在非加载且无结果时显示（保留旧结果避免闪烁） -->
+    <div v-if="!isLoading && results.length === 0 && fileResults.length === 0" class="empty-state">
       <Search :size="32" class="empty-icon" />
       <span>{{ emptyText }}</span>
     </div>
 
-    <!-- 主结果列表 -->
+    <!-- 主结果列表（加载期间保留旧结果，避免闪烁） -->
     <ul v-if="results.length > 0" class="results-list">
       <li
         v-for="(item, index) in results"
