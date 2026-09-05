@@ -188,6 +188,7 @@ pub struct FileResult {
 }
 
 /// 插件向搜索框推送的结果项
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MainPushResult {
     pub icon: String,

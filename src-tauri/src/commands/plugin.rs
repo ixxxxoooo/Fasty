@@ -85,6 +85,22 @@ pub fn match_content(text: String) -> Option<String> {
     pm.match_content(&text)
 }
 
+/// 执行 mainHide 命令 — 用于搜索结果直接触发（如截图）
+///
+/// 类似快捷键触发逻辑，但由前端搜索结果激活
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+/// - `plugin_id`: 插件 ID
+/// - `command_name`: 命令名
+#[tauri::command]
+pub fn execute_main_hide_command(app: tauri::AppHandle, plugin_id: String, command_name: String) {
+    log::info!(
+        "执行 mainHide 命令: {plugin_id}:{command_name}"
+    );
+    crate::services::shortcut_service::execute_main_hide(&app, &plugin_id, &command_name);
+}
+
 /// 选择插件目录（原生文件对话框）
 ///
 /// # 返回值

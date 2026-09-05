@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 截图工具 — 区域/窗口/全屏截图、Canvas 编辑器、钉到桌面 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, inject, watch, type Ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick, inject, watch, type Ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useRoute } from 'vue-router';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -89,9 +89,14 @@ const isStandalone = computed(() => {
 async function closeEditor() {
   try {
     const win = getCurrentWebviewWindow();
-    await win.destroy();
+    await win.close();
   } catch {
-    window.close();
+    try {
+      const win = getCurrentWebviewWindow();
+      await win.destroy();
+    } catch {
+      window.close();
+    }
   }
 }
 
@@ -138,12 +143,15 @@ async function doCapture(mode: 'area' | 'fullscreen' | 'window') {
     const encodedPath = encodeURIComponent(path);
     const editorWin = new WebviewWindow(editorId, {
       url: `/#/plugin/screenshot?command=capture&file=${encodedPath}`,
-      width: winW,
-      height: winH,
+      width: Math.min(winW, 900),
+      height: Math.min(winH, 700),
+      minWidth: 400,
+      minHeight: 300,
       x: logicalX,
       y: logicalY,
       decorations: false,
       transparent: true,
+      shadow: true,
       resizable: true,
       skipTaskbar: false,
       title: '截图编辑器',
@@ -582,7 +590,35 @@ const tools: { key: Tool; icon: any; label: string }[] = [
   { key: 'mosaic', icon: Grid3x3, label: '马赛克' },
 ];
 
+// ESC 关闭独立编辑器窗口
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (textInputVisible.value) {
+      textInputVisible.value = false;
+      return;
+    }
+    if (isStandalone.value) {
+      void closeEditor();
+    } else if (view.value === 'editor') {
+      backToHome();
+    }
+  }
+  // Cmd+Z 撤销，Cmd+Shift+Z 重做
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+  }
+  // Cmd+C 复制到剪贴板（编辑器模式）
+  if ((e.metaKey || e.ctrlKey) && e.key === 'c' && view.value === 'editor') {
+    void copyToClipboard();
+  }
+}
+
 onMounted(async () => {
+  // 注册全局键盘事件
+  document.addEventListener('keydown', handleKeydown);
+
   await loadHistory();
 
   // 从 URL query 中检查是否有截图文件（快捷键直接截图后跳转）
@@ -601,6 +637,11 @@ onMounted(async () => {
   } else if (cmd === 'window') {
     await captureWindow();
   }
+});
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleKeydown);
+  if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
 

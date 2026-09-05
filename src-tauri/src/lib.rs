@@ -18,8 +18,9 @@ use commands::fs::{file_exists, file_metadata, read_dir, read_file, write_file};
 use commands::http::{exec_command, http_request, spawn_process};
 use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
-    disable_plugin, enable_plugin, get_plugins, install_third_party_plugin, match_content,
-    pick_plugin_directory, reinstall_plugin, uninstall_plugin,
+    disable_plugin, enable_plugin, execute_main_hide_command, get_plugins,
+    install_third_party_plugin, match_content, pick_plugin_directory, reinstall_plugin,
+    uninstall_plugin,
 };
 use commands::screen::{
     get_all_displays, get_cursor_position, get_primary_display, screen_capture, screen_color_pick,
@@ -339,6 +340,7 @@ pub fn run() {
             match_content,
             install_third_party_plugin,
             pick_plugin_directory,
+            execute_main_hide_command,
             // Shell / 系统 API
             shell_open_path,
             shell_show_in_folder,

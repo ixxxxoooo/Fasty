@@ -5,6 +5,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSearchStore } from '@/stores/search';
 import { useSettingsStore } from '@/stores/settings';
+import { usePluginsStore } from '@/stores/plugins';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, openApp, searchFiles } from '@/services/tauri';
 import { logger } from '@/utils/logger';
@@ -16,6 +17,7 @@ import type { FileResult, SearchItem, ActionItem } from '@/types';
 const router = useRouter();
 const searchStore = useSearchStore();
 const settingsStore = useSettingsStore();
+const pluginsStore = usePluginsStore();
 const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
 const showActionPanel = ref(false);
 const fileResults = ref<FileResult[]>([]);
@@ -66,6 +68,9 @@ const actions = computed<ActionItem[]>(() => [
 /**
  * 激活搜索项
  * @param item 搜索项
+ *
+ * 对于 mainHide 命令（如截图的 area/fullscreen/window），
+ * 直接通过 Rust 后端执行，不打开插件 UI。
  */
 async function activateItem(item: SearchItem) {
   logger.info('launcher', `激活项: ${item.title} (${item.item_type})`);
@@ -77,7 +82,31 @@ async function activateItem(item: SearchItem) {
       logger.error('launcher', '打开应用失败', e);
     }
   } else if (item.plugin_id) {
-    router.push(`/plugin/${item.plugin_id}`);
+    // 提取命令名称：多命令插件的 id 格式为 "pluginId:commandName"
+    const parts = item.id.split(':');
+    const commandName = parts.length > 1 ? parts[1] : '';
+
+    // 检查是否为 mainHide 命令（直接执行，不打开 UI）
+    const plugin = pluginsStore.plugins.find(p => p.id === item.plugin_id);
+    const command = plugin?.commands.find(c => c.name === commandName);
+
+    if (command?.mainHide) {
+      // mainHide 命令：隐藏窗口后通过 Rust 后端直接执行
+      await handleHideWindow();
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('execute_main_hide_command', {
+          pluginId: item.plugin_id,
+          commandName,
+        });
+      } catch (e) {
+        logger.error('launcher', `mainHide 命令执行失败: ${commandName}`, e);
+      }
+    } else {
+      // 普通命令：跳转到插件页面，传递命令参数
+      const query = commandName ? { command: commandName } : {};
+      router.push({ path: `/plugin/${item.plugin_id}`, query });
+    }
   } else if (item.item_type === 'setting') {
     router.push('/settings');
   }
@@ -195,6 +224,10 @@ useKeyboard(shortcuts);
 onMounted(async () => {
   if (!settingsStore.isLoaded) {
     void settingsStore.loadSettings();
+  }
+  // 确保插件列表已加载（用于 mainHide 检查）
+  if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
+    void pluginsStore.loadPlugins();
   }
   // 先清除选中高亮，等搜索结果稳定后再显示，避免蓝色闪烁
   searchStore.selectedIndex = -1;

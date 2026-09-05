@@ -96,6 +96,16 @@ fn save_plugin_shortcut(plugin_id: &str, command_name: &str, shortcut: &str) {
     }
 }
 
+/// 公开的 mainHide 命令执行入口（供前端搜索结果直接调用）
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+/// - `plugin_id`: 插件 ID
+/// - `command`: 命令名
+pub fn execute_main_hide(app: &AppHandle, plugin_id: &str, command: &str) {
+    open_plugin(app, plugin_id, command);
+}
+
 /// 唤起窗口并跳转到插件（支持指定 command）
 ///
 /// 为避免先看到主窗口再闪到插件，采用「先导航、后显示」策略：
@@ -125,10 +135,12 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                     tauri::WebviewUrl::App(url.into()),
                 )
                 .title("截图编辑器")
-                .inner_size(800.0, 600.0)
+                .inner_size(720.0, 520.0)
+                .min_inner_size(400.0, 300.0)
                 .decorations(false)
                 .transparent(true)
                 .resizable(true)
+                .shadow(true)
                 .skip_taskbar(false)
                 .build()
                 {
