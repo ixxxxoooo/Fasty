@@ -1,0 +1,135 @@
+// @author ygw
+/**
+ * 插件组件动态注册表
+ *
+ * 使用 import.meta.glob 自动扫描 views/tools/ 下的所有 Vue 组件，
+ * 基于文件名与 manifest id 的命名约定自动建立映射关系。
+ *
+ * 命名约定: manifest id (kebab-case) → Vue 文件名 (PascalCase)
+ *   例: json-formatter → JsonFormatter.vue
+ *
+ * 对于不符合约定的特殊映射（如 calc-pad → Calculator），
+ * 在 SPECIAL_MAPPINGS 中显式声明。
+ *
+ * 新增插件时只需：
+ *   1. 创建 manifest.json
+ *   2. 创建对应的 Vue 组件（命名遵循约定）
+ * 无需手动修改任何映射文件。
+ */
+import { defineAsyncComponent, type Component } from 'vue';
+
+/**
+ * 特殊映射：manifest id → Vue 文件名（不含 .vue 后缀）
+ * 仅用于 kebab-to-PascalCase 约定无法覆盖的情况
+ */
+const SPECIAL_MAPPINGS: Record<string, string> = {
+  'calc-pad': 'Calculator',
+};
+
+/**
+ * 排除列表：不作为插件组件加载的工具页面
+ * 例如 ScreenshotEditor 是独立编辑器窗口，不是插件
+ */
+const EXCLUDED_COMPONENTS = new Set(['ScreenshotEditor']);
+
+/**
+ * kebab-case 转 PascalCase
+ * @param str kebab-case 字符串，如 "json-formatter"
+ * @returns PascalCase 字符串，如 "JsonFormatter"
+ */
+function kebabToPascal(str: string): string {
+  return str
+    .split('-')
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+}
+
+/**
+ * 使用 Vite import.meta.glob 懒加载所有工具组件
+ * 返回值类型: Record<路径, () => Promise<Module>>
+ */
+const toolModules = import.meta.glob<{ default: Component }>(
+  '@/views/tools/*.vue',
+);
+
+/**
+ * 构建 PascalCase 组件名 → 懒加载函数 的映射
+ * 例: { JsonFormatter: () => import('./JsonFormatter.vue'), ... }
+ */
+const componentByName: Record<string, () => Promise<{ default: Component }>> = {};
+
+for (const [path, loader] of Object.entries(toolModules)) {
+  // 从路径提取文件名: "/src/views/tools/JsonFormatter.vue" → "JsonFormatter"
+  const match = path.match(/\/([^/]+)\.vue$/);
+  if (!match) continue;
+  const name = match[1];
+  if (EXCLUDED_COMPONENTS.has(name)) continue;
+  componentByName[name] = loader;
+}
+
+/**
+ * 已缓存的异步组件实例，避免重复创建 defineAsyncComponent
+ */
+const componentCache: Record<string, Component> = {};
+
+/**
+ * 根据插件 ID 获取对应的异步组件
+ *
+ * @param pluginId manifest 中的插件 ID（kebab-case）
+ * @returns 异步组件，未找到时返回 null
+ *
+ * 查找顺序：
+ * 1. SPECIAL_MAPPINGS 中的特殊映射
+ * 2. kebab-to-PascalCase 约定（如 json-formatter → JsonFormatter）
+ */
+export function getPluginComponent(pluginId: string): Component | null {
+  if (componentCache[pluginId]) return componentCache[pluginId];
+
+  // 确定 PascalCase 组件名
+  const name = SPECIAL_MAPPINGS[pluginId] ?? kebabToPascal(pluginId);
+  const loader = componentByName[name];
+
+  if (!loader) return null;
+
+  const comp = defineAsyncComponent(loader);
+  componentCache[pluginId] = comp;
+  return comp;
+}
+
+/**
+ * 检查指定插件是否有前端组件
+ *
+ * @param pluginId manifest 中的插件 ID
+ * @returns true 表示有对应的 Vue 组件
+ */
+export function hasPluginComponent(pluginId: string): boolean {
+  const name = SPECIAL_MAPPINGS[pluginId] ?? kebabToPascal(pluginId);
+  return name in componentByName;
+}
+
+/**
+ * 获取所有已注册的插件 ID 列表（有对应 Vue 组件的）
+ *
+ * @returns 插件 ID 数组
+ */
+export function getRegisteredPluginIds(): string[] {
+  const ids: string[] = [];
+
+  // 反向映射 SPECIAL_MAPPINGS
+  const reverseSpecial: Record<string, string> = {};
+  for (const [id, name] of Object.entries(SPECIAL_MAPPINGS)) {
+    reverseSpecial[name] = id;
+  }
+
+  for (const name of Object.keys(componentByName)) {
+    if (reverseSpecial[name]) {
+      ids.push(reverseSpecial[name]);
+    } else {
+      // PascalCase → kebab-case
+      const kebab = name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+      ids.push(kebab);
+    }
+  }
+
+  return ids;
+}

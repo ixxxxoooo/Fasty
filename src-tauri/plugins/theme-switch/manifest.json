@@ -7,7 +7,7 @@
   "icon": "sun-moon",
   "builtin": true,
   "category": "utility",
-  "pluginSetting": { "height": 200, "single": true },
+  "pluginSetting": { "height": 420, "single": true },
   "commands": [
     {
       "name": "toggle",

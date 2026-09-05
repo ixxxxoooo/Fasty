@@ -698,6 +698,50 @@ pub fn is_plugin_active(id: &str) -> bool {
         .any(|p| p.manifest.id == id && p.enabled && p.installed)
 }
 
+/// 检查插件是否拥有指定权限
+///
+/// 支持精确匹配和前缀匹配：
+/// - 精确匹配: "clipboard.read" 匹配 "clipboard.read"
+/// - 前缀匹配: "shell" 匹配 "shell.execute"
+/// - 通配符: "filesystem" 匹配 "fs.read" 和 "fs.write"
+///
+/// # 参数
+/// - `plugin_id`: 插件 ID
+/// - `permission`: 所需权限标识
+///
+/// # 返回值
+/// true 表示插件拥有该权限
+pub fn check_plugin_permission(plugin_id: &str, permission: &str) -> bool {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    let plugin = match pm.plugins.iter().find(|p| p.manifest.id == plugin_id) {
+        Some(p) => p,
+        None => return false,
+    };
+
+    let required = permission.to_lowercase();
+    for perm in &plugin.manifest.permissions {
+        let declared = perm.to_lowercase();
+        // 精确匹配
+        if declared == required {
+            return true;
+        }
+        // 前缀匹配: "shell" 匹配 "shell.execute"
+        if required.starts_with(&declared) && required[declared.len()..].starts_with('.') {
+            return true;
+        }
+        // 反向前缀: "shell.execute" 声明了 → "shell" 需求满足
+        if declared.starts_with(&required) && declared[required.len()..].starts_with('.') {
+            return true;
+        }
+        // 特殊映射: "filesystem" 等价于 "fs.read" + "fs.write"
+        if declared == "filesystem" && (required.starts_with("fs.") || required == "filesystem") {
+            return true;
+        }
+    }
+    false
+}
+
 /// 初始化插件管理器并注册搜索引擎索引
 pub fn init_plugin_manager() {
     log::info!("开始初始化插件管理器并注册搜索索引");

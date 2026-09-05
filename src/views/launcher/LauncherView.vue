@@ -260,6 +260,14 @@ useKeyboard(shortcuts);
 
 /** Launcher 挂载时加载默认列表与设置 */
 onMounted(async () => {
+  // 确保主窗口恢复为默认高度 560
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('set_expend_height', { height: 560 });
+  } catch {
+    // 忽略
+  }
+
   if (!settingsStore.isLoaded) {
     void settingsStore.loadSettings();
   }

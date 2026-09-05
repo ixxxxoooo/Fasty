@@ -1,7 +1,7 @@
 <!-- @author ygw -->
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, ExternalLink, Pin, PinOff, Search, X } from 'lucide-vue-next';
 import { invoke } from '@tauri-apps/api/core';
@@ -12,7 +12,9 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { loadPluginData, usePluginAutoSave } from '@/composables/usePluginStorage';
 import { usePluginsStore } from '@/stores/plugins';
+import { getPluginComponent } from '@/utils/pluginRegistry';
 import { logger } from '@/utils/logger';
+import { setCurrentPluginId, clearPermissionCache } from '@/services/fasty-api';
 import { hideWindow } from '@/services/tauri';
 
 const route = useRoute();
@@ -68,68 +70,22 @@ const isPinned = ref(false);
 /** 正在打开新窗口 */
 const isOpeningWindow = ref(false);
 
-/** 插件名称映射（备用，优先从 pluginsStore 获取） */
-const pluginNames: Record<string, string> = {
-  'json-formatter': 'JSON 格式化',
-  'timestamp-converter': '时间戳转换',
-  'calc-pad': '计算稿纸',
-  'clipboard-history': '剪贴板历史',
-  'base64-codec': 'Base64 编解码',
-  'text-diff': '文本对比',
-  'ip-query': 'IP 查询助手',
-  'system-info': '系统信息',
-  'port-scanner': '端口查询器',
-  'process-manager': '进程管理',
-  'url-codec': 'URL 编解码',
-  'markdown-preview': 'Markdown 预览',
-  'hash-calculator': 'Hash 计算器',
-  'uuid-generator': 'UUID 生成器',
-  'translator': '翻译助手',
-  'batch-rename': '批量重命名',
-  'screenshot': '截图工具',
-  'theme-switch': '深色与浅色模式切换',
-  'hosts-switch': 'Hosts 切换',
-  'todo-list': 'ToDo 待办',
-  'web-launcher': '网页快开',
-};
+/**
+ * 插件名称：优先从 pluginsStore 获取（manifest.name），
+ * 回退到插件 ID 本身
+ */
 
-/** 插件组件映射 — 所有插件前端组件注册 */
-const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> = {
-  'json-formatter': defineAsyncComponent(() => import('@/views/tools/JsonFormatter.vue')),
-  'timestamp-converter': defineAsyncComponent(
-    () => import('@/views/tools/TimestampConverter.vue'),
-  ),
-  'calc-pad': defineAsyncComponent(() => import('@/views/tools/Calculator.vue')),
-  'clipboard-history': defineAsyncComponent(
-    () => import('@/views/tools/ClipboardHistory.vue'),
-  ),
-  'base64-codec': defineAsyncComponent(() => import('@/views/tools/Base64Codec.vue')),
-  'text-diff': defineAsyncComponent(() => import('@/views/tools/TextDiff.vue')),
-  'ip-query': defineAsyncComponent(() => import('@/views/tools/IpQuery.vue')),
-  'system-info': defineAsyncComponent(() => import('@/views/tools/SystemInfo.vue')),
-  'port-scanner': defineAsyncComponent(() => import('@/views/tools/PortScanner.vue')),
-  'process-manager': defineAsyncComponent(() => import('@/views/tools/ProcessManager.vue')),
-  'url-codec': defineAsyncComponent(() => import('@/views/tools/UrlCodec.vue')),
-  'markdown-preview': defineAsyncComponent(() => import('@/views/tools/MarkdownPreview.vue')),
-  'hash-calculator': defineAsyncComponent(() => import('@/views/tools/HashCalculator.vue')),
-  'uuid-generator': defineAsyncComponent(() => import('@/views/tools/UuidGenerator.vue')),
-  'translator': defineAsyncComponent(() => import('@/views/tools/Translator.vue')),
-  'batch-rename': defineAsyncComponent(() => import('@/views/tools/BatchRename.vue')),
-  'screenshot': defineAsyncComponent(() => import('@/views/tools/Screenshot.vue')),
-  'theme-switch': defineAsyncComponent(() => import('@/views/tools/ThemeSwitch.vue')),
-  'hosts-switch': defineAsyncComponent(() => import('@/views/tools/HostsSwitch.vue')),
-  'todo-list': defineAsyncComponent(() => import('@/views/tools/TodoList.vue')),
-  'web-launcher': defineAsyncComponent(() => import('@/views/tools/WebLauncher.vue')),
-};
-
-/** 当前插件名称 */
+/** 当前插件名称（从 pluginsStore manifest 获取，回退到插件 ID） */
 const pluginName = computed(() => {
   const fromStore = pluginsStore.plugins.find((p) => p.id === pluginId.value);
-  return fromStore?.name ?? pluginNames[pluginId.value] ?? pluginId.value;
+  return fromStore?.name ?? pluginId.value;
 });
 
-/** 当前插件组件 */
-const pluginComponent = computed(() => pluginComponents[pluginId.value] ?? null);
+/**
+ * 当前插件组件（通过 pluginRegistry 动态加载）
+ * 基于 import.meta.glob 扫描 views/tools/，无需手动注册
+ */
+const pluginComponent = computed(() => getPluginComponent(pluginId.value));
 
 /** 返回 Launcher（仅主窗口有效） */
 function goBack() {
@@ -254,6 +210,9 @@ useKeyboard([
 
 /** 检测当前是否为独立窗口，并恢复携带的数据 */
 onMounted(async () => {
+  // 设置权限上下文 —— 让 fasty-api 知道当前活跃的插件 ID
+  setCurrentPluginId(pluginId.value);
+
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
@@ -339,12 +298,29 @@ watch(pluginId, async (newId, oldId) => {
   subInputValue.value = '';
   subInputPlaceholder.value = '搜索...';
 
-  // 旧插件退出
-  if (oldId) void emit('plugin-out', { pluginId: oldId });
+  // 旧插件退出 + 清除旧权限缓存
+  if (oldId) {
+    void emit('plugin-out', { pluginId: oldId });
+    clearPermissionCache(oldId);
+  }
+
+  // 切换权限上下文到新插件
+  setCurrentPluginId(newId);
 
   // 清空 pluginData 并加载新插件数据
   Object.keys(pluginData).forEach(key => delete pluginData[key]);
   await loadPluginData(newId, pluginData);
+
+  // 应用新插件 manifest 中声明的 pluginSetting.height（若无则恢复默认 560）
+  if (!isStandalone.value) {
+    const plugin = pluginsStore.plugins.find(p => p.id === newId);
+    const targetHeight = plugin?.pluginSetting?.height ?? 560;
+    try {
+      await invoke('set_expend_height', { height: targetHeight });
+    } catch {
+      // 忽略
+    }
+  }
 
   // 新插件进入
   void emit('plugin-enter', { pluginId: newId, command: initialCommand.value });
@@ -359,8 +335,17 @@ onUnmounted(() => {
   subInputUnlisteners.forEach((fn) => fn());
   subInputUnlisteners = [];
 
+  // 清除权限上下文
+  setCurrentPluginId(null);
+  clearPermissionCache(pluginId.value);
+
   // 发送插件退出生命周期事件
   void emit('plugin-out', { pluginId: pluginId.value });
+
+  // 恢复主窗口默认高度（560）
+  if (!isStandalone.value) {
+    void invoke('set_expend_height', { height: 560 }).catch(() => {});
+  }
 });
 </script>
 

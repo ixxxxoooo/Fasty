@@ -87,7 +87,12 @@ onMounted(() => void detectCurrent());
 </template>
 
 <style scoped>
-.theme-switch { padding: 16px; }
+.theme-switch {
+  padding: 16px;
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
 .theme-list { display: flex; flex-direction: column; gap: 8px; }
 .theme-card {
   display: flex; align-items: center; gap: 14px;

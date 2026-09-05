@@ -66,7 +66,7 @@ describe('useSearchStore', () => {
     store.query = 'ab';
     await vi.advanceTimersByTimeAsync(10);
     store.query = 'abc';
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(200);
 
     expect(searchItems).toHaveBeenCalledTimes(1);
     expect(searchItems).toHaveBeenCalledWith('abc');

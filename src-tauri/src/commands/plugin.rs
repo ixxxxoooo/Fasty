@@ -101,6 +101,19 @@ pub fn execute_main_hide_command(app: tauri::AppHandle, plugin_id: String, comma
     crate::services::shortcut_service::execute_main_hide(&app, &plugin_id, &command_name);
 }
 
+/// 检查插件是否拥有指定权限
+///
+/// # 参数
+/// - `plugin_id`: 插件 ID
+/// - `permission`: 所需权限标识
+///
+/// # 返回值
+/// true 表示插件拥有该权限
+#[tauri::command]
+pub fn check_plugin_permission(plugin_id: String, permission: String) -> bool {
+    crate::services::plugin_manager::check_plugin_permission(&plugin_id, &permission)
+}
+
 /// 选择插件目录（原生文件对话框）
 ///
 /// # 返回值

@@ -193,7 +193,14 @@ pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<()
     if window.label() != "launcher" {
         return Ok(());
     }
+    let scale_factor = window.scale_factor().map_err(|e| e.to_string())?;
     let current_size = window.outer_size().map_err(|e| e.to_string())?;
-    let _ = window.set_size(tauri::PhysicalSize::new(current_size.width, height));
-    Ok(())
+    let logical_width = (current_size.width as f64) / scale_factor;
+    window
+        .set_size(tauri::Size::Logical(tauri::LogicalSize {
+            width: logical_width,
+            height: height as f64,
+        }))
+        .map_err(|e| format!("设置插件高度失败: {e}"))
 }
+
