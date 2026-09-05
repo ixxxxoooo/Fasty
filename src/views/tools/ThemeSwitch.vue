@@ -23,12 +23,15 @@ const themes: { key: Theme; icon: any; label: string; desc: string }[] = [
  */
 async function detectCurrent() {
   try {
-    const result = await invoke<string>('run_shell_command', { command: 'defaults read -g AppleInterfaceStyle 2>/dev/null || echo light' });
-    const trimmed = result.trim().toLowerCase();
+    const result = await invoke<{ stdout: string; stderr: string; exit_code: number | null }>('exec_command', {
+      cmd: 'defaults',
+      args: ['read', '-g', 'AppleInterfaceStyle'],
+    });
+    const trimmed = result.stdout.trim().toLowerCase();
     if (trimmed === 'dark') current.value = 'dark';
     else current.value = 'light';
   } catch {
-    current.value = 'auto';
+    current.value = 'light';
   }
 }
 
@@ -48,7 +51,7 @@ async function switchTheme(theme: Theme) {
     } else {
       script = 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode';
     }
-    await invoke('run_shell_command', { command: `osascript -e '${script}'` });
+    await invoke('exec_command', { cmd: 'osascript', args: ['-e', script] });
     current.value = theme === 'auto' ? (current.value === 'dark' ? 'light' : 'dark') : theme;
   } catch (e) {
     logger.error('theme-switch', '切换主题失败', e);

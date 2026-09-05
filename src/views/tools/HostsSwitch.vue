@@ -42,20 +42,27 @@ function saveData() {
 /** 读取系统 /etc/hosts */
 async function readSystemHosts(): Promise<string> {
   try {
-    return await invoke<string>('run_shell_command', { command: 'cat /etc/hosts' });
+    const result = await invoke<{ stdout: string }>('exec_command', {
+      cmd: 'cat',
+      args: ['/etc/hosts'],
+    });
+    return result.stdout;
   } catch { return ''; }
 }
 
 /** 写入系统 /etc/hosts — 需要 sudo，使用 osascript 提权 */
 async function writeSystemHosts(content: string) {
-  const escaped = content.replace(/'/g, "'\\''");
-  const cmd = `osascript -e 'do shell script "echo '"'"'${escaped}'"'"' | sudo tee /etc/hosts > /dev/null" with administrator privileges'`;
-  await invoke('run_shell_command', { command: cmd });
+  const escaped = content.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const script = `do shell script "echo \\"${escaped}\\" > /etc/hosts" with administrator privileges`;
+  await invoke('exec_command', { cmd: 'osascript', args: ['-e', script] });
 }
 
 /** 刷新 DNS 缓存 */
 async function flushDns() {
-  try { await invoke('run_shell_command', { command: 'sudo dscacheutil -flushcache && sudo killall -HUP mDNSResponder 2>/dev/null || true' }); } catch {}
+  try {
+    const script = 'do shell script "dscacheutil -flushcache && killall -HUP mDNSResponder 2>/dev/null || true" with administrator privileges';
+    await invoke('exec_command', { cmd: 'osascript', args: ['-e', script] });
+  } catch {}
 }
 
 /** 添加方案 */

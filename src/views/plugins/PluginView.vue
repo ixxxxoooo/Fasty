@@ -4,11 +4,13 @@
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, ExternalLink, Pin, PinOff, Search, X } from 'lucide-vue-next';
+import { invoke } from '@tauri-apps/api/core';
 import { listen, emit } from '@tauri-apps/api/event';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
+import { loadPluginData, usePluginAutoSave } from '@/composables/usePluginStorage';
 import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
 import { hideWindow } from '@/services/tauri';
@@ -27,8 +29,14 @@ const isStandalone = ref(false);
  * 插件数据共享容器 —— 用于分离窗口时携带当前数据
  * 各插件组件通过 inject('pluginData') 获取并读写
  */
-const pluginData = reactive<Record<string, string>>({})
+const pluginData = reactive<Record<string, any>>({})
 provide('pluginData', pluginData)
+
+/**
+ * 自动持久化 pluginData 到 SQLite
+ * 所有通过 inject('pluginData') 读写数据的插件自动获得持久化能力
+ */
+usePluginAutoSave(() => pluginId.value, pluginData)
 
 /** 初始命令（通过快捷键唤醒时传入具体 command） */
 const initialCommand = computed(() => (route.query.command as string) || '');
@@ -257,17 +265,36 @@ onMounted(async () => {
   const rawData = route.query.data;
   if (typeof rawData === 'string' && rawData) {
     try {
-      const parsed = JSON.parse(rawData) as Record<string, string>;
+      const parsed = JSON.parse(rawData) as Record<string, any>;
       Object.assign(pluginData, parsed);
       logger.debug('pluginView', '已恢复插件数据', parsed);
     } catch {
       logger.warn('pluginView', '恢复插件数据失败');
     }
+  } else {
+    // 非分离窗口：从 DB 加载持久化数据
+    await loadPluginData(pluginId.value, pluginData);
   }
 
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     void pluginsStore.loadPlugins();
   }
+
+  // 应用 manifest 中声明的 pluginSetting.height
+  const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
+  if (plugin?.pluginSetting?.height && !isStandalone.value) {
+    try {
+      await invoke('set_expend_height', { height: plugin.pluginSetting.height });
+    } catch {
+      // set_expend_height 仅在 launcher 窗口生效
+    }
+  }
+
+  // 发送插件进入生命周期事件
+  void emit('plugin-enter', {
+    pluginId: pluginId.value,
+    command: initialCommand.value,
+  });
 
   // 监听 setSubInput 事件
   const unSet = await listen<{ placeholder?: string; isFocus?: boolean }>('sub-input-set', (event) => {
@@ -306,11 +333,21 @@ onMounted(async () => {
   subInputUnlisteners.push(unSelect);
 });
 
-/** 插件路由变化时清除子输入框 */
-watch(pluginId, () => {
+/** 插件路由变化时清除子输入框、重新加载数据、触发生命周期 */
+watch(pluginId, async (newId, oldId) => {
   subInputVisible.value = false;
   subInputValue.value = '';
   subInputPlaceholder.value = '搜索...';
+
+  // 旧插件退出
+  if (oldId) void emit('plugin-out', { pluginId: oldId });
+
+  // 清空 pluginData 并加载新插件数据
+  Object.keys(pluginData).forEach(key => delete pluginData[key]);
+  await loadPluginData(newId, pluginData);
+
+  // 新插件进入
+  void emit('plugin-enter', { pluginId: newId, command: initialCommand.value });
 });
 
 /** 子输入框值变化时发送事件 */
@@ -321,6 +358,9 @@ watch(subInputValue, (text) => {
 onUnmounted(() => {
   subInputUnlisteners.forEach((fn) => fn());
   subInputUnlisteners = [];
+
+  // 发送插件退出生命周期事件
+  void emit('plugin-out', { pluginId: pluginId.value });
 });
 </script>
 

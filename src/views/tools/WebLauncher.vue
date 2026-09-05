@@ -79,7 +79,7 @@ function saveData() {
 async function openUrl(bookmark: WebBookmark) {
   bookmark.visits++;
   saveData();
-  try { await invoke('run_shell_command', { command: `open "${bookmark.url}"` }); } catch (e) { logger.error('web-launcher', '打开失败', e); }
+  try { await invoke('shell_open_url', { url: bookmark.url }); } catch (e) { logger.error('web-launcher', '打开失败', e); }
 }
 
 /** 直接打开输入的 URL */
@@ -87,7 +87,7 @@ async function openDirectUrl(url: string) {
   if (!url.trim()) return;
   let finalUrl = url.trim();
   if (!finalUrl.startsWith('http')) finalUrl = 'https://' + finalUrl;
-  try { await invoke('run_shell_command', { command: `open "${finalUrl}"` }); } catch {}
+  try { await invoke('shell_open_url', { url: finalUrl }); } catch {}
 }
 
 function addBookmark() {

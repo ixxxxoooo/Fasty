@@ -117,7 +117,7 @@ async function executeRename() {
   for (const f of changed) {
     try {
       const newPath = f.path.replace(/[^/]+$/, f.newName);
-      await invoke('exec_command', { program: 'mv', args: [f.path, newPath] });
+      await invoke('exec_command', { cmd: 'mv', args: [f.path, newPath] });
       success++;
     } catch (e) {
       logger.error('batch-rename', `重命名失败: ${f.name}`, e);
