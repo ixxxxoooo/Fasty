@@ -87,20 +87,23 @@ async function togglePin() {
 }
 
 /**
- * 在新窗口中打开当前插件
- * 使用 /?plugin=<id> 入口 + 前端路由跳转
+ * 将当前插件从主窗口分离到独立窗口（参考 uTools 交互）
+ * 1. 创建独立窗口加载当前插件
+ * 2. 主窗口回到 Launcher 搜索状态
  */
-async function openInNewWindow() {
+async function detachToNewWindow() {
   if (isOpeningWindow.value) return;
   isOpeningWindow.value = true;
   try {
     const label = `plugin-${pluginId.value}-${Date.now()}`;
-    logger.info('pluginView', `创建独立窗口: ${label}`);
+    const pluginUrl = `/?plugin=${encodeURIComponent(pluginId.value)}`;
+    logger.info('pluginView', `分离插件到独立窗口: ${label}`);
+
     const win = new WebviewWindow(label, {
-      url: `/?plugin=${encodeURIComponent(pluginId.value)}`,
+      url: pluginUrl,
       title: pluginName.value,
-      width: 800,
-      height: 600,
+      width: 700,
+      height: 520,
       minWidth: 480,
       minHeight: 360,
       center: true,
@@ -108,7 +111,7 @@ async function openInNewWindow() {
       transparent: true,
       alwaysOnTop: false,
       shadow: true,
-      visible: false,
+      visible: true,
       windowEffects: {
         effects: [Effect.HudWindow],
         radius: 16,
@@ -121,8 +124,11 @@ async function openInNewWindow() {
     win.once('tauri://error', (err) => {
       logger.error('pluginView', `独立窗口创建失败: ${label}`, err);
     });
+
+    // 主窗口回到 Launcher 搜索状态
+    router.push('/');
   } catch (e) {
-    logger.error('pluginView', '打开独立窗口异常', e);
+    logger.error('pluginView', '分离插件窗口异常', e);
   } finally {
     isOpeningWindow.value = false;
   }
@@ -146,7 +152,7 @@ useKeyboard([
     meta: true,
     handler: () => {
       if (!isStandalone.value) {
-        void openInNewWindow();
+        void detachToNewWindow();
       }
     },
     fireInInput: true,
@@ -191,13 +197,13 @@ onMounted(async () => {
           <Pin v-else :size="14" />
         </button>
 
-        <!-- 独立窗口按钮（主窗口显示） -->
+        <!-- 分离到独立窗口按钮（主窗口显示） -->
         <button
           v-if="!isStandalone"
           class="header-btn"
-          :title="`独立窗口 (${formatShortcut('meta+d')})`"
+          :title="`分离窗口 (${formatShortcut('meta+d')})`"
           :disabled="isOpeningWindow"
-          @click="openInNewWindow"
+          @click="detachToNewWindow"
         >
           <ExternalLink :size="14" />
         </button>

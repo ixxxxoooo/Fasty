@@ -188,18 +188,6 @@ const shortcuts = [
   },
 ];
 
-// 数字键 1-9 快速选中并激活
-for (let i = 1; i <= 9; i++) {
-  shortcuts.push({
-    key: String(i),
-    meta: true,
-    handler: () => {
-      const item = searchStore.results[i - 1];
-      if (item) void activateItem(item);
-    },
-  });
-}
-
 /** 注册全局键盘快捷键 */
 useKeyboard(shortcuts);
 
@@ -232,11 +220,10 @@ onUnmounted(() => {
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
     />
-    <div class="launcher-footer">
+    <div class="launcher-footer" data-tauri-drag-region>
       <span class="hint">
         <kbd>↑↓</kbd> 导航
         <kbd>↵</kbd> 打开
-        <kbd>{{ formatShortcut('meta') }}1-9</kbd> 快速打开
         <kbd>{{ formatShortcut('meta+k') }}</kbd> 操作
         <kbd>Esc</kbd> 关闭
       </span>
@@ -261,6 +248,12 @@ onUnmounted(() => {
   padding: 6px 16px;
   border-top: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.launcher-footer .hint {
+  -webkit-app-region: no-drag;
 }
 
 .hint {

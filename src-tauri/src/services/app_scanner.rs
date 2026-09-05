@@ -20,6 +20,61 @@ impl AppScanner {
         Self { apps: Vec::new() }
     }
 
+    /// 不应出现在搜索结果中的系统内部应用
+    const HIDDEN_APPS: &'static [&'static str] = &[
+        "AddressBookUrlForwarder",
+        "AirPlayUIAgent",
+        "AirPort Base Station Agent",
+        "AppleFileServer",
+        "AVB Audio Configuration",
+        "BluetoothSetupAssistant",
+        "Boot Camp Assistant",
+        "CertificateAssistant",
+        "CoreLocationAgent",
+        "CoreServicesUIAgent",
+        "CrashReporterSupportHelper",
+        "Directory Utility",
+        "DiscHelper",
+        "DiskImageMounter",
+        "Expansion Slot Utility",
+        "FileMerge",
+        "Folder Actions Dispatcher",
+        "Help Viewer",
+        "HelpViewer",
+        "Image Events",
+        "IOBluetoothUSBDFU",
+        "Jar Launcher",
+        "Java Web Start",
+        "LocationMenu",
+        "ManagedClient",
+        "MRT",
+        "NetAuthAgent",
+        "NetworkDiagnostics",
+        "ODSAgent",
+        "OBEXAgent",
+        "OOBE",
+        "PackageKit Install Daemon",
+        "Pass Viewer",
+        "PowerChime",
+        "Problem Reporter",
+        "ProblemReporter",
+        "rcd",
+        "ScreenReaderUIServer",
+        "SecurityFixer",
+        "SocialPushAgent",
+        "SpeechFeedbackWindow",
+        "Spotlight",
+        "System Image Utility",
+        "SystemUIServer",
+        "UAUPluginHost",
+        "UnmountAssistantAgent",
+        "UserNotificationCenter",
+        "WiFiAgent",
+        "WiFiVelocityAgent",
+        "WirelessDiagnosticsSupport",
+        "ZoomInstructionView",
+    ];
+
     /// 扫描所有 macOS 应用目录
     pub fn scan(&mut self) {
         log::info!("开始扫描 macOS 应用目录");
@@ -28,7 +83,6 @@ impl AppScanner {
         let dirs = vec![
             "/Applications".to_string(),
             "/System/Applications".to_string(),
-            "/System/Library/CoreServices".to_string(),
             format!("{}/Applications", std::env::var("HOME").unwrap_or_default()),
         ];
 
@@ -84,8 +138,14 @@ impl AppScanner {
     /// - `app_path`: .app 包路径
     ///
     /// # 返回值
-    /// 解析成功返回 AppInfo，否则 None
+    /// 解析成功返回 AppInfo，否则 None（系统内部应用自动跳过）
     fn read_app_info(app_path: &std::path::Path) -> Option<AppInfo> {
+        // 过滤隐藏应用
+        let stem = app_path.file_stem()?.to_str()?;
+        if Self::HIDDEN_APPS.contains(&stem) {
+            return None;
+        }
+
         let plist_path = app_path.join("Contents/Info.plist");
         if !plist_path.exists() {
             return None;
@@ -94,16 +154,24 @@ impl AppScanner {
         let plist_data = plist::Value::from_file(&plist_path).ok()?;
         let dict = plist_data.as_dictionary()?;
 
+        // 过滤没有正常 UI 的后台应用
+        let is_agent = dict
+            .get("LSUIElement")
+            .and_then(|v| v.as_boolean().or_else(|| v.as_string().map(|s| s == "1")))
+            .unwrap_or(false);
+        let is_bg_only = dict
+            .get("LSBackgroundOnly")
+            .and_then(|v| v.as_boolean().or_else(|| v.as_string().map(|s| s == "1")))
+            .unwrap_or(false);
+        if is_agent || is_bg_only {
+            return None;
+        }
+
         let name = dict
             .get("CFBundleDisplayName")
             .or_else(|| dict.get("CFBundleName"))
             .and_then(|v| v.as_string())
-            .unwrap_or_else(|| {
-                app_path
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("Unknown")
-            })
+            .unwrap_or(stem)
             .to_string();
 
         let bundle_id = dict

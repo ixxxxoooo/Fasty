@@ -17,7 +17,6 @@ import {
   Folder,
 } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
-import { formatShortcut } from '@/composables/useKeyboard';
 import { getAppIcon } from '@/services/tauri';
 import type { FileResult, SearchItem } from '@/types';
 
@@ -212,9 +211,8 @@ function handleClick(item: SearchItem, index: number) {
           <span class="result-subtitle">{{ item.subtitle }}</span>
         </div>
 
-        <!-- 右侧：类型标签 + 快捷键 -->
+        <!-- 右侧类型标签 -->
         <span class="result-type">{{ getTypeLabel(item.item_type) }}</span>
-        <span v-if="index < 9" class="result-index">{{ formatShortcut('meta') }}{{ index + 1 }}</span>
       </li>
     </ul>
 
@@ -310,10 +308,6 @@ function handleClick(item: SearchItem, index: number) {
   color: #ffffff;
 }
 
-.result-item.selected .result-index {
-  color: rgba(255, 255, 255, 0.7);
-}
-
 /* 鼠标悬停显示轻微背景但不改变选中状态 */
 .result-item:not(.selected):hover {
   background: var(--color-bg-secondary);
@@ -354,15 +348,6 @@ function handleClick(item: SearchItem, index: number) {
   flex-shrink: 0;
 }
 
-/* 快捷键序号（右侧显示） */
-.result-index {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  color: var(--color-text-tertiary);
-  min-width: 28px;
-  flex-shrink: 0;
-  text-align: center;
-}
 
 .result-content {
   flex: 1;

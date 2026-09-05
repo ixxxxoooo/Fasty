@@ -152,8 +152,8 @@ describe('SearchResults', () => {
     expect(wrapper.text()).toContain('搜索中');
   });
 
-  /** 测试快捷键序号显示 */
-  it('前 9 项应显示快捷键序号', () => {
+  /** 测试类型标签显示 */
+  it('各结果项应显示类型标签', () => {
     const wrapper = mount(SearchResults, {
       props: {
         results: mockResults,
@@ -161,10 +161,10 @@ describe('SearchResults', () => {
       },
     });
 
-    const indexes = wrapper.findAll('.result-index');
-    expect(indexes).toHaveLength(2);
-    expect(indexes[0].text()).toContain('1');
-    expect(indexes[1].text()).toContain('2');
+    const types = wrapper.findAll('.result-type');
+    expect(types).toHaveLength(2);
+    expect(types[0].text()).toBe('插件');
+    expect(types[1].text()).toBe('插件');
   });
 
   /** 测试应用类型结果渲染 — 和插件保持同样格式 */

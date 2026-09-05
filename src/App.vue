@@ -57,11 +57,10 @@ onMounted(async () => {
     // 非 Tauri 环境忽略
   }
 
-  // 独立插件窗口：内容就绪后显示
+  // 独立插件窗口：确保获得焦点
   if (standalonePlugin) {
     try {
       const win = getCurrentWebviewWindow();
-      await win.show();
       await win.setFocus();
     } catch {
       // 非 Tauri 环境忽略
@@ -85,8 +84,6 @@ onUnmounted(() => {
 
 <template>
   <div class="app-wrapper">
-    <!-- 顶部拖拽区域（窗口标题栏替代） -->
-    <div class="drag-region" data-tauri-drag-region />
     <div class="app-container">
       <router-view />
     </div>
@@ -100,16 +97,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   position: relative;
-}
-
-.drag-region {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 28px;
-  z-index: 100;
-  -webkit-app-region: drag;
 }
 
 .app-container {
