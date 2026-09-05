@@ -14,7 +14,11 @@ export const useSettingsStore = defineStore('settings', () => {
   const compactMode = ref(false);
   const clipboardEnabled = ref(true);
   const clipboardLimit = ref(50);
+  /** 清理策略：count=按数量 / days=保留近30天 */
+  const clipboardRetention = ref<'count' | 'days'>('count');
   const fileSearchEnabled = ref(false);
+  /** 空搜索时是否显示「最近使用」前 5 条 */
+  const showRecentUsage = ref(false);
   const globalShortcut = ref('Option+Space');
   const isLoading = ref(false);
   const isLoaded = ref(false);
@@ -62,8 +66,14 @@ export const useSettingsStore = defineStore('settings', () => {
         clipboardLimit.value = Number.isFinite(parsed) && parsed > 0 ? parsed : 50;
         break;
       }
+      case 'clipboard_retention':
+        clipboardRetention.value = value === 'days' ? 'days' : 'count';
+        break;
       case 'file_search_enabled':
         fileSearchEnabled.value = value === 'true';
+        break;
+      case 'show_recent_usage':
+        showRecentUsage.value = value === 'true';
         break;
       case 'shortcut':
         if (value) {
@@ -103,7 +113,9 @@ export const useSettingsStore = defineStore('settings', () => {
     compactMode,
     clipboardEnabled,
     clipboardLimit,
+    clipboardRetention,
     fileSearchEnabled,
+    showRecentUsage,
     globalShortcut,
     isLoading,
     isLoaded,

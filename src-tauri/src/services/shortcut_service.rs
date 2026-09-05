@@ -8,9 +8,28 @@ use crate::services::{plugin_manager, settings_service};
 use crate::storage::database;
 use global_hotkey::hotkey::HotKeyParseError as ShortcutParseError;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+/// 录制快捷键时挂起全局触发（避免重设时误触发）
+static SHORTCUTS_SUSPENDED: AtomicBool = AtomicBool::new(false);
+
+/// 设置全局快捷键是否挂起
+///
+/// # 参数
+/// - `suspended`: true 开始录制挂起；false 结束录制恢复
+pub fn set_shortcuts_suspended(suspended: bool) {
+    SHORTCUTS_SUSPENDED.store(suspended, Ordering::SeqCst);
+    log::debug!("[shortcut] 全局快捷键挂起={suspended}");
+}
+
+/// 当前是否处于挂起状态
+#[allow(dead_code)]
+pub fn is_shortcuts_suspended() -> bool {
+    SHORTCUTS_SUSPENDED.load(Ordering::SeqCst)
+}
 
 /// 快捷键归属类型（用于冲突检测与触发行为）
 #[derive(Debug, Clone, PartialEq)]
@@ -148,23 +167,56 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         return;
     }
 
-    let active = plugin_manager::is_plugin_active(plugin_id);
-    if active {
-        // 带 command 的导航事件
-        let nav = if command.is_empty() || command == "capture" || command == plugin_id {
-            format!("plugin:{plugin_id}")
+    // 主题切换：深色 ↔ 浅色，无内部页面
+    if plugin_id == "theme-switch" {
+        let cmd = if command.is_empty() || command == "toggle" || command == "theme-switch" {
+            "toggle"
         } else {
-            format!("plugin:{plugin_id}:{command}")
+            command
         };
-        let _ = app.emit_to("launcher", "navigate", nav);
-        let app_clone = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            crate::show_window(&app_clone);
-        });
-    } else {
-        crate::show_window(app);
+        if matches!(cmd, "toggle" | "dark" | "light") {
+            let mode = cmd.to_string();
+            std::thread::spawn(move || {
+                let result = if mode == "toggle" {
+                    crate::services::theme_switch::toggle_appearance().map(|_| ())
+                } else {
+                    crate::services::theme_switch::set_appearance(&mode)
+                };
+                if let Err(e) = result {
+                    log::error!("[theme-switch] {e}");
+                }
+            });
+            return;
+        }
     }
+
+    let active = plugin_manager::is_plugin_active(plugin_id);
+    if !active {
+        crate::show_window(app);
+        return;
+    }
+
+    // 带 command 的导航事件
+    let nav = if command.is_empty() || command == "capture" || command == plugin_id {
+        format!("plugin:{plugin_id}")
+    } else {
+        format!("plugin:{plugin_id}:{command}")
+    };
+
+    // 窗口已可见时：交给前端做「再按一次关闭」切换
+    if let Some(window) = app.get_webview_window("launcher") {
+        if window.is_visible().unwrap_or(false) {
+            let _ = app.emit_to("launcher", "toggle-plugin", nav);
+            return;
+        }
+    }
+
+    let _ = app.emit_to("launcher", "navigate", nav);
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        crate::show_window(&app_clone);
+    });
 }
 
 /// 注册全局快捷键（内部：冲突检测 + 注册 + 记录）
@@ -207,6 +259,10 @@ fn register_shortcut(
     app.global_shortcut()
         .on_shortcut(parsed, move |app, _shortcut, event| {
             if event.state != ShortcutState::Pressed {
+                return;
+            }
+            // 录制快捷键期间不执行任何全局动作
+            if SHORTCUTS_SUSPENDED.load(Ordering::SeqCst) {
                 return;
             }
             match &handler_owner {

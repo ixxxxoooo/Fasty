@@ -3,10 +3,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { Copy, Check, Clock, ArrowDownToLine } from 'lucide-vue-next';
 import { detectInputType, parseTimestampInput } from '@/utils/time';
 
 const route = useRoute();
+const { t } = useI18n();
 
 /** 插件数据共享（分离窗口时携带数据） */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -82,11 +84,11 @@ function formatRelative(date: Date): string {
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   let text: string;
-  if (days > 0) text = `${days} 天`;
-  else if (hours > 0) text = `${hours} 小时`;
-  else if (minutes > 0) text = `${minutes} 分钟`;
-  else text = `${seconds} 秒`;
-  return isPast ? `${text}前` : `${text}后`;
+  if (days > 0) text = t('timestamp.relativeDays', { n: days });
+  else if (hours > 0) text = t('timestamp.relativeHours', { n: hours });
+  else if (minutes > 0) text = t('timestamp.relativeMinutes', { n: minutes });
+  else text = t('timestamp.relativeSeconds', { n: seconds });
+  return isPast ? t('timestamp.relativePast', { time: text }) : t('timestamp.relativeFuture', { time: text });
 }
 
 /** 转换结果列表 */
@@ -98,27 +100,27 @@ const formatResults = computed(() => {
   return [
     {
       key: 'local-datetime',
-      label: `${tz} 中国标准时间(本地时间)`,
+      label: t('timestamp.localDateTime', { tz }),
       value: formatDateTime(date),
     },
     {
       key: 'local-date',
-      label: `${tz} 中国标准时间(本地时间),日期`,
+      label: t('timestamp.localDateOnly', { tz }),
       value: formatDateOnly(date),
     },
     {
       key: 'unix-sec',
-      label: '时间戳(秒)',
+      label: t('timestamp.timestampSeconds'),
       value: String(Math.floor(date.getTime() / 1000)),
     },
     {
       key: 'unix-ms',
-      label: '时间戳(毫秒)',
+      label: t('timestamp.timestampMilliseconds'),
       value: String(date.getTime()),
     },
     {
       key: 'utc',
-      label: '标准时间(UTC)',
+      label: t('timestamp.utcTime'),
       value: formatDateTime(
         new Date(date.getTime() + date.getTimezoneOffset() * 60000),
       ),
@@ -130,7 +132,7 @@ const formatResults = computed(() => {
     },
     {
       key: 'relative',
-      label: '相对时间',
+      label: t('timestamp.relativeTime'),
       value: formatRelative(date),
     },
   ];
@@ -189,10 +191,10 @@ onUnmounted(() => {
           v-model="input"
           type="text"
           class="ts-input"
-          placeholder="输入时间戳或日期，如 1693526400 或 2026-09-05 12:00:00"
+          :placeholder="$t('timestamp.inputPlaceholder')"
         />
         <span v-if="inputType !== 'empty'" class="input-badge">
-          {{ inputType === 'timestamp' ? '时间戳' : '日期' }}
+          {{ inputType === 'timestamp' ? $t('timestamp.badgeTimestamp') : $t('timestamp.badgeDate') }}
         </span>
       </div>
     </div>
@@ -210,7 +212,7 @@ onUnmounted(() => {
         </div>
         <button
           class="copy-btn"
-          :title="`复制 ${item.label}`"
+          :title="$t('timestamp.copyLabel', { label: item.label })"
           @click="copyText(item.value, item.key)"
         >
           <template v-if="copiedKey === item.key">
@@ -225,17 +227,17 @@ onUnmounted(() => {
 
     <!-- 无法识别 -->
     <div v-else-if="input.trim() && !parsedDate" class="error-hint">
-      无法识别输入格式，请检查内容
+      {{ $t('timestamp.invalidInput') }}
     </div>
 
     <!-- 底部：当前时间 + 快速填入 -->
     <div class="footer-bar">
       <Clock :size="13" class="footer-icon" />
-      <span class="footer-label">当前时间</span>
+      <span class="footer-label">{{ $t('timestamp.currentTimeLabel') }}</span>
       <code class="footer-value">{{ formatDateTime(now) }}</code>
-      <button class="footer-btn" title="填入当前时间戳" @click="fillCurrentTimestamp">
+      <button class="footer-btn" :title="$t('timestamp.fillCurrentTimestamp')" @click="fillCurrentTimestamp">
         <ArrowDownToLine :size="13" />
-        <span>填入</span>
+        <span>{{ $t('timestamp.fill') }}</span>
       </button>
     </div>
   </div>

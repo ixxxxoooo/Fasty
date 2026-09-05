@@ -30,6 +30,7 @@ use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
     get_launcher_shortcut, get_plugin_shortcuts, set_launcher_shortcut, set_plugin_shortcut,
+    set_shortcuts_suspended,
 };
 use commands::system::{
     get_app_version, get_file_icon, get_path, get_platform, read_current_browser_url,
@@ -46,7 +47,7 @@ use commands::window::{
 };
 use log::info;
 use services::plugin_manager::init_plugin_manager;
-use services::{settings_service, shortcut_service};
+use services::shortcut_service;
 use storage::database;
 use tauri::{Emitter, Manager};
 
@@ -70,28 +71,34 @@ pub(crate) fn show_window(app: &tauri::AppHandle) {
     }
 }
 
-/// 恢复窗口位置/尺寸并显示
+/// 恢复窗口并显示（恢复上次保存的位置，首次启动时居中）
 fn restore_and_show(window: &tauri::WebviewWindow) {
-    // 恢复尺寸（下限与窗口最小尺寸一致，避免脏数据）
-    if let (Some(w), Some(h)) = (
-        settings_service::get_setting("window_width"),
-        settings_service::get_setting("window_height"),
-    ) {
-        if let (Ok(w), Ok(h)) = (w.parse::<u32>(), h.parse::<u32>()) {
-            if w >= 580 && h >= 420 {
-                let _ = window.set_size(tauri::PhysicalSize::new(w, h));
-            }
-        }
-    }
+    use services::settings_service::get_setting;
 
-    // 恢复位置
-    if let (Some(x), Some(y)) = (
-        settings_service::get_setting("window_x"),
-        settings_service::get_setting("window_y"),
-    ) {
-        if let (Ok(x), Ok(y)) = (x.parse::<i32>(), y.parse::<i32>()) {
-            let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
-        }
+    // 固定高度，宽度保留当前值（用户可能调过宽度）
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let cur = window.outer_size().unwrap_or(tauri::PhysicalSize { width: 780, height: 560 });
+    let logical_w = ((cur.width as f64) / scale).max(580.0);
+    let logical_h: f64 = 560.0;
+
+    let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
+        width: logical_w,
+        height: logical_h,
+    }));
+
+    // 尝试从数据库恢复上次保存的位置
+    let saved_x = get_setting("window_x").and_then(|v| v.parse::<i32>().ok());
+    let saved_y = get_setting("window_y").and_then(|v| v.parse::<i32>().ok());
+
+    if let (Some(x), Some(y)) = (saved_x, saved_y) {
+        // 恢复到上次保存的位置（物理像素坐标）
+        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+            x,
+            y,
+        }));
+    } else {
+        // 首次启动，没有保存过位置 → 居中
+        let _ = window.center();
     }
 
     let _ = window.show();
@@ -276,12 +283,11 @@ pub fn run() {
                     }
                 });
 
-                // 延迟显示避免白屏闪烁
+                // 延迟显示避免白屏闪烁（使用 restore_and_show 保证居中）
                 let window_show = window.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(100));
-                    let _ = window_show.show();
-                    let _ = window_show.set_focus();
+                    restore_and_show(&window_show);
                 });
             }
 
@@ -339,6 +345,7 @@ pub fn run() {
             set_launcher_shortcut,
             get_plugin_shortcuts,
             set_plugin_shortcut,
+            set_shortcuts_suspended,
             // 插件管理
             get_plugins,
             enable_plugin,

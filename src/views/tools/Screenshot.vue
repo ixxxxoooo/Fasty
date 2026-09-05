@@ -2,12 +2,16 @@
 <!-- 截图工具首页 — 快捷截图 + 历史列表(键盘导航) + 预览 + 编辑/钉住 -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Camera, Monitor, AppWindow, Scan, Loader2,
   Trash2, Settings, Pencil, Pin,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
+
+const { t } = useI18n();
+const initialCommand = inject<Ref<string>>('initialCommand');
 
 interface ScreenshotRecord {
   id: string;
@@ -17,8 +21,6 @@ interface ScreenshotRecord {
   height: number;
   created_at: string;
 }
-
-const initialCommand = inject<Ref<string>>('initialCommand');
 const history = ref<ScreenshotRecord[]>([]);
 const isCapturing = ref(false);
 const showSettings = ref(false);
@@ -227,18 +229,18 @@ onUnmounted(() => {
     <!-- 截图按钮 -->
     <div class="capture-row">
       <button class="cap-btn primary" @click="doCapture('area')" :disabled="isCapturing">
-        <Scan :size="16" /><span>区域截图</span>
+        <Scan :size="16" /><span>{{ $t('screenshot.area') }}</span>
       </button>
       <button class="cap-btn" @click="doCapture('window')" :disabled="isCapturing">
-        <AppWindow :size="16" /><span>窗口截图</span>
+        <AppWindow :size="16" /><span>{{ $t('screenshot.window') }}</span>
       </button>
       <button class="cap-btn" @click="doCapture('fullscreen')" :disabled="isCapturing">
-        <Monitor :size="16" /><span>全屏截图</span>
+        <Monitor :size="16" /><span>{{ $t('screenshot.fullscreen') }}</span>
       </button>
     </div>
 
     <div v-if="isCapturing" class="capturing-hint">
-      <Loader2 :size="13" class="spin" /> 正在截图…
+      <Loader2 :size="13" class="spin" /> {{ $t('screenshot.capturing') }}
     </div>
 
     <!-- 主体：左侧历史列表 + 右侧预览 -->
@@ -246,13 +248,13 @@ onUnmounted(() => {
       <!-- 历史列表 -->
       <div class="history-col">
         <div class="history-head">
-          <span class="h-title">历史 ({{ history.length }})</span>
-          <button class="icon-btn" @click="showSettings = !showSettings" title="设置"><Settings :size="12" /></button>
+          <span class="h-title">{{ $t('screenshot.historyCount', { n: history.length }) }}</span>
+          <button class="icon-btn" @click="showSettings = !showSettings" :title="$t('screenshot.settings')"><Settings :size="12" /></button>
         </div>
 
         <div v-if="showSettings" class="settings-panel">
-          <div class="s-row"><span>保留天数</span><input type="number" v-model.number="historyDays" min="1" max="365" class="s-input" @change="saveHistoryDays" /></div>
-          <div class="s-row"><span>清除全部</span><button class="s-btn" @click="clearHistory">清除</button></div>
+          <div class="s-row"><span>{{ $t('screenshot.retentionDays') }}</span><input type="number" v-model.number="historyDays" min="1" max="365" class="s-input" @change="saveHistoryDays" /></div>
+          <div class="s-row"><span>{{ $t('screenshot.clearAll') }}</span><button class="s-btn" @click="clearHistory">{{ $t('common.clear') }}</button></div>
         </div>
 
         <div v-if="history.length > 0" ref="historyListRef" class="history-list" tabindex="-1">
@@ -266,10 +268,10 @@ onUnmounted(() => {
               <span class="h-size">{{ record.width }}×{{ record.height }}</span>
               <span class="h-time">{{ record.created_at.slice(5, 16) }}</span>
             </div>
-            <button class="h-del" @click="deleteRecord(record.id, $event)" title="删除"><Trash2 :size="11" /></button>
+            <button class="h-del" @click="deleteRecord(record.id, $event)" :title="$t('common.delete')"><Trash2 :size="11" /></button>
           </div>
         </div>
-        <div v-else class="empty"><Camera :size="18" /><span>暂无记录</span></div>
+        <div v-else class="empty"><Camera :size="18" /><span>{{ $t('screenshot.noHistory') }}</span></div>
       </div>
 
       <!-- 预览区域 -->
@@ -282,15 +284,15 @@ onUnmounted(() => {
           <div class="preview-actions">
             <span class="preview-meta">{{ previewRecord.width }}×{{ previewRecord.height }}</span>
             <div class="action-btns">
-              <button class="p-btn" @click="openInEditor(previewRecord)" title="编辑"><Pencil :size="13" /></button>
-              <button class="p-btn" @click="pinRecord(previewRecord)" title="钉住到桌面"><Pin :size="13" /></button>
+              <button class="p-btn" @click="openInEditor(previewRecord)" :title="$t('screenshot.edit')"><Pencil :size="13" /></button>
+              <button class="p-btn" @click="pinRecord(previewRecord)" :title="$t('screenshot.pinToDesktop')"><Pin :size="13" /></button>
             </div>
           </div>
         </template>
         <div v-else class="preview-empty">
           <Camera :size="28" />
-          <p>点击左侧截图可预览</p>
-          <p class="hint">↑↓ 键切换选中</p>
+          <p>{{ $t('screenshot.clickToPreview') }}</p>
+          <p class="hint">{{ $t('screenshot.arrowKeyHint') }}</p>
         </div>
       </div>
     </div>

@@ -2,9 +2,12 @@
 <!-- Hosts 切换 — 管理多套 hosts 方案，一键切换 -->
 <script setup lang="ts">
 import { ref, onMounted, computed, inject, watch, type Ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { Plus, Trash2, Save, ChevronDown, ChevronRight, Play } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
+
+const { t } = useI18n();
 
 interface HostsScheme {
   id: string;
@@ -24,7 +27,7 @@ const showSystemPreview = ref(false);
 const isApplying = ref(false);
 
 /** 默认 hosts 模板 */
-const DEFAULT_CONTENT = '# 在此添加 hosts 记录\n# 格式：IP 域名\n# 例如：127.0.0.1 example.com\n';
+const defaultContent = computed(() => t('hosts.defaultContent'));
 
 /** 加载插件数据 */
 function loadData() {
@@ -100,8 +103,8 @@ function saveCurrentScheme() {
 function createScheme() {
   const scheme: HostsScheme = {
     id: `scheme-${Date.now()}`,
-    name: `方案 ${schemes.value.length + 1}`,
-    content: DEFAULT_CONTENT,
+    name: t('hosts.defaultSchemeName', { n: schemes.value.length + 1 }),
+    content: defaultContent.value,
     enabled: false,
     createdAt: Date.now(),
   };
@@ -114,7 +117,7 @@ function createScheme() {
 function removeScheme(id: string) {
   const scheme = schemes.value.find(s => s.id === id);
   if (!scheme) return;
-  if (!confirm(`确定删除方案「${scheme.name}」吗？`)) return;
+  if (!confirm(t('hosts.deleteConfirm', { name: scheme.name }))) return;
   schemes.value = schemes.value.filter(s => s.id !== id);
   if (selectedId.value === id) {
     selectedId.value = schemes.value[0]?.id ?? null;
@@ -189,7 +192,7 @@ onMounted(async () => {
     <!-- 左侧：方案列表 -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <span class="sidebar-title">方案</span>
+        <span class="sidebar-title">{{ $t('hosts.schemes') }}</span>
         <span class="sidebar-count">{{ schemes.length }}</span>
       </div>
       <div class="scheme-list">
@@ -210,12 +213,12 @@ onMounted(async () => {
               <span class="switch-track" />
             </label>
           </div>
-          <span class="scheme-meta">{{ countRecords(s.content) }} 条记录</span>
+          <span class="scheme-meta">{{ $t('hosts.recordCount', { n: countRecords(s.content) }) }}</span>
         </div>
-        <div v-if="!schemes.length" class="empty-hint">暂无方案</div>
+        <div v-if="!schemes.length" class="empty-hint">{{ $t('hosts.noSchemes') }}</div>
       </div>
       <button class="new-btn" @click="createScheme">
-        <Plus :size="14" /> 新建方案
+        <Plus :size="14" /> {{ $t('hosts.newScheme') }}
       </button>
     </aside>
 
@@ -226,9 +229,9 @@ onMounted(async () => {
         <button class="preview-toggle" @click="showSystemPreview = !showSystemPreview">
           <ChevronDown v-if="showSystemPreview" :size="14" />
           <ChevronRight v-else :size="14" />
-          <span>当前系统 hosts</span>
+          <span>{{ $t('hosts.currentSystemHosts') }}</span>
         </button>
-        <pre v-if="showSystemPreview" class="preview-content">{{ currentHosts || '（无法读取）' }}</pre>
+        <pre v-if="showSystemPreview" class="preview-content">{{ currentHosts || $t('hosts.unreadable') }}</pre>
       </div>
 
       <template v-if="selectedScheme">
@@ -236,13 +239,13 @@ onMounted(async () => {
           <input
             v-model="editName"
             class="name-input"
-            placeholder="方案名称"
+            :placeholder="$t('hosts.groupName')"
             @blur="saveCurrentScheme"
           />
           <div class="toolbar-actions">
             <button
               class="icon-action del"
-              title="删除方案"
+              :title="$t('hosts.deleteScheme')"
               @click="removeScheme(selectedScheme.id)"
             >
               <Trash2 :size="14" />
@@ -253,22 +256,22 @@ onMounted(async () => {
           v-model="editContent"
           class="content-editor"
           spellcheck="false"
-          placeholder="127.0.0.1 example.com"
+          :placeholder="$t('hosts.contentPlaceholder')"
         />
         <div class="editor-footer">
           <button class="btn" @click="saveCurrentScheme">
-            <Save :size="13" /> 保存
+            <Save :size="13" /> {{ $t('common.save') }}
           </button>
           <button class="btn primary" :disabled="isApplying" @click="saveAndApply">
-            <Play :size="13" /> {{ isApplying ? '应用中…' : '保存并应用到系统' }}
+            <Play :size="13" /> {{ isApplying ? $t('hosts.applying') : $t('hosts.saveAndApply') }}
           </button>
         </div>
       </template>
 
       <div v-else class="empty-editor">
-        <p>选择左侧方案进行编辑，或新建方案</p>
+        <p>{{ $t('hosts.emptyEditor') }}</p>
         <button class="btn primary" @click="createScheme">
-          <Plus :size="13" /> 新建方案
+          <Plus :size="13" /> {{ $t('hosts.newScheme') }}
         </button>
       </div>
     </main>

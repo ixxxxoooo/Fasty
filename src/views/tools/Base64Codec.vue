@@ -3,11 +3,13 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { Copy, Trash2, ArrowRightLeft, Check, Binary } from 'lucide-vue-next';
 import { base64Encode, base64Decode } from '@/services/tauri';
 import { useKeyboard } from '@/composables/useKeyboard';
 
 const route = useRoute();
+const { t } = useI18n();
 
 /** 插件数据共享（分离窗口时携带数据） */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -45,10 +47,10 @@ async function handleEncode() {
     if (result.success) {
       content.value = result.data;
     } else {
-      error.value = result.error ?? '编码失败';
+      error.value = result.error ?? t('base64.encodeFailed');
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '编码失败';
+    error.value = e instanceof Error ? e.message : t('base64.encodeFailed');
   }
 }
 
@@ -62,10 +64,10 @@ async function handleDecode() {
     if (result.success) {
       content.value = result.data;
     } else {
-      error.value = result.error ?? '解码失败';
+      error.value = result.error ?? t('base64.decodeFailed');
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '解码失败';
+    error.value = e instanceof Error ? e.message : t('base64.decodeFailed');
   }
 }
 
@@ -140,32 +142,32 @@ onUnmounted(() => {
             :class="['mode-btn', { active: mode === 'encode' }]"
             @click="mode = 'encode'"
           >
-            编码
+            {{ $t('base64.encode') }}
           </button>
           <button
             :class="['mode-btn', { active: mode === 'decode' }]"
             @click="mode = 'decode'"
           >
-            解码
+            {{ $t('base64.decode') }}
           </button>
         </div>
-        <button class="tool-btn primary" title="转换 (⌘↵)" @click="handleTransform">
+        <button class="tool-btn primary" :title="$t('base64.transformShortcut')" @click="handleTransform">
           <Binary :size="14" />
-          <span class="btn-label">{{ mode === 'encode' ? '编码' : '解码' }}</span>
+          <span class="btn-label">{{ mode === 'encode' ? $t('base64.encode') : $t('base64.decode') }}</span>
         </button>
-        <button class="tool-btn" title="切换模式 (⌘⇧T)" @click="toggleMode">
+        <button class="tool-btn" :title="$t('base64.switchMode')" @click="toggleMode">
           <ArrowRightLeft :size="14" />
         </button>
         <button
           class="tool-btn"
           :disabled="!content"
-          title="复制"
+          :title="$t('base64.copy')"
           @click="handleCopy"
         >
           <Check v-if="copied" :size="14" class="copied-icon" />
           <Copy v-else :size="14" />
         </button>
-        <button class="tool-btn" title="清空" @click="handleClear">
+        <button class="tool-btn" :title="$t('base64.clear')" @click="handleClear">
           <Trash2 :size="14" />
         </button>
       </div>
@@ -175,11 +177,7 @@ onUnmounted(() => {
       <textarea
         v-model="content"
         class="editor-textarea"
-        :placeholder="
-          mode === 'encode'
-            ? '输入要编码的文本，如 Hello, Fasty!'
-            : '粘贴 Base64 字符串，如 SGVsbG8sIEZhc3R5IQ=='
-        "
+        :placeholder="mode === 'encode' ? $t('base64.encodePlaceholder') : $t('base64.decodePlaceholder')"
         spellcheck="false"
       />
     </div>
@@ -188,7 +186,7 @@ onUnmounted(() => {
       <span v-if="content" class="status-item">{{ contentSize }}</span>
       <span v-if="error" class="status-error">{{ error }}</span>
       <span v-else-if="content && !error" class="status-ok">
-        {{ mode === 'encode' ? '就绪编码' : '就绪解码' }}
+        {{ mode === 'encode' ? $t('base64.readyEncode') : $t('base64.readyDecode') }}
       </span>
     </div>
   </div>

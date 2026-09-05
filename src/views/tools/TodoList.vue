@@ -2,7 +2,11 @@
 <!-- ToDo 待办 — 轻量待办清单，分组、优先级、快速添加 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, nextTick, type Ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Plus, Trash2, Check, Circle, Star, ChevronDown, ChevronUp, GripVertical } from 'lucide-vue-next';
+
+const { t } = useI18n();
+const DEFAULT_GROUP = '默认';
 
 interface TodoItem {
   id: string;
@@ -16,7 +20,7 @@ interface TodoItem {
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
 const items = ref<TodoItem[]>([]);
 const newText = ref('');
-const newGroup = ref('默认');
+const newGroup = ref(DEFAULT_GROUP);
 const newPriority = ref<0 | 1 | 2>(0);
 const filter = ref<'all' | 'active' | 'done'>('all');
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -25,8 +29,13 @@ const editText = ref('');
 
 const groups = computed(() => {
   const set = new Set(items.value.map(i => i.group));
-  return ['默认', ...Array.from(set).filter(g => g !== '默认')];
+  return [DEFAULT_GROUP, ...Array.from(set).filter(g => g !== DEFAULT_GROUP)];
 });
+
+/** 显示分组名称（默认分组走 i18n） */
+function groupLabel(group: string): string {
+  return group === DEFAULT_GROUP ? t('todoList.defaultGroup') : group;
+}
 
 const filtered = computed(() => {
   let list = [...items.value];
@@ -123,29 +132,29 @@ onMounted(() => { loadData(); nextTick(() => inputRef.value?.focus()); });
         ref="inputRef"
         v-model="newText"
         class="add-input"
-        placeholder="添加待办事项..."
+        :placeholder="$t('todoList.addPlaceholder')"
         @keydown.enter="addItem"
       />
       <select v-model="newGroup" class="group-sel">
-        <option v-for="g in groups" :key="g" :value="g">{{ g }}</option>
-        <option value="__new__">+ 新分组</option>
+        <option v-for="g in groups" :key="g" :value="g">{{ groupLabel(g) }}</option>
+        <option value="__new__">{{ $t('todoList.newGroup') }}</option>
       </select>
       <button class="add-btn" @click="addItem" :disabled="!newText.trim()"><Plus :size="14" /></button>
     </div>
 
     <!-- 过滤标签 -->
     <div class="filter-row">
-      <button :class="['ftab', { active: filter === 'all' }]" @click="filter = 'all'">全部 ({{ counts.all }})</button>
-      <button :class="['ftab', { active: filter === 'active' }]" @click="filter = 'active'">待办 ({{ counts.active }})</button>
-      <button :class="['ftab', { active: filter === 'done' }]" @click="filter = 'done'">已完成 ({{ counts.done }})</button>
+      <button :class="['ftab', { active: filter === 'all' }]" @click="filter = 'all'">{{ $t('todoList.all') }} ({{ counts.all }})</button>
+      <button :class="['ftab', { active: filter === 'active' }]" @click="filter = 'active'">{{ $t('todoList.pending') }} ({{ counts.active }})</button>
+      <button :class="['ftab', { active: filter === 'done' }]" @click="filter = 'done'">{{ $t('todoList.completed') }} ({{ counts.done }})</button>
       <div style="flex:1" />
-      <button v-if="counts.done > 0" class="clear-btn" @click="clearDone">清除已完成</button>
+      <button v-if="counts.done > 0" class="clear-btn" @click="clearDone">{{ $t('todoList.clearCompleted') }}</button>
     </div>
 
     <!-- 列表 -->
     <div class="list">
       <template v-for="(groupItems, group) in groupedItems" :key="group">
-        <div v-if="Object.keys(groupedItems).length > 1" class="group-head">{{ group }}</div>
+        <div v-if="Object.keys(groupedItems).length > 1" class="group-head">{{ groupLabel(String(group)) }}</div>
         <div v-for="item in groupItems" :key="item.id" :class="['item', { done: item.done }]">
           <button class="check-btn" @click="toggleDone(item)">
             <Check v-if="item.done" :size="12" /><Circle v-else :size="12" />
@@ -161,13 +170,13 @@ onMounted(() => { loadData(); nextTick(() => inputRef.value?.focus()); });
             </span>
           </template>
 
-          <button class="icon-btn" @click="cyclePriority(item)" title="优先级">
+          <button class="icon-btn" @click="cyclePriority(item)" :title="$t('todoList.priority')">
             <Star :size="11" :style="{ color: priorityColors[item.priority] }" />
           </button>
-          <button class="icon-btn del" @click="removeItem(item.id)" title="删除"><Trash2 :size="11" /></button>
+          <button class="icon-btn del" @click="removeItem(item.id)" :title="$t('common.delete')"><Trash2 :size="11" /></button>
         </div>
       </template>
-      <div v-if="!filtered.length" class="empty">{{ filter === 'done' ? '暂无已完成项' : '添加一个待办事项吧！' }}</div>
+      <div v-if="!filtered.length" class="empty">{{ filter === 'done' ? $t('todoList.noDone') : $t('todoList.emptyHint') }}</div>
     </div>
   </div>
 </template>

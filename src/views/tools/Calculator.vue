@@ -3,8 +3,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
+
+const { t } = useI18n();
 
 /** 插件数据共享（分离窗口时携带数据） */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -86,10 +89,10 @@ async function evaluateLine(line: string, index: number, version: number) {
         updateLineResult(index, trimmed, res.data, null, version);
         addToHistory(trimmed, res.data);
       } else {
-        updateLineResult(index, trimmed, null, res.error ?? '计算失败', version);
+        updateLineResult(index, trimmed, null, res.error ?? t('calculator.calcFailed'), version);
       }
     } catch (e) {
-      updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败', version);
+      updateLineResult(index, trimmed, null, e instanceof Error ? e.message : t('calculator.calcFailed'), version);
     }
     return;
   }
@@ -102,10 +105,10 @@ async function evaluateLine(line: string, index: number, version: number) {
       updateLineResult(index, trimmed, res.data, null, version);
       addToHistory(trimmed, res.data);
     } else {
-      updateLineResult(index, trimmed, null, res.error ?? '计算失败', version);
+      updateLineResult(index, trimmed, null, res.error ?? t('calculator.calcFailed'), version);
     }
   } catch (e) {
-    updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败', version);
+    updateLineResult(index, trimmed, null, e instanceof Error ? e.message : t('calculator.calcFailed'), version);
   }
 }
 
@@ -204,8 +207,8 @@ onUnmounted(() => {
 <template>
   <div class="calc-pad">
     <div class="calc-header">
-      <span class="calc-title">计算稿纸</span>
-      <button class="clear-btn" title="清空" @click="handleClear">
+      <span class="calc-title">{{ $t('calculator.title') }}</span>
+      <button class="clear-btn" :title="$t('calculator.clear')" @click="handleClear">
         <Trash2 :size="14" />
       </button>
     </div>
@@ -216,7 +219,7 @@ onUnmounted(() => {
         <textarea
           v-model="input"
           class="calc-textarea"
-          placeholder="输入表达式，每行一个&#10;a = 10&#10;b = a * 2&#10;a + b"
+          :placeholder="$t('calculator.inputPlaceholder')"
           spellcheck="false"
         />
       </div>
@@ -233,7 +236,7 @@ onUnmounted(() => {
             <span
               v-if="result"
               class="result-value"
-              title="点击复制"
+              :title="$t('calculator.clickToCopy')"
               @click="copyResult(result, index)"
             >
               {{ result }}
@@ -253,7 +256,7 @@ onUnmounted(() => {
     <div v-if="history.length > 0" class="history-section">
       <button class="history-toggle" @click="historyExpanded = !historyExpanded">
         <component :is="historyExpanded ? ChevronUp : ChevronDown" :size="14" />
-        历史记录 ({{ history.length }})
+        {{ $t('calculator.historyCount', { n: history.length }) }}
       </button>
       <ul v-if="historyExpanded" class="history-list">
         <li v-for="(item, index) in history" :key="index" class="history-item">

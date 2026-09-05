@@ -2,8 +2,10 @@
 <!-- URL 编解码 — 编码/解码 URL，支持组件级编解码 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, inject } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Copy, Check, ArrowDownUp, Trash2 } from 'lucide-vue-next';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const input = ref('');
@@ -16,13 +18,13 @@ watch(input, (v) => { pluginData.content = v; });
 /** 编码结果 */
 const encoded = computed(() => {
   if (!input.value) return '';
-  try { return encodeURIComponent(input.value); } catch { return '编码错误'; }
+  try { return encodeURIComponent(input.value); } catch { return t('urlCodec.encodeError'); }
 });
 
 /** 解码结果 */
 const decoded = computed(() => {
   if (!input.value) return '';
-  try { return decodeURIComponent(input.value); } catch { return '解码错误'; }
+  try { return decodeURIComponent(input.value); } catch { return t('urlCodec.decodeError'); }
 });
 
 /** 完整 URL 编码 */
@@ -57,25 +59,25 @@ onMounted(() => {
 <template>
   <div class="url-codec">
     <div class="mode-bar">
-      <button :class="['mode-btn', { active: mode === 'encode' }]" @click="mode = 'encode'">编码</button>
-      <button :class="['mode-btn', { active: mode === 'decode' }]" @click="mode = 'decode'">解码</button>
+      <button :class="['mode-btn', { active: mode === 'encode' }]" @click="mode = 'encode'">{{ $t('urlCodec.encode') }}</button>
+      <button :class="['mode-btn', { active: mode === 'decode' }]" @click="mode = 'decode'">{{ $t('urlCodec.decode') }}</button>
       <div class="mode-spacer" />
-      <button class="tool-btn" @click="swap" title="交换"><ArrowDownUp :size="14" /></button>
-      <button class="tool-btn" @click="input = ''" title="清空"><Trash2 :size="14" /></button>
+      <button class="tool-btn" @click="swap" :title="$t('urlCodec.swap')"><ArrowDownUp :size="14" /></button>
+      <button class="tool-btn" @click="input = ''" :title="$t('urlCodec.clear')"><Trash2 :size="14" /></button>
     </div>
 
     <div class="editor-area">
       <div class="editor-section">
-        <label class="editor-label">{{ mode === 'encode' ? '原始文本' : '已编码文本' }}</label>
-        <textarea v-model="input" class="editor-textarea" :placeholder="mode === 'encode' ? '输入要编码的文本或 URL...' : '输入已编码的文本...'" />
+        <label class="editor-label">{{ mode === 'encode' ? $t('urlCodec.originalText') : $t('urlCodec.encodedText') }}</label>
+        <textarea v-model="input" class="editor-textarea" :placeholder="mode === 'encode' ? $t('urlCodec.encodeInputPlaceholder') : $t('urlCodec.decodeInputPlaceholder')" />
       </div>
       <div class="editor-section">
         <div class="editor-label-row">
-          <label class="editor-label">{{ mode === 'encode' ? '编码结果' : '解码结果' }}</label>
+          <label class="editor-label">{{ mode === 'encode' ? $t('urlCodec.encodeResult') : $t('urlCodec.decodeResult') }}</label>
           <button class="copy-btn" @click="copyText(output, 'main')" :disabled="!output">
             <Check v-if="copiedField === 'main'" :size="12" class="copied" />
             <Copy v-else :size="12" />
-            复制
+            {{ $t('urlCodec.copy') }}
           </button>
         </div>
         <textarea :value="output" class="editor-textarea result" readonly />

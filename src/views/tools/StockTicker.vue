@@ -2,6 +2,7 @@
 <!-- 股票盯盘插件 — 管理模式（主窗口）+ 迷你模式（分离小窗） -->
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, inject, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { fasty } from '@/services/fasty-api';
 import { emit } from '@tauri-apps/api/event';
@@ -51,18 +52,22 @@ interface SuggestItem {
 
 // ─────────────────────── 常量 ───────────────────────
 
+// ─────────────────────── 数据 ───────────────────────
+
+const { t } = useI18n();
+
 /**
  * 默认内置指数 — 首次使用时自动添加
  * 包含 A 股四大核心指数
  */
-const DEFAULT_INDICES: StockItem[] = [
-  { code: '000001', market: 1, name: '上证指数', builtin: true },
-  { code: '399001', market: 0, name: '深证成指', builtin: true },
-  { code: '399006', market: 0, name: '创业板指', builtin: true },
-  { code: '000688', market: 1, name: '科创50', builtin: true },
-];
-
-// ─────────────────────── 数据 ───────────────────────
+function getDefaultIndices(): StockItem[] {
+  return [
+    { code: '000001', market: 1, name: t('stock.indexSSE'), builtin: true },
+    { code: '399001', market: 0, name: t('stock.indexSZSE'), builtin: true },
+    { code: '399006', market: 0, name: t('stock.indexChiNext'), builtin: true },
+    { code: '000688', market: 1, name: t('stock.indexSTAR50'), builtin: true },
+  ];
+}
 
 const pluginData = inject<Record<string, any>>('pluginData', {});
 const headerExtraRef = inject<import('vue').Ref<HTMLElement | null>>('headerExtraRef');
@@ -127,9 +132,9 @@ const opacityStyle = computed(() => isStandalone.value
 
 /** 刷新状态文案 */
 const refreshStatusText = computed(() => {
-  if (isRefreshing.value) return '刷新中...';
-  if (countdown.value > 0) return `${countdown.value}s 后刷新`;
-  return `每 ${actualInterval.value}s 刷新`;
+  if (isRefreshing.value) return t('stock.refreshing');
+  if (countdown.value > 0) return t('stock.refreshCountdown', { countdown: countdown.value });
+  return t('stock.refreshEvery', { interval: actualInterval.value });
 });
 
 // ─────────────────────── 数据持久化 ───────────────────────
@@ -143,7 +148,7 @@ function restoreFromPluginData() {
     stocks.value = pluginData.stocks;
   } else {
     // 首次使用：填充默认四大指数
-    stocks.value = [...DEFAULT_INDICES];
+    stocks.value = [...getDefaultIndices()];
   }
   if (typeof pluginData.refreshInterval === 'number') {
     refreshInterval.value = pluginData.refreshInterval;
@@ -219,8 +224,8 @@ async function fetchQuotes() {
 /** 格式化成交量 */
 function formatVolume(vol: number | null): string {
   if (!vol) return '--';
-  if (vol >= 10000_0000) return (vol / 10000_0000).toFixed(2) + '亿';
-  if (vol >= 10000) return (vol / 10000).toFixed(1) + '万';
+  if (vol >= 10000_0000) return (vol / 10000_0000).toFixed(2) + t('stock.volumeYi');
+  if (vol >= 10000) return (vol / 10000).toFixed(1) + t('stock.volumeWan');
   return String(vol);
 }
 
@@ -242,7 +247,7 @@ async function searchStock() {
               code: item.Code,
               name: item.Name,
               market: Number(item.MktNum),
-              type: item.SecurityTypeName ?? '股票',
+              type: item.SecurityTypeName ?? t('stock.stockType'),
             });
           }
         }
@@ -327,11 +332,9 @@ watch(actualInterval, () => {
  */
 async function returnToMainWindow() {
   try {
-    // 通过 navigate 事件通知主窗口跳转到本插件
-    await emit('navigate', 'plugin:stock-ticker');
-    // 显示主窗口
+    // manage=1：完整管理界面，不再 autoOpen 分离
+    await emit('navigate', 'plugin:stock-ticker?manage=1');
     await fasty.showMainWindow();
-    // 关闭当前小窗
     const win = getCurrentWebviewWindow();
     await win.close();
   } catch (e) {
@@ -390,10 +393,10 @@ onUnmounted(() => {
     <Teleport v-if="isMounted" to="#plugin-header-extra">
       <div class="mini-header-extra" data-tauri-drag-region>
         <span class="mini-refresh-hint" data-tauri-drag-region>{{ refreshStatusText }}</span>
-        <button class="mini-header-btn" title="手动刷新" @click="fetchQuotes">
+        <button class="mini-header-btn" :title="$t('stock.manualRefresh')" @click="fetchQuotes">
           <RefreshCw :size="11" :class="{ spin: isRefreshing }" />
         </button>
-        <button class="mini-header-btn" title="返回完整界面" @click="returnToMainWindow">
+        <button class="mini-header-btn" :title="$t('stock.returnToFullUI')" @click="returnToMainWindow">
           <Maximize2 :size="11" />
         </button>
       </div>
@@ -431,13 +434,13 @@ onUnmounted(() => {
         </template>
       </div>
 
-      <div v-if="stocks.length === 0" class="mini-empty">暂无自选股</div>
+      <div v-if="stocks.length === 0" class="mini-empty">{{ $t('stock.noWatchlist') }}</div>
     </div>
 
     <!-- 底部状态 -->
     <div class="mini-footer" data-tauri-drag-region>
-      <span v-if="!isTradingHours" class="mini-status closed">已收盘</span>
-      <span v-else class="mini-status trading">交易中</span>
+      <span v-if="!isTradingHours" class="mini-status closed">{{ $t('stock.marketClosed') }}</span>
+      <span v-else class="mini-status trading">{{ $t('stock.trading') }}</span>
       <span v-if="lastRefreshTime" class="mini-update-time" data-tauri-drag-region>{{ lastRefreshTime }}</span>
     </div>
   </div>
@@ -451,7 +454,7 @@ onUnmounted(() => {
         <input
           v-model="searchQuery"
           class="search-input"
-          placeholder="搜索股票代码或名称..."
+          :placeholder="$t('stock.searchPlaceholder')"
           @input="onSearchInput"
         />
         <Loader2 v-if="isSearching" :size="14" class="spin" />
@@ -471,8 +474,8 @@ onUnmounted(() => {
             <span class="search-name">{{ item.name }}</span>
           </div>
           <span class="search-type">{{ item.type }}</span>
-          <span class="search-market">{{ item.market === 1 ? '沪' : '深' }}</span>
-          <span v-if="isStockAdded(item.code, item.market)" class="added-label">已添加</span>
+          <span class="search-market">{{ item.market === 1 ? $t('stock.marketShanghai') : $t('stock.marketShenzhen') }}</span>
+          <span v-if="isStockAdded(item.code, item.market)" class="added-label">{{ $t('stock.added') }}</span>
           <Plus v-else :size="14" class="add-icon" />
         </div>
       </div>
@@ -481,13 +484,13 @@ onUnmounted(() => {
     <!-- 自选股列表 -->
     <div class="stock-list">
       <div class="list-header">
-        <span class="lh-title">自选股</span>
-        <span class="lh-count">{{ stocks.length }} 只</span>
+        <span class="lh-title">{{ $t('stock.watchlist') }}</span>
+        <span class="lh-count">{{ $t('stock.countSuffix', { n: stocks.length }) }}</span>
         <span class="lh-refresh-status">{{ refreshStatusText }}</span>
-        <button class="lh-btn" title="手动刷新" @click="fetchQuotes">
+        <button class="lh-btn" :title="$t('stock.manualRefresh')" @click="fetchQuotes">
           <RefreshCw :size="13" :class="{ spin: isRefreshing }" />
         </button>
-        <button class="lh-btn" :class="{ active: showSettings }" title="设置" @click="showSettings = !showSettings">
+        <button class="lh-btn" :class="{ active: showSettings }" :title="$t('stock.settings')" @click="showSettings = !showSettings">
           <Settings2 :size="13" />
         </button>
       </div>
@@ -495,7 +498,7 @@ onUnmounted(() => {
       <!-- 设置面板 -->
       <div v-if="showSettings" class="settings-panel">
         <div class="setting-row">
-          <span class="setting-label">刷新间隔</span>
+          <span class="setting-label">{{ $t('stock.refreshInterval') }}</span>
           <input
             v-model.number="refreshInterval"
             type="number"
@@ -503,11 +506,11 @@ onUnmounted(() => {
             max="60"
             class="setting-input"
           />
-          <span class="setting-unit">秒</span>
-          <span class="setting-note">（非交易时段自动降为 60s）</span>
+          <span class="setting-unit">{{ $t('stock.seconds') }}</span>
+          <span class="setting-note">{{ $t('stock.nonTradingNote') }}</span>
         </div>
         <div class="setting-row">
-          <span class="setting-label">小窗透明度</span>
+          <span class="setting-label">{{ $t('stock.windowOpacity') }}</span>
           <input
             v-model.number="opacity"
             type="range"
@@ -518,15 +521,15 @@ onUnmounted(() => {
           <span class="setting-val">{{ opacity }}%</span>
         </div>
         <div class="setting-hint">
-          💡 按 ⌘D 分离为迷你悬浮窗，自动置顶 + 自动刷新
+          {{ $t('stock.detachHint') }}
         </div>
       </div>
 
       <!-- 表头 -->
       <div v-if="stocks.length > 0" class="table-header">
-        <span class="th-name">名称</span>
-        <span class="th-price">现价</span>
-        <span class="th-change">涨跌幅</span>
+        <span class="th-name">{{ $t('stock.name') }}</span>
+        <span class="th-price">{{ $t('stock.currentPrice') }}</span>
+        <span class="th-change">{{ $t('stock.changePercent') }}</span>
         <span class="th-op"></span>
       </div>
 
@@ -539,7 +542,7 @@ onUnmounted(() => {
         <div class="sr-name">
           <div class="sr-name-row">
             <span class="sr-stockname">{{ quotes[stock.code]?.name ?? stock.name }}</span>
-            <span v-if="stock.builtin" class="sr-tag">指数</span>
+            <span v-if="stock.builtin" class="sr-tag">{{ $t('stock.indexTag') }}</span>
           </div>
           <span class="sr-code">{{ stock.code }}</span>
         </div>
@@ -560,25 +563,25 @@ onUnmounted(() => {
         >
           {{ quotes[stock.code]?.loaded ? formatChange(quotes[stock.code].changePercent) : '--%' }}
         </span>
-        <button class="sr-del" title="删除" @click="removeStock(idx)">
+        <button class="sr-del" :title="$t('stock.delete')" @click="removeStock(idx)">
           <Trash2 :size="12" />
         </button>
       </div>
 
       <div v-if="stocks.length === 0" class="empty-state">
         <TrendingUp :size="32" style="color:var(--color-text-tertiary)" />
-        <p>搜索并添加你关注的股票</p>
-        <p class="empty-hint">分离后将变为迷你悬浮窗</p>
+        <p>{{ $t('stock.emptySearchHint') }}</p>
+        <p class="empty-hint">{{ $t('stock.emptyDetachHint') }}</p>
       </div>
     </div>
 
     <!-- 底部状态栏 -->
     <div class="manage-footer">
-      <span v-if="!isTradingHours" class="status closed">已收盘</span>
-      <span v-else class="status trading">交易中</span>
-      <span v-if="lastRefreshTime" class="last-refresh">{{ lastRefreshTime }} 更新</span>
+      <span v-if="!isTradingHours" class="status closed">{{ $t('stock.marketClosed') }}</span>
+      <span v-else class="status trading">{{ $t('stock.trading') }}</span>
+      <span v-if="lastRefreshTime" class="last-refresh">{{ lastRefreshTime }} {{ $t('stock.updated') }}</span>
       <span class="interval-hint">
-        {{ isTradingHours ? `${refreshInterval}s` : '60s' }} 自动刷新
+        {{ isTradingHours ? `${refreshInterval}s` : '60s' }} {{ $t('stock.autoRefresh') }}
       </span>
     </div>
   </div>

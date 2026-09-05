@@ -34,6 +34,8 @@ import {
   ExternalLink,
   TrendingUp,
   StickyNote,
+  PawPrint,
+  Gauge,
 } from 'lucide-vue-next';
 
 /**
@@ -74,6 +76,8 @@ export const pluginIconMap: Record<string, Component> = {
   'external-link': ExternalLink,
   'trending-up': TrendingUp,
   'sticky-note': StickyNote,
+  'paw-print': PawPrint,
+  gauge: Gauge,
 };
 
 /**

@@ -2,6 +2,7 @@
 <!-- 独立截图编辑器 — 固定工具栏 + 标注绑定缩放 + 原位精准钉住 + 钉住后关闭 -->
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { useRoute } from 'vue-router';
 import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -33,6 +34,7 @@ interface DrawShape {
 
 // ═══════════ 状态 ═══════════
 
+const { t } = useI18n();
 const route = useRoute();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const wrapRef = ref<HTMLDivElement | null>(null);
@@ -91,18 +93,18 @@ const zoomPercent = computed(() => Math.round(view.scale * fitScale.value * 100)
 const displayW = computed(() => Math.round(baseW.value * fitScale.value * view.scale));
 const displayH = computed(() => Math.round(baseH.value * fitScale.value * view.scale));
 
-const tools: { key: Tool; icon: any; label: string }[] = [
-  { key: 'select', icon: MousePointer, label: '选择' },
-  { key: 'rect', icon: Square, label: '矩形' },
-  { key: 'circle', icon: Circle, label: '椭圆' },
-  { key: 'arrow', icon: ArrowRight, label: '箭头' },
-  { key: 'line', icon: Minus, label: '直线' },
-  { key: 'pen', icon: PenTool, label: '画笔' },
-  { key: 'text', icon: Type, label: '文字' },
-  { key: 'highlight', icon: Highlighter, label: '高亮' },
-  { key: 'mosaic', icon: Grid3x3, label: '马赛克' },
-  { key: 'step', icon: null, label: '步骤' },
-];
+const tools = computed(() => [
+  { key: 'select' as Tool, icon: MousePointer, label: t('screenshotEditor.tools.select') },
+  { key: 'rect' as Tool, icon: Square, label: t('screenshotEditor.tools.rect') },
+  { key: 'circle' as Tool, icon: Circle, label: t('screenshotEditor.tools.ellipse') },
+  { key: 'arrow' as Tool, icon: ArrowRight, label: t('screenshotEditor.tools.arrow') },
+  { key: 'line' as Tool, icon: Minus, label: t('screenshotEditor.tools.line') },
+  { key: 'pen' as Tool, icon: PenTool, label: t('screenshotEditor.tools.pen') },
+  { key: 'text' as Tool, icon: Type, label: t('screenshotEditor.tools.text') },
+  { key: 'highlight' as Tool, icon: Highlighter, label: t('screenshotEditor.tools.highlight') },
+  { key: 'mosaic' as Tool, icon: Grid3x3, label: t('screenshotEditor.tools.mosaic') },
+  { key: 'step' as Tool, icon: null, label: t('screenshotEditor.tools.step') },
+]);
 
 // ═══════════ 坐标转换 ═══════════
 
@@ -532,7 +534,7 @@ async function copyToClipboard() {
 async function saveFile() {
   isSaving.value = true;
   try {
-    const r = await invoke<string | null>('show_save_dialog', { options: { title: '保存截图', defaultPath: editFilePath.value } });
+    const r = await invoke<string | null>('show_save_dialog', { options: { title: t('screenshotEditor.saveDialogTitle'), defaultPath: editFilePath.value } });
     if (r) { await invoke('save_base64_image', { data: getCanvasDataUrl(), path: r }); showCopied('save'); }
   } catch (e) { logger.error('editor', '保存失败', e); } finally { isSaving.value = false; }
 }
@@ -585,12 +587,12 @@ onUnmounted(() => {
   <div class="editor-root">
     <!-- 标题栏 -->
     <div class="titlebar" data-tauri-drag-region>
-      <span class="title-text" data-tauri-drag-region>截图编辑器</span>
+      <span class="title-text" data-tauri-drag-region>{{ $t('screenshotEditor.title') }}</span>
       <div style="flex:1" data-tauri-drag-region />
-      <button class="tb-btn pin-btn" :class="{ done: copiedField === 'pin' }" @click="pinInPlace" title="钉住到桌面（钉住后编辑器自动关闭）">
+      <button class="tb-btn pin-btn" :class="{ done: copiedField === 'pin' }" @click="pinInPlace" :title="$t('screenshotEditor.pinToDesktop')">
         <Check v-if="copiedField === 'pin'" :size="11" /><Pin v-else :size="11" />
       </button>
-      <button class="tb-btn close-btn" @click="closeEditor" title="关闭 ESC / ⌘W">
+      <button class="tb-btn close-btn" @click="closeEditor" :title="$t('screenshotEditor.closeEsc')">
         <X :size="11" />
       </button>
     </div>
@@ -619,28 +621,28 @@ onUnmounted(() => {
 
       <div class="sep" />
 
-      <select v-model.number="currentLineWidth" class="lw-sel" title="线宽">
+      <select v-model.number="currentLineWidth" class="lw-sel" :title="$t('screenshotEditor.lineWidth')">
         <option :value="1">1px</option><option :value="2">2px</option><option :value="3">3px</option><option :value="5">5px</option><option :value="8">8px</option>
       </select>
 
       <div class="sep" />
 
-      <button class="t-btn" @click="undo" :disabled="!undoStack.length" title="撤销 ⌘Z"><Undo2 :size="13" /></button>
-      <button class="t-btn" @click="redo" :disabled="!redoStack.length" title="重做 ⌘⇧Z"><Redo2 :size="13" /></button>
-      <button class="t-btn" @click="clearAll" :disabled="!shapes.length" title="清除全部"><Eraser :size="13" /></button>
+      <button class="t-btn" @click="undo" :disabled="!undoStack.length" :title="$t('screenshotEditor.undoShortcut')"><Undo2 :size="13" /></button>
+      <button class="t-btn" @click="redo" :disabled="!redoStack.length" :title="$t('screenshotEditor.redoShortcut')"><Redo2 :size="13" /></button>
+      <button class="t-btn" @click="clearAll" :disabled="!shapes.length" :title="$t('screenshotEditor.actions.clearAll')"><Eraser :size="13" /></button>
 
       <div class="sep" />
 
-      <button class="t-btn" @click="setZoom(view.scale - 0.1)" :disabled="view.scale <= 0.1" title="缩小"><ZoomOut :size="12" /></button>
-      <span class="zoom-lbl" @dblclick="resetZoom" title="双击还原 100% (⌘0)">{{ zoomPercent }}%</span>
-      <button class="t-btn" @click="setZoom(view.scale + 0.1)" :disabled="view.scale >= 8" title="放大"><ZoomIn :size="12" /></button>
+      <button class="t-btn" @click="setZoom(view.scale - 0.1)" :disabled="view.scale <= 0.1" :title="$t('screenshotEditor.zoomOut')"><ZoomOut :size="12" /></button>
+      <span class="zoom-lbl" @dblclick="resetZoom" :title="$t('screenshotEditor.resetZoom')">{{ zoomPercent }}%</span>
+      <button class="t-btn" @click="setZoom(view.scale + 0.1)" :disabled="view.scale >= 8" :title="$t('screenshotEditor.zoomIn')"><ZoomIn :size="12" /></button>
 
       <div style="flex:1" />
 
-      <button class="t-btn act" @click="copyToClipboard" title="复制 ⌘C（截图已自动复制到剪贴板，可直接 ⌘V 粘贴）">
+      <button class="t-btn act" @click="copyToClipboard" :title="$t('screenshotEditor.copyHint')">
         <Check v-if="copiedField === 'copy'" :size="13" class="ok" /><Copy v-else :size="13" />
       </button>
-      <button class="t-btn act" @click="saveFile" :disabled="isSaving" title="保存 ⌘S">
+      <button class="t-btn act" @click="saveFile" :disabled="isSaving" :title="$t('screenshotEditor.saveHint')">
         <Check v-if="copiedField === 'save'" :size="13" class="ok" /><Download v-else :size="13" />
       </button>
     </div>
@@ -678,7 +680,7 @@ onUnmounted(() => {
           @keydown.enter="confirmText"
           @keydown.escape="textInputVisible = false"
           @blur="confirmText"
-          placeholder="输入文字..."
+          :placeholder="$t('screenshotEditor.textPlaceholder')"
         />
       </div>
     </div>

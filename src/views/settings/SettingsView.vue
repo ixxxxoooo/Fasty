@@ -2,6 +2,7 @@
 <!-- 设置页面 — 分类丰富、样式规范 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, type Component } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
@@ -36,6 +37,7 @@ import type { PluginInfo } from '@/types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 
+const { t } = useI18n();
 const router = useRouter();
 const settingsStore = useSettingsStore();
 const pluginsStore = usePluginsStore();
@@ -70,28 +72,35 @@ function closePluginDetail() {
 let unlistenDragDrop: UnlistenFn | null = null;
 
 /** 设置分类列表 — 更丰富的分组 */
-const sections = [
-  { id: 'general', label: '通用', icon: Settings },
-  { id: 'appearance', label: '外观', icon: Palette },
-  { id: 'search', label: '搜索', icon: Search },
-  { id: 'shortcuts', label: '快捷键', icon: Keyboard },
-  { id: 'plugins', label: '已安装', icon: Puzzle },
-  { id: 'market', label: '插件市场', icon: Download },
-  { id: 'about', label: '关于', icon: Info },
-];
+const sections = computed(() => [
+  { id: 'general', label: t('settings.sections.general'), icon: Settings },
+  { id: 'appearance', label: t('settings.sections.appearance'), icon: Palette },
+  { id: 'search', label: t('settings.sections.search'), icon: Search },
+  { id: 'shortcuts', label: t('settings.sections.shortcuts'), icon: Keyboard },
+  { id: 'plugins', label: t('settings.sections.plugins'), icon: Puzzle },
+  { id: 'market', label: t('settings.sections.market'), icon: Download },
+  { id: 'about', label: t('settings.sections.about'), icon: Info },
+]);
 
 /** 插件市场搜索词 */
 const marketSearch = ref('');
 
 /** 插件分类 */
 const marketCategory = ref<string>('all');
-const pluginCategories = [
-  { key: 'all', label: '全部' },
-  { key: 'development', label: '开发工具' },
-  { key: 'utility', label: '实用工具' },
-  { key: 'system', label: '系统工具' },
-  { key: 'network', label: '网络工具' },
-];
+const pluginCategories = computed(() => [
+  { key: 'all', label: t('settings.market.categories.all') },
+  { key: 'development', label: t('settings.market.categories.development') },
+  { key: 'utility', label: t('settings.market.categories.utility') },
+  { key: 'system', label: t('settings.market.categories.system') },
+  { key: 'network', label: t('settings.market.categories.network') },
+]);
+
+/** 主题选项 */
+const themeOptions = computed(() => [
+  { value: 'system' as ThemeMode, label: t('settings.appearance.followSystem'), desc: t('settings.appearance.followSystemDesc') },
+  { value: 'light' as ThemeMode, label: t('settings.appearance.light'), desc: t('settings.appearance.lightDesc') },
+  { value: 'dark' as ThemeMode, label: t('settings.appearance.dark'), desc: t('settings.appearance.darkDesc') },
+]);
 
 /** 获取插件的分类 */
 function getPluginCategory(plugin: PluginInfo): string {
@@ -137,14 +146,14 @@ async function handleUninstallPlugin(id: string) {
 /** 全局快捷键列表 */
 const globalShortcuts = computed(() => [
   {
-    action: '打开 / 隐藏 Launcher',
+    action: t('settings.shortcuts.toggleLauncher'),
     keys: formatShortcut(settingsStore.globalShortcut || 'Option+Space'),
     editable: true,
   },
-  { action: '操作面板', keys: formatShortcut('meta+k'), editable: false },
-  { action: '打开设置', keys: formatShortcut('meta+,'), editable: false },
-  { action: '关闭 / 返回', keys: 'Esc', editable: false },
-  { action: '分离插件窗口', keys: formatShortcut('meta+d'), editable: false },
+  { action: t('settings.shortcuts.actionPanel'), keys: formatShortcut('meta+k'), editable: false },
+  { action: t('settings.shortcuts.openSettings'), keys: formatShortcut('meta+,'), editable: false },
+  { action: t('settings.shortcuts.closeOrBack'), keys: 'Esc', editable: false },
+  { action: t('settings.shortcuts.detachPlugin'), keys: formatShortcut('meta+d'), editable: false },
 ]);
 
 /** 快捷键绑定项 */
@@ -188,8 +197,8 @@ async function loadWebQuickCommands() {
         pluginId: 'web-launcher',
         commandName: f.id,
         title: f.name,
-        pluginName: '网页快开',
-        keywords: [f.keyword, f.name, f.kind === 'search' ? '搜索' : '直达'],
+        pluginName: t('webLauncher.title'),
+        keywords: [f.keyword, f.name, f.kind === 'search' ? t('webLauncher.search') : t('webLauncher.directLink')],
         icon: 'external-link',
       }));
   } catch {
@@ -256,7 +265,7 @@ async function selectMatch(binding: ShortcutBinding, match: { pluginId: string; 
       const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, binding.shortcut);
       binding.shortcut = canonical || binding.shortcut;
     } catch (e) {
-      shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+      shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
     }
   }
 }
@@ -268,14 +277,14 @@ function checkConflict(binding: ShortcutBinding): string | null {
 
   // 检查与 Launcher 冲突
   if ((settingsStore.globalShortcut || '').toLowerCase() === normalizedNew) {
-    return '与 Launcher 唤起快捷键冲突';
+    return t('settings.shortcuts.conflictLauncher');
   }
 
   // 检查与其他绑定冲突
   for (const other of shortcutBindings.value) {
     if (other.id === binding.id) continue;
     if (other.shortcut && other.shortcut.toLowerCase() === normalizedNew) {
-      return `与 "${other.keyword || other.matchLabel}" 冲突`;
+      return t('settings.shortcuts.conflictBinding', { name: other.keyword || other.matchLabel });
     }
   }
   return null;
@@ -324,7 +333,7 @@ async function saveBindingShortcut(binding: ShortcutBinding, shortcut: string) {
       const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, shortcut);
       binding.shortcut = canonical || shortcut;
     } catch (e) {
-      shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+      shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
     }
   }
 }
@@ -387,9 +396,11 @@ async function installFromPath(sourcePath: string) {
   installMessage.value = null;
   try {
     const id = await pluginsStore.installThirdParty(sourcePath);
-    installMessage.value = `✅ 插件 ${id} 安装成功`;
+    installMessage.value = t('settings.install.success', { id });
   } catch (e) {
-    installMessage.value = `❌ ${e instanceof Error ? e.message : '安装失败'}`;
+    installMessage.value = t('settings.install.failed', {
+      error: e instanceof Error ? e.message : String(e),
+    });
     console.error('安装插件失败:', e);
   } finally {
     isInstalling.value = false;
@@ -402,7 +413,9 @@ async function handleInstallPlugin() {
     const path = await pickPluginDirectory();
     if (path) await installFromPath(path);
   } catch (e) {
-    installMessage.value = e instanceof Error ? e.message : '选择目录失败';
+    installMessage.value = t('settings.install.failed', {
+      error: e instanceof Error ? e.message : String(e),
+    });
   }
 }
 
@@ -451,7 +464,7 @@ async function handleSetLauncherShortcut(shortcut: string) {
   try {
     await settingsStore.updateGlobalShortcut(shortcut);
   } catch (e) {
-    shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+    shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
   }
 }
 
@@ -495,10 +508,10 @@ onUnmounted(() => {
   <div class="settings-view">
     <!-- 顶栏 -->
     <header class="settings-header" data-tauri-drag-region>
-      <button class="back-btn" @click="goBack" title="返回">
+      <button class="back-btn" @click="goBack" :title="$t('common.back')">
         <ArrowLeft :size="16" />
       </button>
-      <h1 class="settings-title" data-tauri-drag-region>设置</h1>
+      <h1 class="settings-title" data-tauri-drag-region>{{ $t('settings.title') }}</h1>
     </header>
 
     <div class="settings-body">
@@ -523,8 +536,8 @@ onUnmounted(() => {
           <div class="section-header">
             <Settings :size="20" class="section-header-icon" />
             <div>
-              <h2 class="section-title">通用</h2>
-              <p class="section-desc">基本应用设置</p>
+              <h2 class="section-title">{{ $t('settings.general.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.general.desc') }}</p>
             </div>
           </div>
 
@@ -533,8 +546,8 @@ onUnmounted(() => {
               <div class="setting-info">
                 <Globe :size="16" class="setting-row-icon" />
                 <div>
-                  <span class="setting-label">语言</span>
-                  <span class="setting-desc">界面显示语言</span>
+                  <span class="setting-label">{{ $t('settings.general.language') }}</span>
+                  <span class="setting-desc">{{ $t('settings.general.languageDesc') }}</span>
                 </div>
               </div>
               <select
@@ -551,8 +564,8 @@ onUnmounted(() => {
               <div class="setting-info">
                 <MonitorSmartphone :size="16" class="setting-row-icon" />
                 <div>
-                  <span class="setting-label">启动行为</span>
-                  <span class="setting-desc">应用启动后自动隐藏到菜单栏</span>
+                  <span class="setting-label">{{ $t('settings.general.startupBehavior') }}</span>
+                  <span class="setting-desc">{{ $t('settings.general.startupDesc') }}</span>
                 </div>
               </div>
               <label class="toggle">
@@ -568,23 +581,19 @@ onUnmounted(() => {
           <div class="section-header">
             <Palette :size="20" class="section-header-icon" />
             <div>
-              <h2 class="section-title">外观</h2>
-              <p class="section-desc">主题和视觉相关设置</p>
+              <h2 class="section-title">{{ $t('settings.appearance.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.appearance.desc') }}</p>
             </div>
           </div>
 
           <div class="setting-group">
-            <h3 class="group-title">主题</h3>
+            <h3 class="group-title">{{ $t('settings.appearance.theme') }}</h3>
             <div class="theme-picker">
               <button
-                v-for="opt in [
-                  { value: 'system', label: '跟随系统', desc: '自动匹配 macOS 外观' },
-                  { value: 'light', label: '浅色', desc: '始终使用浅色主题' },
-                  { value: 'dark', label: '深色', desc: '始终使用深色主题' },
-                ]"
+                v-for="opt in themeOptions"
                 :key="opt.value"
                 :class="['theme-option', { active: settingsStore.theme === opt.value }]"
-                @click="updateTheme(opt.value as ThemeMode)"
+                @click="updateTheme(opt.value)"
               >
                 <span class="theme-label">{{ opt.label }}</span>
                 <span class="theme-desc">{{ opt.desc }}</span>
@@ -598,8 +607,8 @@ onUnmounted(() => {
           <div class="section-header">
             <Search :size="20" class="section-header-icon" />
             <div>
-              <h2 class="section-title">搜索</h2>
-              <p class="section-desc">搜索范围和行为设置</p>
+              <h2 class="section-title">{{ $t('settings.search.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.search.desc') }}</p>
             </div>
           </div>
 
@@ -608,8 +617,8 @@ onUnmounted(() => {
               <div class="setting-info">
                 <Eye :size="16" class="setting-row-icon" />
                 <div>
-                  <span class="setting-label">文件搜索</span>
-                  <span class="setting-desc">在搜索结果中包含本地文件（使用 macOS Spotlight）</span>
+                  <span class="setting-label">{{ $t('settings.search.fileSearch') }}</span>
+                  <span class="setting-desc">{{ $t('settings.search.fileSearchDesc') }}</span>
                 </div>
               </div>
               <label class="toggle">
@@ -621,16 +630,17 @@ onUnmounted(() => {
                 <span class="toggle-slider" />
               </label>
             </div>
+
           </div>
         </section>
 
         <!-- ═══════════ 快捷键 ═══════════ -->
         <section v-if="activeSection === 'shortcuts'" class="settings-section">
-          <div class="section-header">
-            <Keyboard :size="20" class="section-header-icon" />
+          <div class="section-header compact-header">
+            <Keyboard :size="18" class="section-header-icon" />
             <div>
-              <h2 class="section-title">快捷键</h2>
-              <p class="section-desc">全局唤起与插件命令绑定；网页快开可绑到「百度搜索」等条目，选中文字后一键搜索</p>
+              <h2 class="section-title">{{ $t('settings.shortcuts.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.shortcuts.desc') }}</p>
             </div>
           </div>
 
@@ -640,109 +650,98 @@ onUnmounted(() => {
           </p>
 
           <div class="setting-group">
-            <h3 class="group-title">系统快捷键</h3>
-            <div class="hotkey-card-list">
+            <h3 class="group-title">{{ $t('settings.shortcuts.system') }}</h3>
+            <div class="hk-table">
               <div
                 v-for="shortcut in globalShortcuts"
                 :key="shortcut.action"
-                class="hotkey-card"
+                class="hk-row"
               >
-                <div class="hotkey-card-info">
-                  <span class="hotkey-card-title">{{ shortcut.action }}</span>
-                  <span v-if="shortcut.editable" class="hotkey-card-hint">点击右侧录制新组合</span>
-                </div>
+                <span class="hk-name">{{ shortcut.action }}</span>
                 <ShortcutRecorder
                   v-if="shortcut.editable"
+                  compact
                   :model-value="settingsStore.globalShortcut"
                   @update:model-value="handleSetLauncherShortcut"
                 />
-                <kbd v-else class="hotkey-fixed">{{ shortcut.keys }}</kbd>
+                <kbd v-else class="hk-fixed">{{ shortcut.keys }}</kbd>
               </div>
             </div>
           </div>
 
           <div class="setting-group">
             <div class="group-title-row">
-              <h3 class="group-title">插件命令绑定</h3>
-              <button class="add-binding-btn" @click="addBinding" title="添加快捷键绑定">
-                <Plus :size="14" /> 添加绑定
+              <h3 class="group-title">{{ $t('settings.shortcuts.pluginBindings') }}</h3>
+              <button class="add-binding-btn" @click="addBinding" :title="$t('settings.shortcuts.addBinding')">
+                <Plus :size="13" /> {{ $t('settings.shortcuts.addBinding') }}
               </button>
             </div>
             <p class="group-desc">
-              先录制快捷键，再输入关键字（如「百度」「gg」）匹配命令。网页快开的搜索项会读剪贴板关键字并打开浏览器。
+              {{ $t('settings.shortcuts.bindingDesc') }}
             </p>
 
-            <div v-if="shortcutBindings.length > 0" class="binding-card-list">
+            <div v-if="shortcutBindings.length > 0" class="hk-table">
               <div
-                v-for="(binding, idx) in shortcutBindings"
+                v-for="binding in shortcutBindings"
                 :key="binding.id"
-                class="binding-card"
+                class="hk-row binding"
               >
-                <div class="binding-card-head">
-                  <span class="binding-index">#{{ idx + 1 }}</span>
-                  <button class="binding-remove-btn" @click="removeBinding(binding)" title="删除绑定">
-                    <X :size="14" />
-                  </button>
-                </div>
-                <div class="binding-card-body">
-                  <div class="binding-field">
-                    <label class="binding-label">快捷键</label>
-                    <ShortcutRecorder
-                      :model-value="binding.shortcut"
-                      allow-clear
-                      placeholder="点击录制"
-                      @update:model-value="(val: string) => saveBindingShortcut(binding, val)"
-                    />
-                  </div>
-                  <div class="binding-field binding-keyword-wrap">
-                    <label class="binding-label">关键字 / 命令</label>
-                    <input
-                      type="text"
-                      class="binding-keyword-input"
-                      v-model="binding.keyword"
-                      @input="onKeywordInput(binding)"
-                      placeholder="输入「百度」「进程」等匹配命令..."
-                    />
+                <ShortcutRecorder
+                  compact
+                  :model-value="binding.shortcut"
+                  allow-clear
+                  :placeholder="$t('settings.shortcuts.record')"
+                  @update:model-value="(val: string) => saveBindingShortcut(binding, val)"
+                />
+                <div class="hk-keyword-wrap">
+                  <input
+                    type="text"
+                    class="hk-keyword-input"
+                    v-model="binding.keyword"
+                    @input="onKeywordInput(binding)"
+                    :placeholder="binding.matchLabel || $t('settings.shortcuts.keywordPlaceholder')"
+                  />
+                  <div
+                    v-if="keywordSearchResults[binding.id]?.length"
+                    class="keyword-dropdown"
+                  >
                     <div
-                      v-if="keywordSearchResults[binding.id]?.length"
-                      class="keyword-dropdown"
+                      v-for="match in keywordSearchResults[binding.id]"
+                      :key="`${match.pluginId}-${match.commandName}`"
+                      class="keyword-match"
+                      @click="selectMatch(binding, match)"
                     >
-                      <div
-                        v-for="match in keywordSearchResults[binding.id]"
-                        :key="`${match.pluginId}-${match.commandName}`"
-                        class="keyword-match"
-                        @click="selectMatch(binding, match)"
-                      >
-                        <component :is="getPluginIcon(allSearchableCommands.find(c => c.pluginId === match.pluginId)?.icon || 'puzzle')" :size="14" />
-                        <span class="match-plugin">{{ match.pluginName }}</span>
-                        <span class="match-arrow">→</span>
-                        <span class="match-title">{{ match.title }}</span>
-                      </div>
+                      <component :is="getPluginIcon(allSearchableCommands.find(c => c.pluginId === match.pluginId)?.icon || 'puzzle')" :size="13" />
+                      <span class="match-plugin">{{ match.pluginName }}</span>
+                      <span class="match-arrow">→</span>
+                      <span class="match-title">{{ match.title }}</span>
                     </div>
-                    <span v-if="binding.matchLabel" class="binding-match-label">{{ binding.matchLabel }}</span>
                   </div>
                 </div>
+                <button class="binding-remove-btn" @click="removeBinding(binding)" :title="$t('common.delete')">
+                  <X :size="13" />
+                </button>
               </div>
             </div>
 
             <p v-else class="empty-hint">
-              暂无自定义绑定。示例：快捷键 + 关键字「百度搜索」→ 选中文字后一键百度搜索。
+              {{ $t('settings.shortcuts.emptyHint') }}
             </p>
 
             <details v-if="allSearchableCommands.length > 0" class="command-reference">
-              <summary class="reference-summary">查看可用命令参考</summary>
+              <summary class="reference-summary">{{ $t('settings.shortcuts.commandReference') }}</summary>
               <div class="reference-list">
                 <div
                   v-for="cmd in allSearchableCommands"
                   :key="`${cmd.pluginId}-${cmd.commandName}`"
                   class="reference-item"
                 >
-                  <component :is="getPluginIcon(cmd.icon)" :size="14" class="ref-icon" />
+                  <component :is="getPluginIcon(cmd.icon)" :size="13" class="ref-icon" />
                   <span class="ref-plugin">{{ cmd.pluginName }}</span>
                   <span class="ref-arrow">→</span>
                   <span class="ref-title">{{ cmd.title }}</span>
                   <span v-if="cmd.keywords.length" class="ref-keywords">
-                    ({{ cmd.keywords.slice(0, 3).join(', ') }}<span v-if="cmd.keywords.length > 3"> ...</span>)
+                    ({{ cmd.keywords.slice(0, 3).join(', ') }}<span v-if="cmd.keywords.length > 3"> …</span>)
                   </span>
                 </div>
               </div>
@@ -755,13 +754,13 @@ onUnmounted(() => {
           <div class="section-header">
             <Puzzle :size="20" class="section-header-icon" />
             <div>
-              <h2 class="section-title">已安装插件</h2>
-              <p class="section-desc">管理已安装的插件，可启用/禁用或卸载</p>
+              <h2 class="section-title">{{ $t('settings.plugins.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.plugins.desc') }}</p>
             </div>
           </div>
 
-          <div v-if="pluginsStore.isLoading" class="empty-hint">加载插件中...</div>
-          <div v-else-if="installedPlugins.length === 0" class="empty-hint">暂无已安装插件，前往插件市场安装</div>
+          <div v-if="pluginsStore.isLoading" class="empty-hint">{{ $t('settings.plugins.loadingPlugins') }}</div>
+          <div v-else-if="installedPlugins.length === 0" class="empty-hint">{{ $t('settings.plugins.noPlugins') }}</div>
 
           <ul v-else class="plugin-list">
             <li v-for="plugin in installedPlugins" :key="plugin.id" class="plugin-item">
@@ -773,8 +772,8 @@ onUnmounted(() => {
                   <div class="plugin-name-row">
                     <span class="plugin-name">{{ plugin.name }}</span>
                     <span class="plugin-version">v{{ plugin.version }}</span>
-                    <span v-if="plugin.builtin" class="plugin-badge builtin">内置</span>
-                    <span v-else class="plugin-badge third-party">第三方</span>
+                    <span v-if="plugin.builtin" class="plugin-badge builtin">{{ $t('settings.plugins.builtin') }}</span>
+                    <span v-else class="plugin-badge third-party">{{ $t('settings.plugins.thirdParty') }}</span>
                   </div>
                   <span class="plugin-desc">{{ plugin.description }}</span>
                 </div>
@@ -787,7 +786,7 @@ onUnmounted(() => {
                   <!-- 卸载按钮 -->
                   <button
                     class="uninstall-btn"
-                    title="卸载插件"
+                    :title="$t('common.uninstall')"
                     @click="handleUninstallPlugin(plugin.id)"
                   >
                     <Trash2 :size="13" />
@@ -804,24 +803,24 @@ onUnmounted(() => {
               <div v-if="expandedPluginId === plugin.id" class="plugin-detail">
                 <div class="detail-grid">
                   <div class="detail-item">
-                    <span class="detail-label">作者</span>
+                    <span class="detail-label">{{ $t('common.author') }}</span>
                     <span class="detail-value">{{ plugin.author }}</span>
                   </div>
                   <div class="detail-item">
-                    <span class="detail-label">版本</span>
+                    <span class="detail-label">{{ $t('common.version') }}</span>
                     <span class="detail-value">{{ plugin.version }}</span>
                   </div>
                   <div class="detail-item">
-                    <span class="detail-label">类型</span>
-                    <span class="detail-value">{{ plugin.builtin ? '内置插件' : '第三方插件' }}</span>
+                    <span class="detail-label">{{ $t('settings.plugins.type') }}</span>
+                    <span class="detail-value">{{ plugin.builtin ? $t('settings.plugins.builtinPlugin') : $t('settings.plugins.thirdPartyPlugin') }}</span>
                   </div>
                   <div class="detail-item">
-                    <span class="detail-label">权限</span>
-                    <span class="detail-value">{{ plugin.permissions.length ? plugin.permissions.join(', ') : '无' }}</span>
+                    <span class="detail-label">{{ $t('settings.plugins.permissions') }}</span>
+                    <span class="detail-value">{{ plugin.permissions.length ? plugin.permissions.join(', ') : $t('settings.plugins.noPermissions') }}</span>
                   </div>
                 </div>
                 <div v-if="plugin.commands.length > 0" class="commands-section">
-                  <span class="detail-section-title">命令与快捷键</span>
+                  <span class="detail-section-title">{{ $t('settings.plugins.commands') }}</span>
                   <ul class="command-list">
                     <li v-for="cmd in plugin.commands" :key="cmd.name" class="command-item">
                       <div class="command-info">
@@ -831,7 +830,7 @@ onUnmounted(() => {
                       <kbd v-if="shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === cmd.name)?.shortcut" class="command-shortcut">
                         {{ formatShortcut(shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === cmd.name)?.shortcut || '') }}
                       </kbd>
-                      <span v-else class="no-shortcut">未设置</span>
+                      <span v-else class="no-shortcut">{{ $t('settings.shortcuts.notSet') }}</span>
                     </li>
                   </ul>
                 </div>
@@ -843,9 +842,9 @@ onUnmounted(() => {
           <div class="install-zone" :class="{ 'drag-over': isDragOver }">
             <button class="install-btn" :disabled="isInstalling" @click="handleInstallPlugin">
               <FolderPlus :size="16" />
-              {{ isInstalling ? '安装中...' : '安装第三方插件' }}
+              {{ isInstalling ? $t('settings.install.installing') : $t('settings.install.title') }}
             </button>
-            <span class="install-hint">选择目录或将插件目录拖拽到此处</span>
+            <span class="install-hint">{{ $t('settings.install.hint') }}</span>
             <p v-if="installMessage" class="install-message">{{ installMessage }}</p>
           </div>
         </section>
@@ -860,7 +859,7 @@ onUnmounted(() => {
               </button>
               <div>
                 <h2 class="section-title">{{ detailPlugin.name }}</h2>
-                <p class="section-desc">插件详情</p>
+                <p class="section-desc">{{ $t('settings.market.detail') }}</p>
               </div>
             </div>
 
@@ -873,10 +872,10 @@ onUnmounted(() => {
                   <h3 class="detail-name">{{ detailPlugin.name }}</h3>
                   <p class="detail-version">v{{ detailPlugin.version }} · {{ detailPlugin.author }}</p>
                   <div class="detail-tags">
-                    <span v-if="detailPlugin.builtin" class="market-tag builtin">内置</span>
-                    <span v-else class="market-tag third-party">第三方</span>
-                    <span v-if="detailPlugin.installed && detailPlugin.enabled" class="market-tag installed">已安装</span>
-                    <span v-else-if="!detailPlugin.installed" class="market-tag">未安装</span>
+                    <span v-if="detailPlugin.builtin" class="market-tag builtin">{{ $t('settings.plugins.builtin') }}</span>
+                    <span v-else class="market-tag third-party">{{ $t('settings.plugins.thirdParty') }}</span>
+                    <span v-if="detailPlugin.installed && detailPlugin.enabled" class="market-tag installed">{{ $t('common.installed') }}</span>
+                    <span v-else-if="!detailPlugin.installed" class="market-tag">{{ $t('settings.market.notInstalled') }}</span>
                   </div>
                 </div>
                 <div class="detail-action">
@@ -885,14 +884,14 @@ onUnmounted(() => {
                     class="market-installed-btn"
                     disabled
                   >
-                    <CheckCircle2 :size="14" /> 已安装
+                    <CheckCircle2 :size="14" /> {{ $t('common.installed') }}
                   </button>
                   <button
                     v-else
                     class="market-install-btn"
                     @click="handleReinstall(detailPlugin.id)"
                   >
-                    <Download :size="14" /> 安装
+                    <Download :size="14" /> {{ $t('common.install') }}
                   </button>
                 </div>
               </div>
@@ -901,8 +900,8 @@ onUnmounted(() => {
 
               <!-- 命令列表 -->
               <div class="detail-section">
-                <h4 class="detail-section-title">功能命令</h4>
-                <p class="detail-section-hint">以下命令可通过快捷键关键字触发</p>
+                <h4 class="detail-section-title">{{ $t('settings.market.commands') }}</h4>
+                <p class="detail-section-hint">{{ $t('settings.market.commandsHint') }}</p>
                 <div class="detail-commands">
                   <div v-for="cmd in detailPlugin.commands" :key="cmd.name" class="detail-cmd-item">
                     <div class="cmd-header">
@@ -910,7 +909,7 @@ onUnmounted(() => {
                       <span v-if="cmd.subtitle" class="cmd-subtitle">{{ cmd.subtitle }}</span>
                     </div>
                     <div v-if="cmd.keywords.length" class="cmd-keywords">
-                      <span class="keyword-label">关键字：</span>
+                      <span class="keyword-label">{{ $t('webLauncher.keyword') }}：</span>
                       <span v-for="kw in cmd.keywords" :key="kw" class="keyword-tag">{{ kw }}</span>
                     </div>
                   </div>
@@ -919,7 +918,7 @@ onUnmounted(() => {
 
               <!-- 权限 -->
               <div v-if="detailPlugin.permissions?.length" class="detail-section">
-                <h4 class="detail-section-title">所需权限</h4>
+                <h4 class="detail-section-title">{{ $t('settings.market.requiredPermissions') }}</h4>
                 <div class="detail-perms">
                   <span v-for="perm in detailPlugin.permissions" :key="perm" class="perm-tag">{{ perm }}</span>
                 </div>
@@ -932,8 +931,8 @@ onUnmounted(() => {
             <div class="section-header">
               <Download :size="20" class="section-header-icon" />
               <div>
-                <h2 class="section-title">插件市场</h2>
-                <p class="section-desc">浏览并安装丰富的效率插件，卸载后可随时重新安装</p>
+                <h2 class="section-title">{{ $t('settings.market.title') }}</h2>
+                <p class="section-desc">{{ $t('settings.market.desc') }}</p>
               </div>
             </div>
 
@@ -945,7 +944,7 @@ onUnmounted(() => {
                   v-model="marketSearch"
                   type="text"
                   class="market-search-input"
-                  placeholder="搜索插件..."
+                  :placeholder="$t('settings.market.searchPlaceholder')"
                 />
               </div>
             </div>
@@ -963,7 +962,7 @@ onUnmounted(() => {
 
             <!-- 插件卡片网格 -->
             <div v-if="marketPlugins.length === 0" class="empty-hint">
-              {{ marketSearch ? '未找到匹配的插件' : '该分类下暂无插件' }}
+              {{ marketSearch ? $t('settings.market.noMatch') : $t('settings.market.noCategory') }}
             </div>
 
             <div v-else class="market-grid">
@@ -985,8 +984,8 @@ onUnmounted(() => {
                 <p class="market-card-desc">{{ plugin.description }}</p>
                 <div class="market-card-footer">
                   <div class="market-card-tags">
-                    <span v-if="plugin.builtin" class="market-tag builtin">内置</span>
-                    <span v-else class="market-tag third-party">第三方</span>
+                    <span v-if="plugin.builtin" class="market-tag builtin">{{ $t('settings.plugins.builtin') }}</span>
+                    <span v-else class="market-tag third-party">{{ $t('settings.plugins.thirdParty') }}</span>
                   </div>
                   <button
                     v-if="plugin.installed && plugin.enabled"
@@ -994,14 +993,14 @@ onUnmounted(() => {
                     disabled
                     @click.stop
                   >
-                    <CheckCircle2 :size="13" /> 已安装
+                    <CheckCircle2 :size="13" /> {{ $t('common.installed') }}
                   </button>
                   <button
                     v-else
                     class="market-install-btn"
                     @click.stop="handleReinstall(plugin.id)"
                   >
-                    <Download :size="13" /> 安装
+                    <Download :size="13" /> {{ $t('common.install') }}
                   </button>
                 </div>
               </div>
@@ -1014,8 +1013,8 @@ onUnmounted(() => {
           <div class="section-header">
             <Info :size="20" class="section-header-icon" />
             <div>
-              <h2 class="section-title">关于 Fasty</h2>
-              <p class="section-desc">macOS 效率工具平台</p>
+              <h2 class="section-title">{{ $t('settings.about.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.about.desc') }}</p>
             </div>
           </div>
 
@@ -1023,22 +1022,22 @@ onUnmounted(() => {
             <div class="about-logo">⚡</div>
             <div class="about-info">
               <h3 class="about-name">Fasty</h3>
-              <p class="about-version">版本 0.1.0</p>
-              <p class="about-desc">基于 Tauri 2 + Vue 3 + Rust 构建的 macOS 效率工具平台</p>
+              <p class="about-version">{{ $t('common.version') }} 0.1.0</p>
+              <p class="about-desc">{{ $t('settings.about.builtWith') }}</p>
             </div>
           </div>
 
           <div class="setting-group">
             <div class="about-row">
-              <span class="detail-label">框架</span>
+              <span class="detail-label">{{ $t('settings.about.framework') }}</span>
               <span class="detail-value">Tauri 2 + Vue 3 + TypeScript + Rust</span>
             </div>
             <div class="about-row">
-              <span class="detail-label">作者</span>
+              <span class="detail-label">{{ $t('common.author') }}</span>
               <span class="detail-value">ygw</span>
             </div>
             <div class="about-row">
-              <span class="detail-label">许可</span>
+              <span class="detail-label">{{ $t('settings.about.license') }}</span>
               <span class="detail-value">MIT</span>
             </div>
           </div>
@@ -1303,50 +1302,73 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
 }
 
-.hotkey-card-list,
-.binding-card-list {
+.hk-table {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.hotkey-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 14px;
-  border-radius: 10px;
   border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  overflow: hidden;
   background: var(--color-bg-secondary);
 }
-.hotkey-card-info {
+.hk-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+.hk-row:last-child {
+  border-bottom: none;
+}
+.hk-row.binding {
+  gap: 6px;
+}
+.hk-name {
+  flex: 1;
   min-width: 0;
-}
-.hotkey-card-title {
-  font-size: 13px;
-  font-weight: 550;
+  font-size: 12px;
   color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.hotkey-card-hint {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-.hotkey-fixed {
-  min-width: 140px;
-  height: 34px;
+.hk-fixed {
+  min-width: 96px;
+  height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 12px;
-  font-size: 12px;
+  padding: 0 8px;
+  font-size: 11px;
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
   background: var(--color-bg-tertiary);
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--color-border);
+}
+.hk-keyword-wrap {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+.hk-keyword-input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+}
+.hk-keyword-input:focus {
+  border-color: var(--color-accent);
+}
+.hk-keyword-input::placeholder {
+  color: var(--color-text-tertiary);
 }
 
 .group-title-row {
@@ -1355,81 +1377,29 @@ onUnmounted(() => {
   justify-content: space-between;
 }
 .group-desc {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
-  margin: 4px 0 12px;
-  line-height: 1.45;
+  margin: 2px 0 8px;
+  line-height: 1.4;
 }
 .add-binding-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
+  gap: 3px;
+  padding: 3px 8px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--color-bg-primary);
   color: var(--color-accent);
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
-  transition: all 0.15s;
 }
 .add-binding-btn:hover {
+  border-color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
-  border-color: var(--color-accent);
 }
-.binding-card {
-  border: 1px solid var(--color-border-light);
-  border-radius: 10px;
-  background: var(--color-bg-secondary);
-  padding: 10px 12px 12px;
-}
-.binding-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.binding-index {
+.compact-header .section-desc {
   font-size: 11px;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-}
-.binding-card-body {
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 12px;
-}
-.binding-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.binding-label {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-.binding-keyword-wrap {
-  position: relative;
-}
-.binding-keyword-input {
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  outline: none;
-  box-sizing: border-box;
-}
-.binding-keyword-input:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
-}
-.binding-keyword-input::placeholder {
-  color: var(--color-text-tertiary);
 }
 
 .keyword-dropdown {

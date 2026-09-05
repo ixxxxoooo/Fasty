@@ -2,9 +2,9 @@
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, ExternalLink, Pin, PinOff, Search, X } from 'lucide-vue-next';
-import { invoke } from '@tauri-apps/api/core';
 import { listen, emit } from '@tauri-apps/api/event';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
@@ -19,6 +19,7 @@ import { hideWindow } from '@/services/tauri';
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const pluginsStore = usePluginsStore();
 
 /** 插件 ID */
@@ -26,6 +27,36 @@ const pluginId = computed(() => String(route.params.pluginId ?? ''));
 
 /** 是否为独立窗口（非 launcher 主窗口） */
 const isStandalone = ref(false);
+
+/** 当前插件 manifest 信息 */
+const currentPlugin = computed(() =>
+  pluginsStore.plugins.find((p) => p.id === pluginId.value),
+);
+
+/** 分离窗配置 */
+const detachCfg = computed(() => currentPlugin.value?.pluginSetting?.detach);
+
+/**
+ * 窗口外壳模式（仅分离窗生效）
+ * - default：标准标题栏（默认，恢复正常高度）
+ * - compact：迷你标题栏（需插件显式声明）
+ * - none：无标题栏，插件完全自定义外观
+ */
+const chromeMode = computed<'default' | 'compact' | 'none'>(() => {
+  if (!isStandalone.value) return 'default';
+  const mode = detachCfg.value?.chrome;
+  if (mode === 'compact' || mode === 'none') return mode;
+  return 'default';
+});
+
+/** 是否隐藏整条标题栏 */
+const hideChrome = computed(() => chromeMode.value === 'none');
+
+/** 是否使用迷你标题栏 */
+const compactChrome = computed(() => chromeMode.value === 'compact');
+
+provide('isStandalone', isStandalone);
+provide('chromeMode', chromeMode);
 
 /**
  * 插件数据共享容器 —— 用于分离窗口时携带当前数据
@@ -54,7 +85,7 @@ provide('headerExtraRef', headerExtraRef)
 // ── 子输入框状态 ──
 const subInputVisible = ref(false);
 const subInputValue = ref('');
-const subInputPlaceholder = ref('搜索...');
+const subInputPlaceholder = ref(t('pluginView.subInputPlaceholder'));
 const subInputRef = ref<HTMLInputElement | null>(null);
 
 /** 向插件提供子输入框引用 */
@@ -69,6 +100,11 @@ const isPinned = ref(false);
 
 /** 正在打开新窗口 */
 const isOpeningWindow = ref(false);
+
+/** 分离窗口按钮提示 */
+const detachTitle = computed(() =>
+  t('pluginView.detachWindow', { shortcut: formatShortcut('meta+d') }),
+);
 
 /**
  * 插件名称：优先从 pluginsStore 获取（manifest.name），
@@ -145,12 +181,16 @@ async function detachToNewWindow() {
 
     // 读取插件 manifest 中的 detach 配置（自定义分离窗口尺寸）
     const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
-    const detachCfg = plugin?.pluginSetting?.detach;
-    const winWidth = detachCfg?.width ?? logicalW;
-    const winHeight = detachCfg?.height ?? logicalH;
-    const winMinW = detachCfg?.minWidth ?? 480;
-    const winMinH = detachCfg?.minHeight ?? 360;
-    const winOnTop = detachCfg?.alwaysOnTop ?? false;
+    const cfg = plugin?.pluginSetting?.detach;
+    const winWidth = cfg?.width ?? logicalW;
+    const winHeight = cfg?.height ?? logicalH;
+    const winMinW = cfg?.minWidth ?? 480;
+    const winMinH = cfg?.minHeight ?? 360;
+    const winOnTop = cfg?.alwaysOnTop ?? false;
+    const chrome = cfg?.chrome ?? 'default';
+    // chrome=none：纯透明异形挂件，不要 HudWindow 磨砂方框/阴影
+    const isShapeWindow = chrome === 'none';
+    const radius = chrome === 'compact' ? 10 : 16;
 
     const win = new WebviewWindow(label, {
       url: pluginUrl,
@@ -159,18 +199,24 @@ async function detachToNewWindow() {
       height: winHeight,
       minWidth: winMinW,
       minHeight: winMinH,
+      resizable: !isShapeWindow,
       x: logicalX + 10,
       y: logicalY - 10,
       decorations: false,
       transparent: true,
       alwaysOnTop: winOnTop,
-      shadow: true,
+      // 异形窗关闭系统阴影，否则仍是方形投影
+      shadow: !isShapeWindow,
       visible: true,
-      windowEffects: {
-        effects: [Effect.HudWindow],
-        radius: detachCfg ? 10 : 16,
-        state: EffectState.Active,
-      },
+      ...(isShapeWindow
+        ? {}
+        : {
+            windowEffects: {
+              effects: [Effect.HudWindow],
+              radius,
+              state: EffectState.Active,
+            },
+          }),
     });
     win.once('tauri://created', () => {
       logger.info('pluginView', `独立窗口已创建: ${label}`);
@@ -230,8 +276,7 @@ onMounted(async () => {
   }
 
   // 独立小窗置顶状态同步
-  const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
-  if (isStandalone.value && plugin?.pluginSetting?.detach?.alwaysOnTop) {
+  if (isStandalone.value && detachCfg.value?.alwaysOnTop) {
     isPinned.value = true;
   }
 
@@ -251,16 +296,7 @@ onMounted(async () => {
   }
 
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
-    void pluginsStore.loadPlugins();
-  }
-
-  // 应用 manifest 中声明的 pluginSetting.height
-  if (plugin?.pluginSetting?.height && !isStandalone.value) {
-    try {
-      await invoke('set_expend_height', { height: plugin.pluginSetting.height });
-    } catch {
-      // set_expend_height 仅在 launcher 窗口生效
-    }
+    await pluginsStore.loadPlugins();
   }
 
   // 发送插件进入生命周期事件
@@ -268,6 +304,21 @@ onMounted(async () => {
     pluginId: pluginId.value,
     command: initialCommand.value,
   });
+
+  // 注意：不再调用 set_expend_height。
+  // 主窗口高度由用户拖拽/几何记忆保持一致，进插件不应改外框高度。
+
+  // 声明了 autoOpen 的插件：从 Launcher 进入时自动分离为悬浮窗
+  // ?manage=1 表示用户从迷你窗「返回完整界面」，不再自动分离
+  if (
+    !isStandalone.value &&
+    detachCfg.value?.autoOpen &&
+    route.query.manage !== '1'
+  ) {
+    await nextTick();
+    await detachToNewWindow();
+    return;
+  }
 
   // 监听 setSubInput 事件
   const unSet = await listen<{ placeholder?: string; isFocus?: boolean }>('sub-input-set', (event) => {
@@ -310,7 +361,7 @@ onMounted(async () => {
 watch(pluginId, async (newId, oldId) => {
   subInputVisible.value = false;
   subInputValue.value = '';
-  subInputPlaceholder.value = '搜索...';
+  subInputPlaceholder.value = t('pluginView.subInputPlaceholder');
 
   // 旧插件退出 + 清除旧权限缓存
   if (oldId) {
@@ -325,16 +376,7 @@ watch(pluginId, async (newId, oldId) => {
   Object.keys(pluginData).forEach(key => delete pluginData[key]);
   await loadPluginData(newId, pluginData);
 
-  // 应用新插件 manifest 中声明的 pluginSetting.height（若无则恢复默认 560）
-  if (!isStandalone.value) {
-    const plugin = pluginsStore.plugins.find(p => p.id === newId);
-    const targetHeight = plugin?.pluginSetting?.height ?? 560;
-    try {
-      await invoke('set_expend_height', { height: targetHeight });
-    } catch {
-      // 忽略
-    }
-  }
+  // 主窗口高度保持不变（不按插件 height 伸缩）
 
   // 新插件进入
   void emit('plugin-enter', { pluginId: newId, command: initialCommand.value });
@@ -356,18 +398,24 @@ onUnmounted(() => {
   // 发送插件退出生命周期事件
   void emit('plugin-out', { pluginId: pluginId.value });
 
-  // 恢复主窗口默认高度（560）
-  if (!isStandalone.value) {
-    void invoke('set_expend_height', { height: 560 }).catch(() => {});
-  }
+  // 不重置窗口高度，避免进出插件时主窗跳动
 });
 </script>
 
 <template>
-  <div :class="['plugin-view', { 'is-standalone': isStandalone }]">
-    <header class="plugin-header" data-tauri-drag-region>
+  <div
+    :class="[
+      'plugin-view',
+      {
+        'is-standalone': isStandalone,
+        'chrome-compact': compactChrome,
+        'chrome-none': hideChrome,
+      },
+    ]"
+  >
+    <header v-if="!hideChrome" class="plugin-header" data-tauri-drag-region>
       <!-- 主窗口：返回按钮 -->
-      <button v-if="!isStandalone" class="header-btn" @click="goBack" title="返回">
+      <button v-if="!isStandalone" class="header-btn" @click="goBack" :title="$t('pluginView.back')">
         <ArrowLeft :size="16" />
       </button>
 
@@ -375,7 +423,6 @@ onUnmounted(() => {
 
       <!-- 标题栏扩展区域：子输入框 + 自定义 Teleport 内容 -->
       <div class="header-extra-container">
-        <!-- 子输入框（插件通过 fasty.setSubInput 激活） -->
         <div v-if="subInputVisible" class="sub-input-wrap">
           <Search :size="13" class="sub-input-icon" />
           <input
@@ -390,7 +437,6 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <!-- 自定义扩展区域（向后兼容，插件可通过 Teleport 注入） -->
         <div
           ref="headerExtraRef"
           id="plugin-header-extra"
@@ -400,46 +446,46 @@ onUnmounted(() => {
       </div>
 
       <div class="header-actions">
-        <!-- 钉住按钮（独立窗口显示） -->
         <button
           v-if="isStandalone"
           class="header-btn"
           :class="{ active: isPinned }"
-          :title="isPinned ? '取消置顶' : '置顶窗口'"
+          :title="isPinned ? $t('pluginView.unpinWindow') : $t('pluginView.pinWindow')"
           @click="togglePin"
         >
-          <PinOff v-if="isPinned" :size="isStandalone ? 12 : 14" />
-          <Pin v-else :size="isStandalone ? 12 : 14" />
+          <PinOff v-if="isPinned" :size="compactChrome ? 12 : 14" />
+          <Pin v-else :size="compactChrome ? 12 : 14" />
         </button>
 
-        <!-- 分离到独立窗口按钮（主窗口显示） -->
         <button
           v-if="!isStandalone"
           class="header-btn"
-          :title="`分离窗口 (${formatShortcut('meta+d')})`"
+          :title="detachTitle"
           :disabled="isOpeningWindow"
           @click="detachToNewWindow"
         >
           <ExternalLink :size="14" />
         </button>
 
-        <!-- 关闭按钮（独立窗口显示） -->
         <button
           v-if="isStandalone"
           class="header-btn close-btn"
-          title="关闭窗口"
+          :title="$t('pluginView.closeWindow')"
           @click="closeWindow"
         >
-          <X :size="isStandalone ? 12 : 14" />
+          <X :size="compactChrome ? 12 : 14" />
         </button>
       </div>
     </header>
 
-    <div class="plugin-content">
+    <!-- chrome=none 时保留 Teleport 挂载点，供插件自绘顶栏 -->
+    <div v-else id="plugin-header-extra" ref="headerExtraRef" class="chrome-none-slot" />
+
+    <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
       <component :is="pluginComponent" v-if="pluginComponent" />
       <div v-else class="plugin-not-found">
-        <p>未找到插件: {{ pluginId }}</p>
-        <button class="back-link" @click="goBack">返回 Launcher</button>
+        <p>{{ $t('pluginView.notFoundWithId', { id: pluginId }) }}</p>
+        <button class="back-link" @click="goBack">{{ $t('pluginView.backToLauncher') }}</button>
       </div>
     </div>
   </div>
@@ -582,33 +628,59 @@ onUnmounted(() => {
   gap: 2px;
 }
 
-/* ──────── 独立小窗 / 悬浮窗精简标题栏 ──────── */
-.plugin-view.is-standalone .plugin-header {
+/* ──────── 仅 chrome=compact 的迷你标题栏（不影响其他插件） ──────── */
+.plugin-view.chrome-compact .plugin-header {
   padding: 3px 8px;
   min-height: 26px;
   height: 26px;
   gap: 4px;
 }
 
-.plugin-view.is-standalone .plugin-title {
+.plugin-view.chrome-compact .plugin-title {
   font-size: 11px;
   font-weight: 600;
   line-height: 20px;
 }
 
-.plugin-view.is-standalone .header-btn {
+.plugin-view.chrome-compact .header-btn {
   width: 20px;
   height: 20px;
   border-radius: var(--radius-sm);
 }
 
-.plugin-view.is-standalone .header-actions {
+.plugin-view.chrome-compact .header-actions {
   gap: 2px;
+}
+
+.plugin-view.chrome-compact .sub-input-wrap {
+  padding: 1px 6px;
+}
+
+.plugin-view.chrome-compact .sub-input {
+  font-size: 11px;
+}
+
+.plugin-view.chrome-compact :deep(.header-settings-btn) {
+  width: 20px;
+  height: 20px;
+}
+
+/* chrome=none：无系统标题栏，内容铺满，插件自绘 */
+.plugin-view.chrome-none {
+  background: transparent;
+}
+.plugin-view.chrome-none .chrome-none-slot {
+  display: none;
 }
 
 .plugin-content {
   flex: 1;
   overflow: hidden;
+}
+
+.plugin-content.content-frameless {
+  border-radius: 0;
+  background: transparent;
 }
 
 .plugin-not-found {

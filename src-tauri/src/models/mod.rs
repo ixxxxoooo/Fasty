@@ -123,6 +123,12 @@ pub struct DetachConfig {
     /// 分离后是否默认置顶
     #[serde(rename = "alwaysOnTop", default)]
     pub always_on_top: Option<bool>,
+    /// 窗口外壳：default=标准标题栏 / compact=迷你标题栏 / none=无标题栏（完全自定义）
+    #[serde(default)]
+    pub chrome: Option<String>,
+    /// 从 Launcher 进入时是否自动分离为悬浮窗
+    #[serde(rename = "autoOpen", default)]
+    pub auto_open: Option<bool>,
 }
 
 /// 布尔默认值 true（用于 serde 反序列化）

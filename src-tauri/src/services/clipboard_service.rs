@@ -247,6 +247,51 @@ fn history_limit_setting() -> i64 {
         .unwrap_or(100)
 }
 
+/// 清理策略：count=按数量 / days=保留近 30 天
+fn retention_mode() -> String {
+    crate::services::settings_service::get_setting("clipboard_retention")
+        .unwrap_or_else(|| "count".into())
+}
+
+/// 按策略清理历史（置顶与收藏保留）
+fn enforce_history_policy() {
+    if retention_mode() == "days" {
+        enforce_days_retention(30);
+    } else {
+        enforce_history_limit();
+    }
+}
+
+/// 删除超过 N 天的非置顶/非收藏条目
+fn enforce_days_retention(days: i64) {
+    let doomed: Vec<(i64, String, String)> = database::query(
+        "SELECT id, content, content_type FROM clipboard_history
+         WHERE is_pinned = 0 AND is_favorited = 0
+           AND created_at < datetime('now', ?1)
+         ORDER BY created_at ASC",
+        &[&format!("-{days} days")],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )
+    .unwrap_or_default();
+
+    if doomed.is_empty() {
+        return;
+    }
+
+    let _ = database::execute(
+        "DELETE FROM clipboard_history
+         WHERE is_pinned = 0 AND is_favorited = 0
+           AND created_at < datetime('now', ?1)",
+        &[&format!("-{days} days")],
+    );
+
+    for (_, content, ctype) in doomed {
+        if ctype == "image" {
+            maybe_delete_image_file(&content);
+        }
+    }
+}
+
 fn enforce_history_limit() {
     let limit = history_limit_setting();
     let count: i64 = database::query_single(
@@ -360,7 +405,7 @@ pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) ->
         &[&content, &content_type, &source_app],
     );
 
-    enforce_history_limit();
+    enforce_history_policy();
 
     database::query_single(
         "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at

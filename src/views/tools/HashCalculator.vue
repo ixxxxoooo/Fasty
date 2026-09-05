@@ -2,10 +2,12 @@
 <!-- Hash 计算器 — 支持 MD5/SHA-1/SHA-256/SHA-512 -->
 <script setup lang="ts">
 import { ref, watch, onMounted, inject } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { Copy, Check, Hash, Loader2 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface HashResult { algorithm: string; label: string; value: string; }
@@ -70,16 +72,16 @@ onMounted(async () => {
 <template>
   <div class="hash-calc">
     <div class="input-section">
-      <textarea v-model="input" class="hash-input" placeholder="输入要计算 Hash 的文本..." />
+      <textarea v-model="input" class="hash-input" :placeholder="$t('hash.inputPlaceholder')" />
     </div>
 
     <div v-if="results.length > 0" class="results-section">
       <div class="results-header">
-        <span class="results-title"><Hash :size="13" /> Hash 结果</span>
+        <span class="results-title"><Hash :size="13" /> {{ $t('hash.resultsTitle') }}</span>
         <button class="copy-all-btn" @click="copyAll">
           <Check v-if="copiedField === 'all'" :size="12" class="copied" />
           <Copy v-else :size="12" />
-          全部复制
+          {{ $t('hash.copyAll') }}
         </button>
       </div>
       <div v-for="r in results" :key="r.algorithm" class="hash-row" @click="copyText(r.value, r.algorithm)">
@@ -91,9 +93,9 @@ onMounted(async () => {
     </div>
 
     <div v-else-if="isComputing" class="empty-state">
-      <Loader2 :size="16" class="spin" /> 计算中...
+      <Loader2 :size="16" class="spin" /> {{ $t('hash.computing') }}
     </div>
-    <div v-else-if="!input" class="empty-state">输入文本后自动计算所有 Hash 值</div>
+    <div v-else-if="!input" class="empty-state">{{ $t('hash.autoComputeHint') }}</div>
   </div>
 </template>
 

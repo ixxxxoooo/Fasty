@@ -13,7 +13,9 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("compact_mode", "false"),
     ("clipboard_enabled", "true"),
     ("clipboard_limit", "50"),
+    ("clipboard_retention", "count"),
     ("file_search_enabled", "false"),
+    ("show_recent_usage", "false"),
 ];
 
 /// 获取指定设置值

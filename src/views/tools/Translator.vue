@@ -2,10 +2,12 @@
 <!-- 翻译助手 — 中英文互译，自动检测源语言 -->
 <script setup lang="ts">
 import { ref, watch, onMounted, inject, computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { Copy, Check, ArrowLeftRight, Loader2, Trash2 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const input = ref('');
@@ -17,17 +19,17 @@ const copiedField = ref('');
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
 let translateTimer: ReturnType<typeof setTimeout> | null = null;
 
-const languages = [
-  { code: 'auto', label: '自动检测' },
-  { code: 'zh-CN', label: '中文' },
-  { code: 'en', label: '英语' },
-  { code: 'ja', label: '日语' },
-  { code: 'ko', label: '韩语' },
-  { code: 'fr', label: '法语' },
-  { code: 'de', label: '德语' },
-  { code: 'es', label: '西班牙语' },
-  { code: 'ru', label: '俄语' },
-];
+const languages = computed(() => [
+  { code: 'auto', label: t('translator.autoDetect') },
+  { code: 'zh-CN', label: t('translator.languages.zhCN') },
+  { code: 'en', label: t('translator.languages.en') },
+  { code: 'ja', label: t('translator.languages.ja') },
+  { code: 'ko', label: t('translator.languages.ko') },
+  { code: 'fr', label: t('translator.languages.fr') },
+  { code: 'de', label: t('translator.languages.de') },
+  { code: 'es', label: t('translator.languages.es') },
+  { code: 'ru', label: t('translator.languages.ru') },
+]);
 
 /** 检测是否包含中文字符 */
 function hasChinese(text: string): boolean {
@@ -69,7 +71,7 @@ async function doTranslate() {
     result.value = translated;
   } catch (e) {
     logger.error('translator', '翻译失败', e);
-    result.value = `翻译失败: ${e}`;
+    result.value = t('translator.translateFailed', { error: String(e) });
   } finally {
     isTranslating.value = false;
   }
@@ -107,24 +109,24 @@ onMounted(() => { if (pluginData.content) input.value = pluginData.content; });
         <option v-for="l in languages.filter(l => l.code !== 'auto')" :key="l.code" :value="l.code">{{ l.label }}</option>
       </select>
       <div class="lang-spacer" />
-      <button class="tool-btn" @click="input = ''; result = ''" title="清空"><Trash2 :size="14" /></button>
+      <button class="tool-btn" @click="input = ''; result = ''" :title="$t('common.clear')"><Trash2 :size="14" /></button>
     </div>
 
     <div class="panels">
       <div class="panel">
-        <textarea v-model="input" class="panel-textarea" placeholder="输入要翻译的文本..." />
+        <textarea v-model="input" class="panel-textarea" :placeholder="$t('translator.inputPlaceholder')" />
       </div>
       <div class="panel">
         <div class="panel-header">
-          <span v-if="isTranslating" class="translating"><Loader2 :size="12" class="spin" /> 翻译中...</span>
+          <span v-if="isTranslating" class="translating"><Loader2 :size="12" class="spin" /> {{ $t('translator.translating') }}</span>
           <div class="panel-spacer" />
           <button class="copy-btn" @click="copyText(result, 'result')" :disabled="!result">
             <Check v-if="copiedField === 'result'" :size="12" class="copied" />
             <Copy v-else :size="12" />
-            复制
+            {{ $t('translator.copy') }}
           </button>
         </div>
-        <textarea :value="result" class="panel-textarea result" readonly placeholder="翻译结果..." />
+        <textarea :value="result" class="panel-textarea result" readonly :placeholder="$t('translator.resultPlaceholder')" />
       </div>
     </div>
   </div>

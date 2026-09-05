@@ -3,12 +3,14 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { Copy, Trash2, AlignLeft, Minimize2, Check } from 'lucide-vue-next';
 import { formatJson, minifyJson } from '@/services/tauri';
 import { useKeyboard } from '@/composables/useKeyboard';
 import CodeEditor from '@/components/editor/CodeEditor.vue';
 
 const route = useRoute();
+const { t } = useI18n();
 
 /** 插件数据共享（分离窗口时携带数据） */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -71,11 +73,11 @@ async function handleFormat() {
         nodeCount.value = 0;
       }
     } else {
-      error.value = result.error ?? '格式化失败';
+      error.value = result.error ?? t('jsonFormatter.formatFailed');
       nodeCount.value = 0;
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '格式化失败';
+    error.value = e instanceof Error ? e.message : t('jsonFormatter.formatFailed');
     nodeCount.value = 0;
   }
 }
@@ -97,11 +99,11 @@ async function handleMinify() {
         nodeCount.value = 0;
       }
     } else {
-      error.value = result.error ?? '压缩失败';
+      error.value = result.error ?? t('jsonFormatter.minifyFailed');
       nodeCount.value = 0;
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '压缩失败';
+    error.value = e instanceof Error ? e.message : t('jsonFormatter.minifyFailed');
     nodeCount.value = 0;
   }
 }
@@ -184,35 +186,35 @@ watch(indent, () => {
       <div class="toolbar-left">
         <button
           class="tool-btn primary"
-          title="格式化 (⌘⇧F)"
+          :title="$t('jsonFormatter.formatShortcut')"
           @click="handleFormat"
         >
           <AlignLeft :size="14" />
-          <span class="btn-label">格式化</span>
+          <span class="btn-label">{{ $t('jsonFormatter.format') }}</span>
         </button>
-        <button class="tool-btn" title="压缩 (⌘⇧M)" @click="handleMinify">
+        <button class="tool-btn" :title="$t('jsonFormatter.minifyShortcut')" @click="handleMinify">
           <Minimize2 :size="14" />
-          <span class="btn-label">压缩</span>
+          <span class="btn-label">{{ $t('jsonFormatter.minify') }}</span>
         </button>
         <button
           class="tool-btn"
           :disabled="!content"
-          title="复制"
+          :title="$t('jsonFormatter.copy')"
           @click="handleCopy"
         >
           <Check v-if="copied" :size="14" class="copied-icon" />
           <Copy v-else :size="14" />
         </button>
-        <button class="tool-btn" title="清空" @click="handleClear">
+        <button class="tool-btn" :title="$t('jsonFormatter.clear')" @click="handleClear">
           <Trash2 :size="14" />
         </button>
       </div>
       <div class="toolbar-right">
         <label class="indent-label">
-          缩进
+          {{ $t('jsonFormatter.indent') }}
           <select v-model.number="indent" class="indent-select">
-            <option :value="2">2 空格</option>
-            <option :value="4">4 空格</option>
+            <option :value="2">{{ $t('jsonFormatter.indentSpaces', { n: 2 }) }}</option>
+            <option :value="4">{{ $t('jsonFormatter.indentSpaces', { n: 4 }) }}</option>
           </select>
         </label>
       </div>
@@ -223,15 +225,15 @@ watch(indent, () => {
         v-model="content"
         language="json"
         :dark="isDark"
-        placeholder='粘贴 JSON，如 {"name": "Fasty"}'
+        :placeholder="$t('jsonFormatter.editorPlaceholder')"
       />
     </div>
 
     <div class="status-bar">
-      <span v-if="nodeCount > 0" class="status-item">{{ nodeCount }} 个节点</span>
+      <span v-if="nodeCount > 0" class="status-item">{{ $t('jsonFormatter.nodeCount', { n: nodeCount }) }}</span>
       <span v-if="content" class="status-item">{{ contentSize }}</span>
       <span v-if="error" class="status-error">{{ error }}</span>
-      <span v-else-if="content && !error" class="status-ok">有效 JSON</span>
+      <span v-else-if="content && !error" class="status-ok">{{ $t('jsonFormatter.validJson') }}</span>
     </div>
   </div>
 </template>

@@ -2,6 +2,7 @@
 <!-- 进程管理 — 查看/搜索/排序/终止系统进程 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, inject, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   RefreshCw, Loader2, XCircle, ArrowUpDown,
@@ -10,6 +11,7 @@ import {
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface ProcessInfo {
@@ -95,7 +97,7 @@ function onListScroll() {
 
 /** 终止进程 */
 async function handleKillProcess(pid: number, name: string) {
-  if (!confirm(`确定要终止进程 "${name}" (PID: ${pid}) 吗？`)) return;
+  if (!confirm(t('processManager.killConfirm', { name, pid }))) return;
   killingPid.value = pid;
   try {
     const msg = await fasty.killProcess(pid);
@@ -103,7 +105,7 @@ async function handleKillProcess(pid: number, name: string) {
     await loadProcesses();
   } catch (e: any) {
     logger.error('process-manager', `终止进程失败: ${e}`);
-    alert(`终止失败: ${e}`);
+    alert(t('processManager.killFailed', { error: String(e) }));
   } finally {
     killingPid.value = null;
   }
@@ -160,7 +162,7 @@ onMounted(async () => {
 
   subInputUnlisten = await fasty.setSubInput(
     ({ text }) => { searchQuery.value = text; },
-    '搜索进程名、PID 或路径...',
+    t('processManager.searchPlaceholder'),
     true,
   );
 
@@ -184,21 +186,21 @@ onUnmounted(() => {
     <!-- 工具栏 -->
     <div class="toolbar">
       <div class="sort-group">
-        <button :class="['sort-btn', { active: sortBy === 'cpu' }]" @click="toggleSort('cpu')" title="按 CPU 排序">
-          <Cpu :size="12" /> CPU
+        <button :class="['sort-btn', { active: sortBy === 'cpu' }]" @click="toggleSort('cpu')" :title="$t('processManager.sortByCpu')">
+          <Cpu :size="12" /> {{ $t('processManager.cpu') }}
         </button>
-        <button :class="['sort-btn', { active: sortBy === 'memory' }]" @click="toggleSort('memory')" title="按内存排序">
-          <MemoryStick :size="12" /> 内存
+        <button :class="['sort-btn', { active: sortBy === 'memory' }]" @click="toggleSort('memory')" :title="$t('processManager.sortByMemory')">
+          <MemoryStick :size="12" /> {{ $t('processManager.memory') }}
         </button>
-        <button :class="['sort-btn', { active: sortBy === 'name' }]" @click="toggleSort('name')" title="按名称排序">
-          <ArrowUpDown :size="12" /> 名称
+        <button :class="['sort-btn', { active: sortBy === 'name' }]" @click="toggleSort('name')" :title="$t('processManager.sortByName')">
+          <ArrowUpDown :size="12" /> {{ $t('processManager.name') }}
         </button>
       </div>
       <label class="auto-refresh-toggle">
         <input type="checkbox" v-model="autoRefresh" />
-        <span>自动刷新</span>
+        <span>{{ $t('processManager.autoRefresh') }}</span>
       </label>
-      <button class="refresh-btn" @click="loadProcesses()" title="刷新">
+      <button class="refresh-btn" @click="loadProcesses()" :title="$t('processManager.refresh')">
         <RefreshCw :size="13" />
       </button>
     </div>
@@ -207,8 +209,8 @@ onUnmounted(() => {
     <div class="stats-bar">
       <span class="stat-item">
         <Activity :size="12" />
-        {{ filteredProcesses.length }} 个进程
-        <template v-if="hasMore"> · 显示 {{ visibleProcesses.length }}</template>
+        {{ $t('processManager.total', { n: filteredProcesses.length }) }}
+        <template v-if="hasMore"> · {{ $t('processManager.showing', { n: visibleProcesses.length }) }}</template>
       </span>
     </div>
 
@@ -222,12 +224,12 @@ onUnmounted(() => {
       <table class="proc-table">
         <thead>
           <tr>
-            <th class="col-pid">PID</th>
-            <th class="col-name">进程名</th>
-            <th class="col-cpu">CPU</th>
-            <th class="col-mem">内存</th>
-            <th class="col-user">用户</th>
-            <th class="col-time">运行</th>
+            <th class="col-pid">{{ $t('processManager.pid') }}</th>
+            <th class="col-name">{{ $t('processManager.processName') }}</th>
+            <th class="col-cpu">{{ $t('processManager.cpu') }}</th>
+            <th class="col-mem">{{ $t('processManager.memory') }}</th>
+            <th class="col-user">{{ $t('processManager.user') }}</th>
+            <th class="col-time">{{ $t('processManager.runtime') }}</th>
             <th class="col-action"></th>
           </tr>
         </thead>
@@ -250,7 +252,7 @@ onUnmounted(() => {
                 class="kill-btn"
                 :disabled="killingPid === proc.pid"
                 @click.stop="handleKillProcess(proc.pid, proc.name)"
-                title="终止进程"
+                :title="$t('processManager.killProcess')"
               >
                 <Loader2 v-if="killingPid === proc.pid" :size="12" class="spin" />
                 <XCircle v-else :size="12" />
@@ -259,11 +261,11 @@ onUnmounted(() => {
           </tr>
         </tbody>
       </table>
-      <div v-if="hasMore" class="load-more-hint">向下滚动加载更多…</div>
+      <div v-if="hasMore" class="load-more-hint">{{ $t('processManager.loadMore') }}</div>
     </div>
 
     <div v-else class="loading-state">
-      <Loader2 :size="20" class="spin" /> 加载中...
+      <Loader2 :size="20" class="spin" /> {{ $t('common.loading') }}
     </div>
   </div>
 </template>

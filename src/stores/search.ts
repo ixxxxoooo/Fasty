@@ -7,9 +7,9 @@ import { logger } from '@/utils/logger';
 
 /**
  * 搜索防抖时间（毫秒）
- * 150ms 在输入流畅度和 IPC 频率间取得平衡（原 100ms 过于频繁）
+ * 内存索引搜索用较短防抖；文件搜索在 Launcher 侧单独 450ms
  */
-const SEARCH_DEBOUNCE_MS = 150;
+const SEARCH_DEBOUNCE_MS = 120;
 
 /** 判断输入是否可能是数学表达式 */
 function looksLikeMathExpr(q: string): boolean {

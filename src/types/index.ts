@@ -99,6 +99,15 @@ export interface DetachConfig {
   minHeight?: number;
   /** 分离后是否默认置顶 */
   alwaysOnTop?: boolean;
+  /**
+   * 窗口外壳样式（仅影响该插件的分离窗，不影响其他插件）
+   * - default：标准标题栏高度（与主窗一致）
+   * - compact：迷你标题栏（股票等）
+   * - none：完全隐藏标题栏，由插件自行绘制外观（如桌宠）
+   */
+  chrome?: 'default' | 'compact' | 'none';
+  /** 从 Launcher 打开时自动分离为悬浮窗 */
+  autoOpen?: boolean;
 }
 
 /** 内容匹配规则 — 参考 uTools 的 regex/over/img/files/window 类型 */

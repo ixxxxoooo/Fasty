@@ -2,6 +2,7 @@
 <!-- 文本对比工具 — 左右分栏 CodeMirror 编辑器 + 差异高亮 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Copy, Trash2, Check, ArrowLeftRight, RefreshCw } from 'lucide-vue-next';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
@@ -27,6 +28,7 @@ import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 
 /** 插件数据共享 */
 const pluginData = inject<Record<string, string>>('pluginData', {});
+const { t } = useI18n();
 
 const leftText = ref('');
 const rightText = ref('');
@@ -46,20 +48,20 @@ let isUpdatingLeft = false;
 let isUpdatingRight = false;
 
 /** 支持的语言列表 */
-const languages = [
-  { value: 'text', label: '纯文本' },
-  { value: 'json', label: 'JSON' },
-  { value: 'javascript', label: 'JavaScript' },
-  { value: 'html', label: 'HTML' },
-  { value: 'css', label: 'CSS' },
-  { value: 'xml', label: 'XML' },
-  { value: 'markdown', label: 'Markdown' },
-  { value: 'python', label: 'Python' },
-  { value: 'java', label: 'Java' },
-  { value: 'sql', label: 'SQL' },
-  { value: 'rust', label: 'Rust' },
-  { value: 'cpp', label: 'C/C++' },
-];
+const languages = computed(() => [
+  { value: 'text', label: t('textDiff.languages.text') },
+  { value: 'json', label: t('textDiff.languages.json') },
+  { value: 'javascript', label: t('textDiff.languages.javascript') },
+  { value: 'html', label: t('textDiff.languages.html') },
+  { value: 'css', label: t('textDiff.languages.css') },
+  { value: 'xml', label: t('textDiff.languages.xml') },
+  { value: 'markdown', label: t('textDiff.languages.markdown') },
+  { value: 'python', label: t('textDiff.languages.python') },
+  { value: 'java', label: t('textDiff.languages.java') },
+  { value: 'sql', label: t('textDiff.languages.sql') },
+  { value: 'rust', label: t('textDiff.languages.rust') },
+  { value: 'cpp', label: t('textDiff.languages.cpp') },
+]);
 
 /** 同步到 pluginData */
 watch(leftText, (val) => { pluginData.leftText = val; });
@@ -278,12 +280,12 @@ async function copyDiffResult() {
   const rightLines = rightText.value.split('\n');
   const diff = diffResult.value;
   if (diff) {
-    lines.push('--- 左侧（原始）');
+    lines.push(t('textDiff.leftHeader'));
     leftLines.forEach((l, i) => {
       lines.push(`${diff.leftDiff.has(i + 1) ? '- ' : '  '}${l}`);
     });
     lines.push('');
-    lines.push('+++ 右侧（修改后）');
+    lines.push(t('textDiff.rightHeader'));
     rightLines.forEach((l, i) => {
       lines.push(`${diff.rightDiff.has(i + 1) ? '+ ' : '  '}${l}`);
     });
@@ -343,25 +345,25 @@ onUnmounted(() => {
             {{ lang.label }}
           </option>
         </select>
-        <button class="tool-btn" title="左右互换" @click="swapTexts">
+        <button class="tool-btn" :title="$t('textDiff.swap')" @click="swapTexts">
           <ArrowLeftRight :size="14" />
         </button>
         <button
           class="tool-btn"
           :disabled="!leftText && !rightText"
-          title="复制差异"
+          :title="$t('textDiff.copyDiff')"
           @click="copyDiffResult"
         >
           <Check v-if="copied" :size="14" class="copied-icon" />
           <Copy v-else :size="14" />
         </button>
-        <button class="tool-btn" title="清空" @click="handleClear">
+        <button class="tool-btn" :title="$t('common.clear')" @click="handleClear">
           <Trash2 :size="14" />
         </button>
       </div>
       <div class="toolbar-right">
         <span v-if="diffStats.same && (leftText || rightText)" class="diff-badge same">
-          完全一致
+          {{ $t('textDiff.identical') }}
         </span>
         <template v-else-if="diffStats.removed > 0 || diffStats.added > 0">
           <span class="diff-badge removed">-{{ diffStats.removed }}</span>
@@ -373,12 +375,12 @@ onUnmounted(() => {
     <!-- 编辑器区域 -->
     <div class="editors-container">
       <div class="editor-panel">
-        <div class="panel-label">原始文本</div>
+        <div class="panel-label">{{ $t('textDiff.original') }}</div>
         <div ref="leftRef" class="editor-wrapper" />
       </div>
       <div class="editor-divider" />
       <div class="editor-panel">
-        <div class="panel-label">修改文本</div>
+        <div class="panel-label">{{ $t('textDiff.modifiedText') }}</div>
         <div ref="rightRef" class="editor-wrapper" />
       </div>
     </div>

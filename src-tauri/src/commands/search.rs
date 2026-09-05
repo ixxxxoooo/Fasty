@@ -39,7 +39,7 @@ pub async fn search_files(query: String) -> Result<Vec<FileResult>, String> {
         return Ok(Vec::new());
     }
 
-    tauri::async_runtime::spawn_blocking(move || file_search::search_files(&query, 10))
+    tauri::async_runtime::spawn_blocking(move || file_search::search_files(&query, 8))
         .await
         .map_err(|e| format!("文件搜索线程异常: {e}"))
 }

@@ -375,16 +375,10 @@ impl SearchEngine {
         let start = std::time::Instant::now();
         let query = query.trim();
 
-        // 空查询返回所有项（最多 10 条）
+        // 空查询返回空列表（由前端「最近使用」决定是否展示）
         if query.is_empty() {
-            let results: Vec<SearchItem> =
-                self.items.iter().take(10).map(|idx| idx.item.clone()).collect();
-            log::debug!(
-                "空查询搜索完成，返回 {} 条，耗时 {:?}",
-                results.len(),
-                start.elapsed()
-            );
-            return results;
+            log::debug!("空查询搜索完成，返回 0 条，耗时 {:?}", start.elapsed());
+            return Vec::new();
         }
 
         let query_lower = query.to_lowercase();
@@ -543,10 +537,10 @@ mod tests {
     }
 
     #[test]
-    fn test_empty_query_returns_all_items() {
+    fn test_empty_query_returns_nothing() {
         let engine = create_engine_with_plugins();
         let results = engine.search("");
-        assert!(results.len() >= 5);
+        assert!(results.is_empty(), "空查询应返回空列表，由前端控制最近使用");
     }
 
     #[test]

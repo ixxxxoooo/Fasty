@@ -2,6 +2,7 @@
 <!-- IP 查询助手 — 查询本机/公网 IP、任意 IP/域名地理位置信息 -->
 <script setup lang="ts">
 import { ref, onMounted, inject, watch, computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Globe, MapPin, Wifi, Copy, Check, Search, RefreshCw, Loader2,
@@ -10,6 +11,7 @@ import {
 import { useKeyboard } from '@/composables/useKeyboard';
 import { logger } from '@/utils/logger';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 /** IP 查询结果 */
@@ -118,7 +120,7 @@ onMounted(async () => {
           v-model="queryInput"
           type="text"
           class="query-input"
-          placeholder="输入 IP 地址或域名查询..."
+          :placeholder="$t('ipQuery.inputPlaceholder')"
           @keydown.enter="queryIp"
         />
         <button v-if="queryInput" class="query-clear" @click="queryInput = ''; queryResult = null">
@@ -128,9 +130,9 @@ onMounted(async () => {
       <button class="query-btn" :disabled="!queryInput.trim() || isLoadingQuery" @click="queryIp">
         <Loader2 v-if="isLoadingQuery" :size="14" class="spin" />
         <Search v-else :size="14" />
-        查询
+        {{ $t('ipQuery.query') }}
       </button>
-      <button class="refresh-btn" title="刷新" @click="refresh">
+      <button class="refresh-btn" :title="$t('common.refresh')" @click="refresh">
         <RefreshCw :size="14" />
       </button>
     </div>
@@ -140,7 +142,7 @@ onMounted(async () => {
       <div class="ip-card local">
         <div class="card-header">
           <Wifi :size="14" />
-          <span>本机 IP</span>
+          <span>{{ $t('ipQuery.localIps') }}</span>
         </div>
         <div class="card-body">
           <div v-for="ip in localIps" :key="ip" class="ip-row" @click="copyText(ip, ip)">
@@ -148,25 +150,25 @@ onMounted(async () => {
             <Check v-if="copiedField === ip" :size="12" class="copied" />
             <Copy v-else :size="12" class="copy-icon" />
           </div>
-          <span v-if="localIps.length === 0" class="ip-empty">未检测到</span>
+          <span v-if="localIps.length === 0" class="ip-empty">{{ $t('ipQuery.notDetected') }}</span>
         </div>
       </div>
 
       <div class="ip-card public">
         <div class="card-header">
           <Globe :size="14" />
-          <span>公网 IP</span>
+          <span>{{ $t('ipQuery.publicIp') }}</span>
         </div>
         <div class="card-body">
           <div v-if="isLoadingPublic" class="ip-loading">
-            <Loader2 :size="14" class="spin" /> 查询中...
+            <Loader2 :size="14" class="spin" /> {{ $t('ipQuery.querying') }}
           </div>
           <div v-else-if="publicIp" class="ip-row" @click="copyText(publicIp.ip, 'public')">
             <span class="ip-value">{{ publicIp.ip }}</span>
             <Check v-if="copiedField === 'public'" :size="12" class="copied" />
             <Copy v-else :size="12" class="copy-icon" />
           </div>
-          <span v-else class="ip-empty">获取失败</span>
+          <span v-else class="ip-empty">{{ $t('ipQuery.fetchFailed') }}</span>
         </div>
       </div>
     </div>
@@ -175,39 +177,39 @@ onMounted(async () => {
     <div v-if="displayResult" class="result-detail">
       <h3 class="detail-title">
         <MapPin :size="14" />
-        {{ queryResult ? '查询结果' : '公网 IP 详情' }}
+        {{ queryResult ? $t('ipQuery.queryResult') : $t('ipQuery.publicIpDetail') }}
       </h3>
       <div class="detail-grid">
         <div class="detail-item" @click="copyText(displayResult!.ip, 'r-ip')">
           <Globe :size="13" class="detail-icon" />
-          <span class="detail-label">IP 地址</span>
+          <span class="detail-label">{{ $t('ipQuery.ipAddress') }}</span>
           <span class="detail-value">{{ displayResult!.ip }}</span>
           <Check v-if="copiedField === 'r-ip'" :size="11" class="copied" />
           <Copy v-else :size="11" class="copy-hint" />
         </div>
         <div class="detail-item">
           <MapPin :size="13" class="detail-icon" />
-          <span class="detail-label">位置</span>
+          <span class="detail-label">{{ $t('ipQuery.location') }}</span>
           <span class="detail-value">{{ [displayResult!.country, displayResult!.region, displayResult!.city].filter(Boolean).join(' · ') }}</span>
         </div>
         <div class="detail-item">
           <Building2 :size="13" class="detail-icon" />
-          <span class="detail-label">运营商</span>
+          <span class="detail-label">{{ $t('ipQuery.isp') }}</span>
           <span class="detail-value">{{ displayResult!.isp || '—' }}</span>
         </div>
         <div class="detail-item">
           <Building2 :size="13" class="detail-icon" />
-          <span class="detail-label">组织</span>
+          <span class="detail-label">{{ $t('ipQuery.organization') }}</span>
           <span class="detail-value">{{ displayResult!.org || '—' }}</span>
         </div>
         <div class="detail-item">
           <Clock :size="13" class="detail-icon" />
-          <span class="detail-label">时区</span>
+          <span class="detail-label">{{ $t('ipQuery.timezone') }}</span>
           <span class="detail-value">{{ displayResult!.timezone || '—' }}</span>
         </div>
         <div class="detail-item">
           <Navigation :size="13" class="detail-icon" />
-          <span class="detail-label">坐标</span>
+          <span class="detail-label">{{ $t('ipQuery.coordinates') }}</span>
           <span class="detail-value">{{ formatCoord(displayResult!.latitude, displayResult!.longitude) }}</span>
         </div>
         <div class="detail-item" v-if="displayResult!.as_number">
@@ -220,7 +222,7 @@ onMounted(async () => {
 
     <div v-else-if="isLoadingQuery" class="loading-state">
       <Loader2 :size="20" class="spin" />
-      <span>正在查询...</span>
+      <span>{{ $t('ipQuery.querying') }}</span>
     </div>
   </div>
 </template>

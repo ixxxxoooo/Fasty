@@ -2,6 +2,7 @@
 <!-- 端口查询器 — 查询端口占用、扫描端口范围、显示监听端口 -->
 <script setup lang="ts">
 import { ref, onMounted, inject, watch, computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Search, Network, RefreshCw, Loader2, Copy, Check, AlertTriangle,
@@ -10,6 +11,7 @@ import {
 import { useKeyboard } from '@/composables/useKeyboard';
 import { logger } from '@/utils/logger';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface PortInfo {
@@ -109,50 +111,50 @@ onMounted(async () => {
           v-model="queryInput"
           type="text"
           class="query-input"
-          placeholder="输入端口号（如 8080）或范围（如 3000-3010）..."
+          :placeholder="$t('portScanner.inputPlaceholder')"
           @keydown.enter="queryPort"
         />
       </div>
       <button class="query-btn" :disabled="!queryInput.trim() || isQuerying" @click="queryPort">
         <Loader2 v-if="isQuerying" :size="14" class="spin" />
         <Search v-else :size="14" />
-        查询
+        {{ $t('portScanner.query') }}
       </button>
     </div>
 
     <!-- 标签栏 -->
     <div class="tab-bar">
       <button :class="['tab-btn', { active: activeTab === 'query' }]" @click="activeTab = 'query'">
-        <Search :size="13" /> 查询结果
+        <Search :size="13" /> {{ $t('portScanner.queryResults') }}
         <span v-if="queryResults.length" class="tab-count">{{ queryResults.length }}</span>
       </button>
       <button :class="['tab-btn', { active: activeTab === 'listening' }]" @click="activeTab = 'listening'; loadListening()">
-        <Activity :size="13" /> 全部监听
+        <Activity :size="13" /> {{ $t('portScanner.allListening') }}
         <span v-if="listeningPorts.length" class="tab-count">{{ listeningPorts.length }}</span>
       </button>
       <div class="tab-spacer" />
-      <button class="refresh-btn" @click="activeTab === 'listening' ? loadListening() : queryPort()" title="刷新">
+      <button class="refresh-btn" @click="activeTab === 'listening' ? loadListening() : queryPort()" :title="$t('common.refresh')">
         <RefreshCw :size="13" />
       </button>
     </div>
 
     <!-- 查询结果 -->
     <div class="result-area" v-if="activeTab === 'query'">
-      <div v-if="isQuerying" class="empty-state"><Loader2 :size="18" class="spin" /> 查询中...</div>
+      <div v-if="isQuerying" class="empty-state"><Loader2 :size="18" class="spin" /> {{ $t('portScanner.scanning') }}</div>
       <div v-else-if="queryResults.length === 0 && queryInput" class="empty-state">
         <AlertTriangle :size="18" />
-        <span>端口 {{ queryInput }} 未被占用</span>
+        <span>{{ $t('portScanner.portNotInUse', { port: queryInput }) }}</span>
       </div>
-      <div v-else-if="queryResults.length === 0" class="empty-state">输入端口号开始查询</div>
+      <div v-else-if="queryResults.length === 0" class="empty-state">{{ $t('portScanner.startHint') }}</div>
       <table v-else class="port-table">
         <thead>
           <tr>
-            <th>端口</th>
-            <th>协议</th>
-            <th>状态</th>
-            <th>PID</th>
-            <th>进程</th>
-            <th>地址</th>
+            <th>{{ $t('portScanner.port') }}</th>
+            <th>{{ $t('portScanner.protocol') }}</th>
+            <th>{{ $t('portScanner.state') }}</th>
+            <th>{{ $t('portScanner.pid') }}</th>
+            <th>{{ $t('portScanner.process') }}</th>
+            <th>{{ $t('portScanner.address') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -173,15 +175,15 @@ onMounted(async () => {
 
     <!-- 全部监听端口 -->
     <div class="result-area" v-if="activeTab === 'listening'">
-      <div v-if="isLoadingAll" class="empty-state"><Loader2 :size="18" class="spin" /> 加载中...</div>
+      <div v-if="isLoadingAll" class="empty-state"><Loader2 :size="18" class="spin" /> {{ $t('common.loading') }}</div>
       <table v-else-if="listeningPorts.length > 0" class="port-table">
         <thead>
           <tr>
-            <th>端口</th>
-            <th>协议</th>
-            <th>PID</th>
-            <th>进程</th>
-            <th>地址</th>
+            <th>{{ $t('portScanner.port') }}</th>
+            <th>{{ $t('portScanner.protocol') }}</th>
+            <th>{{ $t('portScanner.pid') }}</th>
+            <th>{{ $t('portScanner.process') }}</th>
+            <th>{{ $t('portScanner.address') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -194,7 +196,7 @@ onMounted(async () => {
           </tr>
         </tbody>
       </table>
-      <div v-else class="empty-state">暂无监听端口</div>
+      <div v-else class="empty-state">{{ $t('portScanner.noListeningPorts') }}</div>
     </div>
   </div>
 </template>

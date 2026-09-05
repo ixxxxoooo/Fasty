@@ -2,9 +2,12 @@
 <!-- DNS 切换 — macOS 网络服务 DNS 一键切换 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, type Ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { RefreshCw, Plus, Trash2, Check, Loader2 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
+
+const { t } = useI18n();
 
 /** DNS 方案 */
 interface DnsProfile {
@@ -15,14 +18,14 @@ interface DnsProfile {
 }
 
 /** 内置 DNS 方案 */
-const BUILTIN_PROFILES: DnsProfile[] = [
+const builtinProfiles = computed<DnsProfile[]>(() => [
   { id: 'google', name: 'Google', servers: ['8.8.8.8', '8.8.4.4'], builtin: true },
   { id: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'], builtin: true },
-  { id: 'ali', name: '阿里', servers: ['223.5.5.5', '223.6.6.6'], builtin: true },
-  { id: 'tencent', name: '腾讯', servers: ['119.29.29.29', '182.254.116.116'], builtin: true },
-  { id: '114', name: '114', servers: ['114.114.114.114'], builtin: true },
-  { id: 'dhcp', name: '系统默认', servers: [], builtin: true },
-];
+  { id: 'ali', name: t('dns.builtinAli'), servers: ['223.5.5.5', '223.6.6.6'], builtin: true },
+  { id: 'tencent', name: t('dns.builtinTencent'), servers: ['119.29.29.29', '182.254.116.116'], builtin: true },
+  { id: '114', name: t('dns.builtin114'), servers: ['114.114.114.114'], builtin: true },
+  { id: 'dhcp', name: t('dns.restoreDefault'), servers: [], builtin: true },
+]);
 
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
 const services = ref<string[]>([]);
@@ -37,11 +40,11 @@ const newName = ref('');
 const newServers = ref('');
 
 /** 全部方案（内置 + 自定义） */
-const allProfiles = computed(() => [...BUILTIN_PROFILES, ...customProfiles.value]);
+const allProfiles = computed(() => [...builtinProfiles.value, ...customProfiles.value]);
 
 /** 当前 DNS 显示文本 */
 const currentDnsText = computed(() => {
-  if (!currentDns.value.length) return '系统默认 (DHCP)';
+  if (!currentDns.value.length) return t('dns.systemDefault');
   return currentDns.value.join(' · ');
 });
 
@@ -195,7 +198,7 @@ function removeCustomProfile(id: string) {
 
 /** 方案 DNS 显示 */
 function profileDnsText(profile: DnsProfile): string {
-  if (!profile.servers.length) return 'DHCP 自动获取';
+  if (!profile.servers.length) return t('dns.dhcpAuto');
   return profile.servers.join(' · ');
 }
 
@@ -215,17 +218,17 @@ onMounted(async () => {
     <!-- 顶部：网络服务 + 当前 DNS -->
     <div class="top-bar">
       <div class="service-row">
-        <label class="label">网络服务</label>
+        <label class="label">{{ $t('dns.networkService') }}</label>
         <select v-model="selectedService" class="service-sel" @change="onServiceChange">
           <option v-for="s in services" :key="s" :value="s">{{ s }}</option>
         </select>
-        <button class="refresh-btn" title="刷新" :disabled="loading || switching" @click="refresh">
+        <button class="refresh-btn" :title="$t('common.refresh')" :disabled="loading || switching" @click="refresh">
           <Loader2 v-if="loading" :size="13" class="spin" />
           <RefreshCw v-else :size="13" />
         </button>
       </div>
       <div class="current-dns">
-        <span class="label">当前 DNS</span>
+        <span class="label">{{ $t('dns.current') }}</span>
         <span class="dns-value">{{ currentDnsText }}</span>
       </div>
     </div>
@@ -250,15 +253,15 @@ onMounted(async () => {
     <!-- 自定义方案 -->
     <div class="custom-section">
       <div class="custom-head">
-        <span class="section-title">自定义方案</span>
-        <button class="add-btn" @click="showAdd = !showAdd"><Plus :size="13" /> 添加</button>
+        <span class="section-title">{{ $t('dns.customProfiles') }}</span>
+        <button class="add-btn" @click="showAdd = !showAdd"><Plus :size="13" /> {{ $t('dns.add') }}</button>
       </div>
 
       <div v-if="showAdd" class="add-panel">
-        <input v-model="newName" class="input" placeholder="方案名称" />
-        <input v-model="newServers" class="input" placeholder="DNS 地址，空格或逗号分隔" />
+        <input v-model="newName" class="input" :placeholder="$t('dns.profileName')" />
+        <input v-model="newServers" class="input" :placeholder="$t('dns.serversPlaceholder')" />
         <button class="btn primary" :disabled="!newName.trim() || !newServers.trim()" @click="addCustomProfile">
-          保存
+          {{ $t('common.save') }}
         </button>
       </div>
 
@@ -268,7 +271,7 @@ onMounted(async () => {
             <span class="custom-name">{{ p.name }}</span>
             <span class="custom-dns">{{ profileDnsText(p) }}</span>
           </button>
-          <button class="del-btn" title="删除" @click="removeCustomProfile(p.id)">
+          <button class="del-btn" :title="$t('common.delete')" @click="removeCustomProfile(p.id)">
             <Trash2 :size="12" />
           </button>
         </div>

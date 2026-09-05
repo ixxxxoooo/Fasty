@@ -2,10 +2,12 @@
 <!-- Launcher 主页面 — 搜索入口与结果导航 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useSearchStore } from '@/stores/search';
 import { useSettingsStore } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
+import { useRecentStore } from '@/stores/recent';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, openApp, searchFiles } from '@/services/tauri';
 import { logger } from '@/utils/logger';
@@ -14,10 +16,15 @@ import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
 import type { FileResult, SearchItem, ActionItem } from '@/types';
 
+/** 主窗标准高度 */
+const STANDARD_HEIGHT = 560;
+
+const { t } = useI18n();
 const router = useRouter();
 const searchStore = useSearchStore();
 const settingsStore = useSettingsStore();
 const pluginsStore = usePluginsStore();
+const recentStore = useRecentStore();
 const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
 const showActionPanel = ref(false);
 const fileResults = ref<FileResult[]>([]);
@@ -26,18 +33,36 @@ const fileResults = ref<FileResult[]>([]);
 let fileSearchTimer: ReturnType<typeof setTimeout> | null = null;
 /** 文件搜索请求序号，防止旧结果覆盖新结果 */
 let fileSearchSeq = 0;
-const FILE_SEARCH_DEBOUNCE_MS = 400;
+const FILE_SEARCH_DEBOUNCE_MS = 450;
+/** 文件搜索最少字符（减少宽泛查询导致的 Spotlight 卡顿） */
+const FILE_SEARCH_MIN_CHARS = 3;
 
-/** 合并 mainPush 推送结果到搜索结果列表前面 */
-const mergedResults = computed(() => {
-  const push = searchStore.pushResults;
-  if (push.length === 0) return searchStore.results;
-  return [...push, ...searchStore.results];
+/** 是否有搜索词 */
+const hasQuery = computed(() => searchStore.query.trim().length > 0);
+
+/**
+ * 展示列表：
+ * - 有搜索词 → 搜索结果 + 计算器推送
+ * - 无搜索词 → 最近使用 10 条（倒序）
+ */
+const displayResults = computed(() => {
+  if (hasQuery.value) {
+    const push = searchStore.pushResults;
+    if (push.length === 0) return searchStore.results;
+    return [...push, ...searchStore.results];
+  }
+  if (recentStore.topRecent.length > 0) {
+    return recentStore.topRecent.map((item) => ({
+      ...item,
+      subtitle: item.subtitle || t('common.recentUsage'),
+    }));
+  }
+  return [];
 });
 
 /** 当前选中项 */
 const selectedItem = computed(() => {
-  return mergedResults.value[searchStore.selectedIndex] ?? null;
+  return displayResults.value[searchStore.selectedIndex] ?? null;
 });
 
 /** 是否启用文件搜索 */
@@ -47,7 +72,7 @@ const fileSearchEnabled = computed(() => settingsStore.fileSearchEnabled);
 const actions = computed<ActionItem[]>(() => [
   {
     id: 'open-settings',
-    label: '打开设置',
+    label: t('launcher.openSettings'),
     icon: 'settings',
     shortcut: formatShortcut('meta+,'),
     action: () => {
@@ -56,7 +81,7 @@ const actions = computed<ActionItem[]>(() => [
   },
   {
     id: 'clear-search',
-    label: '清空搜索',
+    label: t('launcher.clearSearch'),
     icon: 'search',
     shortcut: 'Esc',
     action: () => {
@@ -67,7 +92,7 @@ const actions = computed<ActionItem[]>(() => [
   },
   {
     id: 'hide-window',
-    label: '隐藏窗口',
+    label: t('launcher.hideWindow'),
     icon: 'command',
     shortcut: 'Esc',
     action: () => handleHideWindow(),
@@ -83,6 +108,7 @@ const actions = computed<ActionItem[]>(() => [
  */
 async function activateItem(item: SearchItem) {
   logger.info('launcher', `激活项: ${item.title} (${item.item_type})`);
+  void recentStore.record(item);
 
   // mainPush 推送结果 — 复制到剪贴板
   if (item.item_type === 'push') {
@@ -221,12 +247,14 @@ watch(
     if (fileSearchTimer) clearTimeout(fileSearchTimer);
     const seq = ++fileSearchSeq;
     fileSearchTimer = setTimeout(async () => {
-      if (!fileSearchEnabled.value || q.trim().length < 2) {
+      const trimmed = q.trim();
+      if (!fileSearchEnabled.value || trimmed.length < FILE_SEARCH_MIN_CHARS) {
         if (seq === fileSearchSeq) fileResults.value = [];
         return;
       }
       try {
-        const res = await searchFiles(q);
+        const res = await searchFiles(trimmed);
+        // 仅最新请求写入；过期结果直接丢弃（后端也会 cancel mdfind）
         if (seq === fileSearchSeq) {
           fileResults.value = res;
           logger.debug('launcher', `文件搜索: ${res.length} 条结果`);
@@ -251,13 +279,19 @@ const shortcuts = [
   {
     key: 'ArrowDown',
     skipWhen: () => showActionPanel.value,
-    handler: () => searchStore.selectNext(),
+    handler: () => {
+      const max = displayResults.value.length - 1;
+      if (max < 0) return;
+      if (searchStore.selectedIndex < max) searchStore.selectedIndex++;
+    },
     fireInInput: true,
   },
   {
     key: 'ArrowUp',
     skipWhen: () => showActionPanel.value,
-    handler: () => searchStore.selectPrev(),
+    handler: () => {
+      if (searchStore.selectedIndex > 0) searchStore.selectedIndex--;
+    },
     fireInInput: true,
   },
   {
@@ -304,24 +338,24 @@ useKeyboard(shortcuts);
 
 /** Launcher 挂载时加载默认列表与设置 */
 onMounted(async () => {
-  // 确保主窗口恢复为默认高度 560
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('set_expend_height', { height: 560 });
-  } catch {
-    // 忽略
-  }
-
   if (!settingsStore.isLoaded) {
     void settingsStore.loadSettings();
   }
-  // 确保插件列表已加载（用于 mainHide 检查）
+  void recentStore.load();
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     void pluginsStore.loadPlugins();
   }
-  // 先清除选中高亮，等搜索结果稳定后再显示，避免蓝色闪烁
   searchStore.selectedIndex = -1;
-  await searchStore.initSearch();
+  searchStore.results = [];
+  searchStore.pushResults = [];
+
+  // 确保窗口高度为标准高度（从矮窗/脏数据恢复）
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('set_expend_height', { height: STANDARD_HEIGHT });
+  } catch {
+    // 非 Tauri 忽略
+  }
 });
 
 onUnmounted(() => {
@@ -336,24 +370,18 @@ onUnmounted(() => {
       v-model="searchStore.query"
       @paste="handlePaste"
     />
+    <!-- 搜索结果 / 最近使用列表 — 始终渲染 -->
     <SearchResults
-      :results="mergedResults"
-      :file-results="fileResults"
+      :results="displayResults"
+      :file-results="hasQuery ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
       :is-loading="searchStore.isLoading"
-      :empty-text="searchStore.query ? '未找到匹配项' : '暂无可用插件'"
+      :section-label="!hasQuery && recentStore.topRecent.length > 0 ? t('common.recentUsage') : undefined"
+      :empty-text="hasQuery ? t('launcher.noMatch') : t('launcher.typeToSearch')"
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
       @activate-file="activateFile"
     />
-    <div class="launcher-footer">
-      <span class="hint">
-        <kbd>↑↓</kbd> 导航
-        <kbd>↵</kbd> 打开
-        <kbd>{{ formatShortcut('meta+k') }}</kbd> 操作
-        <kbd>Esc</kbd> 关闭
-      </span>
-    </div>
 
     <ActionPanel
       :actions="actions"
@@ -368,29 +396,5 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-}
-
-.launcher-footer {
-  padding: 6px 16px;
-  border-top: 1px solid var(--color-border-light);
-  background: var(--color-bg-secondary);
-}
-
-.hint {
-  display: flex;
-  gap: 12px;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-
-.hint kbd {
-  display: inline-block;
-  padding: 1px 5px;
-  margin-right: 4px;
-  font-size: 10px;
-  font-family: var(--font-mono);
-  background: var(--color-bg-tertiary);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
 }
 </style>

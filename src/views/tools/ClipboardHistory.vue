@@ -2,6 +2,7 @@
 <!-- 剪贴板历史 — 搜索在标题栏、分类 + 清除同行、图片预览、钉到桌面 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, inject, Teleport } from 'vue';
+import { useI18n } from 'vue-i18n';
 import {
   Copy,
   Trash2,
@@ -39,6 +40,8 @@ import { useSettingsStore } from '@/stores/settings';
 import { logger } from '@/utils/logger';
 import type { ClipboardEntry, ClipboardCategory } from '@/types';
 
+const { t, locale } = useI18n();
+
 /** 设置 store */
 const settingsStore = useSettingsStore();
 
@@ -66,12 +69,12 @@ const showSettingsPanel = ref(false);
 let subInputUnlisten: (() => void) | null = null;
 
 /** 分类标签列表 */
-const categories: { key: ClipboardCategory; label: string; icon: any }[] = [
-  { key: 'all', label: '全部', icon: ListFilter },
-  { key: 'text', label: '文本', icon: FileText },
-  { key: 'image', label: '图片', icon: Image },
-  { key: 'favorites', label: '收藏', icon: Star },
-];
+const categories = computed(() => [
+  { key: 'all' as ClipboardCategory, label: t('clipboard.all'), icon: ListFilter },
+  { key: 'text' as ClipboardCategory, label: t('clipboard.text'), icon: FileText },
+  { key: 'image' as ClipboardCategory, label: t('clipboard.image'), icon: Image },
+  { key: 'favorites' as ClipboardCategory, label: t('clipboard.favorites'), icon: Star },
+]);
 
 /** 同步搜索词到 pluginData */
 watch(searchQuery, (val) => { pluginData.content = val; });
@@ -192,7 +195,7 @@ async function pinToDesktop(entry: ClipboardEntry) {
 
     const win = new WebviewWindow(label, {
       url: pinUrl,
-      title: '钉住内容',
+      title: t('clipboard.pinWindowTitle'),
       width: winWidth,
       height: winHeight,
       decorations: false,
@@ -275,12 +278,26 @@ function formatTime(dateStr: string): string {
   if (isNaN(date.getTime())) return dateStr;
   const now = new Date();
   const diff = now.getTime() - date.getTime();
-  if (diff < 60000) return '刚刚';
-  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`;
-  return date.toLocaleDateString('zh-CN', {
+  if (diff < 60000) return t('clipboard.justNow');
+  if (diff < 3600000) return t('clipboard.minutesAgo', { n: Math.floor(diff / 60000) });
+  if (diff < 86400000) return t('clipboard.hoursAgo', { n: Math.floor(diff / 3600000) });
+  const dateLocale = locale.value.startsWith('zh') ? 'zh-CN' : 'en-US';
+  return date.toLocaleDateString(dateLocale, {
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
   });
+}
+
+/** 内容类型显示标签 */
+function contentTypeLabel(type: string): string {
+  const keyMap: Record<string, string> = {
+    text: 'clipboard.text',
+    image: 'clipboard.image',
+    link: 'clipboard.link',
+    code: 'clipboard.code',
+    file: 'common.file',
+  };
+  const key = keyMap[type];
+  return key ? t(key) : type;
 }
 
 /** 截断长文本 */
@@ -339,7 +356,7 @@ onMounted(async () => {
       searchQuery.value = text;
       handleSearchInput();
     },
-    '搜索剪贴板...',
+    t('clipboard.searchPlaceholder'),
     true,
   );
 
@@ -370,7 +387,7 @@ onUnmounted(() => {
         <button
           class="header-settings-btn"
           :class="{ active: showSettingsPanel }"
-          title="剪贴板设置"
+          :title="$t('clipboard.settings')"
           @click="showSettingsPanel = !showSettingsPanel"
         >
           <Settings :size="14" />
@@ -383,8 +400,8 @@ onUnmounted(() => {
       <div v-if="showSettingsPanel" class="settings-overlay" @click.self="showSettingsPanel = false">
         <div class="settings-panel">
           <div class="settings-panel-header">
-            <h3 class="settings-panel-title">剪贴板设置</h3>
-            <button class="settings-panel-close" title="关闭" @click="showSettingsPanel = false">
+            <h3 class="settings-panel-title">{{ $t('clipboard.settingsPanel.title') }}</h3>
+            <button class="settings-panel-close" :title="$t('common.close')" @click="showSettingsPanel = false">
               <X :size="14" />
             </button>
           </div>
@@ -394,8 +411,8 @@ onUnmounted(() => {
               <div class="setting-info">
                 <ClipboardList :size="16" class="setting-row-icon" />
                 <div>
-                  <span class="setting-label">记录剪贴板历史</span>
-                  <span class="setting-desc">自动保存复制的文本内容到历史记录</span>
+                  <span class="setting-label">{{ $t('clipboard.settingsPanel.recordHistory') }}</span>
+                  <span class="setting-desc">{{ $t('clipboard.settingsPanel.recordHistoryDesc') }}</span>
                 </div>
               </div>
               <label class="toggle">
@@ -412,8 +429,38 @@ onUnmounted(() => {
               <div class="setting-info">
                 <Settings :size="16" class="setting-row-icon" />
                 <div>
-                  <span class="setting-label">历史记录数量</span>
-                  <span class="setting-desc">最多保存的剪贴板条目数</span>
+                  <span class="setting-label">{{ $t('clipboard.settingsPanel.retention') }}</span>
+                  <span class="setting-desc">{{ $t('clipboard.settingsPanel.retentionStrategyDesc') }}</span>
+                </div>
+              </div>
+              <div class="retention-radios">
+                <label class="radio-opt">
+                  <input
+                    type="radio"
+                    name="clip-retention"
+                    :checked="settingsStore.clipboardRetention === 'count'"
+                    @change="settingsStore.updateSetting('clipboard_retention', 'count')"
+                  />
+                  {{ $t('clipboard.settingsPanel.countLimit') }}
+                </label>
+                <label class="radio-opt">
+                  <input
+                    type="radio"
+                    name="clip-retention"
+                    :checked="settingsStore.clipboardRetention === 'days'"
+                    @change="settingsStore.updateSetting('clipboard_retention', 'days')"
+                  />
+                  {{ $t('clipboard.settingsPanel.last30DaysShort') }}
+                </label>
+              </div>
+            </div>
+
+            <div v-if="settingsStore.clipboardRetention === 'count'" class="setting-row">
+              <div class="setting-info">
+                <Settings :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('clipboard.settingsPanel.historyCount') }}</span>
+                  <span class="setting-desc">{{ $t('clipboard.settingsPanel.historyCountDesc') }}</span>
                 </div>
               </div>
               <select
@@ -421,12 +468,22 @@ onUnmounted(() => {
                 class="setting-select"
                 @change="settingsStore.updateSetting('clipboard_limit', ($event.target as HTMLSelectElement).value)"
               >
-                <option :value="25">25 条</option>
-                <option :value="50">50 条</option>
-                <option :value="100">100 条</option>
-                <option :value="200">200 条</option>
-                <option :value="500">500 条</option>
+                <option :value="25">{{ $t('clipboard.settingsPanel.limitItems', { n: 25 }) }}</option>
+                <option :value="50">{{ $t('clipboard.settingsPanel.limitItems', { n: 50 }) }}</option>
+                <option :value="100">{{ $t('clipboard.settingsPanel.limitItems', { n: 100 }) }}</option>
+                <option :value="200">{{ $t('clipboard.settingsPanel.limitItems', { n: 200 }) }}</option>
+                <option :value="500">{{ $t('clipboard.settingsPanel.limitItems', { n: 500 }) }}</option>
               </select>
+            </div>
+
+            <div v-else class="setting-row">
+              <div class="setting-info">
+                <ClipboardList :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('clipboard.settingsPanel.keepLast30Days') }}</span>
+                  <span class="setting-desc">{{ $t('clipboard.settingsPanel.keepLast30DaysDesc') }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -449,7 +506,7 @@ onUnmounted(() => {
       <button
         class="clear-btn"
         :disabled="entries.length === 0"
-        title="清空历史（保留置顶和收藏）"
+        :title="$t('clipboard.clearHistoryKeepPinned')"
         @click="clearAll"
       >
         <Eraser :size="13" />
@@ -457,13 +514,13 @@ onUnmounted(() => {
     </div>
 
     <!-- 加载中 -->
-    <div v-if="isLoading && entries.length === 0" class="empty-state">加载中...</div>
+    <div v-if="isLoading && entries.length === 0" class="empty-state">{{ $t('common.loading') }}</div>
 
     <!-- 空状态 -->
     <div v-else-if="displayEntries.length === 0" class="empty-state">
       <div class="empty-content">
-        <p>{{ searchQuery ? '无匹配条目' : '暂无剪贴板历史' }}</p>
-        <p v-if="!searchQuery" class="empty-hint">复制任意内容后将自动记录到这里</p>
+        <p>{{ searchQuery ? $t('clipboard.noMatch') : $t('clipboard.noHistory') }}</p>
+        <p v-if="!searchQuery" class="empty-hint">{{ $t('clipboard.emptyHint') }}</p>
       </div>
     </div>
 
@@ -485,7 +542,7 @@ onUnmounted(() => {
         <div class="entry-content">
           <!-- 图片预览 -->
           <div v-if="isImageContent(entry)" class="entry-image-preview">
-            <img :src="imagePreviewSrc(entry)" alt="图片预览" class="preview-img" />
+            <img :src="imagePreviewSrc(entry)" :alt="$t('clipboard.imagePreview')" class="preview-img" />
           </div>
 
           <!-- 文件路径展示 -->
@@ -503,29 +560,29 @@ onUnmounted(() => {
           <!-- 元信息 -->
           <div class="entry-meta">
             <span v-if="entry.is_favorited" class="entry-badge fav">
-              <Star :size="10" /> 收藏
+              <Star :size="10" /> {{ $t('clipboard.favorited') }}
             </span>
             <span class="entry-time">{{ formatTime(entry.created_at) }}</span>
             <span v-if="entry.content_type !== 'text'" class="entry-type-badge">
-              {{ entry.content_type }}
+              {{ contentTypeLabel(entry.content_type) }}
             </span>
           </div>
         </div>
 
         <!-- 操作按钮 -->
         <div class="entry-actions">
-          <button class="action-btn" :title="entry.is_favorited ? '取消收藏' : '收藏'" @click.stop="toggleFavorite(entry.id)">
+          <button class="action-btn" :title="entry.is_favorited ? $t('common.unfavorite') : $t('common.favorite')" @click.stop="toggleFavorite(entry.id)">
             <StarOff v-if="entry.is_favorited" :size="14" class="fav-icon" />
             <Star v-else :size="14" />
           </button>
-          <button class="action-btn" title="钉到桌面" @click.stop="pinToDesktop(entry)">
+          <button class="action-btn" :title="$t('clipboard.pinToDesktop')" @click.stop="pinToDesktop(entry)">
             <Pin :size="14" />
           </button>
-          <button class="action-btn" title="复制" @click.stop="copyEntry(entry)">
+          <button class="action-btn" :title="$t('common.copy')" @click.stop="copyEntry(entry)">
             <Check v-if="copiedId === entry.id" :size="14" class="copied-icon" />
             <Copy v-else :size="14" />
           </button>
-          <button class="action-btn" title="删除" @click.stop="deleteEntry(entry.id)">
+          <button class="action-btn" :title="$t('common.delete')" @click.stop="deleteEntry(entry.id)">
             <Trash2 :size="14" />
           </button>
         </div>
@@ -534,12 +591,12 @@ onUnmounted(() => {
 
     <!-- 底部状态栏 -->
     <div class="status-bar">
-      <span class="status-item">{{ displayEntries.length }} 条记录</span>
+      <span class="status-item">{{ $t('clipboard.recordCount', { n: displayEntries.length }) }}</span>
       <span class="status-hint">
-        <kbd>↑↓</kbd> 导航
-        <kbd>↵</kbd> 复制
-        <kbd>⌘F</kbd> 收藏
-        <kbd>⌫</kbd> 删除
+        <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }}
+        <kbd>↵</kbd> {{ $t('clipboard.statusCopy') }}
+        <kbd>⌘F</kbd> {{ $t('clipboard.statusFavorite') }}
+        <kbd>⌫</kbd> {{ $t('clipboard.statusDelete') }}
       </span>
     </div>
   </div>
@@ -915,6 +972,25 @@ onUnmounted(() => {
   min-width: 100px;
   cursor: pointer;
   flex-shrink: 0;
+}
+.retention-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.radio-opt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.radio-opt input {
+  accent-color: var(--color-accent);
 }
 .toggle {
   position: relative;

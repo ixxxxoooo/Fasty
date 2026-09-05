@@ -1,7 +1,8 @@
 <!-- @author ygw -->
-<!-- 快捷键录制组件 — 点击后捕获按键组合，输出 Tauri accelerator 格式 -->
+<!-- 快捷键录制 — 使用 event.code 避免 Option+字母变成特殊字符；录制时挂起全局快捷键 -->
 <script setup lang="ts">
 import { ref, onUnmounted, computed } from 'vue';
+import { invoke } from '@tauri-apps/api/core';
 import { X } from 'lucide-vue-next';
 import { formatShortcut } from '@/composables/useKeyboard';
 
@@ -15,16 +16,20 @@ const props = withDefaults(
     allowClear?: boolean;
     /** 是否禁用 */
     disabled?: boolean;
+    /** 紧凑样式 */
+    compact?: boolean;
   }>(),
   {
-    placeholder: '点击录制',
+    placeholder: '录制',
     allowClear: false,
     disabled: false,
+    compact: false,
   },
 );
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
+  (e: 'recording-change', value: boolean): void;
 }>();
 
 /** 是否正在录制 */
@@ -37,46 +42,56 @@ const display = computed(() => {
   if (recording.value) {
     return pendingTokens.value.length > 0
       ? formatShortcut(pendingTokens.value.join('+'))
-      : '按下组合键…';
+      : '按下…';
   }
   return props.modelValue ? formatShortcut(props.modelValue) : props.placeholder;
 });
 
+/** 挂起/恢复全局快捷键（避免录制时旧绑定生效） */
+async function setSuspended(suspended: boolean) {
+  try {
+    await invoke('set_shortcuts_suspended', { suspended });
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+}
+
 /** 结束录制并清理监听 */
 function stopRecording() {
+  if (!recording.value) return;
   recording.value = false;
   pendingTokens.value = [];
   window.removeEventListener('keydown', onKeyDown, true);
+  window.removeEventListener('blur', onBlur, true);
+  void setSuspended(false);
+  emit('recording-change', false);
 }
 
-/** 将事件按键转为 Tauri accelerator 组合（无合法主键或缺少修饰键返回 null） */
-function eventToCombo(event: KeyboardEvent): string | null {
-  const mods: string[] = [];
-  if (event.metaKey) mods.push('Command');
-  if (event.ctrlKey) mods.push('Control');
-  if (event.altKey) mods.push('Option');
-  if (event.shiftKey) mods.push('Shift');
+/**
+ * 从 KeyboardEvent 解析主键 — 优先 event.code，避免 macOS Option 产生 å/œ 等字符
+ * @param event 键盘事件
+ */
+function keyTokenFromEvent(event: KeyboardEvent): string | null {
+  const code = event.code;
 
-  const key = keyToken(event.key);
-  if (!key) return null;
+  // 字母：KeyA → A（不受 Option 死键影响）
+  if (/^Key[A-Z]$/.test(code)) {
+    return code.slice(3);
+  }
+  // 数字行：Digit0-9
+  if (/^Digit[0-9]$/.test(code)) {
+    return code.slice(5);
+  }
+  // 小键盘数字
+  if (/^Numpad[0-9]$/.test(code)) {
+    return code.slice(6);
+  }
 
-  const hasRequiredMod = mods.some((m) => m === 'Command' || m === 'Control' || m === 'Option');
-  if (!hasRequiredMod) return null;
-
-  return [...mods, key].join('+');
-}
-
-/** 将 DOM key 名称映射为 Tauri 快捷键主键，纯修饰键返回 null */
-function keyToken(key: string): string | null {
-  switch (key) {
-    case 'Meta':
-    case 'Control':
-    case 'Alt':
-    case 'Shift':
-      return null;
-    case ' ':
+  switch (code) {
+    case 'Space':
       return 'Space';
     case 'Enter':
+    case 'NumpadEnter':
       return 'Enter';
     case 'Escape':
       return 'Escape';
@@ -104,11 +119,67 @@ function keyToken(key: string): string | null {
       return 'PageDown';
     case 'Insert':
       return 'Insert';
+    case 'Minus':
+    case 'NumpadSubtract':
+      return '-';
+    case 'Equal':
+    case 'NumpadAdd':
+      return '=';
+    case 'BracketLeft':
+      return '[';
+    case 'BracketRight':
+      return ']';
+    case 'Semicolon':
+      return ';';
+    case 'Quote':
+      return "'";
+    case 'Comma':
+      return ',';
+    case 'Period':
+      return '.';
+    case 'Slash':
+      return '/';
+    case 'Backslash':
+      return '\\';
+    case 'Backquote':
+      return '`';
     default:
-      if (/^F\d{1,2}$/i.test(key)) return key.toUpperCase();
-      if (key.length === 1) return /[a-z]/i.test(key) ? key.toUpperCase() : key;
-      return null;
+      break;
   }
+
+  if (/^F\d{1,2}$/i.test(code)) return code.toUpperCase();
+
+  // 修饰键本身不算主键
+  if (
+    code === 'MetaLeft' || code === 'MetaRight' ||
+    code === 'ControlLeft' || code === 'ControlRight' ||
+    code === 'AltLeft' || code === 'AltRight' ||
+    code === 'ShiftLeft' || code === 'ShiftRight'
+  ) {
+    return null;
+  }
+
+  // 最后兜底：仅接受 ASCII 字母数字
+  const k = event.key;
+  if (k.length === 1 && /[a-z0-9]/i.test(k)) return k.toUpperCase();
+  return null;
+}
+
+/** 将事件按键转为 Tauri accelerator 组合 */
+function eventToCombo(event: KeyboardEvent): string | null {
+  const mods: string[] = [];
+  if (event.metaKey) mods.push('Command');
+  if (event.ctrlKey) mods.push('Control');
+  if (event.altKey) mods.push('Option');
+  if (event.shiftKey) mods.push('Shift');
+
+  const key = keyTokenFromEvent(event);
+  if (!key) return null;
+
+  const hasRequiredMod = mods.some((m) => m === 'Command' || m === 'Control' || m === 'Option');
+  if (!hasRequiredMod) return null;
+
+  return [...mods, key].join('+');
 }
 
 /**
@@ -118,6 +189,7 @@ function keyToken(key: string): string | null {
 function onKeyDown(event: KeyboardEvent) {
   event.preventDefault();
   event.stopPropagation();
+  event.stopImmediatePropagation();
 
   if (event.key === 'Escape' && pendingTokens.value.length === 0) {
     stopRecording();
@@ -139,12 +211,20 @@ function onKeyDown(event: KeyboardEvent) {
   pendingTokens.value = mods;
 }
 
+/** 窗口失焦时取消录制并恢复快捷键 */
+function onBlur() {
+  stopRecording();
+}
+
 /** 开始录制 */
-function startRecording() {
+async function startRecording() {
   if (props.disabled || recording.value) return;
   recording.value = true;
   pendingTokens.value = [];
+  emit('recording-change', true);
+  await setSuspended(true);
   window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('blur', onBlur, true);
 }
 
 /** 清除快捷键 */
@@ -161,12 +241,14 @@ function handleMousedown(event: MouseEvent) {
 onUnmounted(() => {
   if (recording.value) {
     window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('blur', onBlur, true);
+    void setSuspended(false);
   }
 });
 </script>
 
 <template>
-  <div class="shortcut-recorder">
+  <div class="shortcut-recorder" :class="{ compact }">
     <button
       type="button"
       class="recorder-btn"
@@ -185,7 +267,7 @@ onUnmounted(() => {
       title="清除快捷键"
       @click="clearShortcut"
     >
-      <X :size="12" />
+      <X :size="11" />
     </button>
   </div>
 </template>
@@ -194,18 +276,18 @@ onUnmounted(() => {
 .shortcut-recorder {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .recorder-btn {
-  min-width: 140px;
-  height: 34px;
-  padding: 0 12px;
+  min-width: 108px;
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--color-bg-primary);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 
 .recorder-btn:hover:not(:disabled) {
@@ -218,8 +300,7 @@ onUnmounted(() => {
 
 .recorder-btn.recording {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
-  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary));
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
 }
 
 .recorder-btn:disabled {
@@ -229,7 +310,7 @@ onUnmounted(() => {
 
 .recorder-keys {
   display: block;
-  font-size: 12px;
+  font-size: 11px;
   font-family: var(--font-mono);
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -244,12 +325,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
 }
 

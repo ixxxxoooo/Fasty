@@ -1,9 +1,11 @@
 <!-- @author ygw -->
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Search } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 
+const { t } = useI18n();
 const model = defineModel<string>({ default: '' });
 
 interface Props {
@@ -12,7 +14,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  placeholder: '搜索工具、命令...',
+  placeholder: '',
   autofocus: true,
 });
 
@@ -42,7 +44,7 @@ defineExpose({
       ref="inputRef"
       v-model="model"
       type="text"
-      :placeholder="props.placeholder"
+      :placeholder="props.placeholder || $t('launcher.searchPlaceholder')"
       :class="cn('search-input')"
       spellcheck="false"
       autocomplete="off"

@@ -2,43 +2,14 @@
 <!-- Markdown 预览 — 实时编辑与预览，支持 GFM 语法 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, inject } from 'vue';
+import { useI18n } from 'vue-i18n';
 import MarkdownIt from 'markdown-it';
 import { Copy, Check, Eye, Edit3 } from 'lucide-vue-next';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
-const input = ref(`# Fasty Markdown 预览
-
-## 特性
-- 实时预览
-- **粗体**、*斜体*、~~删除线~~
-- [链接](https://example.com)
-
-## 代码
-\`\`\`javascript
-const hello = "Fasty";
-console.log(hello);
-\`\`\`
-
-## 表格
-| 功能 | 状态 |
-|------|------|
-| 编辑 | ✅ |
-| 预览 | ✅ |
-
-## 任务列表
-- [x] Markdown 编辑
-- [x] 实时预览
-- [ ] 导出功能
-
-> 引用文本
-
----
-
-1. 有序列表
-2. 第二项
-3. 第三项
-`);
+const input = ref('');
 
 const viewMode = ref<'split' | 'edit' | 'preview'>('split');
 const copiedField = ref('');
@@ -66,7 +37,13 @@ function copyHtml() {
   copyText(rendered.value, 'html');
 }
 
-onMounted(() => { if (pluginData.content) input.value = pluginData.content; });
+onMounted(() => {
+  if (pluginData.content) {
+    input.value = pluginData.content;
+  } else {
+    input.value = t('markdown.defaultContent');
+  }
+});
 </script>
 
 <template>
@@ -74,26 +51,26 @@ onMounted(() => { if (pluginData.content) input.value = pluginData.content; });
     <div class="toolbar">
       <div class="view-modes">
         <button :class="['mode-btn', { active: viewMode === 'split' }]" @click="viewMode = 'split'">
-          分栏
+          {{ $t('markdown.split') }}
         </button>
         <button :class="['mode-btn', { active: viewMode === 'edit' }]" @click="viewMode = 'edit'">
-          <Edit3 :size="12" /> 编辑
+          <Edit3 :size="12" /> {{ $t('markdown.editor') }}
         </button>
         <button :class="['mode-btn', { active: viewMode === 'preview' }]" @click="viewMode = 'preview'">
-          <Eye :size="12" /> 预览
+          <Eye :size="12" /> {{ $t('markdown.preview') }}
         </button>
       </div>
       <div class="toolbar-spacer" />
-      <button class="tool-btn" @click="copyText(input, 'md')" title="复制 Markdown">
+      <button class="tool-btn" @click="copyText(input, 'md')" :title="$t('markdown.copyMarkdown')">
         <Check v-if="copiedField === 'md'" :size="13" class="copied" />
         <Copy v-else :size="13" />
       </button>
-      <button class="tool-btn" @click="copyHtml" title="复制 HTML">HTML</button>
+      <button class="tool-btn" @click="copyHtml" :title="$t('markdown.copyHtml')">HTML</button>
     </div>
 
     <div class="panels" :class="viewMode">
       <div v-if="viewMode !== 'preview'" class="edit-panel">
-        <textarea v-model="input" class="edit-textarea" placeholder="输入 Markdown 内容..." />
+        <textarea v-model="input" class="edit-textarea" :placeholder="$t('markdown.inputPlaceholder')" />
       </div>
       <div v-if="viewMode !== 'edit'" class="preview-panel">
         <div class="markdown-body" v-html="rendered" />

@@ -2,8 +2,10 @@
 <!-- UUID 生成器 — 批量生成 UUID，支持大小写和格式切换 -->
 <script setup lang="ts">
 import { ref, onMounted, inject } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Copy, Check, RefreshCw, Trash2 } from 'lucide-vue-next';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const count = ref(5);
@@ -52,28 +54,28 @@ onMounted(() => {
   <div class="uuid-gen">
     <div class="controls">
       <div class="control-group">
-        <label class="ctrl-label">数量</label>
+        <label class="ctrl-label">{{ $t('uuid.count') }}</label>
         <input v-model.number="count" type="number" min="1" max="100" class="ctrl-input" @change="generate" />
       </div>
       <div class="control-group">
         <label class="toggle-label">
           <input type="checkbox" v-model="uppercase" @change="generate" />
-          <span>大写</span>
+          <span>{{ $t('uuid.uppercase') }}</span>
         </label>
       </div>
       <div class="control-group">
         <label class="toggle-label">
           <input type="checkbox" v-model="withHyphens" @change="generate" />
-          <span>连字符</span>
+          <span>{{ $t('uuid.hyphens') }}</span>
         </label>
       </div>
       <div class="control-spacer" />
-      <button class="tool-btn" @click="generate" title="重新生成"><RefreshCw :size="14" /></button>
-      <button class="tool-btn" @click="copyAll" title="全部复制">
+      <button class="tool-btn" @click="generate" :title="$t('uuid.regenerate')"><RefreshCw :size="14" /></button>
+      <button class="tool-btn" @click="copyAll" :title="$t('uuid.copyAll')">
         <Check v-if="copiedField === 'all'" :size="14" class="copied" />
         <Copy v-else :size="14" />
       </button>
-      <button class="tool-btn" @click="uuids = []" title="清空"><Trash2 :size="14" /></button>
+      <button class="tool-btn" @click="uuids = []" :title="$t('common.clear')"><Trash2 :size="14" /></button>
     </div>
 
     <div class="uuid-list">
@@ -85,7 +87,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="uuids.length === 0" class="empty-state">点击刷新按钮生成 UUID</div>
+    <div v-if="uuids.length === 0" class="empty-state">{{ $t('uuid.emptyHint') }}</div>
   </div>
 </template>
 

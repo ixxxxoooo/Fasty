@@ -2,10 +2,12 @@
 <!-- 批量重命名 — 正则替换、序号添加、大小写转换、实时预览 -->
 <script setup lang="ts">
 import { ref, computed, watch, inject } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { FolderOpen, Play, Trash2, ArrowUp, ArrowDown, RefreshCw } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
+const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface FileItem { name: string; path: string; newName: string; changed: boolean; }
@@ -31,7 +33,7 @@ async function selectFolder() {
     const result = await fasty.showOpenDialog({
       directory: true,
       multiple: false,
-      title: '选择文件夹',
+      title: t('batchRename.selectFolder'),
     });
     if (result && result.length > 0) {
       selectedDir.value = result[0];
@@ -139,50 +141,50 @@ const changedCount = computed(() => files.value.filter(f => f.changed).length);
     <div class="top-bar">
       <button class="folder-btn" @click="selectFolder">
         <FolderOpen :size="14" />
-        {{ selectedDir || '选择文件夹' }}
+        {{ selectedDir || $t('batchRename.selectFolder') }}
       </button>
-      <span v-if="files.length" class="file-count">{{ files.length }} 个文件</span>
-      <button v-if="selectedDir" class="tool-btn" @click="loadFiles" title="刷新"><RefreshCw :size="14" /></button>
+      <span v-if="files.length" class="file-count">{{ $t('batchRename.fileCount', { n: files.length }) }}</span>
+      <button v-if="selectedDir" class="tool-btn" @click="loadFiles" :title="$t('common.refresh')"><RefreshCw :size="14" /></button>
     </div>
 
     <div class="rename-config">
       <div class="mode-tabs">
-        <button :class="['tab', { active: renameMode === 'replace' }]" @click="renameMode = 'replace'">查找替换</button>
-        <button :class="['tab', { active: renameMode === 'prefix' }]" @click="renameMode = 'prefix'">添加前缀</button>
-        <button :class="['tab', { active: renameMode === 'suffix' }]" @click="renameMode = 'suffix'">添加后缀</button>
-        <button :class="['tab', { active: renameMode === 'case' }]" @click="renameMode = 'case'">大小写</button>
-        <button :class="['tab', { active: renameMode === 'number' }]" @click="renameMode = 'number'">编号</button>
+        <button :class="['tab', { active: renameMode === 'replace' }]" @click="renameMode = 'replace'">{{ $t('batchRename.modeReplace') }}</button>
+        <button :class="['tab', { active: renameMode === 'prefix' }]" @click="renameMode = 'prefix'">{{ $t('batchRename.modePrefix') }}</button>
+        <button :class="['tab', { active: renameMode === 'suffix' }]" @click="renameMode = 'suffix'">{{ $t('batchRename.modeSuffix') }}</button>
+        <button :class="['tab', { active: renameMode === 'case' }]" @click="renameMode = 'case'">{{ $t('batchRename.modeCase') }}</button>
+        <button :class="['tab', { active: renameMode === 'number' }]" @click="renameMode = 'number'">{{ $t('batchRename.modeNumber') }}</button>
       </div>
 
       <div class="config-fields">
         <template v-if="renameMode === 'replace'">
           <div class="field-row">
-            <input v-model="searchPattern" class="field-input" placeholder="查找..." />
-            <input v-model="replaceWith" class="field-input" placeholder="替换为..." />
+            <input v-model="searchPattern" class="field-input" :placeholder="$t('batchRename.findPlaceholder')" />
+            <input v-model="replaceWith" class="field-input" :placeholder="$t('batchRename.replacePlaceholder')" />
           </div>
           <div class="field-options">
-            <label class="opt"><input type="checkbox" v-model="useRegex" /> 正则</label>
-            <label class="opt"><input type="checkbox" v-model="caseSensitive" /> 区分大小写</label>
+            <label class="opt"><input type="checkbox" v-model="useRegex" /> {{ $t('batchRename.useRegex') }}</label>
+            <label class="opt"><input type="checkbox" v-model="caseSensitive" /> {{ $t('batchRename.caseSensitive') }}</label>
           </div>
         </template>
         <template v-else-if="renameMode === 'prefix'">
-          <input v-model="prefix" class="field-input" placeholder="输入前缀..." />
+          <input v-model="prefix" class="field-input" :placeholder="$t('batchRename.prefixPlaceholder')" />
         </template>
         <template v-else-if="renameMode === 'suffix'">
-          <input v-model="suffix" class="field-input" placeholder="输入后缀（插入扩展名之前）..." />
+          <input v-model="suffix" class="field-input" :placeholder="$t('batchRename.suffixPlaceholder')" />
         </template>
         <template v-else-if="renameMode === 'case'">
           <div class="field-row">
-            <button :class="['case-btn', { active: caseType === 'upper' }]" @click="caseType = 'upper'">全大写</button>
-            <button :class="['case-btn', { active: caseType === 'lower' }]" @click="caseType = 'lower'">全小写</button>
-            <button :class="['case-btn', { active: caseType === 'capitalize' }]" @click="caseType = 'capitalize'">首字母大写</button>
+            <button :class="['case-btn', { active: caseType === 'upper' }]" @click="caseType = 'upper'">{{ $t('batchRename.caseUpper') }}</button>
+            <button :class="['case-btn', { active: caseType === 'lower' }]" @click="caseType = 'lower'">{{ $t('batchRename.caseLower') }}</button>
+            <button :class="['case-btn', { active: caseType === 'capitalize' }]" @click="caseType = 'capitalize'">{{ $t('batchRename.caseCapitalize') }}</button>
           </div>
         </template>
         <template v-else-if="renameMode === 'number'">
           <div class="field-row">
-            <label class="num-field">起始 <input v-model.number="numberStart" type="number" class="num-input" /></label>
-            <label class="num-field">步长 <input v-model.number="numberStep" type="number" class="num-input" /></label>
-            <label class="num-field">位数 <input v-model.number="numberPad" type="number" min="1" max="8" class="num-input" /></label>
+            <label class="num-field">{{ $t('batchRename.numberStart') }} <input v-model.number="numberStart" type="number" class="num-input" /></label>
+            <label class="num-field">{{ $t('batchRename.numberStep') }} <input v-model.number="numberStep" type="number" class="num-input" /></label>
+            <label class="num-field">{{ $t('batchRename.numberPad') }} <input v-model.number="numberPad" type="number" min="1" max="8" class="num-input" /></label>
           </div>
         </template>
       </div>
@@ -190,9 +192,9 @@ const changedCount = computed(() => files.value.filter(f => f.changed).length);
 
     <div class="file-list" v-if="files.length > 0">
       <div class="list-header">
-        <span class="col-old">原文件名</span>
+        <span class="col-old">{{ $t('batchRename.originalName') }}</span>
         <span class="col-arrow" />
-        <span class="col-new">新文件名</span>
+        <span class="col-new">{{ $t('batchRename.newName') }}</span>
       </div>
       <div class="list-body">
         <div v-for="f in files" :key="f.path" :class="['file-row', { changed: f.changed }]">
@@ -205,13 +207,13 @@ const changedCount = computed(() => files.value.filter(f => f.changed).length);
 
     <div v-else class="empty-state">
       <FolderOpen :size="24" />
-      <p>选择一个文件夹开始批量重命名</p>
+      <p>{{ $t('batchRename.emptyHint') }}</p>
     </div>
 
     <div v-if="files.length > 0" class="bottom-bar">
-      <span class="change-count">{{ changedCount }} 个文件将被重命名</span>
+      <span class="change-count">{{ $t('batchRename.willRename', { n: changedCount }) }}</span>
       <button class="exec-btn" @click="executeRename" :disabled="changedCount === 0">
-        <Play :size="14" /> 执行重命名
+        <Play :size="14" /> {{ $t('batchRename.executeRename') }}
       </button>
     </div>
   </div>

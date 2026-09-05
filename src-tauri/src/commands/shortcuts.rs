@@ -47,3 +47,12 @@ pub fn set_plugin_shortcut(
 ) -> Result<String, String> {
     shortcut_service::set_plugin_shortcut(&app, &plugin_id, &command_name, &shortcut)
 }
+
+/// 录制快捷键时挂起/恢复全局快捷键触发
+///
+/// # 参数
+/// - `suspended`: true=挂起（录制中），false=恢复
+#[tauri::command]
+pub fn set_shortcuts_suspended(suspended: bool) {
+    shortcut_service::set_shortcuts_suspended(suspended);
+}

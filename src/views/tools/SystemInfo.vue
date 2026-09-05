@@ -2,11 +2,14 @@
 <!-- 系统信息 — CPU/内存/磁盘/网络/操作系统实时监控 -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Cpu, MemoryStick, HardDrive, Network, Monitor, RefreshCw, Loader2, Clock,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
+
+const { t } = useI18n();
 
 interface CpuInfo { brand:string; physical_cores:number; logical_cores:number; usage:number; per_core_usage:number[]; frequency:number; }
 interface MemoryInfo { total:number; used:number; available:number; usage_percent:number; swap_total:number; swap_used:number; }
@@ -20,12 +23,12 @@ const isLoading = ref(false);
 const activeTab = ref<'overview' | 'cpu' | 'disk' | 'network'>('overview');
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-const tabs = [
-  { key: 'overview' as const, label: '总览', icon: Monitor },
-  { key: 'cpu' as const, label: 'CPU', icon: Cpu },
-  { key: 'disk' as const, label: '磁盘', icon: HardDrive },
-  { key: 'network' as const, label: '网络', icon: Network },
-];
+const tabs = computed(() => [
+  { key: 'overview' as const, label: t('systemInfo.overview'), icon: Monitor },
+  { key: 'cpu' as const, label: t('systemInfo.cpu'), icon: Cpu },
+  { key: 'disk' as const, label: t('systemInfo.disk'), icon: HardDrive },
+  { key: 'network' as const, label: t('systemInfo.network'), icon: Network },
+]);
 
 async function loadInfo() {
   try {
@@ -49,9 +52,9 @@ function formatUptime(seconds: number): string {
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const parts = [];
-  if (d > 0) parts.push(`${d} 天`);
-  if (h > 0) parts.push(`${h} 小时`);
-  parts.push(`${m} 分钟`);
+  if (d > 0) parts.push(t('systemInfo.uptimeDays', { n: d }));
+  if (h > 0) parts.push(t('systemInfo.uptimeHours', { n: h }));
+  parts.push(t('systemInfo.uptimeMinutes', { n: m }));
   return parts.join(' ');
 }
 
@@ -85,13 +88,13 @@ onUnmounted(() => {
         {{ tab.label }}
       </button>
       <div class="tab-spacer" />
-      <button class="refresh-btn" @click="loadInfo" title="刷新">
+      <button class="refresh-btn" @click="loadInfo" :title="$t('common.refresh')">
         <RefreshCw :size="13" />
       </button>
     </div>
 
     <div v-if="isLoading && !sysInfo" class="loading-state">
-      <Loader2 :size="20" class="spin" /> 加载中...
+      <Loader2 :size="20" class="spin" /> {{ $t('common.loading') }}
     </div>
 
     <div v-else-if="sysInfo" class="info-content">
@@ -102,7 +105,7 @@ onUnmounted(() => {
           <div class="info-card">
             <div class="card-icon"><Monitor :size="18" /></div>
             <div class="card-content">
-              <span class="card-label">操作系统</span>
+              <span class="card-label">{{ $t('systemInfo.os') }}</span>
               <span class="card-value">{{ sysInfo.os.name }} {{ sysInfo.os.os_version }}</span>
               <span class="card-sub">{{ sysInfo.os.hostname }} · {{ sysInfo.os.arch }}</span>
             </div>
@@ -111,18 +114,18 @@ onUnmounted(() => {
           <div class="info-card">
             <div class="card-icon"><Clock :size="18" /></div>
             <div class="card-content">
-              <span class="card-label">运行时间</span>
+              <span class="card-label">{{ $t('systemInfo.uptime') }}</span>
               <span class="card-value">{{ formatUptime(sysInfo.os.uptime) }}</span>
-              <span class="card-sub">内核 {{ sysInfo.os.kernel_version }}</span>
+              <span class="card-sub">{{ $t('systemInfo.kernel') }} {{ sysInfo.os.kernel_version }}</span>
             </div>
           </div>
           <!-- CPU -->
           <div class="info-card">
             <div class="card-icon"><Cpu :size="18" /></div>
             <div class="card-content">
-              <span class="card-label">CPU</span>
+              <span class="card-label">{{ $t('systemInfo.cpu') }}</span>
               <span class="card-value">{{ sysInfo.cpu.brand }}</span>
-              <span class="card-sub">{{ sysInfo.cpu.physical_cores }} 核 {{ sysInfo.cpu.logical_cores }} 线程 · {{ sysInfo.cpu.frequency }} MHz</span>
+              <span class="card-sub">{{ $t('systemInfo.coresAndThreads', { cores: sysInfo.cpu.physical_cores, threads: sysInfo.cpu.logical_cores }) }} · {{ sysInfo.cpu.frequency }} MHz</span>
             </div>
             <div class="card-gauge">
               <div class="gauge-ring" :style="{ '--pct': sysInfo.cpu.usage, '--clr': usageColor(sysInfo.cpu.usage) }">
@@ -134,7 +137,7 @@ onUnmounted(() => {
           <div class="info-card">
             <div class="card-icon"><MemoryStick :size="18" /></div>
             <div class="card-content">
-              <span class="card-label">内存</span>
+              <span class="card-label">{{ $t('systemInfo.memory') }}</span>
               <span class="card-value">{{ formatBytes(sysInfo.memory.used) }} / {{ formatBytes(sysInfo.memory.total) }}</span>
               <div class="progress-bar">
                 <div class="progress-fill" :style="{ width: sysInfo.memory.usage_percent + '%', background: usageColor(sysInfo.memory.usage_percent) }"></div>
@@ -154,11 +157,11 @@ onUnmounted(() => {
         <div class="cpu-detail">
           <div class="cpu-header">
             <span class="cpu-brand">{{ sysInfo.cpu.brand }}</span>
-            <span class="cpu-meta">{{ sysInfo.cpu.physical_cores }} 核 · {{ sysInfo.cpu.logical_cores }} 线程 · {{ sysInfo.cpu.frequency }} MHz</span>
+            <span class="cpu-meta">{{ $t('systemInfo.coresAndThreads', { cores: sysInfo.cpu.physical_cores, threads: sysInfo.cpu.logical_cores }) }} · {{ sysInfo.cpu.frequency }} MHz</span>
           </div>
           <div class="core-grid">
             <div v-for="(usage, i) in sysInfo.cpu.per_core_usage" :key="i" class="core-item">
-              <span class="core-label">核心 {{ i }}</span>
+              <span class="core-label">{{ $t('systemInfo.coreLabel', { n: i }) }}</span>
               <div class="core-bar-wrap">
                 <div class="core-bar" :style="{ width: usage + '%', background: usageColor(usage) }"></div>
               </div>
@@ -176,7 +179,7 @@ onUnmounted(() => {
               <HardDrive :size="14" />
               <span class="disk-name">{{ disk.name || disk.mount_point }}</span>
               <span class="disk-badge">{{ disk.fs_type }}</span>
-              <span v-if="disk.is_removable" class="disk-badge removable">可移除</span>
+              <span v-if="disk.is_removable" class="disk-badge removable">{{ $t('systemInfo.removable') }}</span>
             </div>
             <div class="disk-info">
               <span>{{ disk.mount_point }}</span>
@@ -185,7 +188,7 @@ onUnmounted(() => {
             <div class="progress-bar">
               <div class="progress-fill" :style="{ width: disk.usage_percent + '%', background: usageColor(disk.usage_percent) }"></div>
             </div>
-            <span class="disk-pct">{{ disk.usage_percent }}% 已使用 · {{ formatBytes(disk.available) }} 可用</span>
+            <span class="disk-pct">{{ $t('systemInfo.diskUsage', { pct: disk.usage_percent, free: formatBytes(disk.available) }) }}</span>
           </div>
         </div>
       </template>

@@ -2,11 +2,14 @@
 <!-- 网页快开 — 搜索引擎模板 + 直达链接；支持快捷键读剪贴板关键字搜索 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, type Ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { useRoute } from 'vue-router';
 import { Plus, Trash2, ExternalLink, Search, Save, X, Zap, Link2 } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+
+const { t } = useI18n();
 
 /** 快开条目 */
 interface WebQuickFeature {
@@ -32,13 +35,15 @@ const form = ref({
   kind: 'search' as 'search' | 'link',
 });
 
-const DEFAULT_FEATURES: WebQuickFeature[] = [
-  { id: 'google', name: 'Google 搜索', keyword: 'gg', url: 'https://www.google.com/search?q=%s', kind: 'search', enabled: true },
-  { id: 'baidu', name: '百度搜索', keyword: 'bd', url: 'https://www.baidu.com/s?wd=%s', kind: 'search', enabled: true },
-  { id: 'bing', name: 'Bing 搜索', keyword: 'bing', url: 'https://www.bing.com/search?q=%s', kind: 'search', enabled: true },
-  { id: 'github', name: 'GitHub', keyword: 'gh', url: 'https://github.com', kind: 'link', enabled: true },
-  { id: 'chatgpt', name: 'ChatGPT', keyword: 'gpt', url: 'https://chatgpt.com', kind: 'link', enabled: true },
-];
+function buildDefaultFeatures(): WebQuickFeature[] {
+  return [
+    { id: 'google', name: t('webLauncher.defaultGoogle'), keyword: 'gg', url: 'https://www.google.com/search?q=%s', kind: 'search', enabled: true },
+    { id: 'baidu', name: t('webLauncher.defaultBaidu'), keyword: 'bd', url: 'https://www.baidu.com/s?wd=%s', kind: 'search', enabled: true },
+    { id: 'bing', name: t('webLauncher.defaultBing'), keyword: 'bing', url: 'https://www.bing.com/search?q=%s', kind: 'search', enabled: true },
+    { id: 'github', name: 'GitHub', keyword: 'gh', url: 'https://github.com', kind: 'link', enabled: true },
+    { id: 'chatgpt', name: 'ChatGPT', keyword: 'gpt', url: 'https://chatgpt.com', kind: 'link', enabled: true },
+  ];
+}
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -70,7 +75,7 @@ function loadData() {
     // 兼容旧书签数据
     features.value = pluginData.value.bookmarks.map((b: any, i: number) => ({
       id: b.id || `legacy-${i}`,
-      name: b.name || '未命名',
+      name: b.name || t('webLauncher.untitled'),
       keyword: (b.name || 'web').slice(0, 2).toLowerCase(),
       url: b.url || '',
       kind: (b.url || '').includes('%s') ? 'search' : 'link',
@@ -78,7 +83,7 @@ function loadData() {
     }));
     void persist();
   } else {
-    features.value = structuredClone(DEFAULT_FEATURES);
+    features.value = structuredClone(buildDefaultFeatures());
     void persist();
   }
 }
@@ -132,7 +137,7 @@ async function saveForm() {
   if (!name || !keyword || !url) return;
   if (!url.startsWith('http')) url = 'https://' + url;
   if (form.value.kind === 'search' && !url.includes('%s')) {
-    alert('搜索类型的网址必须包含 %s 作为关键字占位符\n例如：https://www.baidu.com/s?wd=%s');
+    alert(t('webLauncher.searchUrlRequired'));
     return;
   }
 
@@ -196,40 +201,39 @@ onMounted(async () => {
     <div class="tip">
       <Zap :size="12" />
       <span>
-        用法：在设置里把快捷键绑到「百度搜索」等条目 → 选中/复制文字 → 按快捷键即可搜索。
-        URL 中用 <code>%s</code> 表示关键字。
+        {{ $t('webLauncher.usageTip') }}
       </span>
     </div>
 
     <div class="toolbar">
       <div class="search-wrap">
         <Search :size="13" />
-        <input v-model="query" class="search-input" placeholder="筛选名称 / 关键字..." />
+        <input v-model="query" class="search-input" :placeholder="$t('webLauncher.filterPlaceholder')" />
       </div>
-      <button class="btn-accent" @click="startAdd"><Plus :size="13" /> 添加</button>
+      <button class="btn-accent" @click="startAdd"><Plus :size="13" /> {{ $t('webLauncher.addNew') }}</button>
     </div>
 
     <div v-if="showAdd" class="editor">
       <div class="kind-tabs">
         <button :class="['tab', { active: form.kind === 'search' }]" @click="form.kind = 'search'">
-          <Search :size="12" /> 搜索引擎
+          <Search :size="12" /> {{ $t('webLauncher.searchEngine') }}
         </button>
         <button :class="['tab', { active: form.kind === 'link' }]" @click="form.kind = 'link'">
-          <Link2 :size="12" /> 直达链接
+          <Link2 :size="12" /> {{ $t('webLauncher.directLink') }}
         </button>
       </div>
       <div class="form-grid">
-        <input v-model="form.name" class="field" placeholder="名称（如：百度搜索）" />
-        <input v-model="form.keyword" class="field" placeholder="短码关键字（如：bd）" />
+        <input v-model="form.name" class="field" :placeholder="$t('webLauncher.namePlaceholder')" />
+        <input v-model="form.keyword" class="field" :placeholder="$t('webLauncher.keywordPlaceholder')" />
         <input
           v-model="form.url"
           class="field full"
-          :placeholder="form.kind === 'search' ? 'https://www.baidu.com/s?wd=%s' : 'https://example.com'"
+          :placeholder="form.kind === 'search' ? $t('webLauncher.urlSearchPlaceholder') : $t('webLauncher.urlLinkPlaceholder')"
         />
       </div>
       <div class="form-actions">
-        <button class="btn-accent" @click="saveForm"><Save :size="12" /> 保存</button>
-        <button class="btn-ghost" @click="resetForm"><X :size="12" /> 取消</button>
+        <button class="btn-accent" @click="saveForm"><Save :size="12" /> {{ $t('webLauncher.save') }}</button>
+        <button class="btn-ghost" @click="resetForm"><X :size="12" /> {{ $t('common.cancel') }}</button>
       </div>
     </div>
 
@@ -239,22 +243,22 @@ onMounted(async () => {
         :key="f.id"
         :class="['row', { off: !f.enabled }]"
       >
-        <button class="toggle" :class="{ on: f.enabled }" @click="toggleEnabled(f)" :title="f.enabled ? '禁用' : '启用'">
+        <button class="toggle" :class="{ on: f.enabled }" @click="toggleEnabled(f)" :title="f.enabled ? $t('webLauncher.disabled') : $t('webLauncher.enabled')">
           <span class="dot" />
         </button>
         <div class="meta" @click="runFeature(f)">
           <div class="title-row">
             <span class="name">{{ f.name }}</span>
             <kbd class="kw">{{ f.keyword }}</kbd>
-            <span class="badge">{{ f.kind === 'search' ? '搜索' : '直达' }}</span>
+            <span class="badge">{{ f.kind === 'search' ? $t('webLauncher.search') : $t('webLauncher.directLink') }}</span>
           </div>
           <span class="url">{{ f.url }}</span>
         </div>
-        <button class="icon-btn" title="试运行" @click="runFeature(f)"><ExternalLink :size="12" /></button>
-        <button class="icon-btn" title="编辑" @click="startEdit(f)">✎</button>
-        <button class="icon-btn del" title="删除" @click="removeFeature(f.id)"><Trash2 :size="12" /></button>
+        <button class="icon-btn" :title="$t('webLauncher.tryRun')" @click="runFeature(f)"><ExternalLink :size="12" /></button>
+        <button class="icon-btn" :title="$t('webLauncher.edit')" @click="startEdit(f)">✎</button>
+        <button class="icon-btn del" :title="$t('webLauncher.delete')" @click="removeFeature(f.id)"><Trash2 :size="12" /></button>
       </div>
-      <div v-if="!filtered.length" class="empty">暂无条目</div>
+      <div v-if="!filtered.length" class="empty">{{ $t('webLauncher.noItems') }}</div>
     </div>
   </div>
 </template>

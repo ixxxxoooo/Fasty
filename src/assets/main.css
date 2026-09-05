@@ -105,9 +105,6 @@ html.compact .search-input {
 html.compact .result-item {
   padding: 6px 10px;
 }
-html.compact .launcher-footer {
-  padding: 5px 16px;
-}
 html.compact .toolbar {
   padding: 6px 10px;
 }
@@ -150,6 +147,14 @@ body,
   user-select: none;
   /* 整个文档层面也做圆角裁剪 */
   border-radius: var(--radius-xl);
+}
+
+/* 裸壳 / 异形挂件：取消文档圆角，避免裁成方形卡片 */
+html.is-bare-shell,
+html.is-bare-shell body,
+html.is-bare-shell #app {
+  border-radius: 0;
+  background: transparent;
 }
 
 /* 滚轮缩放禁用 */

@@ -187,7 +187,10 @@ pub async fn start_drag(_window: tauri::WebviewWindow, paths: Vec<String>) -> Re
     Ok(())
 }
 
-/// 设置插件在主窗口中的高度
+/// 设置主窗口高度（Launcher 专用）
+///
+/// # 参数
+/// - `height`: 目标逻辑高度
 #[tauri::command]
 pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<(), String> {
     if window.label() != "launcher" {
@@ -196,11 +199,13 @@ pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<()
     let scale_factor = window.scale_factor().map_err(|e| e.to_string())?;
     let current_size = window.outer_size().map_err(|e| e.to_string())?;
     let logical_width = (current_size.width as f64) / scale_factor;
+
+    let target_h = (height as f64).max(420.0);
     window
         .set_size(tauri::Size::Logical(tauri::LogicalSize {
-            width: logical_width,
-            height: height as f64,
+            width: logical_width.max(580.0),
+            height: target_h,
         }))
-        .map_err(|e| format!("设置插件高度失败: {e}"))
+        .map_err(|e| format!("设置窗口高度失败: {e}"))
 }
 

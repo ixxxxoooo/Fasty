@@ -2,6 +2,7 @@
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
 import { ref, shallowRef, watch, nextTick, type Component } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { AppWindow, Search } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 import { getAppIcon } from '@/services/tauri';
@@ -15,12 +16,17 @@ interface Props {
   selectedIndex: number;
   isLoading?: boolean;
   emptyText?: string;
+  /** 可选分组标题（如「最近使用」） */
+  sectionLabel?: string;
 }
+
+const { t } = useI18n();
 
 const props = withDefaults(defineProps<Props>(), {
   fileResults: () => [],
   isLoading: false,
-  emptyText: '未找到匹配项',
+  emptyText: '',
+  sectionLabel: undefined,
 });
 
 const emit = defineEmits<{
@@ -59,15 +65,15 @@ function getLucideIcon(iconName: string): Component {
 function getTypeLabel(type: SearchItem['item_type']): string {
   switch (type) {
     case 'plugin':
-      return '插件';
+      return t('searchResults.typeLabels.plugin');
     case 'web-quick':
-      return '快开';
+      return t('searchResults.typeLabels.web-quick');
     case 'setting':
-      return '设置';
+      return t('searchResults.typeLabels.setting');
     case 'app':
-      return '应用';
+      return t('searchResults.typeLabels.app');
     case 'file':
-      return '文件';
+      return t('searchResults.typeLabels.file');
     default:
       return type;
   }
@@ -190,8 +196,10 @@ function handleFileClick(file: FileResult) {
     <!-- 空状态：仅在非加载且无结果时显示（保留旧结果避免闪烁） -->
     <div v-if="!isLoading && results.length === 0 && fileResults.length === 0" class="empty-state">
       <Search :size="32" class="empty-icon" />
-      <span>{{ emptyText }}</span>
+      <span>{{ emptyText || $t('launcher.noMatch') }}</span>
     </div>
+
+    <div v-if="sectionLabel && results.length > 0" class="section-label">{{ sectionLabel }}</div>
 
     <!-- 主结果列表（加载期间保留旧结果，避免闪烁） -->
     <ul v-if="results.length > 0" class="results-list">
@@ -235,7 +243,7 @@ function handleFileClick(file: FileResult) {
 
     <!-- 文件搜索结果（独立分组） -->
     <div v-if="fileResults.length > 0" class="file-section">
-      <div class="file-section-header">文件</div>
+      <div class="file-section-header">{{ $t('searchResults.fileSection') }}</div>
       <ul class="file-list">
         <li
           v-for="file in fileResults"
@@ -261,6 +269,14 @@ function handleFileClick(file: FileResult) {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
+}
+
+.section-label {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.02em;
 }
 
 .empty-state {

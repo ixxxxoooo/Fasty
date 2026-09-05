@@ -2,6 +2,7 @@
 <!-- Action Panel — ⌘+K 操作面板 -->
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Search, X } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 import type { ActionItem } from '@/types';
@@ -11,6 +12,7 @@ interface Props {
   visible: boolean;
 }
 
+const { t } = useI18n();
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
@@ -116,7 +118,7 @@ async function executeAction(action: ActionItem) {
             ref="inputRef"
             v-model="query"
             type="text"
-            placeholder="搜索操作..."
+            :placeholder="$t('actionPanel.searchPlaceholder')"
             class="panel-search-input"
             spellcheck="false"
           />
@@ -143,7 +145,7 @@ async function executeAction(action: ActionItem) {
           </li>
         </ul>
 
-        <div v-else class="panel-empty">无匹配操作</div>
+        <div v-else class="panel-empty">{{ $t('actionPanel.noMatch') }}</div>
       </div>
     </div>
   </Teleport>

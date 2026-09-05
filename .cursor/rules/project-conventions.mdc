@@ -1,0 +1,22 @@
+---
+inclusion: always
+---
+
+## Project Language Conventions
+
+1. **Documentation language**: All project documentation (README, comments in code, commit messages, PR descriptions) should be written in **English** as the primary language. The application UI supports both English and Chinese, switchable via Settings → General → Language.
+
+2. **Git commits**: All git commit messages must be in **English**, using Conventional Commits format:
+   - `feat: add clipboard search functionality`
+   - `fix: resolve window position drift on wake`
+   - `refactor: extract i18n locale files`
+   - `docs: update development progress`
+   - `chore: upgrade vue-i18n to v11`
+
+3. **i18n (Internationalization)**:
+   - The app uses `vue-i18n` for translations. Locale files live in `src/locales/`.
+   - **Never hardcode user-facing strings** in Vue templates or scripts. Always use `$t('key')` (template) or `t('key')` (script with `const { t } = useI18n()`).
+   - When adding new UI text, add the key to **both** `src/locales/en-US.ts` and `src/locales/zh-CN.ts`.
+   - English (`en-US`) is the primary/default locale; Chinese (`zh-CN`) is the secondary.
+
+4. **Code comments**: Keep code comments in **Chinese** for the development team (per AGENTS.md).

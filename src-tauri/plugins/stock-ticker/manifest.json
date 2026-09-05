@@ -1,20 +1,22 @@
 {
   "id": "stock-ticker",
   "name": "股票盯盘",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ygw",
-  "description": "迷你股票悬浮小窗，实时查看自选股涨跌幅，支持分离为极小窗口",
+  "description": "迷你股票悬浮小窗，实时查看自选股涨跌幅，支持拖拽调整尺寸",
   "icon": "trending-up",
   "builtin": true,
   "category": "utility",
   "pluginSetting": {
     "height": 480,
     "detach": {
-      "width": 280,
-      "height": 200,
-      "minWidth": 180,
-      "minHeight": 80,
-      "alwaysOnTop": true
+      "width": 260,
+      "height": 220,
+      "minWidth": 160,
+      "minHeight": 100,
+      "alwaysOnTop": true,
+      "chrome": "compact",
+      "autoOpen": true
     }
   },
   "commands": [

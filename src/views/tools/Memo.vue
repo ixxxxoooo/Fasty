@@ -2,7 +2,10 @@
 <!-- 备忘录 — 左侧列表 + 右侧编辑，支持置顶、搜索 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, watch, type Ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Plus, Trash2, Pin, Search, FileText } from 'lucide-vue-next';
+
+const { t, locale } = useI18n();
 
 /** 单条备忘录 */
 interface MemoNote {
@@ -56,23 +59,24 @@ function formatTime(ts: number): string {
   const d = new Date(ts);
   const now = new Date();
   const isToday = d.toDateString() === now.toDateString();
+  const dateLocale = locale.value === 'zh-CN' ? 'zh-CN' : 'en-US';
   if (isToday) {
-    return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
   }
-  return d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+  return d.toLocaleDateString(dateLocale, { month: '2-digit', day: '2-digit' });
 }
 
 /** 从正文提取默认标题 */
 function deriveTitle(content: string): string {
   const line = content.split('\n').find(l => l.trim());
-  return line?.trim().slice(0, 40) || '无标题';
+  return line?.trim().slice(0, 40) || t('memo.untitled');
 }
 
 /** 新增备忘录 */
 function addNote() {
   const note: MemoNote = {
     id: `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    title: '无标题',
+    title: t('memo.untitled'),
     content: '',
     pinned: false,
     updatedAt: Date.now(),
@@ -134,9 +138,9 @@ watch(filteredNotes, (list) => {
       <div class="sidebar-head">
         <div class="search-wrap">
           <Search :size="13" class="search-icon" />
-          <input v-model="searchQuery" class="search-input" placeholder="搜索备忘录..." />
+          <input v-model="searchQuery" class="search-input" :placeholder="$t('memo.searchPlaceholder')" />
         </div>
-        <button class="add-btn" title="新建" @click="addNote"><Plus :size="14" /></button>
+        <button class="add-btn" :title="$t('memo.addNew')" @click="addNote"><Plus :size="14" /></button>
       </div>
 
       <div class="note-list">
@@ -147,14 +151,14 @@ watch(filteredNotes, (list) => {
           @click="selectNote(note.id)"
         >
           <div class="note-item-top">
-            <span class="note-title">{{ note.title || '无标题' }}</span>
+            <span class="note-title">{{ note.title || $t('memo.untitled') }}</span>
             <Pin v-if="note.pinned" :size="10" class="pin-icon" />
           </div>
-          <span class="note-preview">{{ note.content || '暂无内容' }}</span>
+          <span class="note-preview">{{ note.content || $t('memo.noContent') }}</span>
           <span class="note-time">{{ formatTime(note.updatedAt) }}</span>
         </button>
         <div v-if="!filteredNotes.length" class="empty-list">
-          {{ searchQuery ? '无匹配结果' : '点击 + 新建备忘录' }}
+          {{ searchQuery ? $t('memo.noMatch') : $t('memo.emptyHint') }}
         </div>
       </div>
     </aside>
@@ -166,18 +170,18 @@ watch(filteredNotes, (list) => {
           <input
             v-model="activeNote.title"
             class="title-input"
-            placeholder="标题"
+            :placeholder="$t('memo.titlePlaceholder')"
             @input="touchNote(activeNote)"
           />
           <div class="editor-actions">
             <button
               :class="['icon-btn', { pinned: activeNote.pinned }]"
-              title="置顶"
+              :title="$t('common.pin')"
               @click="togglePin(activeNote)"
             >
               <Pin :size="13" />
             </button>
-            <button class="icon-btn del" title="删除" @click="deleteNote(activeNote.id)">
+            <button class="icon-btn del" :title="$t('common.delete')" @click="deleteNote(activeNote.id)">
               <Trash2 :size="13" />
             </button>
           </div>
@@ -185,13 +189,13 @@ watch(filteredNotes, (list) => {
         <textarea
           v-model="activeNote.content"
           class="content-area"
-          placeholder="开始输入..."
+          :placeholder="$t('memo.contentPlaceholder')"
           @input="touchNote(activeNote)"
         />
       </template>
       <div v-else class="empty-editor">
         <FileText :size="32" class="empty-icon" />
-        <p>选择或新建一条备忘录</p>
+        <p>{{ $t('memo.selectOrCreate') }}</p>
       </div>
     </main>
   </div>
