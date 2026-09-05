@@ -214,4 +214,44 @@ describe('SearchResults', () => {
     expect(wrapper.find('.empty-state').exists()).toBe(false);
     expect(wrapper.find('.file-section').exists()).toBe(true);
   });
+
+  /** 测试根据文件后缀渲染对应图标和分类样式 */
+  it('应根据文件类型后缀渲染对应的图标样式', () => {
+    const testFiles: FileResult[] = [
+      { name: 'main.ts', path: '/test/main.ts', file_type: 'file', size: 100 },
+      { name: 'photo.png', path: '/test/photo.png', file_type: 'file', size: 200 },
+      { name: 'docs', path: '/test/docs', file_type: 'folder', size: null },
+    ];
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: [],
+        fileResults: testFiles,
+        selectedIndex: 0,
+      },
+    });
+
+    const fileItems = wrapper.findAll('.file-item');
+    expect(fileItems).toHaveLength(3);
+    // 代码文件带 file-icon-code 类
+    expect(fileItems[0].find('.file-icon-code').exists()).toBe(true);
+    // 图片文件带 file-icon-image 类
+    expect(fileItems[1].find('.file-icon-image').exists()).toBe(true);
+    // 文件夹带 file-icon-folder 类
+    expect(fileItems[2].find('.file-icon-folder').exists()).toBe(true);
+  });
+
+  /** 测试点击文件项触发 activateFile 事件 */
+  it('点击文件项应触发 activateFile 事件', async () => {
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: [],
+        fileResults: mockFileResults,
+        selectedIndex: 0,
+      },
+    });
+
+    await wrapper.findAll('.file-item')[0].trigger('click');
+    expect(wrapper.emitted('activateFile')).toBeTruthy();
+    expect(wrapper.emitted('activateFile')![0]).toEqual([mockFileResults[0]]);
+  });
 });

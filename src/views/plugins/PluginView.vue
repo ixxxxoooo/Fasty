@@ -143,23 +143,32 @@ async function detachToNewWindow() {
     const logicalX = Math.round(mainPos.x / scaleFactor);
     const logicalY = Math.round(mainPos.y / scaleFactor);
 
+    // 读取插件 manifest 中的 detach 配置（自定义分离窗口尺寸）
+    const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
+    const detachCfg = plugin?.pluginSetting?.detach;
+    const winWidth = detachCfg?.width ?? logicalW;
+    const winHeight = detachCfg?.height ?? logicalH;
+    const winMinW = detachCfg?.minWidth ?? 480;
+    const winMinH = detachCfg?.minHeight ?? 360;
+    const winOnTop = detachCfg?.alwaysOnTop ?? false;
+
     const win = new WebviewWindow(label, {
       url: pluginUrl,
       title: pluginName.value,
-      width: logicalW,
-      height: logicalH,
-      minWidth: 480,
-      minHeight: 360,
+      width: winWidth,
+      height: winHeight,
+      minWidth: winMinW,
+      minHeight: winMinH,
       x: logicalX + 10,
       y: logicalY - 10,
       decorations: false,
       transparent: true,
-      alwaysOnTop: false,
+      alwaysOnTop: winOnTop,
       shadow: true,
       visible: true,
       windowEffects: {
         effects: [Effect.HudWindow],
-        radius: 16,
+        radius: detachCfg ? 10 : 16,
         state: EffectState.Active,
       },
     });

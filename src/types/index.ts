@@ -83,6 +83,22 @@ export interface PluginSetting {
   height?: number;
   /** 是否单例模式运行（默认 true） */
   single?: boolean;
+  /** 分离窗口自定义配置 */
+  detach?: DetachConfig;
+}
+
+/** 分离窗口自定义配置 — 允许插件指定分离后的窗口尺寸和行为 */
+export interface DetachConfig {
+  /** 分离窗口宽度（逻辑像素） */
+  width?: number;
+  /** 分离窗口高度（逻辑像素） */
+  height?: number;
+  /** 分离窗口最小宽度 */
+  minWidth?: number;
+  /** 分离窗口最小高度 */
+  minHeight?: number;
+  /** 分离后是否默认置顶 */
+  alwaysOnTop?: boolean;
 }
 
 /** 内容匹配规则 — 参考 uTools 的 regex/over/img/files/window 类型 */

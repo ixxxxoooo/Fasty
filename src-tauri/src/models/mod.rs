@@ -100,6 +100,29 @@ pub struct PluginSetting {
     /// 是否单例模式运行（默认 true）
     #[serde(default = "default_true")]
     pub single: bool,
+    /// 分离窗口自定义配置（可选）
+    #[serde(default)]
+    pub detach: Option<DetachConfig>,
+}
+
+/// 分离窗口自定义配置 — 允许插件指定分离后的窗口尺寸和行为
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DetachConfig {
+    /// 分离窗口宽度（逻辑像素）
+    #[serde(default)]
+    pub width: Option<u32>,
+    /// 分离窗口高度（逻辑像素）
+    #[serde(default)]
+    pub height: Option<u32>,
+    /// 分离窗口最小宽度
+    #[serde(rename = "minWidth", default)]
+    pub min_width: Option<u32>,
+    /// 分离窗口最小高度
+    #[serde(rename = "minHeight", default)]
+    pub min_height: Option<u32>,
+    /// 分离后是否默认置顶
+    #[serde(rename = "alwaysOnTop", default)]
+    pub always_on_top: Option<bool>,
 }
 
 /// 布尔默认值 true（用于 serde 反序列化）

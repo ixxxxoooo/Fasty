@@ -1,0 +1,30 @@
+{
+  "id": "stock-ticker",
+  "name": "股票盯盘",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "迷你股票悬浮小窗，实时查看自选股涨跌幅，支持分离为极小窗口",
+  "icon": "trending-up",
+  "builtin": true,
+  "category": "utility",
+  "pluginSetting": {
+    "height": 480,
+    "detach": {
+      "width": 280,
+      "height": 200,
+      "minWidth": 180,
+      "minHeight": 80,
+      "alwaysOnTop": true
+    }
+  },
+  "commands": [
+    {
+      "name": "main",
+      "title": "股票盯盘",
+      "subtitle": "迷你悬浮窗查看自选股涨跌",
+      "keywords": ["股票", "stock", "盯盘", "行情", "ticker", "涨跌"]
+    }
+  ],
+  "permissions": ["network"],
+  "contentMatch": null
+}

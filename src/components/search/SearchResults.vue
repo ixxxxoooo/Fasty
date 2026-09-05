@@ -2,10 +2,11 @@
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
 import { ref, shallowRef, watch, nextTick, type Component } from 'vue';
-import { Folder } from 'lucide-vue-next';
+import { AppWindow, File, Folder, Search } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 import { getAppIcon } from '@/services/tauri';
 import { pluginIconMap, getPluginIconComponent } from '@/utils/pluginIcons';
+import { getFileIcon, getFileIconInfo } from '@/utils/fileIcons';
 import type { FileResult, SearchItem } from '@/types';
 
 interface Props {
@@ -25,6 +26,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   select: [index: number];
   activate: [item: SearchItem];
+  activateFile: [file: FileResult];
 }>();
 
 const listRef = ref<HTMLElement | null>(null);
@@ -171,6 +173,14 @@ function handleClick(item: SearchItem, index: number) {
   emit('select', index);
   emit('activate', item);
 }
+
+/**
+ * 鼠标点击文件 — 激活打开文件
+ * @param file 文件项
+ */
+function handleFileClick(file: FileResult) {
+  emit('activateFile', file);
+}
 </script>
 
 <template>
@@ -201,9 +211,17 @@ function handleClick(item: SearchItem, index: number) {
         <div v-else-if="item.item_type === 'app'" class="result-app-icon-placeholder">
           <AppWindow :size="22" />
         </div>
-        <!-- 插件/设置图标：有背景框 -->
-        <div v-else class="result-icon-wrap">
-          <component :is="getLucideIcon(item.icon)" :size="20" class="result-icon" />
+        <!-- 插件/设置/文件图标：有背景框 -->
+        <div
+          v-else
+          class="result-icon-wrap"
+          :class="item.item_type === 'file' ? getFileIconInfo(item.title).colorClass : ''"
+        >
+          <component
+            :is="item.item_type === 'file' ? getFileIcon(item.title) : getLucideIcon(item.icon)"
+            :size="20"
+            class="result-icon"
+          />
         </div>
 
         <!-- 内容区域：统一格式 — 名称在上，副标题/路径在下 -->
@@ -221,10 +239,21 @@ function handleClick(item: SearchItem, index: number) {
     <div v-if="fileResults.length > 0" class="file-section">
       <div class="file-section-header">文件</div>
       <ul class="file-list">
-        <li v-for="file in fileResults" :key="file.path" class="file-item">
-          <div class="result-icon-wrap">
-            <Folder v-if="file.file_type === 'folder'" :size="18" class="result-icon" />
-            <File v-else :size="18" class="result-icon" />
+        <li
+          v-for="file in fileResults"
+          :key="file.path"
+          class="file-item"
+          @click="handleFileClick(file)"
+        >
+          <div
+            class="result-icon-wrap"
+            :class="getFileIconInfo(file.name, file.file_type).colorClass"
+          >
+            <component
+              :is="getFileIcon(file.name, file.file_type)"
+              :size="18"
+              class="result-icon"
+            />
           </div>
           <div class="result-content">
             <span class="result-title">{{ file.name }}</span>
@@ -417,10 +446,26 @@ function handleClick(item: SearchItem, index: number) {
   gap: 10px;
   padding: 7px 12px;
   border-radius: var(--radius-md);
-  cursor: default;
+  cursor: pointer;
+  transition: background 0.1s ease;
 }
 
 .file-item:hover {
   background: var(--color-bg-secondary);
 }
+
+/* ── 文件分类图标颜色（优雅适配浅色与深色主题） ── */
+.file-icon-folder { color: #3b82f6; }
+.file-icon-code { color: #0284c7; }
+.file-icon-json { color: #d97706; }
+.file-icon-database { color: #6366f1; }
+.file-icon-terminal { color: #059669; }
+.file-icon-text { color: #64748b; }
+.file-icon-image { color: #9333ea; }
+.file-icon-audio { color: #db2777; }
+.file-icon-video { color: #dc2626; }
+.file-icon-archive { color: #ea580c; }
+.file-icon-spreadsheet { color: #16a34a; }
+.file-icon-binary { color: #475569; }
+.file-icon-default { color: var(--color-text-secondary); }
 </style>

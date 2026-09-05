@@ -140,6 +140,21 @@ async function activateItem(item: SearchItem) {
 }
 
 /**
+ * 激活文件结果项 — 在系统默认程序中打开文件
+ * @param file 文件搜索结果
+ */
+async function activateFile(file: FileResult) {
+  logger.info('launcher', `打开文件: ${file.path}`);
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('shell_open_path', { path: file.path });
+    await handleHideWindow();
+  } catch (e) {
+    logger.error('launcher', '打开文件失败', e);
+  }
+}
+
+/**
  * 处理粘贴事件 — 检测内容是否匹配插件
  * @param event 剪贴板事件
  */
@@ -300,6 +315,7 @@ onUnmounted(() => {
       :empty-text="searchStore.query ? '未找到匹配项' : '暂无可用插件'"
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
+      @activate-file="activateFile"
     />
     <div class="launcher-footer">
       <span class="hint">

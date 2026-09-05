@@ -32,6 +32,7 @@ import {
   Server,
   CheckSquare,
   ExternalLink,
+  TrendingUp,
 } from 'lucide-vue-next';
 
 /**
@@ -70,6 +71,7 @@ export const pluginIconMap: Record<string, Component> = {
   server: Server,
   'check-square': CheckSquare,
   'external-link': ExternalLink,
+  'trending-up': TrendingUp,
 };
 
 /**
