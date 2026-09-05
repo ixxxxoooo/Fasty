@@ -76,6 +76,8 @@ async function evaluateLine(line: string, index: number, version: number) {
     const expr = substituteVariables(assignMatch[2]);
     try {
       const res = await calculate(expr);
+      // 过期计算不写入变量，避免污染最新计算
+      if (version !== computeVersion) return;
       if (res.success) {
         variables.value[varName] = parseFloat(res.data);
         updateLineResult(index, trimmed, res.data, null, version);

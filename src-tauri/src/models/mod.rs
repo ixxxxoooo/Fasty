@@ -11,7 +11,7 @@ pub struct SearchItem {
     pub subtitle: String,
     /// 图标名称（前端使用 lucide 图标）
     pub icon: String,
-    /// 类型："plugin" | "setting"
+    /// 类型："plugin" | "setting" | "app" | "file"
     pub item_type: String,
     pub keywords: Vec<String>,
     /// 匹配分数
@@ -109,4 +109,24 @@ pub struct PluginInfo {
     pub manifest: PluginManifest,
     pub enabled: bool,
     pub installed: bool,
+}
+
+/// macOS 应用信息
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppInfo {
+    pub name: String,
+    pub path: String,
+    pub bundle_id: Option<String>,
+    /// base64 编码的 PNG 图标（可选，首次加载后缓存）
+    pub icon_base64: Option<String>,
+}
+
+/// 文件搜索结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileResult {
+    pub name: String,
+    pub path: String,
+    /// "file" | "folder"
+    pub file_type: String,
+    pub size: Option<u64>,
 }

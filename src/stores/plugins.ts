@@ -8,8 +8,10 @@ import {
   disablePlugin,
   uninstallPlugin,
   reinstallPlugin,
+  installThirdPartyPlugin,
 } from '@/services/tauri';
 import type { PluginInfo } from '@/types';
+import { logger } from '@/utils/logger';
 
 export const usePluginsStore = defineStore('plugins', () => {
   const plugins = ref<PluginInfo[]>([]);
@@ -25,8 +27,9 @@ export const usePluginsStore = defineStore('plugins', () => {
     try {
       plugins.value = await getPlugins();
       isLoaded.value = true;
+      logger.info('plugins', `加载插件列表: ${plugins.value.length} 个`);
     } catch (e) {
-      console.error('加载插件列表失败:', e);
+      logger.error('plugins', '加载插件列表失败', e);
       error.value = '加载插件列表失败';
     } finally {
       isLoading.value = false;
@@ -40,6 +43,7 @@ export const usePluginsStore = defineStore('plugins', () => {
    */
   async function togglePlugin(id: string, enabled: boolean) {
     error.value = null;
+    logger.info('plugins', `${enabled ? '启用' : '禁用'}插件: ${id}`);
     if (enabled) {
       await enablePlugin(id);
     } else {
@@ -68,6 +72,19 @@ export const usePluginsStore = defineStore('plugins', () => {
     await loadPlugins(true);
   }
 
+  /**
+   * 安装第三方插件
+   * @param sourcePath 插件目录路径
+   * @returns 安装的插件 ID
+   */
+  async function installThirdParty(sourcePath: string) {
+    error.value = null;
+    const id = await installThirdPartyPlugin(sourcePath);
+    await loadPlugins(true);
+    logger.info('plugins', `安装第三方插件: ${id}`);
+    return id;
+  }
+
   return {
     plugins,
     isLoading,
@@ -77,5 +94,6 @@ export const usePluginsStore = defineStore('plugins', () => {
     togglePlugin,
     removePlugin,
     installPlugin,
+    installThirdParty,
   };
 });

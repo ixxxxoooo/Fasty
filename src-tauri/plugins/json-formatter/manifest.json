@@ -1,0 +1,23 @@
+{
+  "id": "json-formatter",
+  "name": "JSON Formatter",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "格式化和压缩 JSON",
+  "icon": "braces",
+  "builtin": true,
+  "commands": [
+    {
+      "name": "format",
+      "title": "JSON Formatter",
+      "subtitle": "JSON 格式化 / 美化 / 压缩",
+      "keywords": ["json", "format", "格式化", "美化", "压缩"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
+  "contentMatch": {
+    "type": "regex",
+    "pattern": "^\\s*[{\\[]"
+  }
+}

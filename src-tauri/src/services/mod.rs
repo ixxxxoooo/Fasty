@@ -1,7 +1,9 @@
 // @author ygw
 //! 业务服务层
 
+pub mod app_scanner;
 pub mod clipboard_service;
+pub mod file_search;
 pub mod plugin_manager;
 pub mod search_engine;
 pub mod settings_service;

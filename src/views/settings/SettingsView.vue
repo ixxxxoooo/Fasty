@@ -1,7 +1,8 @@
 <!-- @author ygw -->
 <script setup lang="ts">
-import { ref, computed, onMounted, type Component } from 'vue';
+import { ref, computed, onMounted, onUnmounted, type Component } from 'vue';
 import { useRouter } from 'vue-router';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
   ArrowLeft,
   Settings,
@@ -13,14 +14,18 @@ import {
   Clock,
   Calculator,
   ClipboardList,
+  Binary,
   Download,
   ChevronDown,
   ChevronRight,
+  FolderPlus,
 } from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
+import { pickPluginDirectory } from '@/services/tauri';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import type { PluginInfo } from '@/types';
+import type { UnlistenFn } from '@tauri-apps/api/event';
 
 const router = useRouter();
 const settingsStore = useSettingsStore();
@@ -31,6 +36,13 @@ const activeSection = ref('general');
 
 /** 展开的插件 ID */
 const expandedPluginId = ref<string | null>(null);
+
+/** 安装插件状态 */
+const isInstalling = ref(false);
+const installMessage = ref<string | null>(null);
+const isDragOver = ref(false);
+
+let unlistenDragDrop: UnlistenFn | null = null;
 
 /** 设置分类列表 */
 const sections = [
@@ -74,6 +86,7 @@ const pluginIconMap: Record<string, Component> = {
   calculator: Calculator,
   clipboard: Clipboard,
   'clipboard-list': ClipboardList,
+  binary: Binary,
   puzzle: Puzzle,
 };
 
@@ -146,6 +159,43 @@ async function handleReinstall(id: string) {
   }
 }
 
+/**
+ * 从目录路径安装第三方插件
+ * @param sourcePath 插件目录路径
+ */
+async function installFromPath(sourcePath: string) {
+  if (!sourcePath || isInstalling.value) return;
+  isInstalling.value = true;
+  installMessage.value = null;
+  try {
+    const id = await pluginsStore.installThirdParty(sourcePath);
+    installMessage.value = `插件 ${id} 安装成功`;
+  } catch (e) {
+    installMessage.value = e instanceof Error ? e.message : '安装失败';
+    console.error('安装插件失败:', e);
+  } finally {
+    isInstalling.value = false;
+  }
+}
+
+/** 打开目录选择对话框并安装插件 */
+async function handleInstallPlugin() {
+  try {
+    const path = await pickPluginDirectory();
+    if (path) {
+      await installFromPath(path);
+    }
+  } catch (e) {
+    installMessage.value = e instanceof Error ? e.message : '选择目录失败';
+  }
+}
+
+/** 处理拖拽安装 */
+async function handleDropInstall(paths: string[]) {
+  if (paths.length === 0) return;
+  await installFromPath(paths[0]);
+}
+
 /** Esc 返回 */
 useKeyboard([
   {
@@ -155,9 +205,32 @@ useKeyboard([
   },
 ]);
 
-onMounted(() => {
+onMounted(async () => {
   settingsStore.loadSettings();
   pluginsStore.loadPlugins();
+
+  try {
+    const win = getCurrentWebviewWindow();
+    unlistenDragDrop = await win.onDragDropEvent((event) => {
+      if (activeSection.value !== 'plugins') return;
+      if (event.payload.type === 'over') {
+        isDragOver.value = true;
+      } else if (event.payload.type === 'leave') {
+        isDragOver.value = false;
+      } else if (event.payload.type === 'drop') {
+        isDragOver.value = false;
+        void handleDropInstall(event.payload.paths);
+      }
+    });
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+});
+
+onUnmounted(() => {
+  if (unlistenDragDrop) {
+    void unlistenDragDrop();
+  }
 });
 </script>
 
@@ -219,6 +292,26 @@ onMounted(() => {
               <option value="zh-CN">简体中文</option>
               <option value="en-US">English</option>
             </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">文件搜索</span>
+              <span class="setting-desc">在搜索结果中包含本地文件（使用 macOS Spotlight）</span>
+            </div>
+            <label class="toggle">
+              <input
+                type="checkbox"
+                :checked="settingsStore.fileSearchEnabled"
+                @change="
+                  settingsStore.updateSetting(
+                    'file_search_enabled',
+                    ($event.target as HTMLInputElement).checked ? 'true' : 'false',
+                  )
+                "
+              />
+              <span class="toggle-slider" />
+            </label>
           </div>
         </section>
 
@@ -331,7 +424,23 @@ onMounted(() => {
         <!-- 插件设置 -->
         <section v-if="activeSection === 'plugins'" class="settings-section">
           <h2 class="section-title">插件</h2>
-          <p class="section-desc">管理已安装的插件</p>
+          <p class="section-desc">管理已安装的插件，或安装第三方插件</p>
+
+          <div
+            class="install-zone"
+            :class="{ 'drag-over': isDragOver }"
+          >
+            <button
+              class="install-btn"
+              :disabled="isInstalling"
+              @click="handleInstallPlugin"
+            >
+              <FolderPlus :size="16" />
+              {{ isInstalling ? '安装中...' : '安装插件' }}
+            </button>
+            <span class="install-hint">或将插件目录拖拽到此处</span>
+            <p v-if="installMessage" class="install-message">{{ installMessage }}</p>
+          </div>
 
           <div v-if="pluginsStore.isLoading" class="loading-text">加载中...</div>
 
@@ -652,6 +761,59 @@ onMounted(() => {
   background: var(--color-bg-tertiary);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
+}
+
+/* 插件安装区 */
+.install-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.install-zone.drag-over {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
+}
+
+.install-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+  font-size: 13px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.install-btn:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.install-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.install-hint {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.install-message {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 4px;
 }
 
 /* 插件列表 */

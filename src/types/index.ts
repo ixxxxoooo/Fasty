@@ -1,12 +1,20 @@
 // @author ygw
 
+/** 文件搜索结果 */
+export interface FileResult {
+  name: string;
+  path: string;
+  file_type: 'file' | 'folder';
+  size: number | null;
+}
+
 /** 搜索结果项 */
 export interface SearchItem {
   id: string;
   title: string;
   subtitle: string;
   icon: string;
-  item_type: 'plugin' | 'setting';
+  item_type: 'plugin' | 'setting' | 'app' | 'file';
   keywords: string[];
   score: number;
   plugin_id: string | null;

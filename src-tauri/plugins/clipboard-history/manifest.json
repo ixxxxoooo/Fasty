@@ -1,0 +1,20 @@
+{
+  "id": "clipboard-history",
+  "name": "Clipboard History",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "剪贴板历史记录",
+  "icon": "clipboard-list",
+  "builtin": true,
+  "commands": [
+    {
+      "name": "history",
+      "title": "Clipboard History",
+      "subtitle": "剪贴板历史",
+      "keywords": ["clipboard", "剪贴板", "paste", "复制", "历史"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.read"],
+  "contentMatch": null
+}

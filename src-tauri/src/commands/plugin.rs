@@ -2,7 +2,7 @@
 //! 插件管理相关 Tauri 命令
 
 use crate::models::PluginInfo;
-use crate::services::plugin_manager::get_plugin_manager;
+use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
 
 /// 获取所有插件列表
 ///
@@ -83,4 +83,80 @@ pub fn match_content(text: String) -> Option<String> {
     let pm = get_plugin_manager();
     let pm = pm.lock().expect("插件管理器锁被污染");
     pm.match_content(&text)
+}
+
+/// 选择插件目录（原生文件对话框）
+///
+/// # 返回值
+/// 选中的目录路径，取消则 None
+#[tauri::command]
+pub fn pick_plugin_directory() -> Option<String> {
+    rfd::FileDialog::new()
+        .set_title("选择插件目录")
+        .pick_folder()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+/// 安装第三方插件（从文件路径安装 — 拖拽或选择）
+///
+/// # 参数
+/// - `source_path`: 插件目录或 zip 文件路径
+///
+/// # 返回值
+/// 成功返回 Ok(plugin_id)，失败返回错误信息
+#[tauri::command]
+pub fn install_third_party_plugin(source_path: String) -> Result<String, String> {
+    let source = std::path::Path::new(&source_path);
+
+    let manifest_path = if source.is_dir() {
+        source.join("manifest.json")
+    } else {
+        return Err("暂不支持压缩包安装，请提供插件目录".into());
+    };
+
+    if !manifest_path.exists() {
+        return Err("插件目录中未找到 manifest.json".into());
+    }
+
+    let manifest = PluginManager::read_manifest(&manifest_path, false)
+        .map_err(|e| format!("manifest 无效: {e}"))?;
+
+    let user_dir = PluginManager::user_plugins_dir();
+    std::fs::create_dir_all(&user_dir).map_err(|e| format!("创建插件目录失败: {e}"))?;
+
+    let dest = user_dir.join(&manifest.id);
+    if dest.exists() {
+        return Err(format!("插件 {} 已存在", manifest.id));
+    }
+
+    copy_dir_recursive(source, &dest).map_err(|e| format!("复制插件文件失败: {e}"))?;
+
+    let pm = get_plugin_manager();
+    let mut pm = pm.lock().map_err(|e| e.to_string())?;
+    pm.register_new_plugin(manifest.clone())?;
+
+    Ok(manifest.id)
+}
+
+/// 递归复制目录
+///
+/// # 参数
+/// - `src`: 源目录
+/// - `dst`: 目标目录
+///
+/// # 返回值
+/// 复制成功 Ok(())，失败返回 IO 错误
+fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if src_path.is_dir() {
+            copy_dir_recursive(&src_path, &dst_path)?;
+        } else {
+            std::fs::copy(&src_path, &dst_path)?;
+        }
+    }
+    Ok(())
 }

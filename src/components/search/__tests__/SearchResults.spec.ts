@@ -1,9 +1,14 @@
 // @author ygw
 // 搜索结果组件测试
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SearchResults from '../SearchResults.vue';
-import type { SearchItem } from '@/types';
+import type { FileResult, SearchItem } from '@/types';
+
+/** Mock Tauri 接口 */
+vi.mock('@/services/tauri', () => ({
+  getAppIcon: vi.fn().mockResolvedValue(null),
+}));
 
 /** 测试用搜索数据 */
 const mockResults: SearchItem[] = [
@@ -29,7 +34,39 @@ const mockResults: SearchItem[] = [
   },
 ];
 
+/** 测试用应用数据 */
+const mockAppResult: SearchItem = {
+  id: 'app:/Applications/Safari.app',
+  title: 'Safari',
+  subtitle: '/Applications/Safari.app',
+  icon: 'app',
+  item_type: 'app',
+  keywords: ['safari'],
+  score: 90,
+  plugin_id: null,
+};
+
+/** 测试用文件数据 */
+const mockFileResults: FileResult[] = [
+  {
+    name: 'README.md',
+    path: '/Users/test/README.md',
+    file_type: 'file',
+    size: 1024,
+  },
+  {
+    name: 'Documents',
+    path: '/Users/test/Documents',
+    file_type: 'folder',
+    size: null,
+  },
+];
+
 describe('SearchResults', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   /** 测试渲染结果列表 */
   it('应正确渲染搜索结果列表', () => {
     const wrapper = mount(SearchResults, {
@@ -113,5 +150,66 @@ describe('SearchResults', () => {
     });
 
     expect(wrapper.text()).toContain('搜索中');
+  });
+
+  /** 测试快捷键序号显示 */
+  it('前 9 项应显示快捷键序号', () => {
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: mockResults,
+        selectedIndex: 0,
+      },
+    });
+
+    const indexes = wrapper.findAll('.result-index');
+    expect(indexes).toHaveLength(2);
+    expect(indexes[0].text()).toContain('1');
+    expect(indexes[1].text()).toContain('2');
+  });
+
+  /** 测试应用类型结果渲染 */
+  it('应用类型应显示应用名称和路径', () => {
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: [mockAppResult],
+        selectedIndex: 0,
+      },
+    });
+
+    expect(wrapper.text()).toContain('Safari');
+    expect(wrapper.text()).toContain('/Applications/Safari.app');
+    expect(wrapper.find('.result-path').exists()).toBe(true);
+  });
+
+  /** 测试文件分组独立展示 */
+  it('文件结果应在独立分组中展示', () => {
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: [],
+        fileResults: mockFileResults,
+        selectedIndex: 0,
+      },
+    });
+
+    expect(wrapper.find('.file-section').exists()).toBe(true);
+    expect(wrapper.text()).toContain('文件');
+    expect(wrapper.text()).toContain('README.md');
+    expect(wrapper.text()).toContain('Documents');
+    expect(wrapper.find('.empty-state').exists()).toBe(false);
+  });
+
+  /** 测试有文件结果时不显示空状态 */
+  it('仅有文件结果时不应显示空状态', () => {
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: [],
+        fileResults: mockFileResults,
+        selectedIndex: 0,
+        emptyText: '未找到匹配项',
+      },
+    });
+
+    expect(wrapper.find('.empty-state').exists()).toBe(false);
+    expect(wrapper.find('.file-section').exists()).toBe(true);
   });
 });

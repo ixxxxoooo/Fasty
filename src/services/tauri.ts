@@ -1,19 +1,58 @@
 // @author ygw
 import { invoke } from '@tauri-apps/api/core';
-import type { ClipboardEntry, PluginInfo, SearchItem, SettingItem, ToolResult } from '@/types';
+import type {
+  ClipboardEntry,
+  FileResult,
+  PluginInfo,
+  SearchItem,
+  SettingItem,
+  ToolResult,
+} from '@/types';
+import { logger } from '@/utils/logger';
 
 /** 搜索工具与命令 */
 export async function searchItems(query: string): Promise<SearchItem[]> {
-  return invoke('search', { query });
+  logger.debug('tauri', `searchItems: query="${query}"`);
+  const result = await invoke<SearchItem[]>('search', { query });
+  logger.debug('tauri', `searchItems: ${result.length} 条结果`);
+  return result;
+}
+
+/** 搜索本地文件 */
+export async function searchFiles(query: string): Promise<FileResult[]> {
+  logger.debug('tauri', `searchFiles: query="${query}"`);
+  const result = await invoke<FileResult[]>('search_files', { query });
+  logger.debug('tauri', `searchFiles: ${result.length} 条结果`);
+  return result;
+}
+
+/** 打开 macOS 应用 */
+export async function openApp(path: string): Promise<void> {
+  logger.info('tauri', `openApp: ${path}`);
+  return invoke('open_app', { path });
+}
+
+/** 获取应用图标 base64 PNG */
+export async function getAppIcon(path: string): Promise<string | null> {
+  logger.debug('tauri', `getAppIcon: ${path}`);
+  return invoke<string | null>('get_app_icon', { path });
+}
+
+/** 刷新应用列表 */
+export async function refreshApps(): Promise<void> {
+  logger.info('tauri', 'refreshApps');
+  return invoke('refresh_apps');
 }
 
 /** 保存设置项 */
 export async function setSetting(key: string, value: string): Promise<void> {
+  logger.debug('tauri', `setSetting: ${key}=${value}`);
   return invoke('set_setting', { key, value });
 }
 
 /** 获取所有设置项 */
 export async function getAllSettings(): Promise<SettingItem[]> {
+  logger.debug('tauri', 'getAllSettings');
   return invoke('get_all_settings');
 }
 
@@ -57,29 +96,55 @@ export async function calculate(expression: string): Promise<ToolResult> {
   return invoke('calculate', { expression });
 }
 
+/** Base64 编码 */
+export async function base64Encode(input: string): Promise<ToolResult> {
+  return invoke('base64_encode', { input });
+}
+
+/** Base64 解码 */
+export async function base64Decode(input: string): Promise<ToolResult> {
+  return invoke('base64_decode', { input });
+}
+
 /** 获取插件列表 */
 export async function getPlugins(): Promise<PluginInfo[]> {
+  logger.debug('tauri', 'getPlugins');
   return invoke('get_plugins');
 }
 
 /** 启用插件 */
 export async function enablePlugin(id: string): Promise<void> {
+  logger.info('tauri', `enablePlugin: ${id}`);
   return invoke('enable_plugin', { id });
 }
 
 /** 禁用插件 */
 export async function disablePlugin(id: string): Promise<void> {
+  logger.info('tauri', `disablePlugin: ${id}`);
   return invoke('disable_plugin', { id });
 }
 
 /** 卸载插件 */
 export async function uninstallPlugin(id: string): Promise<void> {
+  logger.info('tauri', `uninstallPlugin: ${id}`);
   return invoke('uninstall_plugin', { id });
 }
 
 /** 重新安装插件 */
 export async function reinstallPlugin(id: string): Promise<void> {
+  logger.info('tauri', `reinstallPlugin: ${id}`);
   return invoke('reinstall_plugin', { id });
+}
+
+/** 选择插件目录 */
+export async function pickPluginDirectory(): Promise<string | null> {
+  return invoke<string | null>('pick_plugin_directory');
+}
+
+/** 安装第三方插件 */
+export async function installThirdPartyPlugin(sourcePath: string): Promise<string> {
+  logger.info('tauri', `installThirdPartyPlugin: ${sourcePath}`);
+  return invoke('install_third_party_plugin', { sourcePath });
 }
 
 /** 匹配粘贴内容对应的插件 */
@@ -89,5 +154,6 @@ export async function matchContent(text: string): Promise<string | null> {
 
 /** 隐藏窗口 */
 export async function hideWindow(): Promise<void> {
+  logger.debug('tauri', 'hideWindow');
   return invoke('hide_window');
 }

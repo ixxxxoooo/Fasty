@@ -1,0 +1,23 @@
+{
+  "id": "timestamp-converter",
+  "name": "Timestamp Converter",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "时间戳与日期互转",
+  "icon": "clock",
+  "builtin": true,
+  "commands": [
+    {
+      "name": "convert",
+      "title": "Timestamp Converter",
+      "subtitle": "时间戳转换",
+      "keywords": ["timestamp", "时间戳", "time", "日期", "时间"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
+  "contentMatch": {
+    "type": "regex",
+    "pattern": "^\\d{10,13}$"
+  }
+}

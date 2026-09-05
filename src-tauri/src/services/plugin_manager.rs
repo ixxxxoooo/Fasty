@@ -7,6 +7,7 @@ use crate::storage::database;
 use log::info;
 use regex::Regex;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 /// 插件管理器实例
@@ -24,11 +25,130 @@ impl PluginManager {
         }
     }
 
-    /// 扫描并返回所有内置插件清单
+    /// 获取内置插件目录
+    ///
+    /// # 返回值
+    /// 开发环境读取 `src-tauri/plugins/`，生产环境读取 app bundle Resources
+    fn builtin_plugins_dir() -> PathBuf {
+        let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins");
+        if dev_dir.exists() {
+            return dev_dir;
+        }
+
+        let mut dir = std::env::current_exe()
+            .unwrap_or_default()
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        dir.pop();
+        dir.join("Resources/plugins")
+    }
+
+    /// 获取第三方插件目录（用户数据目录）
+    ///
+    /// # 返回值
+    /// `~/.fasty/plugins` 路径
+    pub fn user_plugins_dir() -> PathBuf {
+        let home = std::env::var("HOME").unwrap_or_default();
+        PathBuf::from(home).join(".fasty/plugins")
+    }
+
+    /// 扫描所有插件目录，读取 manifest.json
+    ///
+    /// # 返回值
+    /// 所有已发现插件的 manifest 列表
+    pub fn scan_all_plugins() -> Vec<PluginManifest> {
+        let mut manifests = Vec::new();
+        let mut seen_ids = HashMap::new();
+
+        let builtin_dir = Self::builtin_plugins_dir();
+        log::info!("扫描内置插件目录: {}", builtin_dir.display());
+        if builtin_dir.exists() {
+            for manifest in Self::scan_directory(&builtin_dir, true) {
+                seen_ids.insert(manifest.id.clone(), manifests.len());
+                manifests.push(manifest);
+            }
+        }
+
+        let user_dir = Self::user_plugins_dir();
+        log::info!("扫描用户插件目录: {}", user_dir.display());
+        if user_dir.exists() {
+            for manifest in Self::scan_directory(&user_dir, false) {
+                if let Some(&idx) = seen_ids.get(&manifest.id) {
+                    manifests[idx] = manifest;
+                } else {
+                    seen_ids.insert(manifest.id.clone(), manifests.len());
+                    manifests.push(manifest);
+                }
+            }
+        }
+
+        log::info!("共扫描到 {} 个插件", manifests.len());
+        manifests
+    }
+
+    /// 扫描单个目录下的所有插件
+    ///
+    /// # 参数
+    /// - `dir`: 插件根目录
+    /// - `force_builtin`: 是否强制标记为内置插件
+    ///
+    /// # 返回值
+    /// 该目录下所有有效插件 manifest
+    fn scan_directory(dir: &Path, force_builtin: bool) -> Vec<PluginManifest> {
+        let mut manifests = Vec::new();
+
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    let manifest_path = path.join("manifest.json");
+                    if manifest_path.exists() {
+                        match Self::read_manifest(&manifest_path, force_builtin) {
+                            Ok(manifest) => {
+                                log::info!("加载插件: {} v{}", manifest.name, manifest.version);
+                                manifests.push(manifest);
+                            }
+                            Err(e) => {
+                                log::error!(
+                                    "加载插件 manifest 失败 {}: {e}",
+                                    manifest_path.display()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        manifests
+    }
+
+    /// 读取单个 manifest.json
+    ///
+    /// # 参数
+    /// - `path`: manifest 文件路径
+    /// - `force_builtin`: 是否强制标记为内置插件
+    ///
+    /// # 返回值
+    /// 解析后的插件 manifest
+    pub fn read_manifest(path: &Path, force_builtin: bool) -> Result<PluginManifest, String> {
+        let content = std::fs::read_to_string(path).map_err(|e| format!("读取文件失败: {e}"))?;
+        let mut manifest: PluginManifest = serde_json::from_str(&content)
+            .map_err(|e| format!("解析 JSON 失败: {e}"))?;
+
+        if force_builtin {
+            manifest.builtin = true;
+        }
+
+        Ok(manifest)
+    }
+
+    /// 硬编码内置插件 fallback（文件系统不可用时使用）
     ///
     /// # 返回值
     /// 硬编码的内置插件 manifest 列表
-    pub fn scan_builtin_plugins() -> Vec<PluginManifest> {
+    pub fn scan_builtin_plugins_fallback() -> Vec<PluginManifest> {
         vec![
             PluginManifest {
                 id: "json-formatter".into(),
@@ -142,10 +262,17 @@ impl PluginManager {
     /// # 返回值
     /// 无
     pub fn init(&mut self) {
-        let builtins = Self::scan_builtin_plugins();
+        log::info!("开始初始化插件管理器");
+        let scanned = Self::scan_all_plugins();
+        let manifests = if scanned.is_empty() {
+            log::warn!("未找到 manifest 文件，使用硬编码内置插件");
+            Self::scan_builtin_plugins_fallback()
+        } else {
+            scanned
+        };
         let db_states = Self::load_db_states();
 
-        self.plugins = builtins
+        self.plugins = manifests
             .into_iter()
             .map(|manifest| {
                 let (enabled, installed) = db_states
@@ -252,6 +379,7 @@ impl PluginManager {
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
     pub fn enable_plugin(&mut self, id: &str) -> Result<(), String> {
+        log::info!("启用插件: {id}");
         let manifest = {
             let plugin = self
                 .plugins
@@ -283,6 +411,7 @@ impl PluginManager {
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
     pub fn disable_plugin(&mut self, id: &str) -> Result<(), String> {
+        log::info!("禁用插件: {id}");
         let plugin = self
             .plugins
             .iter_mut()
@@ -307,6 +436,7 @@ impl PluginManager {
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
     pub fn uninstall_plugin(&mut self, id: &str) -> Result<(), String> {
+        log::info!("卸载插件: {id}");
         let plugin = self
             .plugins
             .iter_mut()
@@ -329,6 +459,33 @@ impl PluginManager {
         Ok(())
     }
 
+    /// 注册一个新安装的第三方插件
+    ///
+    /// # 参数
+    /// - `manifest`: 插件 manifest
+    ///
+    /// # 返回值
+    /// 成功 Ok(())，失败返回错误信息
+    pub fn register_new_plugin(&mut self, manifest: PluginManifest) -> Result<(), String> {
+        if self.plugins.iter().any(|p| p.manifest.id == manifest.id) {
+            return Err(format!("插件 {} 已注册", manifest.id));
+        }
+
+        Self::upsert_plugin_record(&manifest.id, &manifest.name, true, true);
+
+        let engine = get_search_engine();
+        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        engine.register_plugin(&manifest);
+
+        self.plugins.push(PluginInfo {
+            manifest,
+            enabled: true,
+            installed: true,
+        });
+
+        Ok(())
+    }
+
     /// 重新安装指定插件
     ///
     /// # 参数
@@ -337,6 +494,7 @@ impl PluginManager {
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
     pub fn reinstall_plugin(&mut self, id: &str) -> Result<(), String> {
+        log::info!("重新安装插件: {id}");
         let manifest = {
             let plugin = self
                 .plugins
@@ -411,6 +569,7 @@ pub fn get_plugin_manager() -> &'static Mutex<PluginManager> {
 
 /// 初始化插件管理器并注册搜索引擎索引
 pub fn init_plugin_manager() {
+    log::info!("开始初始化插件管理器并注册搜索索引");
     let pm = get_plugin_manager();
     let mut pm = pm.lock().expect("插件管理器锁被污染");
     pm.init();
@@ -433,6 +592,8 @@ pub fn init_plugin_manager() {
     for manifest in enabled_plugins {
         engine.register_plugin(&manifest);
     }
+
+    log::info!("插件搜索索引注册完成");
 }
 
 #[cfg(test)]
@@ -441,11 +602,28 @@ mod tests {
     use crate::storage::database::ensure_test_db;
 
     #[test]
-    fn test_scan_builtin_plugins() {
-        let plugins = PluginManager::scan_builtin_plugins();
+    fn test_scan_builtin_plugins_fallback() {
+        let plugins = PluginManager::scan_builtin_plugins_fallback();
         assert_eq!(plugins.len(), 4);
         assert!(plugins.iter().any(|p| p.id == "json-formatter"));
         assert!(plugins.iter().any(|p| p.id == "calc-pad"));
+    }
+
+    #[test]
+    fn test_scan_all_plugins_from_manifest() {
+        let plugins = PluginManager::scan_all_plugins();
+        assert!(plugins.len() >= 4);
+        assert!(plugins.iter().any(|p| p.id == "json-formatter"));
+        assert!(plugins.iter().any(|p| p.id == "base64-codec"));
+    }
+
+    #[test]
+    fn test_read_manifest_json_formatter() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("plugins/json-formatter/manifest.json");
+        let manifest = PluginManager::read_manifest(&path, true).expect("读取 manifest 失败");
+        assert_eq!(manifest.id, "json-formatter");
+        assert!(manifest.builtin);
     }
 
     #[test]

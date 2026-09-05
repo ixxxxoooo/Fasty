@@ -14,6 +14,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const compactMode = ref(false);
   const clipboardEnabled = ref(true);
   const clipboardLimit = ref(50);
+  const fileSearchEnabled = ref(false);
   const isLoading = ref(false);
   const isLoaded = ref(false);
 
@@ -60,6 +61,9 @@ export const useSettingsStore = defineStore('settings', () => {
         clipboardLimit.value = Number.isFinite(parsed) && parsed > 0 ? parsed : 50;
         break;
       }
+      case 'file_search_enabled':
+        fileSearchEnabled.value = value === 'true';
+        break;
     }
   }
 
@@ -79,6 +83,7 @@ export const useSettingsStore = defineStore('settings', () => {
     compactMode,
     clipboardEnabled,
     clipboardLimit,
+    fileSearchEnabled,
     isLoading,
     isLoaded,
     loadSettings,

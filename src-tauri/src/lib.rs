@@ -7,19 +7,20 @@ mod models;
 mod services;
 mod storage;
 
+use commands::app::{get_app_icon, open_app, refresh_apps};
 use commands::clipboard::{
     add_clipboard_entry, clear_clipboard_history, delete_clipboard_entry, get_clipboard_history,
     toggle_clipboard_pin,
 };
 use commands::plugin::{
-    disable_plugin, enable_plugin, get_plugins, match_content, reinstall_plugin,
-    uninstall_plugin,
+    disable_plugin, enable_plugin, get_plugins, install_third_party_plugin, match_content,
+    pick_plugin_directory, reinstall_plugin, uninstall_plugin,
 };
-use commands::search::search;
+use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::tools::{
-    calculate, date_to_timestamp, format_json, get_current_timestamp, minify_json,
-    timestamp_to_date,
+    base64_decode, base64_encode, calculate, date_to_timestamp, format_json,
+    get_current_timestamp, minify_json, timestamp_to_date,
 };
 use log::info;
 use services::plugin_manager::init_plugin_manager;
@@ -49,13 +50,13 @@ fn show_window(app: &tauri::AppHandle) {
 
 /// 恢复窗口位置/尺寸并显示
 fn restore_and_show(window: &tauri::WebviewWindow) {
-    // 恢复尺寸
+    // 恢复尺寸（下限与窗口最小尺寸一致，避免脏数据）
     if let (Some(w), Some(h)) = (
         settings_service::get_setting("window_width"),
         settings_service::get_setting("window_height"),
     ) {
         if let (Ok(w), Ok(h)) = (w.parse::<u32>(), h.parse::<u32>()) {
-            if w >= 400 && h >= 300 {
+            if w >= 580 && h >= 420 {
                 let _ = window.set_size(tauri::PhysicalSize::new(w, h));
             }
         }
@@ -160,9 +161,10 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 // ───────────────────────────── Tauri 命令 ──────────────────────────────
 
-/// 隐藏当前窗口（前端 ESC 调用）
+/// 隐藏当前窗口（前端 ESC 调用），同时保存窗口位置/尺寸
 #[tauri::command]
 fn hide_window(window: tauri::WebviewWindow) {
+    save_window_geometry(&window);
     let _ = window.hide();
 }
 
@@ -171,7 +173,20 @@ fn hide_window(window: tauri::WebviewWindow) {
 /// 启动 Tauri 应用
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
+        .format(|buf, record| {
+            use std::io::Write;
+            writeln!(
+                buf,
+                "[{} {} {}:{}] {}",
+                chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"),
+                record.level(),
+                record.module_path().unwrap_or(""),
+                record.line().unwrap_or(0),
+                record.args()
+            )
+        })
+        .init();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -184,6 +199,11 @@ pub fn run() {
 
             // 初始化插件管理器并注册搜索索引
             init_plugin_manager();
+
+            // 初始化应用扫描器（后台线程，避免阻塞启动）
+            std::thread::spawn(|| {
+                services::app_scanner::init_app_scanner();
+            });
 
             // 初始化系统托盘
             setup_tray(app)?;
@@ -222,6 +242,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             search,
+            search_files,
+            open_app,
+            get_app_icon,
+            refresh_apps,
             get_setting,
             set_setting,
             get_all_settings,
@@ -237,6 +261,8 @@ pub fn run() {
             date_to_timestamp,
             get_current_timestamp,
             calculate,
+            base64_encode,
+            base64_decode,
             hide_window,
             get_plugins,
             enable_plugin,
@@ -244,6 +270,8 @@ pub fn run() {
             uninstall_plugin,
             reinstall_plugin,
             match_content,
+            install_third_party_plugin,
+            pick_plugin_directory,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

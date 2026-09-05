@@ -1,0 +1,328 @@
+<!-- @author ygw -->
+<!-- Base64 编解码工具 — 验证插件系统的示例插件 -->
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
+import { Copy, Trash2, ArrowRightLeft, Check, Binary } from 'lucide-vue-next';
+import { base64Encode, base64Decode } from '@/services/tauri';
+import { useKeyboard } from '@/composables/useKeyboard';
+
+const route = useRoute();
+
+const content = ref('');
+const mode = ref<'encode' | 'decode'>('encode');
+const error = ref<string | null>(null);
+const copied = ref(false);
+
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 内容字节大小 */
+const contentSize = computed(() => {
+  const bytes = new Blob([content.value]).size;
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
+});
+
+/** 切换编解码模式 */
+function toggleMode() {
+  mode.value = mode.value === 'encode' ? 'decode' : 'encode';
+  error.value = null;
+}
+
+/** 执行 Base64 编码 */
+async function handleEncode() {
+  error.value = null;
+  if (!content.value.trim()) return;
+
+  try {
+    const result = await base64Encode(content.value);
+    if (result.success) {
+      content.value = result.data;
+    } else {
+      error.value = result.error ?? '编码失败';
+    }
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '编码失败';
+  }
+}
+
+/** 执行 Base64 解码 */
+async function handleDecode() {
+  error.value = null;
+  if (!content.value.trim()) return;
+
+  try {
+    const result = await base64Decode(content.value);
+    if (result.success) {
+      content.value = result.data;
+    } else {
+      error.value = result.error ?? '解码失败';
+    }
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '解码失败';
+  }
+}
+
+/** 执行当前模式操作 */
+async function handleTransform() {
+  if (mode.value === 'encode') {
+    await handleEncode();
+  } else {
+    await handleDecode();
+  }
+}
+
+/** 复制内容到剪贴板 */
+async function handleCopy() {
+  if (!content.value) return;
+  try {
+    await navigator.clipboard.writeText(content.value);
+    copied.value = true;
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copied.value = false), 1500);
+  } catch {
+    // 忽略
+  }
+}
+
+/** 清空内容 */
+function handleClear() {
+  content.value = '';
+  error.value = null;
+}
+
+useKeyboard([
+  {
+    key: 'Enter',
+    meta: true,
+    handler: () => {
+      void handleTransform();
+    },
+    fireInInput: true,
+  },
+  {
+    key: 't',
+    meta: true,
+    shift: true,
+    handler: () => toggleMode(),
+    fireInInput: true,
+  },
+]);
+
+onMounted(() => {
+  const initial = route.query.initialContent;
+  if (typeof initial === 'string' && initial) {
+    content.value = initial;
+  }
+});
+
+onUnmounted(() => {
+  if (copyTimer) clearTimeout(copyTimer);
+});
+</script>
+
+<template>
+  <div class="base64-codec">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="mode-switch">
+          <button
+            :class="['mode-btn', { active: mode === 'encode' }]"
+            @click="mode = 'encode'"
+          >
+            编码
+          </button>
+          <button
+            :class="['mode-btn', { active: mode === 'decode' }]"
+            @click="mode = 'decode'"
+          >
+            解码
+          </button>
+        </div>
+        <button class="tool-btn primary" title="转换 (⌘↵)" @click="handleTransform">
+          <Binary :size="14" />
+          <span class="btn-label">{{ mode === 'encode' ? '编码' : '解码' }}</span>
+        </button>
+        <button class="tool-btn" title="切换模式 (⌘⇧T)" @click="toggleMode">
+          <ArrowRightLeft :size="14" />
+        </button>
+        <button
+          class="tool-btn"
+          :disabled="!content"
+          title="复制"
+          @click="handleCopy"
+        >
+          <Check v-if="copied" :size="14" class="copied-icon" />
+          <Copy v-else :size="14" />
+        </button>
+        <button class="tool-btn" title="清空" @click="handleClear">
+          <Trash2 :size="14" />
+        </button>
+      </div>
+    </div>
+
+    <div class="editor-area">
+      <textarea
+        v-model="content"
+        class="editor-textarea"
+        :placeholder="
+          mode === 'encode'
+            ? '输入要编码的文本，如 Hello, Fasty!'
+            : '粘贴 Base64 字符串，如 SGVsbG8sIEZhc3R5IQ=='
+        "
+        spellcheck="false"
+      />
+    </div>
+
+    <div class="status-bar">
+      <span v-if="content" class="status-item">{{ contentSize }}</span>
+      <span v-if="error" class="status-error">{{ error }}</span>
+      <span v-else-if="content && !error" class="status-ok">
+        {{ mode === 'encode' ? '就绪编码' : '就绪解码' }}
+      </span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.base64-codec {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border-light);
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.toolbar-left {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.mode-switch {
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-right: 4px;
+}
+
+.mode-btn {
+  padding: 5px 10px;
+  border: none;
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.mode-btn.active {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.tool-btn:hover:not(:disabled) {
+  background: var(--color-bg-secondary);
+}
+
+.tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tool-btn.primary {
+  background: var(--color-accent);
+  color: #ffffff;
+  border-color: var(--color-accent);
+}
+
+.tool-btn.primary:hover {
+  background: var(--color-accent-hover);
+}
+
+.btn-label {
+  line-height: 1;
+}
+
+.copied-icon {
+  color: var(--color-success);
+}
+
+.tool-btn.primary .copied-icon {
+  color: #ffffff;
+}
+
+.editor-area {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+}
+
+.editor-textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 12px;
+  resize: none;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  user-select: text;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.status-item {
+  color: var(--color-text-tertiary);
+}
+
+.status-ok {
+  color: var(--color-success);
+  margin-left: auto;
+}
+
+.status-error {
+  color: var(--color-error);
+  font-family: var(--font-mono);
+  margin-left: auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

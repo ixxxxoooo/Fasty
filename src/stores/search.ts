@@ -3,9 +3,10 @@ import { defineStore } from 'pinia';
 import { ref, watch, onUnmounted } from 'vue';
 import { searchItems } from '@/services/tauri';
 import type { SearchItem } from '@/types';
+import { logger } from '@/utils/logger';
 
-/** 搜索防抖时间（毫秒）— Rust 内存搜索极快，无需长防抖 */
-const SEARCH_DEBOUNCE_MS = 30;
+/** 搜索防抖时间（毫秒）— Rust 内存搜索很快，但 IPC 往返仍是成本，100ms 兼顾响应与频率 */
+const SEARCH_DEBOUNCE_MS = 100;
 
 export const useSearchStore = defineStore('search', () => {
   const query = ref('');
@@ -25,16 +26,18 @@ export const useSearchStore = defineStore('search', () => {
   async function runSearch(q: string) {
     const seq = ++requestSeq;
     isLoading.value = true;
+    logger.debug('search', `开始搜索: "${q}" (seq=${seq})`);
     try {
       const items = await searchItems(q);
       // 仅当本次请求仍是最新时才应用结果
       if (seq === requestSeq) {
         results.value = items;
         selectedIndex.value = 0;
+        logger.debug('search', `搜索完成: ${items.length} 条结果 (seq=${seq})`);
       }
     } catch (e) {
       if (seq === requestSeq) {
-        console.error('搜索失败:', e);
+        logger.error('search', '搜索失败', e);
       }
     } finally {
       if (seq === requestSeq) {

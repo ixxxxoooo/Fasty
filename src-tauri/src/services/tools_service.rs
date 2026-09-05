@@ -322,6 +322,26 @@ impl<'a> ExpressionParser<'a> {
     }
 }
 
+// ==================== Base64 工具 ====================
+
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+
+/// Base64 编码
+pub fn base64_encode(input: &str) -> ToolResult {
+    ToolResult::ok(STANDARD.encode(input.as_bytes()))
+}
+
+/// Base64 解码
+pub fn base64_decode(input: &str) -> ToolResult {
+    match STANDARD.decode(input.trim()) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(s) => ToolResult::ok(s),
+            Err(e) => ToolResult::ok(format!("[二进制数据 {} 字节]", e.as_bytes().len())),
+        },
+        Err(e) => ToolResult::err(format!("Base64 解码失败: {e}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,5 +438,22 @@ mod tests {
         let result = calculate("1 / 0");
         assert!(!result.success);
         assert_eq!(result.error.unwrap(), "除零错误");
+    }
+
+    #[test]
+    fn test_base64_encode_decode() {
+        let encoded = base64_encode("Hello, Fasty!");
+        assert!(encoded.success);
+        assert_eq!(encoded.data, "SGVsbG8sIEZhc3R5IQ==");
+
+        let decoded = base64_decode(&encoded.data);
+        assert!(decoded.success);
+        assert_eq!(decoded.data, "Hello, Fasty!");
+    }
+
+    #[test]
+    fn test_base64_decode_invalid() {
+        let result = base64_decode("not!!!valid");
+        assert!(!result.success);
     }
 }

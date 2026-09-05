@@ -1,0 +1,20 @@
+{
+  "id": "base64-codec",
+  "name": "Base64 Codec",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "Base64 编码与解码工具",
+  "icon": "binary",
+  "builtin": true,
+  "commands": [
+    {
+      "name": "codec",
+      "title": "Base64 Codec",
+      "subtitle": "Base64 编码 / 解码",
+      "keywords": ["base64", "encode", "decode", "编码", "解码", "binary"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
+  "contentMatch": null
+}

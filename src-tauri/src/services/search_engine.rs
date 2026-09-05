@@ -1,7 +1,7 @@
 // @author ygw
 //! 内存搜索引擎，支持插件动态注册、模糊匹配与中文关键词
 
-use crate::models::{ContentMatcher, PluginManifest, SearchItem};
+use crate::models::{AppInfo, ContentMatcher, PluginManifest, SearchItem};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
 use regex::Regex;
@@ -34,6 +34,7 @@ impl SearchEngine {
     /// # 参数
     /// - `manifest`: 插件清单
     pub fn register_plugin(&mut self, manifest: &PluginManifest) {
+        log::info!("注册插件到搜索索引: {}", manifest.id);
         // 先移除旧条目，避免重复注册
         self.unregister_plugin(&manifest.id);
 
@@ -67,14 +68,58 @@ impl SearchEngine {
     /// # 参数
     /// - `plugin_id`: 插件 ID
     pub fn unregister_plugin(&mut self, plugin_id: &str) {
+        let before = self.items.len();
         self.items
             .retain(|item| item.plugin_id.as_deref() != Some(plugin_id));
         self.content_matchers.remove(plugin_id);
+        let removed = before - self.items.len();
+        if removed > 0 {
+            log::info!("从搜索索引移除插件 {plugin_id}，共 {removed} 条");
+        }
+    }
+
+    /// 注册应用列表到搜索索引
+    ///
+    /// # 参数
+    /// - `apps`: macOS 应用信息列表
+    pub fn register_apps(&mut self, apps: &[AppInfo]) {
+        self.unregister_apps();
+
+        for app in apps {
+            let mut keywords = vec![app.name.to_lowercase()];
+            if let Some(ref bid) = app.bundle_id {
+                keywords.push(bid.to_lowercase());
+            }
+
+            self.items.push(SearchItem {
+                id: format!("app:{}", app.path),
+                title: app.name.clone(),
+                subtitle: app.path.clone(),
+                icon: "app".to_string(),
+                item_type: "app".to_string(),
+                keywords,
+                score: 0,
+                plugin_id: None,
+            });
+        }
+
+        log::info!("注册 {} 个应用到搜索索引", apps.len());
+    }
+
+    /// 从搜索索引移除所有应用条目
+    pub fn unregister_apps(&mut self) {
+        let before = self.items.len();
+        self.items.retain(|item| item.item_type != "app");
+        let removed = before - self.items.len();
+        if removed > 0 {
+            log::info!("从搜索索引移除应用条目，共 {removed} 条");
+        }
     }
 
     /// 注册设置项到搜索索引
     pub fn register_settings(&mut self) {
         self.items.retain(|item| item.item_type != "setting");
+        log::info!("注册设置项到搜索索引");
 
         self.items.push(SearchItem {
             id: "settings".to_string(),
@@ -135,11 +180,18 @@ impl SearchEngine {
     /// # 返回值
     /// 匹配结果列表（最多 10 条）
     pub fn search(&self, query: &str) -> Vec<SearchItem> {
+        let start = std::time::Instant::now();
         let query = query.trim();
 
         // 空查询返回所有项（最多 10 条）
         if query.is_empty() {
-            return self.items.iter().take(10).cloned().collect();
+            let results: Vec<SearchItem> = self.items.iter().take(10).cloned().collect();
+            log::debug!(
+                "空查询搜索完成，返回 {} 条，耗时 {:?}",
+                results.len(),
+                start.elapsed()
+            );
+            return results;
         }
 
         let query_lower = query.to_lowercase();
@@ -192,6 +244,13 @@ impl SearchEngine {
 
         results.sort_by(|a, b| b.score.cmp(&a.score));
         results.truncate(10);
+
+        log::debug!(
+            "搜索 query={query:?} 完成，返回 {} 条，耗时 {:?}",
+            results.len(),
+            start.elapsed()
+        );
+
         results
     }
 }
@@ -232,13 +291,19 @@ pub fn match_content(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{ContentMatcher, PluginCommand};
+    use crate::models::{AppInfo, ContentMatcher, PluginCommand};
     use crate::services::plugin_manager::PluginManager;
 
     /// 创建已注册全部内置插件的测试引擎
     fn create_engine_with_plugins() -> SearchEngine {
         let mut engine = SearchEngine::new();
-        for manifest in PluginManager::scan_builtin_plugins() {
+        let manifests = PluginManager::scan_all_plugins();
+        let manifests = if manifests.is_empty() {
+            PluginManager::scan_builtin_plugins_fallback()
+        } else {
+            manifests
+        };
+        for manifest in manifests {
             engine.register_plugin(&manifest);
         }
         engine.register_settings();
@@ -249,7 +314,7 @@ mod tests {
     fn test_empty_query_returns_all_items() {
         let engine = create_engine_with_plugins();
         let results = engine.search("");
-        assert_eq!(results.len(), 5);
+        assert!(results.len() >= 5);
     }
 
     #[test]
@@ -326,5 +391,46 @@ mod tests {
         assert!(!results.is_empty());
         assert_eq!(results[0].item_type, "setting");
         assert!(results[0].plugin_id.is_none());
+    }
+
+    #[test]
+    fn test_register_apps() {
+        let mut engine = SearchEngine::new();
+        let apps = vec![
+            AppInfo {
+                name: "Safari".into(),
+                path: "/Applications/Safari.app".into(),
+                bundle_id: Some("com.apple.Safari".into()),
+                icon_base64: None,
+            },
+            AppInfo {
+                name: "Terminal".into(),
+                path: "/Applications/Utilities/Terminal.app".into(),
+                bundle_id: Some("com.apple.Terminal".into()),
+                icon_base64: None,
+            },
+        ];
+
+        engine.register_apps(&apps);
+        assert_eq!(engine.search("safari").len(), 1);
+        assert_eq!(engine.search("safari")[0].item_type, "app");
+        assert!(engine.search("safari")[0].plugin_id.is_none());
+
+        engine.unregister_apps();
+        assert!(engine.search("safari").is_empty());
+    }
+
+    #[test]
+    fn test_app_item_id_format() {
+        let mut engine = SearchEngine::new();
+        engine.register_apps(&[AppInfo {
+            name: "Test".into(),
+            path: "/Applications/Test.app".into(),
+            bundle_id: None,
+            icon_base64: None,
+        }]);
+
+        let results = engine.search("test");
+        assert_eq!(results[0].id, "app:/Applications/Test.app");
     }
 }

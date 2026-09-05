@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 
 const router = useRouter();
 const route = useRoute();
@@ -31,10 +32,12 @@ function applyCompact(compact: boolean) {
 }
 
 onMounted(async () => {
+  logger.info('app', 'Fasty 初始化');
   // 启动时加载设置
   if (!settingsStore.isLoaded) {
     await settingsStore.loadSettings();
   }
+  logger.debug('app', `设置已加载: theme=${settingsStore.theme}`);
   applyTheme(settingsStore.theme);
   applyCompact(settingsStore.compactMode);
 

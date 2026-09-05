@@ -39,3 +39,15 @@ pub fn get_current_timestamp() -> ToolResult {
 pub fn calculate(expression: String) -> ToolResult {
     tools_service::calculate(&expression)
 }
+
+/// Base64 编码
+#[tauri::command]
+pub fn base64_encode(input: String) -> ToolResult {
+    tools_service::base64_encode(&input)
+}
+
+/// Base64 解码
+#[tauri::command]
+pub fn base64_decode(input: String) -> ToolResult {
+    tools_service::base64_decode(&input)
+}

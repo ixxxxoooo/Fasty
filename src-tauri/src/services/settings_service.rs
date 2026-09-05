@@ -10,6 +10,10 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("language", "zh-CN"),
     ("shortcut", "Option+Space"),
     ("result_count", "10"),
+    ("compact_mode", "false"),
+    ("clipboard_enabled", "true"),
+    ("clipboard_limit", "50"),
+    ("file_search_enabled", "false"),
 ];
 
 /// 获取指定设置值
@@ -93,6 +97,7 @@ mod tests {
         assert_eq!(get_setting("language"), Some("zh-CN".to_string()));
         assert_eq!(get_setting("shortcut"), Some("Option+Space".to_string()));
         assert_eq!(get_setting("result_count"), Some("10".to_string()));
+        assert_eq!(get_setting("file_search_enabled"), Some("false".to_string()));
     }
 
     #[test]

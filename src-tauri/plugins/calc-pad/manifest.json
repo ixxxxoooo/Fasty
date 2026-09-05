@@ -1,0 +1,23 @@
+{
+  "id": "calc-pad",
+  "name": "Calc Pad",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "数学计算稿纸",
+  "icon": "calculator",
+  "builtin": true,
+  "commands": [
+    {
+      "name": "calculate",
+      "title": "Calc Pad",
+      "subtitle": "数学计算稿纸",
+      "keywords": ["calc", "计算", "math", "数学", "稿纸"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": [],
+  "contentMatch": {
+    "type": "regex",
+    "pattern": "^[\\d\\s\\+\\-\\*\\/\\^\\(\\)\\.]+$"
+  }
+}

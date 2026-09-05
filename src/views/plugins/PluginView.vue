@@ -32,6 +32,7 @@ const pluginNames: Record<string, string> = {
   'timestamp-converter': '时间戳转换',
   'calc-pad': '计算稿纸',
   'clipboard-history': '剪贴板历史',
+  'base64-codec': 'Base64 编解码',
 };
 
 /** 插件组件映射 */
@@ -44,6 +45,7 @@ const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
   'clipboard-history': defineAsyncComponent(
     () => import('@/views/tools/ClipboardHistory.vue'),
   ),
+  'base64-codec': defineAsyncComponent(() => import('@/views/tools/Base64Codec.vue')),
 };
 
 /** 当前插件名称 */
