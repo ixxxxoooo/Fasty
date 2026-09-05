@@ -54,6 +54,12 @@ const pluginNames: Record<string, string> = {
   'system-info': '系统信息',
   'port-scanner': '端口查询器',
   'process-manager': '进程管理',
+  'url-codec': 'URL 编解码',
+  'markdown-preview': 'Markdown 预览',
+  'hash-calculator': 'Hash 计算器',
+  'uuid-generator': 'UUID 生成器',
+  'translator': '翻译助手',
+  'batch-rename': '批量重命名',
 };
 
 /** 插件组件映射 — 所有插件前端组件注册 */
@@ -72,6 +78,12 @@ const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
   'system-info': defineAsyncComponent(() => import('@/views/tools/SystemInfo.vue')),
   'port-scanner': defineAsyncComponent(() => import('@/views/tools/PortScanner.vue')),
   'process-manager': defineAsyncComponent(() => import('@/views/tools/ProcessManager.vue')),
+  'url-codec': defineAsyncComponent(() => import('@/views/tools/UrlCodec.vue')),
+  'markdown-preview': defineAsyncComponent(() => import('@/views/tools/MarkdownPreview.vue')),
+  'hash-calculator': defineAsyncComponent(() => import('@/views/tools/HashCalculator.vue')),
+  'uuid-generator': defineAsyncComponent(() => import('@/views/tools/UuidGenerator.vue')),
+  'translator': defineAsyncComponent(() => import('@/views/tools/Translator.vue')),
+  'batch-rename': defineAsyncComponent(() => import('@/views/tools/BatchRename.vue')),
 };
 
 /** 当前插件名称 */

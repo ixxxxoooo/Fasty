@@ -1,0 +1,21 @@
+{
+  "id": "batch-rename",
+  "name": "批量重命名",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "批量文件重命名工具，支持正则替换、序号添加、大小写转换、扩展名修改，实时预览重命名结果",
+  "icon": "file-edit",
+  "builtin": true,
+  "category": "utility",
+  "commands": [
+    {
+      "name": "rename",
+      "title": "批量重命名",
+      "subtitle": "批量文件重命名",
+      "keywords": ["rename", "重命名", "批量", "文件", "替换", "batch"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["filesystem"],
+  "contentMatch": null
+}

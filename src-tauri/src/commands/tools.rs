@@ -51,3 +51,15 @@ pub fn base64_encode(input: String) -> ToolResult {
 pub fn base64_decode(input: String) -> ToolResult {
     tools_service::base64_decode(&input)
 }
+
+/// 计算 Hash 值
+#[tauri::command]
+pub fn compute_hash(input: String, algorithm: String) -> ToolResult {
+    tools_service::compute_hash(&input, &algorithm)
+}
+
+/// 翻译文本
+#[tauri::command]
+pub async fn translate_text(text: String, from: String, to: String) -> Result<String, String> {
+    tools_service::translate_text(&text, &from, &to).await
+}

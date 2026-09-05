@@ -72,8 +72,8 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   /** 立即加载默认列表 */
-  function initSearch() {
-    void runSearch(query.value);
+  async function initSearch() {
+    await runSearch(query.value);
   }
 
   onUnmounted(() => {

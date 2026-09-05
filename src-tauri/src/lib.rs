@@ -34,8 +34,8 @@ use commands::system::{
     shell_open_url, shell_show_in_folder, shell_trash_item, show_notification,
 };
 use commands::tools::{
-    base64_decode, base64_encode, calculate, date_to_timestamp, format_json,
-    get_current_timestamp, minify_json, timestamp_to_date,
+    base64_decode, base64_encode, calculate, compute_hash, date_to_timestamp, format_json,
+    get_current_timestamp, minify_json, timestamp_to_date, translate_text,
 };
 use commands::window::{
     get_window_type, is_dark_mode, set_window_always_on_top, set_window_size, show_main_window,
@@ -372,6 +372,9 @@ pub fn run() {
             http_request,
             exec_command,
             spawn_process,
+            // Hash / 翻译
+            compute_hash,
+            translate_text,
             // 系统监控
             commands::sysmon::get_system_info,
             commands::sysmon::get_processes,

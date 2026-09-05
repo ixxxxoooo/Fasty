@@ -1,0 +1,256 @@
+<!-- @author ygw -->
+<!-- 批量重命名 — 正则替换、序号添加、大小写转换、实时预览 -->
+<script setup lang="ts">
+import { ref, computed, watch, inject } from 'vue';
+import { invoke } from '@tauri-apps/api/core';
+import { FolderOpen, Play, Trash2, ArrowUp, ArrowDown, RefreshCw } from 'lucide-vue-next';
+import { logger } from '@/utils/logger';
+
+const pluginData = inject<Record<string, string>>('pluginData', {});
+
+interface FileItem { name: string; path: string; newName: string; changed: boolean; }
+
+const files = ref<FileItem[]>([]);
+const searchPattern = ref('');
+const replaceWith = ref('');
+const useRegex = ref(false);
+const caseSensitive = ref(false);
+const selectedDir = ref('');
+
+const renameMode = ref<'replace' | 'prefix' | 'suffix' | 'case' | 'number'>('replace');
+const caseType = ref<'upper' | 'lower' | 'capitalize'>('lower');
+const numberStart = ref(1);
+const numberStep = ref(1);
+const numberPad = ref(2);
+const prefix = ref('');
+const suffix = ref('');
+
+/** 选择文件夹 */
+async function selectFolder() {
+  try {
+    const result = await invoke<string | null>('show_open_dialog', {
+      options: { directory: true, multiple: false, title: '选择文件夹' },
+    });
+    if (result) {
+      selectedDir.value = Array.isArray(result) ? result[0] : result;
+      await loadFiles();
+    }
+  } catch (e) {
+    logger.error('batch-rename', '选择文件夹失败', e);
+  }
+}
+
+/** 加载文件列表 */
+async function loadFiles() {
+  if (!selectedDir.value) return;
+  try {
+    const entries = await invoke<{ name: string; path: string; is_dir: boolean }[]>('read_dir', { path: selectedDir.value });
+    files.value = entries
+      .filter(e => !e.is_dir && !e.name.startsWith('.'))
+      .map(e => ({ name: e.name, path: e.path, newName: e.name, changed: false }));
+    updatePreview();
+  } catch (e) {
+    logger.error('batch-rename', '读取目录失败', e);
+  }
+}
+
+/** 更新预览结果 */
+function updatePreview() {
+  files.value = files.value.map((f, i) => {
+    let newName = f.name;
+    switch (renameMode.value) {
+      case 'replace':
+        if (searchPattern.value) {
+          if (useRegex.value) {
+            try {
+              const flags = caseSensitive.value ? 'g' : 'gi';
+              const regex = new RegExp(searchPattern.value, flags);
+              newName = newName.replace(regex, replaceWith.value);
+            } catch { /* 无效正则 */ }
+          } else {
+            if (caseSensitive.value) {
+              newName = newName.split(searchPattern.value).join(replaceWith.value);
+            } else {
+              const regex = new RegExp(searchPattern.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+              newName = newName.replace(regex, replaceWith.value);
+            }
+          }
+        }
+        break;
+      case 'prefix':
+        newName = prefix.value + newName;
+        break;
+      case 'suffix': {
+        const dot = newName.lastIndexOf('.');
+        if (dot > 0) {
+          newName = newName.slice(0, dot) + suffix.value + newName.slice(dot);
+        } else {
+          newName = newName + suffix.value;
+        }
+        break;
+      }
+      case 'case':
+        switch (caseType.value) {
+          case 'upper': newName = newName.toUpperCase(); break;
+          case 'lower': newName = newName.toLowerCase(); break;
+          case 'capitalize': newName = newName.charAt(0).toUpperCase() + newName.slice(1).toLowerCase(); break;
+        }
+        break;
+      case 'number': {
+        const dot = newName.lastIndexOf('.');
+        const ext = dot > 0 ? newName.slice(dot) : '';
+        const baseName = dot > 0 ? newName.slice(0, dot) : newName;
+        const num = String(numberStart.value + i * numberStep.value).padStart(numberPad.value, '0');
+        newName = `${baseName}_${num}${ext}`;
+        break;
+      }
+    }
+    return { ...f, newName, changed: newName !== f.name };
+  });
+}
+
+/** 执行重命名 */
+async function executeRename() {
+  const changed = files.value.filter(f => f.changed);
+  if (changed.length === 0) return;
+  let success = 0;
+  for (const f of changed) {
+    try {
+      const newPath = f.path.replace(/[^/]+$/, f.newName);
+      await invoke('exec_command', { program: 'mv', args: [f.path, newPath] });
+      success++;
+    } catch (e) {
+      logger.error('batch-rename', `重命名失败: ${f.name}`, e);
+    }
+  }
+  logger.info('batch-rename', `成功重命名 ${success}/${changed.length} 个文件`);
+  await loadFiles();
+}
+
+watch([searchPattern, replaceWith, useRegex, caseSensitive, renameMode, caseType, numberStart, numberStep, numberPad, prefix, suffix], updatePreview);
+
+const changedCount = computed(() => files.value.filter(f => f.changed).length);
+</script>
+
+<template>
+  <div class="batch-rename">
+    <div class="top-bar">
+      <button class="folder-btn" @click="selectFolder">
+        <FolderOpen :size="14" />
+        {{ selectedDir || '选择文件夹' }}
+      </button>
+      <span v-if="files.length" class="file-count">{{ files.length }} 个文件</span>
+      <button v-if="selectedDir" class="tool-btn" @click="loadFiles" title="刷新"><RefreshCw :size="14" /></button>
+    </div>
+
+    <div class="rename-config">
+      <div class="mode-tabs">
+        <button :class="['tab', { active: renameMode === 'replace' }]" @click="renameMode = 'replace'">查找替换</button>
+        <button :class="['tab', { active: renameMode === 'prefix' }]" @click="renameMode = 'prefix'">添加前缀</button>
+        <button :class="['tab', { active: renameMode === 'suffix' }]" @click="renameMode = 'suffix'">添加后缀</button>
+        <button :class="['tab', { active: renameMode === 'case' }]" @click="renameMode = 'case'">大小写</button>
+        <button :class="['tab', { active: renameMode === 'number' }]" @click="renameMode = 'number'">编号</button>
+      </div>
+
+      <div class="config-fields">
+        <template v-if="renameMode === 'replace'">
+          <div class="field-row">
+            <input v-model="searchPattern" class="field-input" placeholder="查找..." />
+            <input v-model="replaceWith" class="field-input" placeholder="替换为..." />
+          </div>
+          <div class="field-options">
+            <label class="opt"><input type="checkbox" v-model="useRegex" /> 正则</label>
+            <label class="opt"><input type="checkbox" v-model="caseSensitive" /> 区分大小写</label>
+          </div>
+        </template>
+        <template v-else-if="renameMode === 'prefix'">
+          <input v-model="prefix" class="field-input" placeholder="输入前缀..." />
+        </template>
+        <template v-else-if="renameMode === 'suffix'">
+          <input v-model="suffix" class="field-input" placeholder="输入后缀（插入扩展名之前）..." />
+        </template>
+        <template v-else-if="renameMode === 'case'">
+          <div class="field-row">
+            <button :class="['case-btn', { active: caseType === 'upper' }]" @click="caseType = 'upper'">全大写</button>
+            <button :class="['case-btn', { active: caseType === 'lower' }]" @click="caseType = 'lower'">全小写</button>
+            <button :class="['case-btn', { active: caseType === 'capitalize' }]" @click="caseType = 'capitalize'">首字母大写</button>
+          </div>
+        </template>
+        <template v-else-if="renameMode === 'number'">
+          <div class="field-row">
+            <label class="num-field">起始 <input v-model.number="numberStart" type="number" class="num-input" /></label>
+            <label class="num-field">步长 <input v-model.number="numberStep" type="number" class="num-input" /></label>
+            <label class="num-field">位数 <input v-model.number="numberPad" type="number" min="1" max="8" class="num-input" /></label>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div class="file-list" v-if="files.length > 0">
+      <div class="list-header">
+        <span class="col-old">原文件名</span>
+        <span class="col-arrow" />
+        <span class="col-new">新文件名</span>
+      </div>
+      <div class="list-body">
+        <div v-for="f in files" :key="f.path" :class="['file-row', { changed: f.changed }]">
+          <span class="col-old">{{ f.name }}</span>
+          <span class="col-arrow">→</span>
+          <span :class="['col-new', { highlight: f.changed }]">{{ f.newName }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="empty-state">
+      <FolderOpen :size="24" />
+      <p>选择一个文件夹开始批量重命名</p>
+    </div>
+
+    <div v-if="files.length > 0" class="bottom-bar">
+      <span class="change-count">{{ changedCount }} 个文件将被重命名</span>
+      <button class="exec-btn" @click="executeRename" :disabled="changedCount === 0">
+        <Play :size="14" /> 执行重命名
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.batch-rename { display:flex; flex-direction:column; height:100%; padding:12px; gap:10px; }
+.top-bar { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.folder-btn { display:flex; align-items:center; gap:6px; padding:6px 14px; border:1px dashed var(--color-border); border-radius:var(--radius-md); background:transparent; color:var(--color-text-secondary); font-size:12px; cursor:pointer; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.folder-btn:hover { border-color:var(--color-accent); color:var(--color-accent); }
+.file-count { font-size:11px; color:var(--color-text-tertiary); }
+.tool-btn { display:flex; align-items:center; justify-content:center; width:28px; height:28px; border:none; background:transparent; color:var(--color-text-tertiary); border-radius:var(--radius-sm); cursor:pointer; }
+.tool-btn:hover { background:var(--color-bg-tertiary); color:var(--color-text-primary); }
+.rename-config { flex-shrink:0; }
+.mode-tabs { display:flex; gap:2px; margin-bottom:8px; }
+.tab { padding:4px 10px; border:1px solid var(--color-border-light); background:transparent; color:var(--color-text-secondary); font-size:11px; border-radius:var(--radius-sm); cursor:pointer; }
+.tab.active { background:var(--color-accent); color:#fff; border-color:var(--color-accent); }
+.config-fields { display:flex; flex-direction:column; gap:6px; }
+.field-row { display:flex; gap:6px; }
+.field-input { flex:1; padding:6px 10px; border:1px solid var(--color-border); border-radius:var(--radius-sm); font-size:12px; color:var(--color-text-primary); background:var(--color-bg-primary); outline:none; }
+.field-input:focus { border-color:var(--color-accent); }
+.field-options { display:flex; gap:12px; }
+.opt { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--color-text-secondary); cursor:pointer; }
+.case-btn { padding:4px 12px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:transparent; color:var(--color-text-secondary); font-size:11px; cursor:pointer; }
+.case-btn.active { background:var(--color-accent); color:#fff; border-color:var(--color-accent); }
+.num-field { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--color-text-secondary); }
+.num-input { width:50px; padding:4px 6px; border:1px solid var(--color-border); border-radius:var(--radius-sm); font-size:11px; color:var(--color-text-primary); background:var(--color-bg-primary); outline:none; }
+.file-list { flex:1; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--color-border-light); border-radius:var(--radius-md); }
+.list-header { display:flex; align-items:center; padding:6px 10px; background:var(--color-bg-secondary); font-size:11px; font-weight:600; color:var(--color-text-tertiary); border-bottom:1px solid var(--color-border-light); }
+.list-body { flex:1; overflow-y:auto; }
+.file-row { display:flex; align-items:center; padding:5px 10px; border-bottom:1px solid var(--color-border-light); font-size:12px; }
+.file-row.changed { background:color-mix(in srgb, var(--color-accent) 5%, transparent); }
+.col-old { flex:1; color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.col-arrow { width:24px; text-align:center; color:var(--color-text-tertiary); font-size:11px; flex-shrink:0; }
+.col-new { flex:1; color:var(--color-text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.col-new.highlight { color:var(--color-accent); font-weight:500; }
+.empty-state { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--color-text-tertiary); }
+.empty-state p { font-size:13px; }
+.bottom-bar { display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+.change-count { font-size:12px; color:var(--color-text-tertiary); }
+.exec-btn { display:flex; align-items:center; gap:6px; padding:6px 16px; border:none; background:var(--color-accent); color:#fff; font-size:12px; font-weight:500; border-radius:var(--radius-md); cursor:pointer; }
+.exec-btn:disabled { opacity:0.4; cursor:not-allowed; }
+.exec-btn:hover:not(:disabled) { opacity:0.9; }
+</style>

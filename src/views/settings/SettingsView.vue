@@ -33,6 +33,12 @@ import {
   Monitor,
   Power,
   CheckCircle2,
+  Link,
+  FileText,
+  Hash,
+  Fingerprint,
+  Languages,
+  FileEdit,
 } from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
@@ -195,6 +201,12 @@ const pluginIconMap: Record<string, Component> = {
   monitor: Monitor,
   network: Network,
   activity: Activity,
+  link: Link,
+  'file-text': FileText,
+  hash: Hash,
+  fingerprint: Fingerprint,
+  languages: Languages,
+  'file-edit': FileEdit,
 };
 
 /** 获取插件图标组件 */
@@ -1139,6 +1151,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 20px;
+  margin-top: 16px;
   margin-bottom: 16px;
   border: 2px dashed var(--color-border);
   border-radius: var(--radius-md);
@@ -1258,7 +1271,12 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.plugin-actions { flex-shrink: 0; }
+.plugin-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 
 .reinstall-btn {
   display: flex;

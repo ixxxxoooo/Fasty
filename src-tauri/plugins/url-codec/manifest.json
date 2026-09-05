@@ -1,0 +1,24 @@
+{
+  "id": "url-codec",
+  "name": "URL 编解码",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "URL 编码与解码工具，支持完整 URL 和组件级编解码，自动识别已编码内容",
+  "icon": "link",
+  "builtin": true,
+  "category": "development",
+  "commands": [
+    {
+      "name": "codec",
+      "title": "URL 编解码",
+      "subtitle": "URL 编码 / 解码",
+      "keywords": ["url", "encode", "decode", "编码", "解码", "链接", "percent", "uri"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
+  "contentMatch": {
+    "type": "regex",
+    "pattern": "^https?://|^%[0-9A-Fa-f]{2}"
+  }
+}

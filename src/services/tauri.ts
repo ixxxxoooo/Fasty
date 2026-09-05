@@ -127,6 +127,16 @@ export async function base64Decode(input: string): Promise<ToolResult> {
   return invoke('base64_decode', { input });
 }
 
+/** 计算 Hash 值 */
+export async function computeHash(input: string, algorithm: string): Promise<ToolResult> {
+  return invoke('compute_hash', { input, algorithm });
+}
+
+/** 翻译文本 */
+export async function translateText(text: string, from: string, to: string): Promise<string> {
+  return invoke('translate_text', { text, from, to });
+}
+
 /** 获取插件列表 */
 export async function getPlugins(): Promise<PluginInfo[]> {
   logger.debug('tauri', 'getPlugins');

@@ -192,11 +192,13 @@ const shortcuts = [
 useKeyboard(shortcuts);
 
 /** Launcher 挂载时加载默认列表与设置 */
-onMounted(() => {
+onMounted(async () => {
   if (!settingsStore.isLoaded) {
     void settingsStore.loadSettings();
   }
-  searchStore.initSearch();
+  // 先清除选中高亮，等搜索结果稳定后再显示，避免蓝色闪烁
+  searchStore.selectedIndex = -1;
+  await searchStore.initSearch();
 });
 
 onUnmounted(() => {

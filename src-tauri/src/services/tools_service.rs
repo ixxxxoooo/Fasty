@@ -342,6 +342,89 @@ pub fn base64_decode(input: &str) -> ToolResult {
     }
 }
 
+// ========================= Hash 计算 =========================
+
+use std::io::Write;
+
+/// 计算文本的多种 Hash 值
+///
+/// @param input 待计算文本
+/// @param algorithm Hash 算法：md5 / sha1 / sha256 / sha512
+pub fn compute_hash(input: &str, algorithm: &str) -> ToolResult {
+    use std::process::Command;
+
+    // macOS 使用 shasum 和 md5 命令
+    let result = match algorithm.to_lowercase().as_str() {
+        "md5" => {
+            let child = Command::new("md5")
+                .args(["-s", input])
+                .output();
+            match child {
+                Ok(out) => {
+                    let stdout = String::from_utf8_lossy(&out.stdout);
+                    // 输出格式: MD5 ("input") = hash
+                    stdout.rsplit("= ").next().unwrap_or("").trim().to_string()
+                }
+                Err(_) => return ToolResult::err("MD5 计算失败"),
+            }
+        }
+        "sha1" | "sha-1" => run_shasum(input, "1"),
+        "sha256" | "sha-256" => run_shasum(input, "256"),
+        "sha512" | "sha-512" => run_shasum(input, "512"),
+        _ => return ToolResult::err(format!("不支持的算法: {algorithm}")),
+    };
+
+    ToolResult::ok(result)
+}
+
+/// 使用 shasum 计算 Hash
+fn run_shasum(input: &str, bits: &str) -> String {
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new("shasum")
+        .args(["-a", bits])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+
+    let output = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    stdout.split_whitespace().next().unwrap_or("").to_string()
+}
+
+/// 翻译文本（使用免费 API）
+///
+/// @param text 源文本
+/// @param from 源语言代码（auto 自动检测）
+/// @param to 目标语言代码
+pub async fn translate_text(text: &str, from: &str, to: &str) -> Result<String, String> {
+    let url = format!(
+        "https://api.mymemory.translated.net/get?q={}&langpair={}|{}",
+        urlencoding::encode(text),
+        from,
+        to
+    );
+
+    let resp = reqwest::get(&url)
+        .await
+        .map_err(|e| format!("翻译请求失败: {e}"))?;
+
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("解析翻译结果失败: {e}"))?;
+
+    json["responseData"]["translatedText"]
+        .as_str()
+        .map(|s| s.to_string())
+        .ok_or_else(|| "翻译结果为空".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

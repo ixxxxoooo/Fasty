@@ -1,0 +1,21 @@
+{
+  "id": "markdown-preview",
+  "name": "Markdown 预览",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "实时 Markdown 编辑与预览，支持 GFM 语法、代码高亮、表格、任务列表、数学公式",
+  "icon": "file-text",
+  "builtin": true,
+  "category": "development",
+  "commands": [
+    {
+      "name": "preview",
+      "title": "Markdown 预览",
+      "subtitle": "Markdown 编辑与实时预览",
+      "keywords": ["markdown", "md", "预览", "编辑", "文档", "preview"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
+  "contentMatch": null
+}

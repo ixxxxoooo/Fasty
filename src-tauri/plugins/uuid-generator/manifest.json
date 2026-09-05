@@ -1,0 +1,21 @@
+{
+  "id": "uuid-generator",
+  "name": "UUID 生成器",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "批量生成 UUID/GUID，支持 v4 随机、大小写切换、带/不带连字符、批量生成与复制",
+  "icon": "fingerprint",
+  "builtin": true,
+  "category": "development",
+  "commands": [
+    {
+      "name": "generate",
+      "title": "UUID 生成器",
+      "subtitle": "生成 UUID / GUID",
+      "keywords": ["uuid", "guid", "生成", "随机", "唯一", "标识"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.write"],
+  "contentMatch": null
+}
