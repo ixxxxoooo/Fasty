@@ -1,0 +1,120 @@
+// @author ygw
+//! 应用设置读写服务
+
+use crate::models::SettingItem;
+use crate::storage::database;
+
+/// 默认设置项
+const DEFAULT_SETTINGS: &[(&str, &str)] = &[
+    ("theme", "system"),
+    ("language", "zh-CN"),
+    ("shortcut", "Option+Space"),
+    ("result_count", "10"),
+];
+
+/// 获取指定设置值
+pub fn get_setting(key: &str) -> Option<String> {
+    if let Ok(Some(value)) = database::query_single(
+        "SELECT value FROM settings WHERE key = ?1",
+        &[&key],
+        |row| row.get(0),
+    ) {
+        return Some(value);
+    }
+
+    DEFAULT_SETTINGS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, v)| v.to_string())
+}
+
+/// 写入设置值
+pub fn set_setting(key: &str, value: &str) {
+    let _ = database::execute(
+        "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)",
+        &[&key, &value],
+    );
+}
+
+/// 获取全部设置
+pub fn get_all_settings() -> Vec<SettingItem> {
+    let mut settings = database::query(
+        "SELECT key, value, updated_at FROM settings ORDER BY key",
+        &[],
+        |row| {
+            Ok(SettingItem {
+                key: row.get(0)?,
+                value: row.get(1)?,
+                updated_at: row.get(2)?,
+            })
+        },
+    )
+    .unwrap_or_default();
+
+    // 补充缺失的默认值
+    for (key, value) in DEFAULT_SETTINGS {
+        if !settings.iter().any(|s| s.key == *key) {
+            settings.push(SettingItem {
+                key: key.to_string(),
+                value: value.to_string(),
+                updated_at: String::new(),
+            });
+        }
+    }
+
+    settings.sort_by(|a, b| a.key.cmp(&b.key));
+    settings
+}
+
+/// 重置指定设置为默认值
+pub fn reset_setting(key: &str) {
+    if let Some((_, default_value)) = DEFAULT_SETTINGS.iter().find(|(k, _)| *k == key) {
+        set_setting(key, default_value);
+    } else {
+        let _ = database::execute("DELETE FROM settings WHERE key = ?1", &[&key]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::database::ensure_test_db;
+
+    fn setup() {
+        ensure_test_db();
+    }
+
+    #[test]
+    fn test_default_values() {
+        setup();
+        // 重置可能被其他测试修改的设置
+        reset_setting("theme");
+        assert_eq!(get_setting("theme"), Some("system".to_string()));
+        assert_eq!(get_setting("language"), Some("zh-CN".to_string()));
+        assert_eq!(get_setting("shortcut"), Some("Option+Space".to_string()));
+        assert_eq!(get_setting("result_count"), Some("10".to_string()));
+    }
+
+    #[test]
+    fn test_set_and_get() {
+        setup();
+        set_setting("test_custom_key", "custom_value");
+        assert_eq!(get_setting("test_custom_key"), Some("custom_value".to_string()));
+    }
+
+    #[test]
+    fn test_get_all_settings() {
+        setup();
+        set_setting("theme", "light");
+        let settings = get_all_settings();
+        assert!(settings.iter().any(|s| s.key == "theme" && s.value == "light"));
+    }
+
+    #[test]
+    fn test_reset_setting() {
+        setup();
+        set_setting("theme", "dark");
+        reset_setting("theme");
+        assert_eq!(get_setting("theme"), Some("system".to_string()));
+    }
+}
