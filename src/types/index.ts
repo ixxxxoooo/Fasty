@@ -6,9 +6,10 @@ export interface SearchItem {
   title: string;
   subtitle: string;
   icon: string;
-  item_type: 'tool' | 'command' | 'setting';
+  item_type: 'plugin' | 'setting' | 'command';
   keywords: string[];
   score: number;
+  plugin_id: string | null;
 }
 
 /** 剪贴板条目 */
@@ -46,5 +47,40 @@ export interface ActionItem {
   group?: string;
 }
 
+/** 插件命令 */
+export interface PluginCommand {
+  name: string;
+  title: string;
+  subtitle: string;
+  keywords: string[];
+  shortcut: string;
+}
+
+/** 内容匹配规则 */
+export interface ContentMatcher {
+  type: string;
+  pattern: string;
+}
+
+/** 插件清单 */
+export interface PluginManifest {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  icon: string;
+  builtin: boolean;
+  commands: PluginCommand[];
+  permissions: string[];
+  contentMatch?: ContentMatcher;
+}
+
+/** 插件信息 */
+export interface PluginInfo extends PluginManifest {
+  enabled: boolean;
+  installed: boolean;
+}
+
 /** 路由页面类型 */
-export type ViewType = 'launcher' | 'tool' | 'settings';
+export type ViewType = 'launcher' | 'plugin' | 'settings';

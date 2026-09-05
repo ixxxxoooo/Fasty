@@ -1,61 +1,151 @@
 <!-- @author ygw -->
+<!-- JSON 格式化 — 单框原地格式化 -->
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { Copy, Trash2, AlignLeft, Minimize2 } from 'lucide-vue-next';
 import { formatJson, minifyJson } from '@/services/tauri';
+import { useKeyboard } from '@/composables/useKeyboard';
 
-const input = ref('');
-const output = ref('');
+const route = useRoute();
+
+const content = ref('');
 const error = ref<string | null>(null);
 const indent = ref(2);
 const copied = ref(false);
+const nodeCount = ref(0);
+
+/** 内容字节大小 */
+const contentSize = computed(() => {
+  const bytes = new Blob([content.value]).size;
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
+});
+
+/**
+ * 统计 JSON 节点数
+ * @param obj 解析后的 JSON 对象
+ * @returns 节点数量
+ */
+function countNodes(obj: unknown): number {
+  if (obj === null || typeof obj !== 'object') return 1;
+  if (Array.isArray(obj)) {
+    return 1 + obj.reduce<number>((sum, item) => sum + countNodes(item), 0);
+  }
+  return (
+    1 +
+    Object.values(obj as Record<string, unknown>).reduce<number>(
+      (sum, val) => sum + countNodes(val),
+      0,
+    )
+  );
+}
 
 /** JSON 格式化 */
 async function handleFormat() {
   error.value = null;
-  output.value = '';
+  if (!content.value.trim()) return;
+
   try {
-    const result = await formatJson(input.value, indent.value);
+    const result = await formatJson(content.value, indent.value);
     if (result.success) {
-      output.value = result.data;
+      content.value = result.data;
+      try {
+        nodeCount.value = countNodes(JSON.parse(result.data));
+      } catch {
+        nodeCount.value = 0;
+      }
     } else {
       error.value = result.error ?? '格式化失败';
+      nodeCount.value = 0;
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : '格式化失败';
+    nodeCount.value = 0;
   }
 }
 
 /** JSON 压缩 */
 async function handleMinify() {
   error.value = null;
-  output.value = '';
+  if (!content.value.trim()) return;
+
   try {
-    const result = await minifyJson(input.value);
+    const result = await minifyJson(content.value);
     if (result.success) {
-      output.value = result.data;
+      content.value = result.data;
+      try {
+        nodeCount.value = countNodes(JSON.parse(result.data));
+      } catch {
+        nodeCount.value = 0;
+      }
     } else {
       error.value = result.error ?? '压缩失败';
+      nodeCount.value = 0;
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : '压缩失败';
+    nodeCount.value = 0;
   }
 }
 
-/** 复制结果到剪贴板 */
+/** 复制内容到剪贴板 */
 async function handleCopy() {
-  if (!output.value) return;
-  await navigator.clipboard.writeText(output.value);
+  if (!content.value) return;
+  await navigator.clipboard.writeText(content.value);
   copied.value = true;
   setTimeout(() => (copied.value = false), 1500);
 }
 
-/** 清空输入输出 */
+/** 清空内容 */
 function handleClear() {
-  input.value = '';
-  output.value = '';
+  content.value = '';
   error.value = null;
+  nodeCount.value = 0;
 }
+
+/** 粘贴后自动格式化 */
+async function handlePaste() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  void handleFormat();
+}
+
+/** 注册快捷键 */
+useKeyboard([
+  {
+    key: 'f',
+    meta: true,
+    shift: true,
+    handler: () => {
+      void handleFormat();
+    },
+    fireInInput: true,
+  },
+  {
+    key: 'm',
+    meta: true,
+    shift: true,
+    handler: () => {
+      void handleMinify();
+    },
+    fireInInput: true,
+  },
+]);
+
+/** 从路由 query 加载初始内容 */
+onMounted(() => {
+  const initial = route.query.initialContent;
+  if (typeof initial === 'string' && initial) {
+    content.value = initial;
+    void handleFormat();
+  }
+});
+
+watch(indent, () => {
+  if (content.value.trim() && !error.value) {
+    void handleFormat();
+  }
+});
 </script>
 
 <template>
@@ -70,7 +160,7 @@ function handleClear() {
           <Minimize2 :size="14" />
           压缩
         </button>
-        <button class="tool-btn" :disabled="!output" @click="handleCopy">
+        <button class="tool-btn" :disabled="!content" @click="handleCopy">
           <Copy :size="14" />
           {{ copied ? '已复制' : '复制' }}
         </button>
@@ -90,29 +180,21 @@ function handleClear() {
       </div>
     </div>
 
-    <div class="editor-panels">
-      <div class="panel">
-        <div class="panel-header">输入</div>
-        <textarea
-          v-model="input"
-          class="panel-textarea"
-          placeholder='粘贴 JSON，如 {"name": "Fasty"}'
-          spellcheck="false"
-        />
-      </div>
-      <div class="panel">
-        <div class="panel-header">输出</div>
-        <textarea
-          :value="output"
-          class="panel-textarea output"
-          readonly
-          placeholder="格式化结果将显示在这里"
-        />
-      </div>
+    <div class="editor-area">
+      <textarea
+        v-model="content"
+        class="editor-textarea"
+        placeholder='粘贴 JSON，如 {"name": "Fasty"}'
+        spellcheck="false"
+        @paste="handlePaste"
+      />
     </div>
 
-    <div v-if="error" class="error-bar">
-      {{ error }}
+    <div class="status-bar">
+      <span v-if="nodeCount > 0" class="status-item">{{ nodeCount }} 个节点</span>
+      <span v-if="content" class="status-item">{{ contentSize }}</span>
+      <span v-if="error" class="status-error">{{ error }}</span>
+      <span v-else-if="content && !error" class="status-ok">有效 JSON</span>
     </div>
   </div>
 </template>
@@ -131,6 +213,7 @@ function handleClear() {
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-light);
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .toolbar-left {
@@ -188,55 +271,53 @@ function handleClear() {
   font-size: 12px;
 }
 
-.editor-panels {
+.editor-area {
   flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  background: var(--color-border-light);
   overflow: hidden;
-}
-
-.panel {
   display: flex;
-  flex-direction: column;
-  background: var(--color-bg-primary);
-  overflow: hidden;
 }
 
-.panel-header {
-  padding: 6px 12px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--color-text-tertiary);
-  background: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.panel-textarea {
+.editor-textarea {
   flex: 1;
   border: none;
   outline: none;
-  padding: 12px;
+  padding: 16px;
   resize: none;
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--color-text-primary);
-  background: transparent;
+  background: var(--color-bg-primary);
   user-select: text;
 }
 
-.panel-textarea.output {
-  color: var(--color-text-secondary);
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
 }
 
-.error-bar {
-  padding: 8px 12px;
-  background: color-mix(in srgb, var(--color-error) 10%, transparent);
+.status-item {
+  color: var(--color-text-tertiary);
+}
+
+.status-ok {
+  color: var(--color-success);
+  margin-left: auto;
+}
+
+.status-error {
   color: var(--color-error);
-  font-size: 12px;
   font-family: var(--font-mono);
-  border-top: 1px solid var(--color-error);
+  margin-left: auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

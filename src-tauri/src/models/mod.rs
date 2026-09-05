@@ -11,11 +11,13 @@ pub struct SearchItem {
     pub subtitle: String,
     /// 图标名称（前端使用 lucide 图标）
     pub icon: String,
-    /// 类型："tool" | "command" | "setting"
+    /// 类型："plugin" | "setting"
     pub item_type: String,
     pub keywords: Vec<String>,
     /// 匹配分数
     pub score: i64,
+    /// 所属插件 ID（设置项为 None）
+    pub plugin_id: Option<String>,
 }
 
 /// 剪贴板条目
@@ -64,4 +66,47 @@ impl ToolResult {
             error: Some(error.into()),
         }
     }
+}
+
+/// 插件命令
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginCommand {
+    pub name: String,
+    pub title: String,
+    pub subtitle: String,
+    pub keywords: Vec<String>,
+    pub shortcut: String,
+}
+
+/// 内容匹配规则
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContentMatcher {
+    #[serde(rename = "type")]
+    pub match_type: String,
+    pub pattern: String,
+}
+
+/// 插件清单
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginManifest {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub description: String,
+    pub icon: String,
+    pub builtin: bool,
+    pub commands: Vec<PluginCommand>,
+    pub permissions: Vec<String>,
+    #[serde(rename = "contentMatch")]
+    pub content_match: Option<ContentMatcher>,
+}
+
+/// 插件信息（运行时状态）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginInfo {
+    #[serde(flatten)]
+    pub manifest: PluginManifest,
+    pub enabled: bool,
+    pub installed: bool,
 }

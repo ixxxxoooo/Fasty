@@ -12,18 +12,20 @@ const mockResults: SearchItem[] = [
     title: 'JSON Formatter',
     subtitle: 'JSON 格式化',
     icon: 'braces',
-    item_type: 'tool',
+    item_type: 'plugin',
     keywords: ['json'],
     score: 100,
+    plugin_id: 'json-formatter',
   },
   {
-    id: 'calculator',
-    title: 'Calculator',
-    subtitle: '计算器',
+    id: 'calc-pad',
+    title: '计算稿纸',
+    subtitle: '多行计算',
     icon: 'calculator',
-    item_type: 'tool',
+    item_type: 'plugin',
     keywords: ['calc'],
     score: 80,
+    plugin_id: 'calc-pad',
   },
 ];
 
@@ -40,7 +42,7 @@ describe('SearchResults', () => {
     const items = wrapper.findAll('.result-item');
     expect(items).toHaveLength(2);
     expect(items[0].text()).toContain('JSON Formatter');
-    expect(items[1].text()).toContain('Calculator');
+    expect(items[1].text()).toContain('计算稿纸');
   });
 
   /** 测试选中高亮 */

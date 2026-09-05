@@ -1,32 +1,87 @@
 <!-- @author ygw -->
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted, type Component } from 'vue';
 import { useRouter } from 'vue-router';
-import { ArrowLeft } from 'lucide-vue-next';
+import {
+  ArrowLeft,
+  Settings,
+  Palette,
+  Keyboard,
+  Clipboard,
+  Puzzle,
+  Braces,
+  Clock,
+  Calculator,
+  Download,
+  ChevronDown,
+  ChevronRight,
+} from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
+import { usePluginsStore } from '@/stores/plugins';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
+import type { PluginInfo } from '@/types';
 
 const router = useRouter();
 const settingsStore = useSettingsStore();
+const pluginsStore = usePluginsStore();
 
 /** 当前选中的设置分类 */
 const activeSection = ref('general');
 
+/** 展开的插件 ID */
+const expandedPluginId = ref<string | null>(null);
+
 /** 设置分类列表 */
 const sections = [
-  { id: 'general', label: '通用', icon: '⚙️' },
-  { id: 'appearance', label: '外观', icon: '🎨' },
-  { id: 'shortcuts', label: '快捷键', icon: '⌨️' },
-  { id: 'clipboard', label: '剪贴板', icon: '📋' },
+  { id: 'general', label: '通用', icon: Settings },
+  { id: 'appearance', label: '外观', icon: Palette },
+  { id: 'shortcuts', label: '快捷键', icon: Keyboard },
+  { id: 'clipboard', label: '剪贴板', icon: Clipboard },
+  { id: 'plugins', label: '插件', icon: Puzzle },
 ];
 
 /** 全局快捷键列表（只读展示） */
-const shortcuts = [
+const globalShortcuts = [
   { action: '打开 Launcher', keys: formatShortcut('meta+space') },
   { action: '操作面板', keys: formatShortcut('meta+k') },
   { action: '打开设置', keys: formatShortcut('meta+,') },
   { action: '关闭窗口', keys: 'Esc' },
 ];
+
+/** 插件快捷键列表 */
+const pluginShortcuts = computed(() => {
+  const shortcuts: Array<{ action: string; keys: string; pluginName: string }> = [];
+  for (const plugin of pluginsStore.plugins) {
+    if (!plugin.enabled || !plugin.installed) continue;
+    for (const cmd of plugin.commands) {
+      if (cmd.shortcut) {
+        shortcuts.push({
+          action: cmd.title,
+          keys: cmd.shortcut,
+          pluginName: plugin.name,
+        });
+      }
+    }
+  }
+  return shortcuts;
+});
+
+/** 插件图标映射 */
+const pluginIconMap: Record<string, Component> = {
+  braces: Braces,
+  clock: Clock,
+  calculator: Calculator,
+  clipboard: Clipboard,
+  puzzle: Puzzle,
+};
+
+/**
+ * 获取插件图标组件
+ * @param iconName 图标名称
+ */
+function getPluginIcon(iconName: string): Component {
+  return pluginIconMap[iconName] ?? Puzzle;
+}
 
 /** 返回 Launcher */
 function goBack() {
@@ -49,7 +104,31 @@ async function updateLanguage(lang: string) {
   await settingsStore.updateSetting('language', lang);
 }
 
-/** Esc 返回 — 在输入框中也生效 */
+/**
+ * 切换插件展开状态
+ * @param id 插件 ID
+ */
+function toggleExpand(id: string) {
+  expandedPluginId.value = expandedPluginId.value === id ? null : id;
+}
+
+/**
+ * 切换插件启用状态
+ * @param plugin 插件信息
+ */
+async function handleTogglePlugin(plugin: PluginInfo) {
+  await pluginsStore.togglePlugin(plugin.id, !plugin.enabled);
+}
+
+/**
+ * 重新安装插件
+ * @param id 插件 ID
+ */
+async function handleReinstall(id: string) {
+  await pluginsStore.installPlugin(id);
+}
+
+/** Esc 返回 */
 useKeyboard([
   {
     key: 'Escape',
@@ -60,6 +139,7 @@ useKeyboard([
 
 onMounted(() => {
   settingsStore.loadSettings();
+  pluginsStore.loadPlugins();
 });
 </script>
 
@@ -82,7 +162,7 @@ onMounted(() => {
           :class="['nav-item', { active: activeSection === section.id }]"
           @click="activeSection = section.id"
         >
-          <span class="nav-icon">{{ section.icon }}</span>
+          <component :is="section.icon" :size="16" class="nav-icon" />
           <span class="nav-label">{{ section.label }}</span>
         </button>
       </nav>
@@ -138,7 +218,12 @@ onMounted(() => {
               <input
                 type="checkbox"
                 :checked="settingsStore.compactMode"
-                @change="settingsStore.updateSetting('compact_mode', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                @change="
+                  settingsStore.updateSetting(
+                    'compact_mode',
+                    ($event.target as HTMLInputElement).checked ? 'true' : 'false',
+                  )
+                "
               />
               <span class="toggle-slider" />
             </label>
@@ -150,9 +235,10 @@ onMounted(() => {
           <h2 class="section-title">快捷键</h2>
           <p class="section-desc">全局快捷键（当前版本仅支持查看）</p>
 
+          <h3 class="subsection-title">全局快捷键</h3>
           <ul class="shortcut-list">
             <li
-              v-for="shortcut in shortcuts"
+              v-for="shortcut in globalShortcuts"
               :key="shortcut.action"
               class="shortcut-item"
             >
@@ -160,6 +246,22 @@ onMounted(() => {
               <kbd class="shortcut-keys">{{ shortcut.keys }}</kbd>
             </li>
           </ul>
+
+          <h3 v-if="pluginShortcuts.length > 0" class="subsection-title">插件快捷键</h3>
+          <ul v-if="pluginShortcuts.length > 0" class="shortcut-list">
+            <li
+              v-for="(shortcut, index) in pluginShortcuts"
+              :key="`${shortcut.pluginName}-${shortcut.action}-${index}`"
+              class="shortcut-item"
+            >
+              <div class="shortcut-info">
+                <span class="shortcut-action">{{ shortcut.action }}</span>
+                <span class="shortcut-plugin">{{ shortcut.pluginName }}</span>
+              </div>
+              <kbd class="shortcut-keys">{{ shortcut.keys }}</kbd>
+            </li>
+          </ul>
+          <p v-else class="section-desc">暂无插件快捷键</p>
         </section>
 
         <!-- 剪贴板设置 -->
@@ -175,7 +277,12 @@ onMounted(() => {
               <input
                 type="checkbox"
                 :checked="settingsStore.clipboardEnabled"
-                @change="settingsStore.updateSetting('clipboard_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                @change="
+                  settingsStore.updateSetting(
+                    'clipboard_enabled',
+                    ($event.target as HTMLInputElement).checked ? 'true' : 'false',
+                  )
+                "
               />
               <span class="toggle-slider" />
             </label>
@@ -189,7 +296,12 @@ onMounted(() => {
             <select
               :value="settingsStore.clipboardLimit"
               class="setting-select"
-              @change="settingsStore.updateSetting('clipboard_limit', ($event.target as HTMLSelectElement).value)"
+              @change="
+                settingsStore.updateSetting(
+                  'clipboard_limit',
+                  ($event.target as HTMLSelectElement).value,
+                )
+              "
             >
               <option :value="25">25 条</option>
               <option :value="50">50 条</option>
@@ -197,6 +309,92 @@ onMounted(() => {
               <option :value="200">200 条</option>
             </select>
           </div>
+        </section>
+
+        <!-- 插件设置 -->
+        <section v-if="activeSection === 'plugins'" class="settings-section">
+          <h2 class="section-title">插件</h2>
+          <p class="section-desc">管理已安装的插件</p>
+
+          <div v-if="pluginsStore.isLoading" class="loading-text">加载中...</div>
+
+          <ul v-else class="plugin-list">
+            <li
+              v-for="plugin in pluginsStore.plugins"
+              :key="plugin.id"
+              class="plugin-item"
+            >
+              <div class="plugin-header" @click="toggleExpand(plugin.id)">
+                <div class="plugin-icon-wrap">
+                  <component :is="getPluginIcon(plugin.icon)" :size="20" />
+                </div>
+                <div class="plugin-info">
+                  <div class="plugin-name-row">
+                    <span class="plugin-name">{{ plugin.name }}</span>
+                    <span class="plugin-version">v{{ plugin.version }}</span>
+                    <span v-if="plugin.builtin" class="plugin-badge">内置</span>
+                  </div>
+                  <span class="plugin-desc">{{ plugin.description }}</span>
+                </div>
+                <div class="plugin-actions" @click.stop>
+                  <button
+                    v-if="!plugin.installed"
+                    class="reinstall-btn"
+                    @click="handleReinstall(plugin.id)"
+                  >
+                    <Download :size="14" />
+                    重新安装
+                  </button>
+                  <label v-else class="toggle">
+                    <input
+                      type="checkbox"
+                      :checked="plugin.enabled"
+                      @change="handleTogglePlugin(plugin)"
+                    />
+                    <span class="toggle-slider" />
+                  </label>
+                </div>
+                <component
+                  :is="expandedPluginId === plugin.id ? ChevronDown : ChevronRight"
+                  :size="16"
+                  class="expand-icon"
+                />
+              </div>
+
+              <!-- 插件详情 -->
+              <div v-if="expandedPluginId === plugin.id" class="plugin-detail">
+                <div class="detail-row">
+                  <span class="detail-label">作者</span>
+                  <span class="detail-value">{{ plugin.author }}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="detail-label">权限</span>
+                  <span class="detail-value">
+                    {{ plugin.permissions.length ? plugin.permissions.join(', ') : '无' }}
+                  </span>
+                </div>
+                <div v-if="plugin.commands.length > 0" class="commands-section">
+                  <span class="detail-label">命令与快捷键</span>
+                  <ul class="command-list">
+                    <li
+                      v-for="cmd in plugin.commands"
+                      :key="cmd.name"
+                      class="command-item"
+                    >
+                      <div class="command-info">
+                        <span class="command-title">{{ cmd.title }}</span>
+                        <span class="command-subtitle">{{ cmd.subtitle }}</span>
+                      </div>
+                      <kbd v-if="cmd.shortcut" class="command-shortcut">
+                        {{ cmd.shortcut }}
+                      </kbd>
+                      <span v-else class="no-shortcut">未设置</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </li>
+          </ul>
         </section>
       </main>
     </div>
@@ -283,7 +481,7 @@ onMounted(() => {
 }
 
 .nav-icon {
-  font-size: 14px;
+  flex-shrink: 0;
 }
 
 .settings-content {
@@ -306,6 +504,13 @@ onMounted(() => {
   font-size: 13px;
   color: var(--color-text-tertiary);
   margin-bottom: 20px;
+}
+
+.subsection-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin: 20px 0 8px;
 }
 
 .setting-row {
@@ -404,8 +609,19 @@ onMounted(() => {
   background: var(--color-bg-secondary);
 }
 
+.shortcut-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .shortcut-action {
   font-size: 14px;
+}
+
+.shortcut-plugin {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 
 .shortcut-keys {
@@ -415,5 +631,188 @@ onMounted(() => {
   background: var(--color-bg-tertiary);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
+}
+
+/* 插件列表 */
+.loading-text {
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+  padding: 20px 0;
+}
+
+.plugin-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plugin-item {
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.plugin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.plugin-header:hover {
+  background: var(--color-bg-secondary);
+}
+
+.plugin-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.plugin-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.plugin-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plugin-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.plugin-version {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.plugin-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+}
+
+.plugin-desc {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  margin-top: 2px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-actions {
+  flex-shrink: 0;
+}
+
+.reinstall-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-accent);
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.reinstall-btn:hover {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.expand-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.plugin-detail {
+  padding: 12px 16px 16px 64px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+}
+
+.detail-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.detail-label {
+  color: var(--color-text-tertiary);
+  min-width: 60px;
+}
+
+.detail-value {
+  color: var(--color-text-primary);
+}
+
+.commands-section {
+  margin-top: 12px;
+}
+
+.command-list {
+  list-style: none;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.command-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--color-bg-primary);
+  border-radius: var(--radius-md);
+}
+
+.command-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.command-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.command-subtitle {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.command-shortcut {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.no-shortcut {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 </style>

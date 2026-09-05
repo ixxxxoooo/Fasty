@@ -1,6 +1,6 @@
 // @author ygw
 import { invoke } from '@tauri-apps/api/core';
-import type { ClipboardEntry, SearchItem, SettingItem, ToolResult } from '@/types';
+import type { ClipboardEntry, PluginInfo, SearchItem, SettingItem, ToolResult } from '@/types';
 
 /** 搜索工具与命令 */
 export async function searchItems(query: string): Promise<SearchItem[]> {
@@ -75,4 +75,39 @@ export async function getCurrentTimestamp(): Promise<ToolResult> {
 /** 数学表达式计算 */
 export async function calculate(expression: string): Promise<ToolResult> {
   return invoke('calculate', { expression });
+}
+
+/** 获取插件列表 */
+export async function getPlugins(): Promise<PluginInfo[]> {
+  return invoke('get_plugins');
+}
+
+/** 启用插件 */
+export async function enablePlugin(id: string): Promise<void> {
+  return invoke('enable_plugin', { id });
+}
+
+/** 禁用插件 */
+export async function disablePlugin(id: string): Promise<void> {
+  return invoke('disable_plugin', { id });
+}
+
+/** 卸载插件 */
+export async function uninstallPlugin(id: string): Promise<void> {
+  return invoke('uninstall_plugin', { id });
+}
+
+/** 重新安装插件 */
+export async function reinstallPlugin(id: string): Promise<void> {
+  return invoke('reinstall_plugin', { id });
+}
+
+/** 匹配粘贴内容对应的插件 */
+export async function matchContent(text: string): Promise<string | null> {
+  return invoke('match_content', { text });
+}
+
+/** 隐藏窗口 */
+export async function hideWindow(): Promise<void> {
+  return invoke('hide_window');
 }

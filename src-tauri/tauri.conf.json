@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "launcher",
@@ -23,7 +24,13 @@
         "transparent": true,
         "center": true,
         "alwaysOnTop": true,
-        "shadow": true
+        "shadow": false,
+        "visible": false,
+        "windowEffects": {
+          "effects": ["hudWindow"],
+          "radius": 16.0,
+          "state": "active"
+        }
       }
     ],
     "security": {

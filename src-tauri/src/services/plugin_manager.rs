@@ -1,0 +1,487 @@
+// @author ygw
+//! 插件管理服务 — 内置插件扫描、状态持久化与内容匹配
+
+use crate::models::{ContentMatcher, PluginCommand, PluginInfo, PluginManifest};
+use crate::services::search_engine::{get_search_engine, register_settings_item};
+use crate::storage::database;
+use log::info;
+use regex::Regex;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+/// 插件管理器实例
+pub struct PluginManager {
+    plugins: Vec<PluginInfo>,
+}
+
+static PLUGIN_MANAGER: OnceLock<Mutex<PluginManager>> = OnceLock::new();
+
+impl PluginManager {
+    /// 创建空的插件管理器
+    pub fn new() -> Self {
+        Self {
+            plugins: Vec::new(),
+        }
+    }
+
+    /// 扫描并返回所有内置插件清单
+    ///
+    /// # 返回值
+    /// 硬编码的内置插件 manifest 列表
+    pub fn scan_builtin_plugins() -> Vec<PluginManifest> {
+        vec![
+            PluginManifest {
+                id: "json-formatter".into(),
+                name: "JSON Formatter".into(),
+                version: "1.0.0".into(),
+                author: "ygw".into(),
+                description: "格式化和压缩 JSON".into(),
+                icon: "braces".into(),
+                builtin: true,
+                commands: vec![PluginCommand {
+                    name: "format".into(),
+                    title: "JSON Formatter".into(),
+                    subtitle: "JSON 格式化 / 美化 / 压缩".into(),
+                    keywords: vec![
+                        "json", "format", "格式化", "美化", "压缩",
+                    ]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                    shortcut: String::new(),
+                }],
+                permissions: vec!["clipboard.read".into(), "clipboard.write".into()],
+                content_match: Some(ContentMatcher {
+                    match_type: "regex".into(),
+                    pattern: r#"^\s*[\{\[]"#.into(),
+                }),
+            },
+            PluginManifest {
+                id: "timestamp-converter".into(),
+                name: "Timestamp Converter".into(),
+                version: "1.0.0".into(),
+                author: "ygw".into(),
+                description: "时间戳与日期互转".into(),
+                icon: "clock".into(),
+                builtin: true,
+                commands: vec![PluginCommand {
+                    name: "convert".into(),
+                    title: "Timestamp Converter".into(),
+                    subtitle: "时间戳转换".into(),
+                    keywords: vec![
+                        "timestamp", "时间戳", "time", "日期", "时间",
+                    ]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                    shortcut: String::new(),
+                }],
+                permissions: vec!["clipboard.read".into(), "clipboard.write".into()],
+                content_match: Some(ContentMatcher {
+                    match_type: "regex".into(),
+                    pattern: r"^\d{10,13}$".into(),
+                }),
+            },
+            PluginManifest {
+                id: "calc-pad".into(),
+                name: "Calc Pad".into(),
+                version: "1.0.0".into(),
+                author: "ygw".into(),
+                description: "数学计算稿纸".into(),
+                icon: "calculator".into(),
+                builtin: true,
+                commands: vec![PluginCommand {
+                    name: "calculate".into(),
+                    title: "Calc Pad".into(),
+                    subtitle: "数学计算稿纸".into(),
+                    keywords: vec![
+                        "calc", "计算", "math", "数学", "稿纸",
+                    ]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                    shortcut: String::new(),
+                }],
+                permissions: vec![],
+                content_match: Some(ContentMatcher {
+                    match_type: "regex".into(),
+                    pattern: r"^[\d\s\+\-\*\/\^\(\)\.]+$".into(),
+                }),
+            },
+            PluginManifest {
+                id: "clipboard-history".into(),
+                name: "Clipboard History".into(),
+                version: "1.0.0".into(),
+                author: "ygw".into(),
+                description: "剪贴板历史记录".into(),
+                icon: "clipboard-list".into(),
+                builtin: true,
+                commands: vec![PluginCommand {
+                    name: "history".into(),
+                    title: "Clipboard History".into(),
+                    subtitle: "剪贴板历史".into(),
+                    keywords: vec![
+                        "clipboard", "剪贴板", "paste", "复制", "历史",
+                    ]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                    shortcut: String::new(),
+                }],
+                permissions: vec!["clipboard.read".into()],
+                content_match: None,
+            },
+        ]
+    }
+
+    /// 从数据库加载插件状态并合并内置插件清单
+    ///
+    /// # 参数
+    /// - 无（使用全局数据库连接）
+    ///
+    /// # 返回值
+    /// 无
+    pub fn init(&mut self) {
+        let builtins = Self::scan_builtin_plugins();
+        let db_states = Self::load_db_states();
+
+        self.plugins = builtins
+            .into_iter()
+            .map(|manifest| {
+                let (enabled, installed) = db_states
+                    .get(&manifest.id)
+                    .copied()
+                    .unwrap_or((true, true));
+
+                PluginInfo {
+                    manifest,
+                    enabled,
+                    installed,
+                }
+            })
+            .collect();
+
+        // 确保 DB 中存在所有内置插件记录
+        for plugin in &self.plugins {
+            Self::upsert_plugin_record(&plugin.manifest.id, &plugin.manifest.name, plugin.enabled, plugin.installed);
+        }
+
+        info!("插件管理器初始化完成，共 {} 个插件", self.plugins.len());
+    }
+
+    /// 从数据库读取所有插件的启用/安装状态
+    fn load_db_states() -> HashMap<String, (bool, bool)> {
+        let rows = database::query(
+            "SELECT id, enabled, installed FROM plugins",
+            &[],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)? != 0,
+                    row.get::<_, i64>(2)? != 0,
+                ))
+            },
+        )
+        .unwrap_or_default();
+
+        rows.into_iter()
+            .map(|(id, enabled, installed)| (id, (enabled, installed)))
+            .collect()
+    }
+
+    /// 写入或更新插件记录到数据库
+    fn upsert_plugin_record(id: &str, name: &str, enabled: bool, installed: bool) {
+        let enabled_val: i64 = if enabled { 1 } else { 0 };
+        let installed_val: i64 = if installed { 1 } else { 0 };
+        let _ = database::execute(
+            "INSERT INTO plugins (id, name, enabled, installed, updated_at)
+             VALUES (?1, ?2, ?3, ?4, CURRENT_TIMESTAMP)
+             ON CONFLICT(id) DO UPDATE SET
+               name = excluded.name,
+               enabled = excluded.enabled,
+               installed = excluded.installed,
+               updated_at = CURRENT_TIMESTAMP",
+            &[&id, &name, &enabled_val, &installed_val],
+        );
+    }
+
+    /// 获取所有插件列表
+    ///
+    /// # 返回值
+    /// 当前所有插件信息（含运行时状态）
+    pub fn get_plugin_list(&self) -> Vec<PluginInfo> {
+        self.plugins.clone()
+    }
+
+    /// 根据 ID 获取单个插件
+    ///
+    /// # 参数
+    /// - `id`: 插件 ID
+    ///
+    /// # 返回值
+    /// 匹配的插件信息，不存在则返回 None
+    #[allow(dead_code)]
+    pub fn get_plugin(&self, id: &str) -> Option<PluginInfo> {
+        self.plugins.iter().find(|p| p.manifest.id == id).cloned()
+    }
+
+    /// 启用指定插件
+    ///
+    /// # 参数
+    /// - `id`: 插件 ID
+    ///
+    /// # 返回值
+    /// 成功 Ok(())，失败返回错误信息
+    pub fn enable_plugin(&mut self, id: &str) -> Result<(), String> {
+        let manifest = {
+            let plugin = self
+                .plugins
+                .iter_mut()
+                .find(|p| p.manifest.id == id)
+                .ok_or_else(|| format!("插件不存在: {id}"))?;
+
+            if !plugin.installed {
+                return Err(format!("插件未安装: {id}"));
+            }
+
+            plugin.enabled = true;
+            Self::upsert_plugin_record(id, &plugin.manifest.name, true, plugin.installed);
+            plugin.manifest.clone()
+        };
+
+        let engine = get_search_engine();
+        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        engine.register_plugin(&manifest);
+
+        Ok(())
+    }
+
+    /// 禁用指定插件
+    ///
+    /// # 参数
+    /// - `id`: 插件 ID
+    ///
+    /// # 返回值
+    /// 成功 Ok(())，失败返回错误信息
+    pub fn disable_plugin(&mut self, id: &str) -> Result<(), String> {
+        let plugin = self
+            .plugins
+            .iter_mut()
+            .find(|p| p.manifest.id == id)
+            .ok_or_else(|| format!("插件不存在: {id}"))?;
+
+        plugin.enabled = false;
+        Self::upsert_plugin_record(id, &plugin.manifest.name, false, plugin.installed);
+
+        let engine = get_search_engine();
+        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        engine.unregister_plugin(id);
+
+        Ok(())
+    }
+
+    /// 卸载指定插件
+    ///
+    /// # 参数
+    /// - `id`: 插件 ID
+    ///
+    /// # 返回值
+    /// 成功 Ok(())，失败返回错误信息
+    pub fn uninstall_plugin(&mut self, id: &str) -> Result<(), String> {
+        let plugin = self
+            .plugins
+            .iter_mut()
+            .find(|p| p.manifest.id == id)
+            .ok_or_else(|| format!("插件不存在: {id}"))?;
+
+        if plugin.manifest.builtin {
+            plugin.enabled = false;
+            plugin.installed = false;
+            Self::upsert_plugin_record(id, &plugin.manifest.name, false, false);
+        } else {
+            let _ = database::execute("DELETE FROM plugins WHERE id = ?1", &[&id]);
+            self.plugins.retain(|p| p.manifest.id != id);
+        }
+
+        let engine = get_search_engine();
+        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        engine.unregister_plugin(id);
+
+        Ok(())
+    }
+
+    /// 重新安装指定插件
+    ///
+    /// # 参数
+    /// - `id`: 插件 ID
+    ///
+    /// # 返回值
+    /// 成功 Ok(())，失败返回错误信息
+    pub fn reinstall_plugin(&mut self, id: &str) -> Result<(), String> {
+        let manifest = {
+            let plugin = self
+                .plugins
+                .iter_mut()
+                .find(|p| p.manifest.id == id)
+                .ok_or_else(|| format!("插件不存在: {id}"))?;
+
+            plugin.installed = true;
+            plugin.enabled = true;
+            Self::upsert_plugin_record(id, &plugin.manifest.name, true, true);
+            plugin.manifest.clone()
+        };
+
+        let engine = get_search_engine();
+        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        engine.register_plugin(&manifest);
+
+        Ok(())
+    }
+
+    /// 根据文本内容匹配插件
+    ///
+    /// # 参数
+    /// - `text`: 待匹配的文本内容
+    ///
+    /// # 返回值
+    /// 第一个匹配的 plugin_id，无匹配则 None
+    pub fn match_content(&self, text: &str) -> Option<String> {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+
+        for plugin in &self.plugins {
+            if !plugin.enabled || !plugin.installed {
+                continue;
+            }
+
+            if let Some(ref matcher) = plugin.manifest.content_match {
+                if Self::matches_content(trimmed, matcher) {
+                    return Some(plugin.manifest.id.clone());
+                }
+            }
+        }
+
+        None
+    }
+
+    /// 判断文本是否匹配指定规则
+    fn matches_content(text: &str, matcher: &ContentMatcher) -> bool {
+        if matcher.match_type != "regex" {
+            return false;
+        }
+
+        match Regex::new(&matcher.pattern) {
+            Ok(re) => re.is_match(text),
+            Err(_) => false,
+        }
+    }
+}
+
+impl Default for PluginManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// 获取全局插件管理器实例
+pub fn get_plugin_manager() -> &'static Mutex<PluginManager> {
+    PLUGIN_MANAGER.get_or_init(|| Mutex::new(PluginManager::new()))
+}
+
+/// 初始化插件管理器并注册搜索引擎索引
+pub fn init_plugin_manager() {
+    let pm = get_plugin_manager();
+    let mut pm = pm.lock().expect("插件管理器锁被污染");
+    pm.init();
+
+    // 注册设置项到搜索引擎
+    register_settings_item();
+
+    // 注册所有已启用且已安装的插件
+    let enabled_plugins: Vec<PluginManifest> = pm
+        .get_plugin_list()
+        .into_iter()
+        .filter(|p| p.enabled && p.installed)
+        .map(|p| p.manifest)
+        .collect();
+
+    drop(pm);
+
+    let engine = get_search_engine();
+    let mut engine = engine.lock().expect("搜索引擎锁被污染");
+    for manifest in enabled_plugins {
+        engine.register_plugin(&manifest);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::database::ensure_test_db;
+
+    #[test]
+    fn test_scan_builtin_plugins() {
+        let plugins = PluginManager::scan_builtin_plugins();
+        assert_eq!(plugins.len(), 4);
+        assert!(plugins.iter().any(|p| p.id == "json-formatter"));
+        assert!(plugins.iter().any(|p| p.id == "calc-pad"));
+    }
+
+    #[test]
+    fn test_match_content_json() {
+        ensure_test_db();
+        let mut pm = PluginManager::new();
+        pm.init();
+
+        assert_eq!(
+            pm.match_content(r#"{"key": "value"}"#),
+            Some("json-formatter".to_string())
+        );
+    }
+
+    #[test]
+    fn test_match_content_timestamp() {
+        ensure_test_db();
+        let mut pm = PluginManager::new();
+        pm.init();
+
+        assert_eq!(
+            pm.match_content("1704067200"),
+            Some("timestamp-converter".to_string())
+        );
+    }
+
+    #[test]
+    fn test_enable_disable_plugin() {
+        ensure_test_db();
+        let mut pm = PluginManager::new();
+        pm.init();
+
+        pm.disable_plugin("json-formatter").expect("禁用失败");
+        let plugin = pm.get_plugin("json-formatter").unwrap();
+        assert!(!plugin.enabled);
+
+        pm.enable_plugin("json-formatter").expect("启用失败");
+        let plugin = pm.get_plugin("json-formatter").unwrap();
+        assert!(plugin.enabled);
+    }
+
+    #[test]
+    fn test_uninstall_reinstall_builtin() {
+        ensure_test_db();
+        let mut pm = PluginManager::new();
+        pm.init();
+
+        pm.uninstall_plugin("calc-pad").expect("卸载失败");
+        let plugin = pm.get_plugin("calc-pad").unwrap();
+        assert!(!plugin.installed);
+        assert!(!plugin.enabled);
+
+        pm.reinstall_plugin("calc-pad").expect("重装失败");
+        let plugin = pm.get_plugin("calc-pad").unwrap();
+        assert!(plugin.installed);
+        assert!(plugin.enabled);
+    }
+}

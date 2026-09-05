@@ -53,11 +53,44 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
             enabled INTEGER DEFAULT 1,
+            installed INTEGER DEFAULT 1,
+            shortcut TEXT DEFAULT '',
             config TEXT,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
         ",
     )?;
+    migrate_plugins_table(conn)?;
+    Ok(())
+}
+
+/// 迁移 plugins 表结构（兼容旧版本）
+fn migrate_plugins_table(conn: &Connection) -> SqliteResult<()> {
+    let columns: Vec<String> = conn
+        .prepare("PRAGMA table_info(plugins)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    if !columns.contains(&"installed".to_string()) {
+        conn.execute(
+            "ALTER TABLE plugins ADD COLUMN installed INTEGER DEFAULT 1",
+            [],
+        )?;
+    }
+    if !columns.contains(&"shortcut".to_string()) {
+        conn.execute(
+            "ALTER TABLE plugins ADD COLUMN shortcut TEXT DEFAULT ''",
+            [],
+        )?;
+    }
+    if !columns.contains(&"updated_at".to_string()) {
+        conn.execute(
+            "ALTER TABLE plugins ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+            [],
+        )?;
+    }
     Ok(())
 }
 

@@ -10,9 +10,9 @@ const router = createRouter({
       component: () => import('@/views/launcher/LauncherView.vue'),
     },
     {
-      path: '/tool/:toolId',
-      name: 'tool',
-      component: () => import('@/views/tools/ToolView.vue'),
+      path: '/plugin/:pluginId',
+      name: 'plugin',
+      component: () => import('@/views/plugins/PluginView.vue'),
     },
     {
       path: '/settings',

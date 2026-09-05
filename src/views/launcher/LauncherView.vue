@@ -1,11 +1,12 @@
 <!-- @author ygw -->
 <!-- Launcher 主页面 — 搜索入口与结果导航 -->
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { useSearchStore } from '@/stores/search';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
+import { hideWindow, matchContent } from '@/services/tauri';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -15,6 +16,8 @@ const router = useRouter();
 const searchStore = useSearchStore();
 const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
 const showActionPanel = ref(false);
+
+let unlistenNavigate: UnlistenFn | null = null;
 
 /** 当前选中项 */
 const selectedItem = computed(() => {
@@ -48,7 +51,7 @@ const actions = computed<ActionItem[]>(() => [
     label: '隐藏窗口',
     icon: 'command',
     shortcut: 'Esc',
-    action: () => hideWindow(),
+    action: () => handleHideWindow(),
   },
 ]);
 
@@ -57,24 +60,39 @@ const actions = computed<ActionItem[]>(() => [
  * @param item 搜索项
  */
 function activateItem(item: SearchItem) {
-  switch (item.item_type) {
-    case 'tool':
-      router.push(`/tool/${item.id}`);
-      break;
-    case 'setting':
-      router.push('/settings');
-      break;
-    case 'command':
-      console.log('执行命令:', item.id);
-      break;
+  if (item.plugin_id) {
+    router.push(`/plugin/${item.plugin_id}`);
+  } else if (item.item_type === 'setting') {
+    router.push('/settings');
+  }
+}
+
+/**
+ * 处理粘贴事件 — 检测内容是否匹配插件
+ * @param event 剪贴板事件
+ */
+async function handlePaste(event: ClipboardEvent) {
+  const text = event.clipboardData?.getData('text/plain')?.trim();
+  if (!text) return;
+
+  try {
+    const pluginId = await matchContent(text);
+    if (pluginId) {
+      event.preventDefault();
+      router.push({
+        path: `/plugin/${pluginId}`,
+        query: { initialContent: text },
+      });
+    }
+  } catch (e) {
+    console.error('内容匹配失败:', e);
   }
 }
 
 /** 隐藏窗口 */
-async function hideWindow() {
+async function handleHideWindow() {
   try {
-    const win = getCurrentWindow();
-    await win.hide();
+    await hideWindow();
   } catch {
     // 非 Tauri 环境忽略
   }
@@ -112,7 +130,7 @@ useKeyboard([
         searchStore.initSearch();
         searchInputRef.value?.focus();
       } else {
-        hideWindow();
+        void handleHideWindow();
       }
     },
   },
@@ -132,9 +150,22 @@ useKeyboard([
   },
 ]);
 
-/** 初始化时加载默认工具列表 */
-onMounted(() => {
+onMounted(async () => {
   searchStore.initSearch();
+
+  try {
+    unlistenNavigate = await listen<string>('navigate', (event) => {
+      if (event.payload === 'settings') {
+        router.push('/settings');
+      }
+    });
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+});
+
+onUnmounted(() => {
+  unlistenNavigate?.();
 });
 </script>
 
@@ -143,12 +174,13 @@ onMounted(() => {
     <SearchInput
       ref="searchInputRef"
       v-model="searchStore.query"
+      @paste="handlePaste"
     />
     <SearchResults
       :results="searchStore.results"
       :selected-index="searchStore.selectedIndex"
       :is-loading="searchStore.isLoading"
-      :empty-text="searchStore.query ? '未找到匹配项' : '暂无可用工具'"
+      :empty-text="searchStore.query ? '未找到匹配项' : '暂无可用插件'"
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
     />

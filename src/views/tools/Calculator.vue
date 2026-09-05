@@ -1,127 +1,217 @@
 <!-- @author ygw -->
-<!-- 计算器工具 — 支持 +, -, *, /, ^, () 运算 -->
+<!-- 计算稿纸 — 多行输入实时计算，支持变量赋值 -->
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Calculator as CalcIcon, Trash2, Copy } from 'lucide-vue-next';
+import { ref, computed, watch } from 'vue';
+import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
 
-const expression = ref('');
-const result = ref('');
-const error = ref<string | null>(null);
-const isCalculating = ref(false);
-const copied = ref(false);
+interface LineResult {
+  lineIndex: number;
+  expression: string;
+  result: string | null;
+  error: string | null;
+}
+
+const input = ref('');
+const lineResults = ref<LineResult[]>([]);
+const variables = ref<Record<string, number>>({});
+const historyExpanded = ref(false);
 const history = ref<Array<{ expression: string; result: string }>>([]);
+const copiedIndex = ref<number | null>(null);
 
-/** 执行计算 */
-async function handleCalculate() {
-  const expr = expression.value.trim();
-  if (!expr) return;
+/** 输入行列表 */
+const lines = computed(() => input.value.split('\n'));
 
-  error.value = null;
-  result.value = '';
-  isCalculating.value = true;
-
-  try {
-    const res = await calculate(expr);
-    if (res.success) {
-      result.value = res.data;
-      history.value.unshift({ expression: expr, result: res.data });
-      if (history.value.length > 20) {
-        history.value.pop();
-      }
-    } else {
-      error.value = res.error ?? '计算失败';
-    }
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '计算失败';
-  } finally {
-    isCalculating.value = false;
-  }
-}
-
-/** 复制结果 */
-async function handleCopy() {
-  if (!result.value) return;
-  await navigator.clipboard.writeText(result.value);
-  copied.value = true;
-  setTimeout(() => (copied.value = false), 1500);
-}
-
-/** 清空 */
-function handleClear() {
-  expression.value = '';
-  result.value = '';
-  error.value = null;
+/** 是否为变量赋值行 */
+function isAssignment(line: string): boolean {
+  return /^\s*[a-zA-Z_]\w*\s*=/.test(line);
 }
 
 /**
- * 使用历史记录
- * @param item 历史条目
+ * 替换表达式中的变量引用
+ * @param expr 原始表达式
+ * @returns 替换后的表达式
  */
-function useHistory(item: { expression: string; result: string }) {
-  expression.value = item.expression;
-  result.value = item.result;
+function substituteVariables(expr: string): string {
+  return expr.replace(/\b([a-zA-Z_]\w*)\b/g, (match) => {
+    if (match in variables.value) {
+      return String(variables.value[match]);
+    }
+    return match;
+  });
 }
+
+/**
+ * 计算单行表达式
+ * @param line 行内容
+ * @param index 行索引
+ */
+async function evaluateLine(line: string, index: number) {
+  const trimmed = line.trim();
+  if (!trimmed) {
+    updateLineResult(index, trimmed, null, null);
+    return;
+  }
+
+  // 变量赋值
+  const assignMatch = trimmed.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
+  if (assignMatch) {
+    const varName = assignMatch[1];
+    const expr = substituteVariables(assignMatch[2]);
+    try {
+      const res = await calculate(expr);
+      if (res.success) {
+        variables.value[varName] = parseFloat(res.data);
+        updateLineResult(index, trimmed, res.data, null);
+        addToHistory(trimmed, res.data);
+      } else {
+        updateLineResult(index, trimmed, null, res.error ?? '计算失败');
+      }
+    } catch (e) {
+      updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败');
+    }
+    return;
+  }
+
+  // 普通表达式
+  const expr = substituteVariables(trimmed);
+  try {
+    const res = await calculate(expr);
+    if (res.success) {
+      updateLineResult(index, trimmed, res.data, null);
+      addToHistory(trimmed, res.data);
+    } else {
+      updateLineResult(index, trimmed, null, res.error ?? '计算失败');
+    }
+  } catch (e) {
+    updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败');
+  }
+}
+
+/**
+ * 更新行计算结果
+ */
+function updateLineResult(
+  index: number,
+  expression: string,
+  result: string | null,
+  error: string | null,
+) {
+  const existing = lineResults.value.findIndex((r) => r.lineIndex === index);
+  const entry: LineResult = { lineIndex: index, expression, result, error };
+  if (existing >= 0) {
+    lineResults.value[existing] = entry;
+  } else {
+    lineResults.value.push(entry);
+  }
+}
+
+/**
+ * 添加到历史记录
+ */
+function addToHistory(expression: string, result: string) {
+  const last = history.value[0];
+  if (last && last.expression === expression && last.result === result) return;
+  history.value.unshift({ expression, result });
+  if (history.value.length > 50) history.value.pop();
+}
+
+/**
+ * 获取行结果
+ * @param index 行索引
+ */
+function getLineResult(index: number): LineResult | undefined {
+  return lineResults.value.find((r) => r.lineIndex === index);
+}
+
+/**
+ * 复制结果
+ * @param result 结果文本
+ * @param index 行索引
+ */
+async function copyResult(result: string, index: number) {
+  await navigator.clipboard.writeText(result);
+  copiedIndex.value = index;
+  setTimeout(() => (copiedIndex.value = null), 1500);
+}
+
+/** 清空输入和状态 */
+function handleClear() {
+  input.value = '';
+  lineResults.value = [];
+  variables.value = {};
+}
+
+/** 防抖计算所有行 */
+let evalTimer: ReturnType<typeof setTimeout> | null = null;
+watch(input, () => {
+  if (evalTimer) clearTimeout(evalTimer);
+  evalTimer = setTimeout(async () => {
+    variables.value = {};
+    lineResults.value = [];
+    for (let i = 0; i < lines.value.length; i++) {
+      await evaluateLine(lines.value[i], i);
+    }
+  }, 200);
+});
 </script>
 
 <template>
-  <div class="calculator">
-    <div class="calc-main">
-      <div class="input-section">
-        <label class="input-label">表达式</label>
-        <input
-          v-model="expression"
-          type="text"
-          class="calc-input"
-          placeholder="输入数学表达式，如 2 + 3 * 4"
-          spellcheck="false"
-          @keyup.enter="handleCalculate"
-        />
-        <div class="input-hint">
-          支持 +, -, *, /, ^, () 运算
-        </div>
-      </div>
-
-      <div class="action-row">
-        <button
-          class="calc-btn primary"
-          :disabled="isCalculating || !expression.trim()"
-          @click="handleCalculate"
-        >
-          <CalcIcon :size="14" />
-          {{ isCalculating ? '计算中...' : '计算' }}
-        </button>
-        <button
-          class="calc-btn"
-          :disabled="!result"
-          @click="handleCopy"
-        >
-          <Copy :size="14" />
-          {{ copied ? '已复制' : '复制结果' }}
-        </button>
-        <button class="calc-btn" @click="handleClear">
-          <Trash2 :size="14" />
-          清空
-        </button>
-      </div>
-
-      <div v-if="result" class="result-section">
-        <label class="input-label">结果</label>
-        <div class="result-value">{{ result }}</div>
-      </div>
-
-      <div v-if="error" class="error-bar">{{ error }}</div>
+  <div class="calc-pad">
+    <div class="calc-header">
+      <span class="calc-title">计算稿纸</span>
+      <button class="clear-btn" @click="handleClear">
+        <Trash2 :size="14" />
+        清空
+      </button>
     </div>
 
-    <div v-if="history.length > 0" class="history-section">
-      <div class="history-header">历史记录</div>
-      <ul class="history-list">
-        <li
-          v-for="(item, index) in history"
+    <div class="calc-body">
+      <!-- 左侧输入 -->
+      <div class="input-panel">
+        <textarea
+          v-model="input"
+          class="calc-textarea"
+          placeholder="输入表达式，每行一个&#10;a = 10&#10;b = a * 2&#10;a + b"
+          spellcheck="false"
+        />
+      </div>
+
+      <!-- 右侧结果 -->
+      <div class="result-panel">
+        <div
+          v-for="(line, index) in lines"
           :key="index"
-          class="history-item"
-          @click="useHistory(item)"
+          class="result-line"
+          :class="{ empty: !line.trim() }"
         >
+          <template v-if="line.trim()">
+            <span
+              v-if="getLineResult(index)?.result"
+              class="result-value"
+              @click="copyResult(getLineResult(index)!.result!, index)"
+            >
+              {{ getLineResult(index)?.result }}
+              <Check v-if="copiedIndex === index" :size="12" class="copied-icon" />
+              <Copy v-else :size="12" class="copy-icon" />
+            </span>
+            <span v-else-if="getLineResult(index)?.error" class="result-error">
+              {{ getLineResult(index)?.error }}
+            </span>
+            <span v-else class="result-pending">...</span>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- 历史记录 -->
+    <div v-if="history.length > 0" class="history-section">
+      <button class="history-toggle" @click="historyExpanded = !historyExpanded">
+        <component :is="historyExpanded ? ChevronUp : ChevronDown" :size="14" />
+        历史记录 ({{ history.length }})
+      </button>
+      <ul v-if="historyExpanded" class="history-list">
+        <li v-for="(item, index) in history" :key="index" class="history-item">
           <span class="history-expr">{{ item.expression }}</span>
           <span class="history-eq">=</span>
           <span class="history-result">{{ item.result }}</span>
@@ -132,152 +222,166 @@ function useHistory(item: { expression: string; result: string }) {
 </template>
 
 <style scoped>
-.calculator {
+.calc-pad {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
 }
 
-.calc-main {
-  padding: 16px;
+.calc-header {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+  flex-shrink: 0;
 }
 
-.input-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.input-label {
+.calc-title {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
-.calc-input {
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 18px;
-  font-family: var(--font-mono);
-  user-select: text;
-}
-
-.calc-input:focus {
-  outline: none;
-  border-color: var(--color-accent);
-}
-
-.input-hint {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-
-.action-row {
-  display: flex;
-  gap: 8px;
-}
-
-.calc-btn {
+.clear-btn {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
+  gap: 4px;
+  padding: 4px 10px;
   border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 13px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
 }
 
-.calc-btn:hover:not(:disabled) {
+.clear-btn:hover {
   background: var(--color-bg-secondary);
 }
 
-.calc-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.calc-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  overflow: hidden;
 }
 
-.calc-btn.primary {
-  background: var(--color-accent);
-  color: #ffffff;
-  border-color: var(--color-accent);
+.input-panel {
+  overflow: hidden;
+  border-right: 1px solid var(--color-border-light);
 }
 
-.calc-btn.primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
-.result-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.result-value {
-  padding: 12px 14px;
-  background: var(--color-bg-secondary);
-  border-radius: var(--radius-md);
-  font-size: 24px;
+.calc-textarea {
+  width: 100%;
+  height: 100%;
+  border: none;
+  outline: none;
+  padding: 16px;
+  resize: none;
   font-family: var(--font-mono);
-  color: var(--color-accent);
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
   user-select: text;
 }
 
-.error-bar {
-  padding: 8px 12px;
-  background: color-mix(in srgb, var(--color-error) 10%, transparent);
+.result-panel {
+  overflow-y: auto;
+  padding: 16px 12px;
+  background: var(--color-bg-secondary);
+}
+
+.result-line {
+  height: 25.2px;
+  line-height: 25.2px;
+  margin-bottom: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.result-line.empty {
+  height: 25.2px;
+}
+
+.result-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-accent);
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  transition: background 0.1s ease;
+}
+
+.result-value:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.copy-icon {
+  opacity: 0;
+  color: var(--color-text-tertiary);
+  transition: opacity 0.1s ease;
+}
+
+.result-value:hover .copy-icon {
+  opacity: 1;
+}
+
+.copied-icon {
+  color: var(--color-success);
+}
+
+.result-error {
   color: var(--color-error);
   font-size: 12px;
-  border-radius: var(--radius-md);
+}
+
+.result-pending {
+  color: var(--color-text-tertiary);
 }
 
 .history-section {
-  flex: 1;
   border-top: 1px solid var(--color-border-light);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  flex-shrink: 0;
 }
 
-.history-header {
+.history-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
   padding: 8px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
+  border: none;
   background: var(--color-bg-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.history-toggle:hover {
+  background: var(--color-bg-tertiary);
 }
 
 .history-list {
   list-style: none;
+  max-height: 160px;
   overflow-y: auto;
-  flex: 1;
 }
 
 .history-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 6px 16px;
   font-family: var(--font-mono);
-  font-size: 13px;
-  cursor: pointer;
+  font-size: 12px;
   border-bottom: 1px solid var(--color-border-light);
-  transition: background 0.1s ease;
-}
-
-.history-item:hover {
-  background: var(--color-bg-secondary);
 }
 
 .history-expr {

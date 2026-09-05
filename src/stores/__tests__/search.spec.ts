@@ -11,9 +11,10 @@ vi.mock('@/services/tauri', () => ({
       title: 'JSON Formatter',
       subtitle: 'JSON 格式化',
       icon: 'braces',
-      item_type: 'tool',
+      item_type: 'plugin',
       keywords: ['json'],
       score: 100,
+      plugin_id: 'json-formatter',
     },
   ]),
 }));
@@ -53,8 +54,8 @@ describe('useSearchStore', () => {
   it('selectNext 应选中下一项', () => {
     const store = useSearchStore();
     store.results = [
-      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'tool', keywords: [], score: 0 },
-      { id: 'b', title: 'B', subtitle: '', icon: '', item_type: 'tool', keywords: [], score: 0 },
+      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'a' },
+      { id: 'b', title: 'B', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'b' },
     ];
 
     store.selectNext();
@@ -68,8 +69,8 @@ describe('useSearchStore', () => {
   it('selectPrev 应选中上一项', () => {
     const store = useSearchStore();
     store.results = [
-      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'tool', keywords: [], score: 0 },
-      { id: 'b', title: 'B', subtitle: '', icon: '', item_type: 'tool', keywords: [], score: 0 },
+      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'a' },
+      { id: 'b', title: 'B', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'b' },
     ];
     store.selectedIndex = 1;
 
@@ -85,7 +86,7 @@ describe('useSearchStore', () => {
     const store = useSearchStore();
     store.query = 'test';
     store.results = [
-      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'tool', keywords: [], score: 0 },
+      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'a' },
     ];
     store.selectedIndex = 1;
 

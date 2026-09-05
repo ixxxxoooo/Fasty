@@ -1,6 +1,29 @@
 <!-- @author ygw -->
 <!-- Fasty 根组件 — 窗口容器 -->
 <script setup lang="ts">
+import { onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
+const router = useRouter();
+let unlistenNavigate: UnlistenFn | null = null;
+
+onMounted(async () => {
+  try {
+    unlistenNavigate = await listen<string>('navigate', (event) => {
+      const payload = event.payload;
+      if (payload === 'settings') {
+        router.push('/settings');
+      }
+    });
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+});
+
+onUnmounted(() => {
+  unlistenNavigate?.();
+});
 </script>
 
 <template>

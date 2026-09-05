@@ -18,6 +18,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 const inputRef = ref<HTMLInputElement | null>(null);
 
+const emit = defineEmits<{
+  paste: [event: ClipboardEvent];
+}>();
+
 /** 挂载后自动聚焦 */
 onMounted(() => {
   if (props.autofocus) {
@@ -42,6 +46,7 @@ defineExpose({
       :class="cn('search-input')"
       spellcheck="false"
       autocomplete="off"
+      @paste="emit('paste', $event)"
     />
   </div>
 </template>

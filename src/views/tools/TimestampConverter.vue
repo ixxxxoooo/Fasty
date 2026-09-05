@@ -1,149 +1,142 @@
 <!-- @author ygw -->
-<!-- 时间戳转换工具 — 秒/毫秒时间戳与日期互转 -->
+<!-- 时间戳转换 — 单输入多格式输出 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { Copy, RefreshCw, ArrowRightLeft } from 'lucide-vue-next';
-import {
-  timestampToDate,
-  dateToTimestamp,
-  getCurrentTimestamp,
-} from '@/services/tauri';
+import { Copy, Check } from 'lucide-vue-next';
 
-const timestampInput = ref('');
-const dateInput = ref('');
-const timestampResult = ref('');
-const dateResult = ref('');
-const currentSeconds = ref(0);
-const currentMilliseconds = ref(0);
+const input = ref('');
 const unit = ref<'seconds' | 'milliseconds'>('seconds');
-const error = ref<string | null>(null);
-const copied = ref('');
+const copiedKey = ref('');
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/** 当前显示的时间戳值（根据单位切换） */
-const currentDisplayValue = computed(() => {
-  return unit.value === 'seconds'
-    ? String(currentSeconds.value)
-    : String(currentMilliseconds.value);
+const now = ref(new Date());
+
+/** 当前时间戳（秒） */
+const currentSeconds = computed(() => Math.floor(now.value.getTime() / 1000));
+
+/** 当前时间戳（毫秒） */
+const currentMilliseconds = computed(() => now.value.getTime());
+
+/** 当前显示的时间戳 */
+const currentTimestamp = computed(() =>
+  unit.value === 'seconds' ? currentSeconds.value : currentMilliseconds.value,
+);
+
+/** 当前日期时间显示 */
+const currentDateDisplay = computed(() => formatDateTime(now.value));
+
+/** 输入类型 */
+const inputType = computed<'timestamp' | 'date' | 'empty'>(() => {
+  const raw = input.value.trim();
+  if (!raw) return 'empty';
+  if (/^\d+$/.test(raw)) return 'timestamp';
+  if (/[-/:]/.test(raw)) return 'date';
+  return 'empty';
 });
 
-/** 当前日期时间格式化显示 */
-const currentDateDisplay = computed(() => {
-  const now = new Date();
-  return now.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
+/** 解析后的 Date 对象 */
+const parsedDate = computed<Date | null>(() => {
+  const raw = input.value.trim();
+  if (!raw) return null;
+
+  if (inputType.value === 'timestamp') {
+    let ts = parseInt(raw, 10);
+    if (isNaN(ts)) return null;
+    if (raw.length <= 10) ts *= 1000;
+    const d = new Date(ts);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  if (inputType.value === 'date') {
+    const normalized = raw.replace(/\//g, '-');
+    const d = new Date(normalized);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  return null;
 });
 
-/** 更新当前时间戳 */
-async function updateCurrentTimestamp() {
-  try {
-    const result = await getCurrentTimestamp();
-    if (result.success) {
-      const data = JSON.parse(result.data);
-      currentSeconds.value = data.seconds;
-      currentMilliseconds.value = data.milliseconds;
-    }
-  } catch {
-    currentSeconds.value = Math.floor(Date.now() / 1000);
-    currentMilliseconds.value = Date.now();
-  }
-}
+/** 转换结果列表 */
+const formatResults = computed(() => {
+  const date = parsedDate.value;
+  if (!date) return [];
 
-/** 时间戳转日期 */
-async function convertTimestampToDate() {
-  error.value = null;
-  timestampResult.value = '';
-  const raw = timestampInput.value.trim();
-  if (!raw) {
-    error.value = '请输入时间戳';
-    return;
-  }
+  return [
+    { key: 'unix-sec', label: 'Unix 秒', value: String(Math.floor(date.getTime() / 1000)) },
+    { key: 'unix-ms', label: 'Unix 毫秒', value: String(date.getTime()) },
+    { key: 'datetime-dash', label: 'YYYY-MM-DD HH:mm:ss', value: formatDateTime(date) },
+    {
+      key: 'datetime-slash',
+      label: 'YYYY/MM/DD HH:mm:ss',
+      value: formatDateTime(date, '/'),
+    },
+    { key: 'iso', label: 'ISO 8601', value: date.toISOString() },
+    { key: 'rfc2822', label: 'RFC 2822', value: date.toUTCString() },
+    { key: 'relative', label: '相对时间', value: formatRelative(date) },
+  ];
+});
 
-  const ts = parseInt(raw, 10);
-  if (isNaN(ts)) {
-    error.value = '请输入有效的数字时间戳';
-    return;
-  }
-
-  try {
-    const result = await timestampToDate(ts);
-    if (result.success) {
-      timestampResult.value = result.data;
-    } else {
-      error.value = result.error ?? '转换失败';
-    }
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '转换失败';
-  }
-}
-
-/** 日期转时间戳 */
-async function convertDateToTimestamp() {
-  error.value = null;
-  dateResult.value = '';
-  const raw = dateInput.value.trim();
-  if (!raw) {
-    error.value = '请输入日期时间';
-    return;
-  }
-
-  try {
-    const result = await dateToTimestamp(raw);
-    if (result.success) {
-      const ts = parseInt(result.data, 10);
-      if (unit.value === 'milliseconds') {
-        dateResult.value = String(ts * 1000);
-      } else {
-        dateResult.value = result.data;
-      }
-    } else {
-      error.value = result.error ?? '转换失败';
-    }
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '转换失败';
-  }
-}
-
-/** 快速填入当前时间戳 */
-function fillCurrentTimestamp() {
-  timestampInput.value = currentDisplayValue.value;
-}
-
-/** 快速填入当前日期 */
-function fillCurrentDate() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  const h = String(now.getHours()).padStart(2, '0');
-  const mi = String(now.getMinutes()).padStart(2, '0');
-  const s = String(now.getSeconds()).padStart(2, '0');
-  dateInput.value = `${y}-${m}-${d} ${h}:${mi}:${s}`;
+/**
+ * 格式化日期时间
+ * @param date 日期对象
+ * @param sep 日期分隔符
+ * @returns 格式化字符串
+ */
+function formatDateTime(date: Date, sep = '-'): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  const h = String(date.getHours()).padStart(2, '0');
+  const mi = String(date.getMinutes()).padStart(2, '0');
+  const s = String(date.getSeconds()).padStart(2, '0');
+  return `${y}${sep}${m}${sep}${d} ${h}:${mi}:${s}`;
 }
 
 /**
- * 复制文本到剪贴板
+ * 格式化相对时间
+ * @param date 日期对象
+ * @returns 相对时间描述
+ */
+function formatRelative(date: Date): string {
+  const diffMs = Date.now() - date.getTime();
+  const absDiff = Math.abs(diffMs);
+  const isPast = diffMs > 0;
+
+  const seconds = Math.floor(absDiff / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  let text: string;
+  if (days > 0) text = `${days} 天`;
+  else if (hours > 0) text = `${hours} 小时`;
+  else if (minutes > 0) text = `${minutes} 分钟`;
+  else text = `${seconds} 秒`;
+
+  return isPast ? `${text}前` : `${text}后`;
+}
+
+/**
+ * 复制文本
  * @param text 文本内容
- * @param key 复制标识
+ * @param key 标识键
  */
 async function copyText(text: string, key: string) {
-  if (!text) return;
   await navigator.clipboard.writeText(text);
-  copied.value = key;
-  setTimeout(() => (copied.value = ''), 1500);
+  copiedKey.value = key;
+  setTimeout(() => (copiedKey.value = ''), 1500);
+}
+
+/** 填入当前时间戳 */
+function fillCurrentTimestamp() {
+  input.value = String(currentTimestamp.value);
 }
 
 onMounted(() => {
-  updateCurrentTimestamp();
-  timer = setInterval(updateCurrentTimestamp, 1000);
+  timer = setInterval(() => {
+    now.value = new Date();
+  }, 1000);
 });
 
 onUnmounted(() => {
@@ -153,7 +146,7 @@ onUnmounted(() => {
 
 <template>
   <div class="timestamp-converter">
-    <!-- 当前时间戳 -->
+    <!-- 当前时间 -->
     <div class="current-section">
       <div class="section-header">
         <span>当前时间</span>
@@ -175,21 +168,17 @@ onUnmounted(() => {
       <div class="current-card">
         <div class="current-row">
           <span class="current-label">时间戳</span>
-          <code class="current-value">{{ currentDisplayValue }}</code>
-          <button
-            class="icon-btn"
-            title="刷新"
-            @click="updateCurrentTimestamp"
-          >
-            <RefreshCw :size="14" />
+          <code class="current-value">{{ currentTimestamp }}</code>
+          <button class="icon-btn" title="填入" @click="fillCurrentTimestamp">
+            填入
           </button>
           <button
             class="icon-btn"
             title="复制"
-            @click="copyText(currentDisplayValue, 'current')"
+            @click="copyText(String(currentTimestamp), 'current-ts')"
           >
-            <Copy :size="14" />
-            <span v-if="copied === 'current'" class="copied-tip">✓</span>
+            <Copy v-if="copiedKey !== 'current-ts'" :size="14" />
+            <Check v-else :size="14" class="copied" />
           </button>
         </div>
         <div class="current-row">
@@ -199,73 +188,42 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 时间戳 → 日期 -->
-    <div class="convert-section">
+    <!-- 输入区 -->
+    <div class="input-section">
       <div class="section-header">
-        <span>时间戳 → 日期时间</span>
-        <button class="fill-btn" @click="fillCurrentTimestamp">
-          填入当前
-        </button>
+        <span>输入转换</span>
+        <span v-if="inputType !== 'empty'" class="input-type-badge">
+          {{ inputType === 'timestamp' ? '时间戳' : '日期字符串' }}
+        </span>
       </div>
-      <div class="convert-row">
-        <input
-          v-model="timestampInput"
-          type="text"
-          class="convert-input"
-          placeholder="输入时间戳，如 1693526400"
-          @keyup.enter="convertTimestampToDate"
-        />
-        <button class="convert-btn" @click="convertTimestampToDate">
-          <ArrowRightLeft :size="14" />
-          转换
-        </button>
-      </div>
-      <div v-if="timestampResult" class="result-row">
-        <code>{{ timestampResult }}</code>
-        <button
-          class="icon-btn"
-          @click="copyText(timestampResult, 'ts-result')"
-        >
-          <Copy :size="14" />
-          <span v-if="copied === 'ts-result'" class="copied-tip">✓</span>
-        </button>
-      </div>
+      <input
+        v-model="input"
+        type="text"
+        class="convert-input"
+        placeholder="输入时间戳或日期，如 1693526400 或 2026-09-05 12:00:00"
+      />
     </div>
 
-    <!-- 日期 → 时间戳 -->
-    <div class="convert-section">
+    <!-- 转换结果 -->
+    <div v-if="formatResults.length > 0" class="results-section">
       <div class="section-header">
-        <span>日期时间 → 时间戳</span>
-        <button class="fill-btn" @click="fillCurrentDate">
-          填入当前
-        </button>
+        <span>转换结果</span>
       </div>
-      <div class="convert-row">
-        <input
-          v-model="dateInput"
-          type="text"
-          class="convert-input"
-          placeholder="如 2026-09-05 12:00:00"
-          @keyup.enter="convertDateToTimestamp"
-        />
-        <button class="convert-btn" @click="convertDateToTimestamp">
-          <ArrowRightLeft :size="14" />
-          转换
-        </button>
-      </div>
-      <div v-if="dateResult" class="result-row">
-        <code>{{ dateResult }}</code>
-        <button
-          class="icon-btn"
-          @click="copyText(dateResult, 'date-result')"
-        >
-          <Copy :size="14" />
-          <span v-if="copied === 'date-result'" class="copied-tip">✓</span>
-        </button>
-      </div>
+      <ul class="results-list">
+        <li v-for="item in formatResults" :key="item.key" class="result-item">
+          <span class="result-label">{{ item.label }}</span>
+          <code class="result-value">{{ item.value }}</code>
+          <button class="icon-btn" @click="copyText(item.value, item.key)">
+            <Copy v-if="copiedKey !== item.key" :size="14" />
+            <Check v-else :size="14" class="copied" />
+          </button>
+        </li>
+      </ul>
     </div>
 
-    <div v-if="error" class="error-bar">{{ error }}</div>
+    <div v-else-if="input.trim() && !parsedDate" class="error-hint">
+      无法识别输入格式，请检查内容
+    </div>
   </div>
 </template>
 
@@ -280,7 +238,8 @@ onUnmounted(() => {
 }
 
 .current-section,
-.convert-section {
+.input-section,
+.results-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -297,18 +256,15 @@ onUnmounted(() => {
   letter-spacing: 0.5px;
 }
 
-.fill-btn {
+.input-type-badge {
+  font-size: 10px;
+  font-weight: 500;
   padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: 11px;
   border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.fill-btn:hover {
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .unit-toggle {
@@ -370,19 +326,14 @@ onUnmounted(() => {
   color: var(--color-text-primary);
 }
 
-.convert-row {
-  display: flex;
-  gap: 8px;
-}
-
 .convert-input {
-  flex: 1;
-  padding: 10px 12px;
+  width: 100%;
+  padding: 12px 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: 15px;
   font-family: var(--font-mono);
   user-select: text;
 }
@@ -392,52 +343,52 @@ onUnmounted(() => {
   border-color: var(--color-accent);
 }
 
-.convert-btn {
+.results-list {
+  list-style: none;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
-  border: none;
-  background: var(--color-accent);
-  color: #ffffff;
-  font-size: 13px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.convert-btn:hover {
-  background: var(--color-accent-hover);
-}
-
-.result-row {
+.result-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   padding: 10px 12px;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-md);
 }
 
-.result-row code {
+.result-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  min-width: 140px;
+  flex-shrink: 0;
+}
+
+.result-value {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
   color: var(--color-text-primary);
   user-select: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .icon-btn {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px;
+  padding: 4px 8px;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
+  font-size: 11px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  position: relative;
+  flex-shrink: 0;
 }
 
 .icon-btn:hover {
@@ -445,13 +396,12 @@ onUnmounted(() => {
   color: var(--color-text-primary);
 }
 
-.copied-tip {
-  font-size: 10px;
+.copied {
   color: var(--color-success);
 }
 
-.error-bar {
-  padding: 8px 12px;
+.error-hint {
+  padding: 10px 12px;
   background: color-mix(in srgb, var(--color-error) 10%, transparent);
   color: var(--color-error);
   font-size: 12px;

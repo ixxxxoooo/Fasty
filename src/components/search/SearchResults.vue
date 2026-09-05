@@ -10,6 +10,7 @@ import {
   Settings,
   Command,
   Search,
+  Puzzle,
   Wrench,
 } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
@@ -45,6 +46,7 @@ const iconMap: Record<string, Component> = {
   command: Command,
   search: Search,
   tool: Wrench,
+  plugin: Puzzle,
 };
 
 /**
@@ -63,8 +65,8 @@ function getIcon(iconName: string): Component {
  */
 function getTypeLabel(type: SearchItem['item_type']): string {
   switch (type) {
-    case 'tool':
-      return '工具';
+    case 'plugin':
+      return '插件';
     case 'command':
       return '命令';
     case 'setting':
