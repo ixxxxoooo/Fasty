@@ -128,7 +128,7 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                 let label = format!("screenshot-editor-{}", std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
                 let encoded = urlencoding::encode(&path);
-                let url = format!("/#/plugin/screenshot?command=capture&file={encoded}");
+                let url = format!("/#/screenshot-editor?file={encoded}");
                 match tauri::WebviewWindowBuilder::new(
                     &app_clone,
                     &label,

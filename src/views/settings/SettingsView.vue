@@ -206,12 +206,22 @@ function onKeywordInput(binding: ShortcutBinding) {
   }
 }
 
-/** 选中匹配结果 */
-function selectMatch(binding: ShortcutBinding, match: { pluginId: string; commandName: string; title: string; pluginName: string }) {
+/** 选中匹配结果 — 如果快捷键已设置则同步保存到后端 */
+async function selectMatch(binding: ShortcutBinding, match: { pluginId: string; commandName: string; title: string; pluginName: string }) {
   binding.pluginId = match.pluginId;
   binding.commandName = match.commandName;
   binding.matchLabel = `${match.pluginName} → ${match.title}`;
   keywordSearchResults.value[binding.id] = [];
+
+  // 关键：如果快捷键已设置，立即保存到后端（解决先设快捷键后选关键字的场景）
+  if (binding.shortcut) {
+    try {
+      const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, binding.shortcut);
+      binding.shortcut = canonical || binding.shortcut;
+    } catch (e) {
+      shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+    }
+  }
 }
 
 /** 冲突检测 — 检查快捷键是否与其他绑定或 Launcher 冲突 */

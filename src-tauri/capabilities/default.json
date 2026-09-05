@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the launcher window and plugin standalone windows",
-  "windows": ["launcher", "plugin-*", "pin-*"],
+  "windows": ["launcher", "plugin-*", "pin-*", "screenshot-editor-*"],
   "permissions": [
     "core:default",
     "opener:default",
@@ -17,6 +17,7 @@
     "core:window:allow-set-position",
     "core:window:allow-outer-position",
     "core:window:allow-outer-size",
-    "core:window:allow-scale-factor"
+    "core:window:allow-scale-factor",
+    "core:window:allow-close"
   ]
 }
