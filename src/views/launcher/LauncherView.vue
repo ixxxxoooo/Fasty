@@ -8,7 +8,6 @@ import { useSettingsStore } from '@/stores/settings';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, openApp, searchFiles } from '@/services/tauri';
 import { logger } from '@/utils/logger';
-import DragBar from '@/components/common/DragBar.vue';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -207,7 +206,6 @@ onUnmounted(() => {
 
 <template>
   <div class="launcher">
-    <DragBar />
     <SearchInput
       ref="searchInputRef"
       v-model="searchStore.query"

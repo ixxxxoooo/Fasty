@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ExternalLink, Pin, PinOff, X, GripHorizontal } from 'lucide-vue-next';
+import { ArrowLeft, ExternalLink, Pin, PinOff, X } from 'lucide-vue-next';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -59,21 +59,6 @@ const pluginName = computed(() => {
 /** 当前插件组件 */
 const pluginComponent = computed(() => pluginComponents[pluginId.value] ?? null);
 
-/**
- * 标题栏鼠标按下 — 启动窗口拖拽
- * @param e 鼠标事件
- */
-async function handleHeaderMouseDown(e: MouseEvent) {
-  if (e.button !== 0) return;
-  if ((e.target as HTMLElement).closest('button')) return;
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.startDragging();
-  } catch {
-    // 非 Tauri 环境忽略
-  }
-}
-
 /** 返回 Launcher（仅主窗口有效） */
 function goBack() {
   if (!isStandalone.value) {
@@ -116,14 +101,10 @@ async function detachToNewWindow() {
     const pluginUrl = `/?plugin=${encodeURIComponent(pluginId.value)}`;
     logger.info('pluginView', `分离插件到独立窗口: ${label}`);
 
-    // 获取主窗口当前位置和大小
+    // 获取主窗口当前位置和大小，在原始位置弹出
     const mainWin = getCurrentWebviewWindow();
     const mainPos = await mainWin.outerPosition();
     const mainSize = await mainWin.outerSize();
-
-    // 偏移 30px 弹出，让用户看到是新窗口
-    const offsetX = mainPos.x + 30;
-    const offsetY = mainPos.y + 30;
 
     const win = new WebviewWindow(label, {
       url: pluginUrl,
@@ -132,8 +113,8 @@ async function detachToNewWindow() {
       height: mainSize.height,
       minWidth: 480,
       minHeight: 360,
-      x: offsetX,
-      y: offsetY,
+      x: mainPos.x,
+      y: mainPos.y,
       decorations: false,
       transparent: true,
       alwaysOnTop: false,
@@ -203,15 +184,13 @@ onMounted(async () => {
 
 <template>
   <div class="plugin-view">
-    <header class="plugin-header" @mousedown="handleHeaderMouseDown">
+    <header class="plugin-header" data-tauri-drag-region>
       <!-- 主窗口：返回按钮 -->
       <button v-if="!isStandalone" class="header-btn" @click="goBack" title="返回">
         <ArrowLeft :size="16" />
       </button>
-      <!-- 独立窗口：拖拽图标提示 -->
-      <GripHorizontal v-if="isStandalone" :size="14" class="drag-grip" />
 
-      <h1 class="plugin-title">{{ pluginName }}</h1>
+      <h1 class="plugin-title" data-tauri-drag-region>{{ pluginName }}</h1>
 
       <div class="header-actions">
         <!-- 钉住按钮（独立窗口显示） -->
@@ -273,18 +252,6 @@ onMounted(async () => {
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
-  flex-shrink: 0;
-  cursor: grab;
-  user-select: none;
-}
-
-.plugin-header:active {
-  cursor: grabbing;
-}
-
-.drag-grip {
-  color: var(--color-text-tertiary);
-  opacity: 0.4;
   flex-shrink: 0;
 }
 

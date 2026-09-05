@@ -36,7 +36,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="search-input-wrapper">
+  <div class="search-input-wrapper" data-tauri-drag-region>
     <Search :size="20" class="search-icon" />
     <input
       ref="inputRef"
