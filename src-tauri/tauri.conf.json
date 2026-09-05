@@ -26,7 +26,7 @@
         "alwaysOnTop": true,
         "shadow": true,
         "visible": false,
-        "dragDropEnabled": true,
+        "dragDropEnabled": false,
         "windowEffects": {
           "effects": ["hudWindow"],
           "radius": 16.0,

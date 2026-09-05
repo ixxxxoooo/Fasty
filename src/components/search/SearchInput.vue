@@ -36,7 +36,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="search-input-wrapper" data-tauri-drag-region>
+  <div class="search-input-wrapper">
     <Search :size="20" class="search-icon" />
     <input
       ref="inputRef"
@@ -58,13 +58,11 @@ defineExpose({
   gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--color-border-light);
-  -webkit-app-region: drag;
 }
 
 .search-icon {
   color: var(--color-text-tertiary);
   flex-shrink: 0;
-  -webkit-app-region: no-drag;
 }
 
 .search-input {
@@ -77,7 +75,6 @@ defineExpose({
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   user-select: text;
-  -webkit-app-region: no-drag;
 }
 
 .search-input::placeholder {

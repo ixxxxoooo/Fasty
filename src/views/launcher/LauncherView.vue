@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, openApp, searchFiles } from '@/services/tauri';
 import { logger } from '@/utils/logger';
+import DragBar from '@/components/common/DragBar.vue';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -206,6 +207,7 @@ onUnmounted(() => {
 
 <template>
   <div class="launcher">
+    <DragBar />
     <SearchInput
       ref="searchInputRef"
       v-model="searchStore.query"
@@ -220,7 +222,7 @@ onUnmounted(() => {
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
     />
-    <div class="launcher-footer" data-tauri-drag-region>
+    <div class="launcher-footer">
       <span class="hint">
         <kbd>↑↓</kbd> 导航
         <kbd>↵</kbd> 打开
@@ -248,12 +250,6 @@ onUnmounted(() => {
   padding: 6px 16px;
   border-top: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
-  -webkit-app-region: drag;
-  user-select: none;
-}
-
-.launcher-footer .hint {
-  -webkit-app-region: no-drag;
 }
 
 .hint {

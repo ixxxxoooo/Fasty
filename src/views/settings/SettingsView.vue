@@ -104,6 +104,21 @@ function goBack() {
 }
 
 /**
+ * 标题栏鼠标按下 — 启动窗口拖拽
+ * @param e 鼠标事件
+ */
+async function handleHeaderMouseDown(e: MouseEvent) {
+  if (e.button !== 0) return;
+  if ((e.target as HTMLElement).closest('button')) return;
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.startDragging();
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+}
+
+/**
  * 更新主题设置
  * @param theme 主题模式
  */
@@ -236,7 +251,7 @@ onUnmounted(() => {
 
 <template>
   <div class="settings-view">
-    <header class="settings-header" data-tauri-drag-region>
+    <header class="settings-header" @mousedown="handleHeaderMouseDown">
       <button class="back-btn" @click="goBack">
         <ArrowLeft :size="16" />
       </button>
@@ -541,11 +556,15 @@ onUnmounted(() => {
   padding: 10px 14px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
-  -webkit-app-region: drag;
+  cursor: grab;
+  user-select: none;
+}
+
+.settings-header:active {
+  cursor: grabbing;
 }
 
 .back-btn {
-  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   justify-content: center;

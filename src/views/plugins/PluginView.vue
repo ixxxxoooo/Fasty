@@ -3,13 +3,14 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ExternalLink, Pin, PinOff, X } from 'lucide-vue-next';
+import { ArrowLeft, ExternalLink, Pin, PinOff, X, GripHorizontal } from 'lucide-vue-next';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
+import { hideWindow } from '@/services/tauri';
 
 const route = useRoute();
 const router = useRouter();
@@ -58,6 +59,21 @@ const pluginName = computed(() => {
 /** 当前插件组件 */
 const pluginComponent = computed(() => pluginComponents[pluginId.value] ?? null);
 
+/**
+ * 标题栏鼠标按下 — 启动窗口拖拽
+ * @param e 鼠标事件
+ */
+async function handleHeaderMouseDown(e: MouseEvent) {
+  if (e.button !== 0) return;
+  if ((e.target as HTMLElement).closest('button')) return;
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.startDragging();
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+}
+
 /** 返回 Launcher（仅主窗口有效） */
 function goBack() {
   if (!isStandalone.value) {
@@ -88,8 +104,9 @@ async function togglePin() {
 
 /**
  * 将当前插件从主窗口分离到独立窗口（参考 uTools 交互）
- * 1. 创建独立窗口加载当前插件
- * 2. 主窗口回到 Launcher 搜索状态
+ * 1. 获取主窗口当前位置和大小
+ * 2. 在稍微偏移的位置创建同样大小的独立窗口
+ * 3. 隐藏主窗口
  */
 async function detachToNewWindow() {
   if (isOpeningWindow.value) return;
@@ -99,14 +116,24 @@ async function detachToNewWindow() {
     const pluginUrl = `/?plugin=${encodeURIComponent(pluginId.value)}`;
     logger.info('pluginView', `分离插件到独立窗口: ${label}`);
 
+    // 获取主窗口当前位置和大小
+    const mainWin = getCurrentWebviewWindow();
+    const mainPos = await mainWin.outerPosition();
+    const mainSize = await mainWin.outerSize();
+
+    // 偏移 30px 弹出，让用户看到是新窗口
+    const offsetX = mainPos.x + 30;
+    const offsetY = mainPos.y + 30;
+
     const win = new WebviewWindow(label, {
       url: pluginUrl,
       title: pluginName.value,
-      width: 700,
-      height: 520,
+      width: mainSize.width,
+      height: mainSize.height,
       minWidth: 480,
       minHeight: 360,
-      center: true,
+      x: offsetX,
+      y: offsetY,
       decorations: false,
       transparent: true,
       alwaysOnTop: false,
@@ -125,8 +152,8 @@ async function detachToNewWindow() {
       logger.error('pluginView', `独立窗口创建失败: ${label}`, err);
     });
 
-    // 主窗口回到 Launcher 搜索状态
-    router.push('/');
+    // 隐藏主窗口
+    await hideWindow();
   } catch (e) {
     logger.error('pluginView', '分离插件窗口异常', e);
   } finally {
@@ -176,11 +203,13 @@ onMounted(async () => {
 
 <template>
   <div class="plugin-view">
-    <header class="plugin-header" data-tauri-drag-region>
+    <header class="plugin-header" @mousedown="handleHeaderMouseDown">
       <!-- 主窗口：返回按钮 -->
       <button v-if="!isStandalone" class="header-btn" @click="goBack" title="返回">
         <ArrowLeft :size="16" />
       </button>
+      <!-- 独立窗口：拖拽图标提示 -->
+      <GripHorizontal v-if="isStandalone" :size="14" class="drag-grip" />
 
       <h1 class="plugin-title">{{ pluginName }}</h1>
 
@@ -245,11 +274,21 @@ onMounted(async () => {
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
-  -webkit-app-region: drag;
+  cursor: grab;
+  user-select: none;
+}
+
+.plugin-header:active {
+  cursor: grabbing;
+}
+
+.drag-grip {
+  color: var(--color-text-tertiary);
+  opacity: 0.4;
+  flex-shrink: 0;
 }
 
 .header-btn {
-  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -292,13 +331,11 @@ onMounted(async () => {
   font-weight: 600;
   color: var(--color-text-primary);
   user-select: none;
-  -webkit-app-region: drag;
 }
 
 .header-actions {
   display: flex;
   gap: 2px;
-  -webkit-app-region: no-drag;
 }
 
 .plugin-content {
