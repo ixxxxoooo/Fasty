@@ -3,7 +3,7 @@
   "name": "截图工具",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "屏幕截图工具，支持区域截图、窗口截图、全屏截图，内置编辑器支持标注、箭头、文字、马赛克等操作，可钉到桌面",
+  "description": "屏幕截图工具，支持区域截图、窗口截图、全屏截图，内置编辑器支持标注、箭头、文字、马赛克等操作",
   "icon": "camera",
   "builtin": true,
   "category": "utility",
@@ -13,6 +13,27 @@
       "title": "截图工具",
       "subtitle": "区域截图 / 窗口截图 / 全屏截图",
       "keywords": ["screenshot", "截图", "截屏", "capture", "屏幕", "snip", "截取"],
+      "shortcut": ""
+    },
+    {
+      "name": "area",
+      "title": "区域截图",
+      "subtitle": "框选屏幕区域截图",
+      "keywords": ["区域截图", "框选截图", "选区截图", "area"],
+      "shortcut": ""
+    },
+    {
+      "name": "fullscreen",
+      "title": "全屏截图",
+      "subtitle": "截取整个屏幕",
+      "keywords": ["全屏截图", "截取屏幕", "fullscreen"],
+      "shortcut": ""
+    },
+    {
+      "name": "window",
+      "title": "窗口截图",
+      "subtitle": "点击选择窗口截图",
+      "keywords": ["窗口截图", "截取窗口", "window"],
       "shortcut": ""
     }
   ],

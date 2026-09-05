@@ -96,17 +96,46 @@ fn save_plugin_shortcut(plugin_id: &str, command_name: &str, shortcut: &str) {
     }
 }
 
-/// 唤起窗口并跳转到插件
+/// 唤起窗口并跳转到插件（支持指定 command）
 ///
 /// 为避免先看到主窗口再闪到插件，采用「先导航、后显示」策略：
 /// 1. 先 emit 导航事件，让前端切换到插件路由
 /// 2. 短暂延迟后再显示窗口，此时前端已渲染完插件视图
-fn open_plugin(app: &AppHandle, plugin_id: &str) {
+fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
+    // 截图插件的直接执行命令 — 不打开 UI，直接执行截图
+    if plugin_id == "screenshot" && matches!(command, "area" | "fullscreen" | "window") {
+        let cmd = command.to_string();
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            let result = match cmd.as_str() {
+                "area" => crate::commands::screenshot::capture_area(),
+                "fullscreen" => crate::commands::screenshot::capture_fullscreen(),
+                "window" => crate::commands::screenshot::capture_window(),
+                _ => return,
+            };
+            // 截图成功后通知前端打开编辑器
+            if let Ok(path) = result {
+                let _ = app_clone.emit_to(
+                    "launcher",
+                    "navigate",
+                    format!("plugin:screenshot:capture?file={}", urlencoding::encode(&path)),
+                );
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                crate::show_window(&app_clone);
+            }
+        });
+        return;
+    }
+
     let active = plugin_manager::is_plugin_active(plugin_id);
     if active {
-        // 先发导航事件，前端收到后切换路由
-        let _ = app.emit_to("launcher", "navigate", format!("plugin:{plugin_id}"));
-        // 延迟 50ms 后显示窗口，给前端足够时间完成路由切换
+        // 带 command 的导航事件
+        let nav = if command.is_empty() || command == "capture" || command == plugin_id {
+            format!("plugin:{plugin_id}")
+        } else {
+            format!("plugin:{plugin_id}:{command}")
+        };
+        let _ = app.emit_to("launcher", "navigate", nav);
         let app_clone = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -161,7 +190,9 @@ fn register_shortcut(
             }
             match &handler_owner {
                 ShortcutOwner::LauncherToggle => crate::toggle_window(app),
-                ShortcutOwner::OpenPlugin { plugin_id, .. } => open_plugin(app, plugin_id),
+                ShortcutOwner::OpenPlugin { plugin_id, command } => {
+                    open_plugin(app, plugin_id, command)
+                }
             }
         })
         .map_err(|e| format!("注册全局快捷键失败：{e}"))?;

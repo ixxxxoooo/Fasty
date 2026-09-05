@@ -9,38 +9,25 @@ import {
   Settings,
   Palette,
   Keyboard,
-  Clipboard,
   Puzzle,
-  Braces,
-  Clock,
-  Calculator,
-  ClipboardList,
-  Binary,
   Download,
   ChevronDown,
   ChevronRight,
   FolderPlus,
   Info,
   MonitorSmartphone,
-  Globe,
   Search,
   Eye,
   Layout,
-  FileDiff,
   Trash2,
-  Activity,
-  Network,
-  Monitor,
   Power,
   CheckCircle2,
-  Link,
-  FileText,
-  Hash,
-  Fingerprint,
-  Languages,
-  FileEdit,
-  Camera,
+  Globe,
+  Plus,
+  X,
+  AlertTriangle,
 } from 'lucide-vue-next';
+import { getPluginIconComponent } from '@/utils/pluginIcons';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
 import { pickPluginDirectory, getPluginShortcuts, setPluginShortcut } from '@/services/tauri';
@@ -66,7 +53,6 @@ const isDragOver = ref(false);
 
 /** 快捷键相关状态 */
 const shortcutError = ref<string | null>(null);
-const customPluginShortcuts = ref<Record<string, string>>({});
 
 let unlistenDragDrop: UnlistenFn | null = null;
 
@@ -148,71 +134,144 @@ const globalShortcuts = computed(() => [
   { action: '分离插件窗口', keys: formatShortcut('meta+d'), editable: false },
 ]);
 
-/** 插件快捷键 Map 键 */
-function pluginShortcutKey(pluginId: string, commandName: string): string {
-  return `${pluginId}:${commandName}`;
+/** 快捷键绑定项 */
+interface ShortcutBinding {
+  id: number;
+  shortcut: string;
+  keyword: string;
+  pluginId: string;
+  commandName: string;
+  matchLabel: string;
 }
+const shortcutBindings = ref<ShortcutBinding[]>([]);
+let bindingIdCounter = 0;
 
-/**
- * 获取命令生效的快捷键
- * @param plugin 插件信息
- * @param command 插件命令
- */
-function effectiveShortcut(plugin: PluginInfo, command: { name: string; shortcut: string }): string {
-  const custom = customPluginShortcuts.value[pluginShortcutKey(plugin.id, command.name)];
-  return custom ?? command.shortcut;
-}
+/** 关键字搜索输入的当前匹配结果 */
+const keywordSearchResults = ref<Record<number, Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[] }>>>({});
 
-/** 可编辑的插件快捷键列表 */
-const editablePluginShortcuts = computed(() => {
-  const list: Array<{
-    pluginId: string;
-    commandName: string;
-    title: string;
-    pluginName: string;
-    effective: string;
-  }> = [];
+/** 构建所有可搜索的命令列表 */
+const allSearchableCommands = computed(() => {
+  const list: Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[]; icon: string }> = [];
   for (const plugin of pluginsStore.plugins) {
-    if (!plugin.enabled || !plugin.installed) continue;
+    if (!plugin.installed) continue;
     for (const cmd of plugin.commands) {
       list.push({
         pluginId: plugin.id,
         commandName: cmd.name,
         title: cmd.title,
         pluginName: plugin.name,
-        effective: effectiveShortcut(plugin, cmd),
+        keywords: cmd.keywords || [],
+        icon: plugin.icon,
       });
     }
   }
   return list;
 });
 
-/** 插件图标映射 */
-const pluginIconMap: Record<string, Component> = {
-  braces: Braces,
-  clock: Clock,
-  calculator: Calculator,
-  clipboard: Clipboard,
-  'clipboard-list': ClipboardList,
-  binary: Binary,
-  puzzle: Puzzle,
-  'file-diff': FileDiff,
-  globe: Globe,
-  monitor: Monitor,
-  network: Network,
-  activity: Activity,
-  link: Link,
-  'file-text': FileText,
-  hash: Hash,
-  fingerprint: Fingerprint,
-  languages: Languages,
-  'file-edit': FileEdit,
-  camera: Camera,
-};
+/** 搜索关键字匹配的命令 */
+function searchKeyword(keyword: string): typeof allSearchableCommands.value {
+  if (!keyword.trim()) return [];
+  const q = keyword.trim().toLowerCase();
+  return allSearchableCommands.value.filter(cmd =>
+    cmd.title.toLowerCase().includes(q) ||
+    cmd.pluginName.toLowerCase().includes(q) ||
+    cmd.keywords.some(k => k.toLowerCase().includes(q))
+  );
+}
+
+/** 更新某个绑定的关键字并搜索 */
+function onKeywordInput(binding: ShortcutBinding) {
+  const matches = searchKeyword(binding.keyword);
+  keywordSearchResults.value[binding.id] = matches;
+  // 如果恰好精确匹配一个结果，自动绑定
+  if (matches.length === 1) {
+    selectMatch(binding, matches[0]);
+  } else {
+    binding.pluginId = '';
+    binding.commandName = '';
+    binding.matchLabel = '';
+  }
+}
+
+/** 选中匹配结果 */
+function selectMatch(binding: ShortcutBinding, match: { pluginId: string; commandName: string; title: string; pluginName: string }) {
+  binding.pluginId = match.pluginId;
+  binding.commandName = match.commandName;
+  binding.matchLabel = `${match.pluginName} → ${match.title}`;
+  keywordSearchResults.value[binding.id] = [];
+}
+
+/** 冲突检测 — 检查快捷键是否与其他绑定或 Launcher 冲突 */
+function checkConflict(binding: ShortcutBinding): string | null {
+  if (!binding.shortcut) return null;
+  const normalizedNew = binding.shortcut.toLowerCase();
+
+  // 检查与 Launcher 冲突
+  if ((settingsStore.globalShortcut || '').toLowerCase() === normalizedNew) {
+    return '与 Launcher 唤起快捷键冲突';
+  }
+
+  // 检查与其他绑定冲突
+  for (const other of shortcutBindings.value) {
+    if (other.id === binding.id) continue;
+    if (other.shortcut && other.shortcut.toLowerCase() === normalizedNew) {
+      return `与 "${other.keyword || other.matchLabel}" 冲突`;
+    }
+  }
+  return null;
+}
+
+/** 添加新快捷键绑定 */
+function addBinding() {
+  shortcutBindings.value.push({
+    id: ++bindingIdCounter,
+    shortcut: '',
+    keyword: '',
+    pluginId: '',
+    commandName: '',
+    matchLabel: '',
+  });
+}
+
+/** 删除快捷键绑定 */
+async function removeBinding(binding: ShortcutBinding) {
+  // 先从后端清除
+  if (binding.pluginId && binding.commandName && binding.shortcut) {
+    try {
+      await setPluginShortcut(binding.pluginId, binding.commandName, '');
+    } catch (e) {
+      console.error('清除快捷键失败:', e);
+    }
+  }
+  shortcutBindings.value = shortcutBindings.value.filter(b => b.id !== binding.id);
+  delete keywordSearchResults.value[binding.id];
+}
+
+/** 保存某个绑定的快捷键 */
+async function saveBindingShortcut(binding: ShortcutBinding, shortcut: string) {
+  binding.shortcut = shortcut;
+  shortcutError.value = null;
+
+  // 检查冲突
+  const conflict = checkConflict(binding);
+  if (conflict) {
+    shortcutError.value = conflict;
+    return;
+  }
+
+  if (binding.pluginId && binding.commandName) {
+    try {
+      const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, shortcut);
+      binding.shortcut = canonical || shortcut;
+    } catch (e) {
+      shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+    }
+  }
+}
 
 /** 获取插件图标组件 */
 function getPluginIcon(iconName: string): Component {
-  return pluginIconMap[iconName] ?? Puzzle;
+  return getPluginIconComponent(iconName);
 }
 
 /** 返回 Launcher */
@@ -293,15 +352,26 @@ async function handleDropInstall(paths: string[]) {
   await installFromPath(paths[0]);
 }
 
-/** 加载自定义插件快捷键 */
+/** 加载自定义插件快捷键到绑定列表 */
 async function loadPluginShortcuts() {
   try {
     const list = await getPluginShortcuts();
-    const map: Record<string, string> = {};
+    const bindings: ShortcutBinding[] = [];
     for (const item of list) {
-      map[pluginShortcutKey(item.plugin_id, item.command_name)] = item.shortcut;
+      if (!item.shortcut) continue;
+      // 从已安装插件中查找对应的命令信息
+      const plugin = pluginsStore.plugins.find(p => p.id === item.plugin_id);
+      const cmd = plugin?.commands.find(c => c.name === item.command_name);
+      bindings.push({
+        id: ++bindingIdCounter,
+        shortcut: item.shortcut,
+        keyword: cmd?.title || item.command_name,
+        pluginId: item.plugin_id,
+        commandName: item.command_name,
+        matchLabel: plugin ? `${plugin.name} → ${cmd?.title || item.command_name}` : item.plugin_id,
+      });
     }
-    customPluginShortcuts.value = map;
+    shortcutBindings.value = bindings;
   } catch (e) {
     console.error('加载插件快捷键失败:', e);
   }
@@ -317,23 +387,7 @@ async function handleSetLauncherShortcut(shortcut: string) {
   }
 }
 
-/** 更新插件命令快捷键 */
-async function handleSetPluginShortcut(pluginId: string, commandName: string, shortcut: string) {
-  shortcutError.value = null;
-  try {
-    const canonical = await setPluginShortcut(pluginId, commandName, shortcut);
-    const next = { ...customPluginShortcuts.value };
-    const key = pluginShortcutKey(pluginId, commandName);
-    if (canonical) {
-      next[key] = canonical;
-    } else {
-      delete next[key];
-    }
-    customPluginShortcuts.value = next;
-  } catch (e) {
-    shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
-  }
-}
+/* handleSetPluginShortcut 已合并到 saveBindingShortcut */
 
 /** Esc 返回 */
 useKeyboard([
@@ -528,11 +582,16 @@ onUnmounted(() => {
             <Keyboard :size="20" class="section-header-icon" />
             <div>
               <h2 class="section-title">快捷键</h2>
-              <p class="section-desc">点击快捷键区域后按下新组合键完成设置（需包含 ⌘ / ⌃ / ⌥）</p>
+              <p class="section-desc">配置全局快捷键与关键字联动，快速触发插件功能</p>
             </div>
           </div>
-          <p v-if="shortcutError" class="shortcut-error">{{ shortcutError }}</p>
 
+          <p v-if="shortcutError" class="shortcut-error">
+            <AlertTriangle :size="14" style="vertical-align: middle; margin-right: 4px;" />
+            {{ shortcutError }}
+          </p>
+
+          <!-- 全局固定快捷键 -->
           <div class="setting-group">
             <h3 class="group-title">全局快捷键</h3>
             <div class="shortcut-table">
@@ -552,26 +611,91 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <!-- 快捷键 + 关键字绑定 -->
           <div class="setting-group">
-            <h3 class="group-title">插件快捷键</h3>
-            <div v-if="editablePluginShortcuts.length > 0" class="shortcut-table">
+            <div class="group-title-row">
+              <h3 class="group-title">快捷键 + 关键字</h3>
+              <button class="add-binding-btn" @click="addBinding" title="添加快捷键绑定">
+                <Plus :size="14" /> 添加
+              </button>
+            </div>
+            <p class="group-desc">输入关键字匹配插件命令，按下快捷键直接触发对应功能</p>
+
+            <div v-if="shortcutBindings.length > 0" class="binding-list">
               <div
-                v-for="(shortcut, index) in editablePluginShortcuts"
-                :key="`${shortcut.pluginId}-${shortcut.commandName}-${index}`"
-                class="shortcut-row"
+                v-for="binding in shortcutBindings"
+                :key="binding.id"
+                class="binding-row"
               >
-                <div class="shortcut-info-col">
-                  <span class="shortcut-action">{{ shortcut.title }}</span>
-                  <span class="shortcut-plugin-label">{{ shortcut.pluginName }}</span>
+                <!-- 快捷键输入 -->
+                <div class="binding-shortcut">
+                  <ShortcutRecorder
+                    :model-value="binding.shortcut"
+                    allow-clear
+                    @update:model-value="(val: string) => saveBindingShortcut(binding, val)"
+                  />
                 </div>
-                <ShortcutRecorder
-                  :model-value="shortcut.effective"
-                  allow-clear
-                  @update:model-value="(value: string) => handleSetPluginShortcut(shortcut.pluginId, shortcut.commandName, value)"
-                />
+
+                <!-- 关键字输入 + 自动匹配 -->
+                <div class="binding-keyword-wrap">
+                  <input
+                    type="text"
+                    class="binding-keyword-input"
+                    v-model="binding.keyword"
+                    @input="onKeywordInput(binding)"
+                    placeholder="输入关键字搜索插件命令..."
+                  />
+                  <!-- 匹配结果下拉 -->
+                  <div
+                    v-if="keywordSearchResults[binding.id]?.length"
+                    class="keyword-dropdown"
+                  >
+                    <div
+                      v-for="match in keywordSearchResults[binding.id]"
+                      :key="`${match.pluginId}-${match.commandName}`"
+                      class="keyword-match"
+                      @click="selectMatch(binding, match)"
+                    >
+                      <component :is="getPluginIcon(allSearchableCommands.find(c => c.pluginId === match.pluginId)?.icon || 'puzzle')" :size="14" />
+                      <span class="match-plugin">{{ match.pluginName }}</span>
+                      <span class="match-arrow">→</span>
+                      <span class="match-title">{{ match.title }}</span>
+                    </div>
+                  </div>
+                  <!-- 已匹配标签 -->
+                  <span v-if="binding.matchLabel" class="binding-match-label">{{ binding.matchLabel }}</span>
+                </div>
+
+                <!-- 删除按钮 -->
+                <button class="binding-remove-btn" @click="removeBinding(binding)" title="删除绑定">
+                  <X :size="14" />
+                </button>
               </div>
             </div>
-            <p v-else class="empty-hint">暂无已启用的插件</p>
+
+            <p v-else class="empty-hint">
+              暂无自定义快捷键绑定，点击"添加"创建新绑定
+            </p>
+
+            <!-- 可用插件命令参考 -->
+            <details v-if="allSearchableCommands.length > 0" class="command-reference">
+              <summary class="reference-summary">查看可用关键字参考</summary>
+              <div class="reference-list">
+                <div
+                  v-for="cmd in allSearchableCommands"
+                  :key="`${cmd.pluginId}-${cmd.commandName}`"
+                  class="reference-item"
+                >
+                  <component :is="getPluginIcon(cmd.icon)" :size="14" class="ref-icon" />
+                  <span class="ref-plugin">{{ cmd.pluginName }}</span>
+                  <span class="ref-arrow">→</span>
+                  <span class="ref-title">{{ cmd.title }}</span>
+                  <span v-if="cmd.keywords.length" class="ref-keywords">
+                    ({{ cmd.keywords.slice(0, 3).join(', ') }}<span v-if="cmd.keywords.length > 3"> ...</span>)
+                  </span>
+                </div>
+              </div>
+            </details>
           </div>
         </section>
 
@@ -653,8 +777,8 @@ onUnmounted(() => {
                         <span class="command-title">{{ cmd.title }}</span>
                         <span class="command-subtitle">{{ cmd.subtitle }}</span>
                       </div>
-                      <kbd v-if="effectiveShortcut(plugin, cmd)" class="command-shortcut">
-                        {{ formatShortcut(effectiveShortcut(plugin, cmd)) }}
+                      <kbd v-if="shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === cmd.name)?.shortcut" class="command-shortcut">
+                        {{ formatShortcut(shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === cmd.name)?.shortcut || '') }}
                       </kbd>
                       <span v-else class="no-shortcut">未设置</span>
                     </li>
@@ -1086,6 +1210,166 @@ onUnmounted(() => {
   border: 1px solid var(--color-border);
   white-space: nowrap;
 }
+
+/* ─── 快捷键 + 关键字绑定 ─── */
+.group-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.group-desc {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  margin: 4px 0 12px;
+}
+.add-binding-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-accent);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.add-binding-btn:hover {
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+  border-color: var(--color-accent);
+}
+.binding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.binding-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+.binding-shortcut {
+  flex: 0 0 180px;
+}
+.binding-keyword-wrap {
+  flex: 1;
+  position: relative;
+}
+.binding-keyword-input {
+  width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+  box-sizing: border-box;
+}
+.binding-keyword-input:focus {
+  border-color: var(--color-accent);
+}
+.binding-keyword-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+.keyword-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  z-index: 100;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.keyword-match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.keyword-match:hover {
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+}
+.match-plugin {
+  color: var(--color-text-secondary);
+}
+.match-arrow {
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+}
+.match-title {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.binding-match-label {
+  display: block;
+  font-size: 11px;
+  color: var(--color-accent);
+  margin-top: 4px;
+}
+.binding-remove-btn {
+  flex: 0 0 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.binding-remove-btn:hover {
+  color: var(--color-danger, #ef4444);
+  background: color-mix(in srgb, var(--color-danger, #ef4444) 8%, transparent);
+}
+
+/* ─── 命令参考 ─── */
+.command-reference {
+  margin-top: 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+}
+.reference-summary {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.reference-summary:hover {
+  color: var(--color-accent);
+}
+.reference-list {
+  padding: 4px 12px 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.reference-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.ref-icon { color: var(--color-text-tertiary); flex-shrink: 0; }
+.ref-plugin { color: var(--color-text-secondary); }
+.ref-arrow { color: var(--color-text-tertiary); font-size: 10px; }
+.ref-title { color: var(--color-text-primary); font-weight: 500; }
+.ref-keywords { color: var(--color-text-tertiary); font-size: 11px; }
 
 .empty-hint {
   font-size: 13px;

@@ -47,8 +47,23 @@ onMounted(async () => {
       if (payload === 'settings') {
         router.push('/settings');
       } else if (payload.startsWith('plugin:')) {
-        const pluginId = payload.slice('plugin:'.length);
-        router.push(`/plugin/${pluginId}`);
+        // 支持格式: plugin:id / plugin:id:command / plugin:id:command?key=val
+        const rest = payload.slice('plugin:'.length);
+        const qIdx = rest.indexOf('?');
+        const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
+        const queryPart = qIdx >= 0 ? rest.slice(qIdx + 1) : '';
+        const parts = pathPart.split(':');
+        const pluginId = parts[0];
+        const command = parts[1] || '';
+        const query: Record<string, string> = {};
+        if (command) query.command = command;
+        if (queryPart) {
+          for (const kv of queryPart.split('&')) {
+            const [k, v] = kv.split('=');
+            if (k) query[k] = decodeURIComponent(v || '');
+          }
+        }
+        router.push({ path: `/plugin/${pluginId}`, query });
       }
     });
   } catch {

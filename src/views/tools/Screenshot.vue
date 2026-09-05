@@ -1,8 +1,9 @@
 <!-- @author ygw -->
 <!-- 截图工具 — 区域/窗口/全屏截图、Canvas 编辑器、钉到桌面 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, inject, watch } from 'vue';
+import { ref, computed, onMounted, nextTick, inject, watch, type Ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import { useRoute } from 'vue-router';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
@@ -41,6 +42,8 @@ interface DrawShape {
 // ═══════════ 状态 ═══════════
 
 const pluginData = inject<Record<string, string>>('pluginData', {});
+const initialCommand = inject<Ref<string>>('initialCommand');
+const route = useRoute();
 const view = ref<'home' | 'editor'>('home');
 const history = ref<ScreenshotRecord[]>([]);
 const isCapturing = ref(false);
@@ -516,8 +519,25 @@ const tools: { key: Tool; icon: any; label: string }[] = [
   { key: 'mosaic', icon: Grid3x3, label: '马赛克' },
 ];
 
-onMounted(() => {
-  loadHistory();
+onMounted(async () => {
+  await loadHistory();
+
+  // 从 URL query 中检查是否有截图文件（快捷键直接截图后跳转）
+  const fileParam = route.query.file;
+  if (typeof fileParam === 'string' && fileParam) {
+    await openEditor(fileParam);
+    return;
+  }
+
+  // 检查 initialCommand — 快捷键直接触发具体截图命令
+  const cmd = initialCommand?.value;
+  if (cmd === 'area') {
+    await captureArea();
+  } else if (cmd === 'fullscreen') {
+    await captureFullscreen();
+  } else if (cmd === 'window') {
+    await captureWindow();
+  }
 });
 </script>
 
@@ -651,20 +671,17 @@ onMounted(() => {
       </div>
 
       <div class="editor-actions">
-        <button class="action-btn" @click="copyToClipboard">
-          <Check v-if="copiedField === 'copy'" :size="14" class="copied" />
-          <Copy v-else :size="14" />
-          复制
+        <button class="action-icon-btn" @click="copyToClipboard" title="复制到剪贴板">
+          <Check v-if="copiedField === 'copy'" :size="16" class="copied" />
+          <Copy v-else :size="16" />
         </button>
-        <button class="action-btn" @click="saveFile" :disabled="isSaving">
-          <Check v-if="copiedField === 'save'" :size="14" class="copied" />
-          <Download v-else :size="14" />
-          保存
+        <button class="action-icon-btn" @click="saveFile" :disabled="isSaving" title="保存到文件">
+          <Check v-if="copiedField === 'save'" :size="16" class="copied" />
+          <Download v-else :size="16" />
         </button>
-        <button class="action-btn" @click="pinToDesktop">
-          <Check v-if="copiedField === 'pin'" :size="14" class="copied" />
-          <Pin v-else :size="14" />
-          钉到桌面
+        <button class="action-icon-btn" @click="pinToDesktop" title="钉到桌面">
+          <Check v-if="copiedField === 'pin'" :size="16" class="copied" />
+          <Pin v-else :size="16" />
         </button>
       </div>
     </template>
@@ -724,11 +741,11 @@ onMounted(() => {
 .editor-canvas.crosshair { cursor:crosshair; }
 .text-input-overlay { position:absolute; border:1px dashed var(--color-accent); background:transparent; outline:none; font-family:-apple-system,system-ui,sans-serif; min-width:60px; padding:2px 4px; }
 
-/* 编辑器操作 */
-.editor-actions { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px; border-top:1px solid var(--color-border-light); flex-shrink:0; }
-.action-btn { display:flex; align-items:center; gap:5px; padding:6px 16px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-bg-primary); color:var(--color-text-primary); font-size:12px; cursor:pointer; transition:all 0.1s; }
-.action-btn:hover { border-color:var(--color-accent); color:var(--color-accent); }
-.action-btn:disabled { opacity:0.4; cursor:not-allowed; }
+/* 编辑器操作 — 纯图标按钮 */
+.editor-actions { display:flex; align-items:center; justify-content:center; gap:4px; padding:6px; border-top:1px solid var(--color-border-light); flex-shrink:0; }
+.action-icon-btn { display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--color-border-light); border-radius:var(--radius-md); background:var(--color-bg-primary); color:var(--color-text-secondary); cursor:pointer; transition:all 0.1s; }
+.action-icon-btn:hover:not(:disabled) { border-color:var(--color-accent); color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 5%, var(--color-bg-primary)); }
+.action-icon-btn:disabled { opacity:0.3; cursor:not-allowed; }
 
 .copied { color:var(--color-success); }
 .spin { animation:spin 1s linear infinite; }

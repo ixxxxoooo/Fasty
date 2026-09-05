@@ -2,22 +2,10 @@
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
 import { ref, watch, nextTick, type Component } from 'vue';
-import {
-  AppWindow,
-  Braces,
-  Clock,
-  Calculator,
-  Clipboard,
-  Settings,
-  Command,
-  Search,
-  Puzzle,
-  Wrench,
-  File,
-  Folder,
-} from 'lucide-vue-next';
+import { Folder } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 import { getAppIcon } from '@/services/tauri';
+import { pluginIconMap, getPluginIconComponent } from '@/utils/pluginIcons';
 import type { FileResult, SearchItem } from '@/types';
 
 interface Props {
@@ -46,27 +34,12 @@ const itemRefs = ref<(HTMLElement | null)[]>([]);
 const iconCache = ref(new Map<string, string>());
 const MAX_ICON_CACHE = 100;
 
-/** 图标名称到组件的映射 */
-const iconMap: Record<string, Component> = {
-  braces: Braces,
-  clock: Clock,
-  calculator: Calculator,
-  clipboard: Clipboard,
-  'clipboard-list': Clipboard,
-  settings: Settings,
-  command: Command,
-  search: Search,
-  tool: Wrench,
-  plugin: Puzzle,
-  app: AppWindow,
-};
-
 /**
  * 获取 Lucide 图标组件
  * @param iconName 图标名称
  */
 function getLucideIcon(iconName: string): Component {
-  return iconMap[iconName] ?? Wrench;
+  return getPluginIconComponent(iconName);
 }
 
 /**

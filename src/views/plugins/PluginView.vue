@@ -29,6 +29,10 @@ const isStandalone = ref(false);
 const pluginData = reactive<Record<string, string>>({})
 provide('pluginData', pluginData)
 
+/** 初始命令（通过快捷键唤醒时传入具体 command） */
+const initialCommand = computed(() => (route.query.command as string) || '');
+provide('initialCommand', initialCommand)
+
 /**
  * 标题栏扩展区域内容 —— 插件通过 inject('headerExtra') 注入自定义内容
  * 用于把搜索框等组件放到标题栏中，节省空间
