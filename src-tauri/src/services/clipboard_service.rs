@@ -1,5 +1,5 @@
 // @author ygw
-//! 剪贴板历史管理服务 — 后台监听 + CRUD + 收藏 + 搜索
+//! 剪贴板历史管理服务 — 后台监听（文本+图片） + CRUD + 收藏 + 搜索
 
 use crate::models::ClipboardEntry;
 use crate::storage::database;
@@ -48,25 +48,50 @@ pub fn start_monitor() {
                 break;
             }
 
-            // 读取系统剪贴板文本
+            // 优先读取文本
+            let mut handled = false;
             match board.get_text() {
                 Ok(text) => {
                     let trimmed = text.trim().to_string();
                     if !trimmed.is_empty() {
                         let mut last = last_content().lock().unwrap();
                         if *last != trimmed {
-                            debug!("[clipboard] 检测到新内容: {}...", &trimmed[..trimmed.len().min(40)]);
+                            debug!("[clipboard] 检测到新文本: {}...", &trimmed[..trimmed.len().min(40)]);
                             *last = trimmed.clone();
-                            drop(last); // 释放锁后再写库
+                            drop(last);
                             add_entry(&trimmed, "text", None);
                         }
+                        handled = true;
                     }
                 }
-                Err(arboard::Error::ContentNotAvailable) => {
-                    // 剪贴板内容非文本（如图片），静默跳过
-                }
+                Err(arboard::Error::ContentNotAvailable) => {}
                 Err(e) => {
-                    warn!("[clipboard] 读取剪贴板失败: {e}");
+                    warn!("[clipboard] 读取文本失败: {e}");
+                }
+            }
+
+            // 文本不可用时尝试读取图片
+            if !handled {
+                match board.get_image() {
+                    Ok(img_data) => {
+                        // 将图片数据编码为 base64 PNG data URL
+                        let base64_str = encode_image_to_base64(&img_data);
+                        if !base64_str.is_empty() {
+                            let mut last = last_content().lock().unwrap();
+                            // 图片内容较大，只比较前 200 字符做去重
+                            let prefix = &base64_str[..base64_str.len().min(200)];
+                            if !last.starts_with(prefix) {
+                                debug!("[clipboard] 检测到新图片 ({}x{})", img_data.width, img_data.height);
+                                *last = base64_str.clone();
+                                drop(last);
+                                add_entry(&base64_str, "image", None);
+                            }
+                        }
+                    }
+                    Err(arboard::Error::ContentNotAvailable) => {}
+                    Err(e) => {
+                        warn!("[clipboard] 读取图片失败: {e}");
+                    }
                 }
             }
 
@@ -80,6 +105,35 @@ pub fn start_monitor() {
 pub fn stop_monitor() {
     MONITOR_RUNNING.store(false, Ordering::SeqCst);
     info!("[clipboard] 已发送停止信号");
+}
+
+/// 将 arboard 图片数据编码为 base64 PNG data URL
+fn encode_image_to_base64(img_data: &arboard::ImageData) -> String {
+    use base64::Engine;
+    use image::{ImageBuffer, RgbaImage};
+
+    let width = img_data.width as u32;
+    let height = img_data.height as u32;
+
+    // arboard 返回的是 RGBA 像素数据
+    let img: Option<RgbaImage> = ImageBuffer::from_raw(width, height, img_data.bytes.to_vec());
+    match img {
+        Some(buffer) => {
+            let mut png_bytes = Vec::new();
+            let mut cursor = std::io::Cursor::new(&mut png_bytes);
+            if buffer.write_to(&mut cursor, image::ImageFormat::Png).is_ok() {
+                let b64 = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
+                format!("data:image/png;base64,{b64}")
+            } else {
+                warn!("[clipboard] PNG 编码失败");
+                String::new()
+            }
+        }
+        None => {
+            warn!("[clipboard] 图片数据格式无效: {width}x{height}");
+            String::new()
+        }
+    }
 }
 
 // ========================= CRUD =========================

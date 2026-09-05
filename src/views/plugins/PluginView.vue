@@ -29,6 +29,13 @@ const isStandalone = ref(false);
 const pluginData = reactive<Record<string, string>>({})
 provide('pluginData', pluginData)
 
+/**
+ * 标题栏扩展区域内容 —— 插件通过 inject('headerExtra') 注入自定义内容
+ * 用于把搜索框等组件放到标题栏中，节省空间
+ */
+const headerExtraRef = ref<HTMLElement | null>(null)
+provide('headerExtraRef', headerExtraRef)
+
 /** 是否已钉住（置顶） */
 const isPinned = ref(false);
 
@@ -226,6 +233,9 @@ onMounted(async () => {
 
       <h1 class="plugin-title" data-tauri-drag-region>{{ pluginName }}</h1>
 
+      <!-- 标题栏扩展区域：插件可通过 Teleport 注入自定义内容（如搜索框） -->
+      <div ref="headerExtraRef" class="header-extra" />
+
       <div class="header-actions">
         <!-- 钉住按钮（独立窗口显示） -->
         <button
@@ -326,12 +336,20 @@ onMounted(async () => {
   background: color-mix(in srgb, var(--color-error) 12%, transparent) !important;
 }
 
-.plugin-title {
+.header-extra {
   flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.plugin-title {
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text-primary);
   user-select: none;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .header-actions {

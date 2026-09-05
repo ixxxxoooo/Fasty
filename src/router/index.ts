@@ -19,6 +19,11 @@ const router = createRouter({
       name: 'settings',
       component: () => import('@/views/settings/SettingsView.vue'),
     },
+    {
+      path: '/pin',
+      name: 'pin',
+      component: () => import('@/views/pin/PinView.vue'),
+    },
   ],
 });
 
