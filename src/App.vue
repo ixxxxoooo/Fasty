@@ -1,7 +1,7 @@
 <!-- @author ygw -->
 <!-- Fasty 根组件 — 窗口容器 + 全局主题 + 跨窗口导航 -->
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -11,6 +11,7 @@ import { logger } from '@/utils/logger';
 const router = useRouter();
 const route = useRoute();
 const settingsStore = useSettingsStore();
+const isPin = computed(() => route.path === '/pin');
 let unlistenNavigate: UnlistenFn | null = null;
 
 /**
@@ -96,8 +97,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-wrapper">
-    <div class="app-container">
+  <div class="app-wrapper" :class="{ 'is-pin': isPin }">
+    <div class="app-container" :class="{ 'is-pin': isPin }">
       <router-view />
     </div>
   </div>
@@ -123,5 +124,13 @@ onUnmounted(() => {
   flex-direction: column;
   border: 0.5px solid var(--color-border-light);
   border-radius: var(--radius-xl);
+}
+
+.app-container.is-pin {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-radius: 0;
 }
 </style>

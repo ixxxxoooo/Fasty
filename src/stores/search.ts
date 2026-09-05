@@ -1,7 +1,7 @@
 // @author ygw
 import { defineStore } from 'pinia';
 import { ref, watch, onUnmounted } from 'vue';
-import { searchItems, calculate, searchClipboard } from '@/services/tauri';
+import { searchItems, calculate } from '@/services/tauri';
 import type { SearchItem } from '@/types';
 import { logger } from '@/utils/logger';
 
@@ -10,9 +10,6 @@ import { logger } from '@/utils/logger';
  * 150ms 在输入流畅度和 IPC 频率间取得平衡（原 100ms 过于频繁）
  */
 const SEARCH_DEBOUNCE_MS = 150;
-
-/** 剪贴板搜索额外延迟（毫秒），避免与主搜索叠加 */
-const CLIPBOARD_EXTRA_DELAY_MS = 200;
 
 /** 判断输入是否可能是数学表达式 */
 function looksLikeMathExpr(q: string): boolean {
@@ -23,29 +20,28 @@ function looksLikeMathExpr(q: string): boolean {
 export const useSearchStore = defineStore('search', () => {
   const query = ref('');
   const results = ref<SearchItem[]>([]);
-  /** mainPush 推送结果（计算器、剪贴板等） */
+  /** mainPush 推送结果（计算器等即时计算，不再混入剪贴板） */
   const pushResults = ref<SearchItem[]>([]);
   const selectedIndex = ref(0);
   const isLoading = ref(false);
 
   /** 防抖搜索定时器 */
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
-  /** 剪贴板搜索定时器（独立防抖，避免与主搜索叠加） */
-  let clipboardTimer: ReturnType<typeof setTimeout> | null = null;
   /** 请求序号，用于丢弃过期响应，避免竞态 */
   let requestSeq = 0;
 
   /**
-   * 执行 mainPush 匹配 — 计算器即时推送，剪贴板延迟推送
+   * 执行 mainPush 匹配 — 计算器即时计算结果推送
    * @param q 搜索关键词
    * @param seq 请求序号，用于丢弃过期结果
    */
   async function runMainPush(q: string, seq: number) {
-    const items: SearchItem[] = [];
     if (!q.trim()) {
       pushResults.value = [];
       return;
     }
+
+    const items: SearchItem[] = [];
 
     // 计算器：输入看起来像数学表达式时即时计算（轻量操作）
     if (looksLikeMathExpr(q)) {
@@ -69,41 +65,8 @@ export const useSearchStore = defineStore('search', () => {
       }
     }
 
-    // 先推送计算结果（不等剪贴板）
     if (seq === requestSeq) {
       pushResults.value = items;
-    }
-
-    // 剪贴板搜索：独立延迟，避免每次 keystroke 都查 DB
-    if (q.trim().length >= 2) {
-      if (clipboardTimer) clearTimeout(clipboardTimer);
-      clipboardTimer = setTimeout(async () => {
-        if (seq !== requestSeq) return;
-        try {
-          const clips = await searchClipboard(q.trim(), 3);
-          if (seq !== requestSeq) return;
-          const clipItems: SearchItem[] = clips.map((clip, i) => {
-            const preview = clip.content.length > 60 ? clip.content.slice(0, 60) + '...' : clip.content;
-            return {
-              id: `__clip_${clip.id}__`,
-              title: preview,
-              subtitle: `剪贴板 · ${clip.content_type} · ${clip.created_at?.slice(5, 16) ?? ''}`,
-              item_type: 'push' as const,
-              icon: 'clipboard',
-              score: 900 - i,
-              keywords: [],
-              plugin_id: 'clipboard-history',
-            };
-          });
-          if (seq === requestSeq) {
-            // 保留已有的计算结果，追加剪贴板结果
-            const calcItems = pushResults.value.filter(r => r.id === '__calc_result__');
-            pushResults.value = [...calcItems, ...clipItems];
-          }
-        } catch {
-          // 剪贴板搜索失败忽略
-        }
-      }, CLIPBOARD_EXTRA_DELAY_MS);
     }
   }
 
@@ -174,7 +137,6 @@ export const useSearchStore = defineStore('search', () => {
 
   onUnmounted(() => {
     if (searchTimer) clearTimeout(searchTimer);
-    if (clipboardTimer) clearTimeout(clipboardTimer);
   });
 
   return {

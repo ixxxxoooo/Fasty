@@ -68,7 +68,6 @@ const categories: { key: ClipboardCategory; label: string; icon: any }[] = [
   { key: 'all', label: '全部', icon: ListFilter },
   { key: 'text', label: '文本', icon: FileText },
   { key: 'image', label: '图片', icon: Image },
-  { key: 'file', label: '文件', icon: File },
   { key: 'favorites', label: '收藏', icon: Star },
 ];
 

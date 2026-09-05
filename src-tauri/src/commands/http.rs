@@ -1,6 +1,7 @@
 // @author ygw
 //! HTTP 请求 + 进程执行 API — 为插件提供网络和命令执行能力
 
+use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -32,10 +33,16 @@ pub struct HttpResponse {
 
 /// 发送 HTTP 请求
 ///
-/// @param options HTTP 请求选项
-/// @returns HTTP 响应
+/// # 参数
+/// - `options`: HTTP 请求选项
+/// - `plugin_id`: 调用方插件 ID（系统调用传 None）
 #[tauri::command]
-pub async fn http_request(options: HttpRequestOptions) -> Result<HttpResponse, String> {
+pub async fn http_request(
+    options: HttpRequestOptions,
+    plugin_id: Option<String>,
+) -> Result<HttpResponse, String> {
+    require_permission(plugin_id.as_deref(), "network")?;
+
     let client = reqwest::Client::new();
     let method_str = options.method.unwrap_or_else(|| "GET".to_string());
     let method: reqwest::Method = method_str
@@ -84,13 +91,8 @@ pub struct CommandResult {
     pub exit_code: Option<i32>,
 }
 
-/// 执行系统命令并返回结果
-///
-/// @param cmd 命令
-/// @param args 参数列表
-/// @returns 命令执行结果
-#[tauri::command]
-pub fn exec_command(cmd: String, args: Vec<String>) -> Result<CommandResult, String> {
+/// 在阻塞线程池中执行系统命令
+fn run_exec_command(cmd: String, args: Vec<String>) -> Result<CommandResult, String> {
     let output = std::process::Command::new(&cmd)
         .args(&args)
         .output()
@@ -103,18 +105,46 @@ pub fn exec_command(cmd: String, args: Vec<String>) -> Result<CommandResult, Str
     })
 }
 
+/// 执行系统命令并返回结果（async + spawn_blocking，避免阻塞 IPC 线程）
+///
+/// # 参数
+/// - `cmd`: 命令
+/// - `args`: 参数列表
+/// - `plugin_id`: 调用方插件 ID
+#[tauri::command]
+pub async fn exec_command(
+    cmd: String,
+    args: Vec<String>,
+    plugin_id: Option<String>,
+) -> Result<CommandResult, String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || run_exec_command(cmd, args))
+        .await
+        .map_err(|e| format!("命令执行任务失败: {e}"))?
+}
+
 /// 启动后台进程（非阻塞）
 ///
-/// @param cmd 命令
-/// @param args 参数列表
-/// @returns 进程 PID
+/// # 参数
+/// - `cmd`: 命令
+/// - `args`: 参数列表
+/// - `plugin_id`: 调用方插件 ID
 #[tauri::command]
-pub fn spawn_process(cmd: String, args: Vec<String>) -> Result<u32, String> {
-    let child = std::process::Command::new(&cmd)
-        .args(&args)
-        .spawn()
-        .map_err(|e| format!("启动进程失败: {e}"))?;
-    Ok(child.id())
+pub async fn spawn_process(
+    cmd: String,
+    args: Vec<String>,
+    plugin_id: Option<String>,
+) -> Result<u32, String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let child = std::process::Command::new(&cmd)
+            .args(&args)
+            .spawn()
+            .map_err(|e| format!("启动进程失败: {e}"))?;
+        Ok(child.id())
+    })
+    .await
+    .map_err(|e| format!("启动进程任务失败: {e}"))?
 }
 
 #[cfg(test)]
@@ -122,22 +152,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_exec_command_echo() {
-        let result = exec_command("echo".to_string(), vec!["hello".to_string()]).unwrap();
+    fn test_run_exec_command_echo() {
+        let result = run_exec_command("echo".to_string(), vec!["hello".to_string()]).unwrap();
         assert_eq!(result.stdout.trim(), "hello");
         assert_eq!(result.exit_code, Some(0));
     }
 
     #[test]
-    fn test_exec_command_nonexistent() {
-        let result = exec_command("nonexistent_cmd_xyz_fasty".to_string(), vec![]);
+    fn test_run_exec_command_nonexistent() {
+        let result = run_exec_command("nonexistent_cmd_xyz_fasty".to_string(), vec![]);
         assert!(result.is_err());
     }
 
     #[test]
-    fn test_spawn_process() {
-        let result = spawn_process("sleep".to_string(), vec!["0".to_string()]);
-        assert!(result.is_ok());
-        assert!(result.unwrap() > 0);
+    fn test_exec_command_system_caller() {
+        let result = tauri::async_runtime::block_on(exec_command(
+            "echo".to_string(),
+            vec!["ok".to_string()],
+            None,
+        ))
+        .unwrap();
+        assert_eq!(result.stdout.trim(), "ok");
+    }
+
+    #[test]
+    fn test_spawn_process_system_caller() {
+        let pid = tauri::async_runtime::block_on(spawn_process(
+            "sleep".to_string(),
+            vec!["0".to_string()],
+            None,
+        ))
+        .unwrap();
+        assert!(pid > 0);
     }
 }

@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, inject, watch } from 'vue';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { invoke } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 import { emit } from '@tauri-apps/api/event';
 import {
   Plus, Trash2, Search, RefreshCw, Loader2, Settings2,
@@ -65,6 +65,9 @@ const DEFAULT_INDICES: StockItem[] = [
 // ─────────────────────── 数据 ───────────────────────
 
 const pluginData = inject<Record<string, any>>('pluginData', {});
+const headerExtraRef = inject<import('vue').Ref<HTMLElement | null>>('headerExtraRef');
+const headerExtraEl = computed(() => headerExtraRef?.value ?? null);
+const isMounted = ref(false);
 
 /** 是否为独立小窗模式 */
 const isStandalone = ref(false);
@@ -182,9 +185,7 @@ async function fetchQuotes() {
   try {
     const secids = stocks.value.map(s => `${s.market}.${s.code}`).join(',');
     const url = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f5,f12,f14,f15,f16,f17,f18&secids=${secids}`;
-    const resp = await invoke<{ status: number; body: string }>('http_request', {
-      options: { url, method: 'GET', timeout: 10000 },
-    });
+    const resp = await fasty.httpRequest({ url, method: 'GET', timeout: 10000 });
 
     if (resp.status === 200) {
       const data = JSON.parse(resp.body);
@@ -230,9 +231,7 @@ async function searchStock() {
   isSearching.value = true;
   try {
     const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(q)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=8`;
-    const resp = await invoke<{ status: number; body: string }>('http_request', {
-      options: { url, method: 'GET', timeout: 8000 },
-    });
+    const resp = await fasty.httpRequest({ url, method: 'GET', timeout: 8000 });
     if (resp.status === 200) {
       const data = JSON.parse(resp.body);
       const list: SuggestItem[] = [];
@@ -328,10 +327,10 @@ watch(actualInterval, () => {
  */
 async function returnToMainWindow() {
   try {
-    // 通过事件通知主窗口跳转到本插件
-    await emit('plugin-redirect', { pluginId: 'stock-ticker' });
+    // 通过 navigate 事件通知主窗口跳转到本插件
+    await emit('navigate', 'plugin:stock-ticker');
     // 显示主窗口
-    await invoke('show_main_window');
+    await fasty.showMainWindow();
     // 关闭当前小窗
     const win = getCurrentWebviewWindow();
     await win.close();
@@ -363,6 +362,7 @@ function formatPrice(p: number): string {
 // ─────────────────────── 生命周期 ───────────────────────
 
 onMounted(async () => {
+  isMounted.value = true;
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
@@ -386,17 +386,18 @@ onUnmounted(() => {
 <template>
   <!-- ============ 迷你模式（分离小窗） ============ -->
   <div v-if="isStandalone" class="mini-root" :style="opacityStyle">
-    <!-- 迷你标题栏 -->
-    <div class="mini-header" data-tauri-drag-region>
-      <span class="mini-title" data-tauri-drag-region>股票盯盘</span>
-      <span class="mini-refresh-hint" data-tauri-drag-region>{{ refreshStatusText }}</span>
-      <button class="mini-btn" title="手动刷新" @click="fetchQuotes">
-        <RefreshCw :size="10" :class="{ spin: isRefreshing }" />
-      </button>
-      <button class="mini-btn" title="返回完整界面" @click="returnToMainWindow">
-        <Maximize2 :size="10" />
-      </button>
-    </div>
+    <!-- 迷你标题栏扩展：倒计时 + 手动刷新 + 返回主界面（注入全局统一标题栏） -->
+    <Teleport v-if="isMounted" to="#plugin-header-extra">
+      <div class="mini-header-extra" data-tauri-drag-region>
+        <span class="mini-refresh-hint" data-tauri-drag-region>{{ refreshStatusText }}</span>
+        <button class="mini-header-btn" title="手动刷新" @click="fetchQuotes">
+          <RefreshCw :size="11" :class="{ spin: isRefreshing }" />
+        </button>
+        <button class="mini-header-btn" title="返回完整界面" @click="returnToMainWindow">
+          <Maximize2 :size="11" />
+        </button>
+      </div>
+    </Teleport>
 
     <!-- 股票列表 -->
     <div class="mini-list">
@@ -594,45 +595,58 @@ onUnmounted(() => {
   -webkit-user-select: none;
 }
 
-.mini-header {
+.mini-header-extra {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px 2px;
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-  cursor: grab;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
 }
-.mini-title { font-weight: 600; font-size: 10px; }
+
 .mini-refresh-hint {
-  margin-left: auto;
   font-size: 9px;
   color: var(--color-text-quaternary, var(--color-text-tertiary));
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+  cursor: grab;
+  margin-right: 2px;
 }
-.mini-btn {
-  width: 18px; height: 18px;
-  border: none; background: transparent;
+
+.mini-header-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
   color: var(--color-text-tertiary);
-  cursor: pointer; display: flex; align-items: center; justify-content: center;
-  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
   -webkit-app-region: no-drag;
   flex-shrink: 0;
+  transition: all 0.1s ease;
 }
-.mini-btn:hover { background: var(--color-bg-secondary); color: var(--color-text-primary); }
+
+.mini-header-btn:hover {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
 
 .mini-list {
   flex: 1;
   overflow-y: auto;
-  padding: 0 6px;
+  padding: 4px 6px;
 }
 
 .mini-item {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px;
+  padding: 3px 6px;
   border-radius: 4px;
   line-height: 1.4;
 }

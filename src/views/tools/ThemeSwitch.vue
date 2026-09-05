@@ -2,7 +2,7 @@
 <!-- 深色与浅色模式切换 — 一键切换 macOS 系统外观模式 -->
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 import { Sun, Moon, Monitor, Check } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -23,10 +23,7 @@ const themes: { key: Theme; icon: any; label: string; desc: string }[] = [
  */
 async function detectCurrent() {
   try {
-    const result = await invoke<{ stdout: string; stderr: string; exit_code: number | null }>('exec_command', {
-      cmd: 'defaults',
-      args: ['read', '-g', 'AppleInterfaceStyle'],
-    });
+    const result = await fasty.execCommand('defaults', ['read', '-g', 'AppleInterfaceStyle']);
     const trimmed = result.stdout.trim().toLowerCase();
     if (trimmed === 'dark') current.value = 'dark';
     else current.value = 'light';
@@ -51,7 +48,7 @@ async function switchTheme(theme: Theme) {
     } else {
       script = 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode';
     }
-    await invoke('exec_command', { cmd: 'osascript', args: ['-e', script] });
+    await fasty.execCommand('osascript', ['-e', script]);
     current.value = theme === 'auto' ? (current.value === 'dark' ? 'light' : 'dark') : theme;
   } catch (e) {
     logger.error('theme-switch', '切换主题失败', e);

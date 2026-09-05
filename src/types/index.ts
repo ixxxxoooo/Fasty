@@ -32,7 +32,7 @@ export interface ClipboardEntry {
 }
 
 /** 剪贴板分类标签 */
-export type ClipboardCategory = 'all' | 'text' | 'image' | 'file' | 'favorites';
+export type ClipboardCategory = 'all' | 'text' | 'image' | 'favorites';
 
 /** 设置项 */
 export interface SettingItem {

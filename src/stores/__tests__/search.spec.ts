@@ -152,4 +152,17 @@ describe('useSearchStore', () => {
     store.selectPrev();
     expect(store.selectedIndex).toBe(0);
   });
+
+  /** 测试剪贴板内容不推送到列表 */
+  it('搜索时不应将剪贴板内容推送到 pushResults', async () => {
+    const { searchItems } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([mockItem('result')]);
+    const store = useSearchStore();
+
+    store.query = 'hello world';
+    await vi.advanceTimersByTimeAsync(500);
+
+    // pushResults 中不应包含任何剪贴板项
+    expect(store.pushResults.some((item) => item.id.startsWith('__clip_'))).toBe(false);
+  });
 });

@@ -58,9 +58,13 @@ const textInputValue = ref('');
 const isSaving = ref(false);
 const stepCounter = ref(0);
 
-/** 原图像素尺寸 */
+/** 原图像素尺寸（物理像素） */
 const imgW = ref(0);
 const imgH = ref(0);
+
+/** 逻辑尺寸 (imgW / dpr) */
+const baseW = computed(() => (imgW.value > 0 ? imgW.value / dpr.value : 0));
+const baseH = computed(() => (imgH.value > 0 ? imgH.value / dpr.value : 0));
 
 /**
  * 视图变换
@@ -74,14 +78,18 @@ const view = reactive({ offsetX: 0, offsetY: 0, scale: 1 });
  * 重点：窗口 resize 时重新计算此值，但不重置 view.scale/offset
  * 这样标注不会错位，用户的缩放/平移状态保持不变
  */
-let fitScale = 1;
+const fitScale = ref(1);
 
 const spaceDown = ref(false);
 const isPanning = ref(false);
 let panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
 
 const colors = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#5856d6', '#af52de', '#000000', '#ffffff'];
-const zoomPercent = computed(() => Math.round(view.scale * fitScale * 100));
+const zoomPercent = computed(() => Math.round(view.scale * fitScale.value * 100));
+
+/** canvas 显示尺寸（CSS 像素） */
+const displayW = computed(() => Math.round(baseW.value * fitScale.value * view.scale));
+const displayH = computed(() => Math.round(baseH.value * fitScale.value * view.scale));
 
 const tools: { key: Tool; icon: any; label: string }[] = [
   { key: 'select', icon: MousePointer, label: '选择' },
@@ -101,12 +109,14 @@ const tools: { key: Tool; icon: any; label: string }[] = [
 /** 屏幕坐标 → 原图像素坐标 */
 function screenToImg(sx: number, sy: number): { x: number; y: number } {
   const canvas = canvasRef.value;
-  if (!canvas) return { x: 0, y: 0 };
+  if (!canvas || displayW.value <= 0 || displayH.value <= 0) return { x: 0, y: 0 };
   const rect = canvas.getBoundingClientRect();
-  const cx = sx - rect.left;
-  const cy = sy - rect.top;
-  const totalScale = fitScale * view.scale;
-  return { x: cx / totalScale, y: cy / totalScale };
+  const cx = Math.max(0, Math.min(rect.width, sx - rect.left));
+  const cy = Math.max(0, Math.min(rect.height, sy - rect.top));
+  return {
+    x: (cx / rect.width) * imgW.value,
+    y: (cy / rect.height) * imgH.value,
+  };
 }
 
 // ═══════════ 窗口关闭/钉住 ═══════════
@@ -143,10 +153,10 @@ async function pinInPlace() {
     const encoded = encodeURIComponent(dataUrl);
     new WebviewWindow(pinId, {
       url: `/#/pin?type=image&content=${encoded}&w=${Math.round(pinW)}&h=${Math.round(pinH)}`,
-      width: pinW, height: pinH,
-      x: pinX, y: pinY,
+      width: Math.round(pinW), height: Math.round(pinH),
+      x: Math.round(pinX), y: Math.round(pinY),
       decorations: false, transparent: true, alwaysOnTop: true,
-      shadow: false, resizable: true, skipTaskbar: true,
+      shadow: true, resizable: true, skipTaskbar: true,
     });
 
     /* 钉住后关闭编辑器 */
@@ -157,7 +167,45 @@ async function pinInPlace() {
   }
 }
 
-// ═══════════ 编辑器加载 ═══════════
+// ═══════════ 窗口尺寸与编辑器加载 ═══════════
+
+async function adjustWindowSize() {
+  try {
+    const { LogicalSize } = await import('@tauri-apps/api/dpi');
+    const win = getCurrentWebviewWindow();
+    const sf = await win.scaleFactor();
+    dpr.value = sf || window.devicePixelRatio || 2;
+
+    const bW = imgW.value / dpr.value;
+    const bH = imgH.value / dpr.value;
+
+    const MIN_W = 580;
+    const MIN_H = 360;
+    const CHROME_W = 24;
+    const CHROME_H = 88;
+
+    const sw = window.screen.availWidth || window.screen.width;
+    const sh = window.screen.availHeight || window.screen.height;
+    const MAX_W = Math.round(sw * 0.92);
+    const MAX_H = Math.round(sh * 0.90);
+
+    const targetW = Math.round(Math.min(MAX_W, Math.max(MIN_W, bW + CHROME_W)));
+    const targetH = Math.round(Math.min(MAX_H, Math.max(MIN_H, bH + CHROME_H)));
+
+    await win.setMinSize(new LogicalSize(MIN_W, MIN_H));
+
+    const curSize = await win.innerSize();
+    const curLogicalW = Math.round(curSize.width / sf);
+    const curLogicalH = Math.round(curSize.height / sf);
+
+    if (Math.abs(curLogicalW - targetW) > 10 || Math.abs(curLogicalH - targetH) > 10) {
+      await win.setSize(new LogicalSize(targetW, targetH));
+      await win.center();
+    }
+  } catch (e) {
+    logger.warn('screenshot-editor', '设置窗口尺寸失败', e);
+  }
+}
 
 async function openEditor(filePath: string) {
   editFilePath.value = filePath;
@@ -165,10 +213,12 @@ async function openEditor(filePath: string) {
   dpr.value = window.devicePixelRatio || 2;
 
   const img = new Image();
-  img.onload = () => {
+  img.onload = async () => {
     editImage.value = img;
-    imgW.value = img.width;
-    imgH.value = img.height;
+    imgW.value = img.naturalWidth || img.width;
+    imgH.value = img.naturalHeight || img.height;
+
+    await adjustWindowSize();
     initFitScale();
     view.scale = 1;
     view.offsetX = 0;
@@ -177,27 +227,34 @@ async function openEditor(filePath: string) {
     undoStack.value = [];
     redoStack.value = [];
     stepCounter.value = 0;
+    showCopied('copy');
     nextTick(() => redrawCanvas());
   };
   img.src = dataUrl;
 }
 
-/** 计算初始适配比例 */
+/** 计算初始/响应式适配比例 */
 function initFitScale() {
-  if (!wrapRef.value || !editImage.value) return;
-  const cw = wrapRef.value.clientWidth - 16;
-  const ch = wrapRef.value.clientHeight - 16;
-  fitScale = Math.min(cw / imgW.value, ch / imgH.value, 1);
+  if (!wrapRef.value || !editImage.value || baseW.value <= 0 || baseH.value <= 0) return;
+  const padding = 20;
+  const cw = Math.max(10, wrapRef.value.clientWidth - padding);
+  const ch = Math.max(10, wrapRef.value.clientHeight - padding);
+  // 容器小于原图时等比自适应缩小 (< 1)；容器大于等于原图时保持原尺寸 (1)
+  const scale = Math.min(cw / baseW.value, ch / baseH.value, 1);
+  fitScale.value = Math.max(0.01, scale);
 }
-
-/** canvas 显示尺寸 */
-const displayW = computed(() => Math.floor(imgW.value * fitScale * view.scale));
-const displayH = computed(() => Math.floor(imgH.value * fitScale * view.scale));
 
 // ═══════════ 缩放 ═══════════
 
 function setZoom(s: number) {
   view.scale = Math.max(0.1, Math.min(8, s));
+  nextTick(() => redrawCanvas());
+}
+
+function resetZoom() {
+  view.scale = 1;
+  view.offsetX = 0;
+  view.offsetY = 0;
   nextTick(() => redrawCanvas());
 }
 
@@ -220,21 +277,20 @@ function onWindowResize() {
 
 function redrawCanvas() {
   const canvas = canvasRef.value;
-  if (!canvas || !editImage.value) return;
+  if (!canvas || !editImage.value || displayW.value <= 0 || displayH.value <= 0) return;
 
   const w = displayW.value;
   const h = displayH.value;
   const ratio = dpr.value;
 
-  canvas.width = w * ratio;
-  canvas.height = h * ratio;
+  canvas.width = Math.round(w * ratio);
+  canvas.height = Math.round(h * ratio);
   canvas.style.width = w + 'px';
   canvas.style.height = h + 'px';
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const totalScale = fitScale * view.scale;
   ctx.scale(ratio, ratio);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -243,9 +299,8 @@ function redrawCanvas() {
   ctx.drawImage(editImage.value, 0, 0, w, h);
 
   /**
-   * 标注在原图坐标系下绘制
-   * 用实际渲染尺寸 w/imgW 作为缩放比，而非理论值 fitScale*viewScale
-   * 避免 Math.floor 导致的亚像素偏差累积
+   * 标注在原图物理坐标系下绘制
+   * 用实际渲染尺寸 w/imgW 作为缩放比
    */
   const renderScaleX = w / imgW.value;
   const renderScaleY = h / imgH.value;
@@ -253,7 +308,7 @@ function redrawCanvas() {
   ctx.scale(renderScaleX, renderScaleY);
   /**
    * compensate = 1 / renderScale，用来补偿 lineWidth、fontSize 等视觉属性
-   * 使它们在屏幕上始终保持用户期望的像素大小，不随图片缩放而变化
+   * 使它们在屏幕上始终保持用户期望的像素粗细，不随图片缩放而变化
    */
   const compensate = 1 / Math.min(renderScaleX, renderScaleY);
   for (const shape of shapes.value) drawShape(ctx, shape, compensate);
@@ -466,7 +521,8 @@ function getCanvasDataUrl(): string {
   c.width = imgW.value; c.height = imgH.value;
   const ctx = c.getContext('2d')!;
   ctx.drawImage(editImage.value, 0, 0);
-  for (const s of shapes.value) drawShape(ctx, s);
+  const exportCompensate = dpr.value;
+  for (const s of shapes.value) drawShape(ctx, s, exportCompensate);
   return c.toDataURL('image/png');
 }
 
@@ -492,16 +548,27 @@ function onKeyDown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   if ((e.metaKey || e.ctrlKey) && e.key === 'c') void copyToClipboard();
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); void saveFile(); }
-  if ((e.metaKey || e.ctrlKey) && e.key === '0') { e.preventDefault(); view.scale = 1; nextTick(() => redrawCanvas()); }
+  if ((e.metaKey || e.ctrlKey) && e.key === '0') { e.preventDefault(); resetZoom(); }
 }
 function onKeyUp(e: KeyboardEvent) { if (e.key === ' ') spaceDown.value = false; }
 
 // ═══════════ 生命周期 ═══════════
 
+let resizeObserver: ResizeObserver | null = null;
+
 onMounted(async () => {
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('keyup', onKeyUp);
   window.addEventListener('resize', onWindowResize);
+
+  if (wrapRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      initFitScale();
+      nextTick(() => redrawCanvas());
+    });
+    resizeObserver.observe(wrapRef.value);
+  }
+
   const f = route.query.file;
   if (typeof f === 'string' && f) await openEditor(decodeURIComponent(f));
 });
@@ -509,6 +576,7 @@ onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown);
   document.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('resize', onWindowResize);
+  if (resizeObserver) resizeObserver.disconnect();
   if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
@@ -564,12 +632,12 @@ onUnmounted(() => {
       <div class="sep" />
 
       <button class="t-btn" @click="setZoom(view.scale - 0.1)" :disabled="view.scale <= 0.1" title="缩小"><ZoomOut :size="12" /></button>
-      <span class="zoom-lbl">{{ zoomPercent }}%</span>
+      <span class="zoom-lbl" @dblclick="resetZoom" title="双击还原 100% (⌘0)">{{ zoomPercent }}%</span>
       <button class="t-btn" @click="setZoom(view.scale + 0.1)" :disabled="view.scale >= 8" title="放大"><ZoomIn :size="12" /></button>
 
       <div style="flex:1" />
 
-      <button class="t-btn act" @click="copyToClipboard" title="复制 ⌘C">
+      <button class="t-btn act" @click="copyToClipboard" title="复制 ⌘C（截图已自动复制到剪贴板，可直接 ⌘V 粘贴）">
         <Check v-if="copiedField === 'copy'" :size="13" class="ok" /><Copy v-else :size="13" />
       </button>
       <button class="t-btn act" @click="saveFile" :disabled="isSaving" title="保存 ⌘S">
@@ -579,27 +647,40 @@ onUnmounted(() => {
 
     <!-- 画布区域 -->
     <div ref="wrapRef" class="canvas-wrap" :class="{ panning: spaceDown || isPanning }" @wheel="onCanvasWheel">
-      <canvas
-        ref="canvasRef"
-        class="canvas"
-        :class="{ crosshair: currentTool !== 'select' && !spaceDown }"
-        :style="{ transform: `translate(${view.offsetX}px, ${view.offsetY}px)` }"
-        @mousedown="onMouseDown"
-        @mousemove="onMouseMove"
-        @mouseup="onMouseUp"
-        @mouseleave="onMouseUp"
-      />
-      <input
-        v-if="textInputVisible"
-        ref="textInputRef"
-        v-model="textInputValue"
-        class="text-overlay"
-        :style="{ left: textInputX + 'px', top: (textInputY - 10) + 'px', color: currentColor, fontSize: currentFontSize + 'px' }"
-        @keydown.enter="confirmText"
-        @keydown.escape="textInputVisible = false"
-        @blur="confirmText"
-        placeholder="输入文字..."
-      />
+      <div
+        class="canvas-stage"
+        :style="{
+          width: displayW + 'px',
+          height: displayH + 'px',
+          transform: `translate(${view.offsetX}px, ${view.offsetY}px)`,
+        }"
+      >
+        <canvas
+          ref="canvasRef"
+          class="canvas"
+          :class="{ crosshair: currentTool !== 'select' && !spaceDown }"
+          @mousedown="onMouseDown"
+          @mousemove="onMouseMove"
+          @mouseup="onMouseUp"
+          @mouseleave="onMouseUp"
+        />
+        <input
+          v-if="textInputVisible"
+          ref="textInputRef"
+          v-model="textInputValue"
+          class="text-overlay"
+          :style="{
+            left: textInputX + 'px',
+            top: (textInputY - 10) + 'px',
+            color: currentColor,
+            fontSize: currentFontSize + 'px'
+          }"
+          @keydown.enter="confirmText"
+          @keydown.escape="textInputVisible = false"
+          @blur="confirmText"
+          placeholder="输入文字..."
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -639,7 +720,10 @@ onUnmounted(() => {
   background: var(--color-bg-secondary, #f7f7f7);
   border-bottom: 1px solid var(--color-border-light, #e0e0e0);
   flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.toolbar::-webkit-scrollbar { display: none; }
 .tool-group { display: flex; gap: 1px; }
 .t-btn {
   display: flex; align-items: center; justify-content: center;
@@ -663,7 +747,8 @@ onUnmounted(() => {
 .cdot.active { border-color: var(--color-text-primary, #333); transform: scale(1.2); }
 .cdot:hover { transform: scale(1.15); }
 .lw-sel { padding: 2px 4px; border: 1px solid var(--color-border, #ddd); border-radius: 4px; font-size: 10px; background: var(--color-bg-primary, #fff); color: var(--color-text-primary, #333); cursor: pointer; outline: none; }
-.zoom-lbl { font-size: 10px; color: var(--color-text-tertiary, #999); min-width: 32px; text-align: center; user-select: none; }
+.zoom-lbl { font-size: 10px; color: var(--color-text-tertiary, #999); min-width: 32px; text-align: center; user-select: none; cursor: pointer; }
+.zoom-lbl:hover { color: var(--color-accent, #007aff); }
 .ok { color: var(--color-success, #34c759); }
 
 /* ─── 画布区域 ─── */
@@ -674,7 +759,14 @@ onUnmounted(() => {
 }
 .canvas-wrap.panning { cursor: grab; }
 .canvas-wrap.panning:active { cursor: grabbing; }
-.canvas { border-radius: 2px; box-shadow: 0 1px 8px rgba(0,0,0,0.06); will-change: transform; }
+.canvas-stage {
+  position: relative; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 8px rgba(0,0,0,0.08);
+  border-radius: 2px;
+  will-change: transform;
+}
+.canvas { border-radius: 2px; display: block; }
 .canvas.crosshair { cursor: crosshair; }
 .text-overlay { position: absolute; border: 1px dashed var(--color-accent, #007aff); background: transparent; outline: none; font-family: -apple-system, system-ui, sans-serif; min-width: 60px; padding: 2px 4px; z-index: 10; }
 </style>

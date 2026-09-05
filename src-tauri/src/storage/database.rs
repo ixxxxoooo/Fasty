@@ -167,6 +167,9 @@ pub fn init_database_at_path(db_path: &Path) -> SqliteResult<()> {
 }
 
 /// 在应用数据目录初始化数据库
+///
+/// 连接策略：全局单连接 + Mutex；启动时开启 WAL / busy_timeout，
+/// 缩短写冲突等待，读多写少场景下提升并发（真正读写分离留待后续）。
 pub fn init_database(app_handle: &AppHandle) -> SqliteResult<()> {
     let app_data_dir = app_handle
         .path()

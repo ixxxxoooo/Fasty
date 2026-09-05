@@ -138,15 +138,14 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255,255,255,0.88);
   -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
-  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
   user-select: none;
 }
 
 .pin-root.is-image {
   background: transparent;
   -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: 0 1px 6px rgba(0,0,0,0.10);
   border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
 .pin-img {
@@ -154,6 +153,7 @@ onMounted(async () => {
   width: 100%; height: 100%;
   object-fit: contain;
   pointer-events: none;
+  border-radius: 4px;
 }
 
 /* 悬停操作层 — 按钮排除拖拽区域 */
@@ -189,6 +189,7 @@ onMounted(async () => {
 
 @media (prefers-color-scheme: dark) {
   .pin-root:not(.is-image) { background: rgba(40,40,45,0.88); }
+  .pin-root.is-image { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
   .bar-btn { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.5); }
   .pin-file { color: rgba(255,255,255,0.8); }
   .pin-text { color: rgba(255,255,255,0.9); }

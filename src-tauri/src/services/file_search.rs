@@ -15,6 +15,33 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// 全局请求代数计数器，用于取消过期的搜索请求
 static FILE_SEARCH_GEN: AtomicU64 = AtomicU64::new(0);
 
+/// 判断是否为应用目录、.app 应用包及其内部文件或系统目录（防止与应用搜索重复）
+pub fn is_app_or_system_path(path_str: &str, home: &str) -> bool {
+    let lower = path_str.to_lowercase();
+
+    // 排除系统与应用目录（应用已由 AppScanner 独立扫描建索引）
+    if path_str.starts_with("/Applications")
+        || path_str.starts_with("/System")
+        || path_str.starts_with("/Library")
+        || (!home.is_empty() && path_str.starts_with(&format!("{home}/Applications")))
+        || (!home.is_empty() && path_str.starts_with(&format!("{home}/Library")))
+    {
+        return true;
+    }
+
+    // 排除 .app 应用程序包本身及其内部文件（如 /Foo.app 或 /Foo.app/Contents/...）
+    if lower.ends_with(".app") || lower.contains(".app/") {
+        return true;
+    }
+
+    // 排除废纸篓与系统隐藏临时文件
+    if lower.contains("/.trash/") {
+        return true;
+    }
+
+    false
+}
+
 /// 使用 mdfind 搜索本地文件（优化版）
 ///
 /// # 参数
@@ -35,14 +62,13 @@ pub fn search_files(query: &str, limit: usize) -> Vec<FileResult> {
     let start = std::time::Instant::now();
     log::debug!("文件搜索请求: query={query:?}, limit={limit}, gen={gen}");
 
-    // 限定搜索范围到用户常用目录，大幅减少 Spotlight 工作量
+    // 限定搜索范围到用户常用目录，排除应用目录（应用由 AppScanner 独立扫描建索引）
     let home = std::env::var("HOME").unwrap_or_else(|_| "/Users".to_string());
     let search_dirs = [
         format!("{home}/Documents"),
         format!("{home}/Downloads"),
         format!("{home}/Desktop"),
         format!("{home}/Projects"),
-        "/Applications".to_string(),
     ];
 
     // 构建 mdfind 命令：限定目录 + 文件名搜索
@@ -94,6 +120,11 @@ pub fn search_files(query: &str, limit: usize) -> Vec<FileResult> {
             Ok(l) => l,
             Err(_) => continue,
         };
+
+        // 排除应用目录、.app 应用包及其内部文件，防止与应用搜索结果重复
+        if is_app_or_system_path(&line, &home) {
+            continue;
+        }
 
         let path = std::path::Path::new(&line);
         let name = match path.file_name().and_then(|n| n.to_str()) {
@@ -166,5 +197,42 @@ mod tests {
     fn test_limit_respected() {
         let results = search_files("test", 3);
         assert!(results.len() <= 3);
+    }
+
+    #[test]
+    fn test_is_app_or_system_path() {
+        let home = "/Users/test";
+
+        // 应被排除的应用目录与 .app 包
+        assert!(is_app_or_system_path("/Applications/Safari.app", home));
+        assert!(is_app_or_system_path("/Applications/Utilities/Terminal.app", home));
+        assert!(is_app_or_system_path("/System/Applications/Calculator.app", home));
+        assert!(is_app_or_system_path("/System/Library/CoreServices/Finder.app", home));
+        assert!(is_app_or_system_path("/Users/test/Applications/Slack.app", home));
+        assert!(is_app_or_system_path("/Users/test/Downloads/WeChat.app", home));
+        assert!(is_app_or_system_path("/Users/test/Downloads/WeChat.app/Contents/Info.plist", home));
+        assert!(is_app_or_system_path("/Users/test/Desktop/TEST.APP", home));
+        assert!(is_app_or_system_path("/Users/test/.Trash/file.txt", home));
+        assert!(is_app_or_system_path("/Users/test/Library/Caches/data.bin", home));
+        assert!(is_app_or_system_path("/Library/Application Support/app", home));
+
+        // 正常的文件和项目，不应被排除
+        assert!(!is_app_or_system_path("/Users/test/Documents/my_app_doc.docx", home));
+        assert!(!is_app_or_system_path("/Users/test/Projects/my-app/src/index.ts", home));
+        assert!(!is_app_or_system_path("/Users/test/Projects/apple/README.md", home));
+        assert!(!is_app_or_system_path("/Users/test/Desktop/notes.txt", home));
+        assert!(!is_app_or_system_path("/Users/test/Downloads/archive.zip", home));
+    }
+
+    #[test]
+    fn test_file_search_excludes_apps() {
+        // 搜索常用词，确保返回的结果中没有任何 .app 或应用目录路径
+        let results = search_files("app", 10);
+        for r in &results {
+            assert!(!r.path.starts_with("/Applications"));
+            assert!(!r.path.starts_with("/System"));
+            assert!(!r.path.to_lowercase().ends_with(".app"));
+            assert!(!r.path.to_lowercase().contains(".app/"));
+        }
     }
 }

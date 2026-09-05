@@ -30,6 +30,12 @@ const isLoadingPreview = ref(false);
 const selectedIdx = ref(-1);
 const historyListRef = ref<HTMLDivElement | null>(null);
 
+interface CaptureResult {
+  path: string;
+  width: number;
+  height: number;
+}
+
 // ═══════════ 截图操作 ═══════════
 
 async function doCapture(mode: 'area' | 'fullscreen' | 'window') {
@@ -38,11 +44,17 @@ async function doCapture(mode: 'area' | 'fullscreen' | 'window') {
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
     const win = getCurrentWebviewWindow();
     await win.hide();
-    await new Promise(r => setTimeout(r, 200));
+    // 等待窗口真正不可见（最多 500ms），避免固定延迟竞态
+    const deadline = Date.now() + 500;
+    while (Date.now() < deadline) {
+      const visible = await win.isVisible().catch(() => false);
+      if (!visible) break;
+      await new Promise(r => setTimeout(r, 16));
+    }
 
     const cmd = mode === 'area' ? 'capture_area' : mode === 'fullscreen' ? 'capture_fullscreen' : 'capture_window';
-    const path = await invoke<string>(cmd);
-    await openEditorWindow(path);
+    const res = await invoke<CaptureResult>(cmd);
+    await openEditorWindow(res.path, res.width, res.height);
   } catch (e: any) {
     if (!String(e).includes('取消')) logger.error('screenshot', `${mode}截图失败`, e);
     try {
@@ -54,22 +66,13 @@ async function doCapture(mode: 'area' | 'fullscreen' | 'window') {
   }
 }
 
-/** 打开编辑器窗口 — 居中显示 */
-async function openEditorWindow(filePath: string) {
+/** 打开编辑器窗口 — 统一走 Rust 权威路径 */
+async function openEditorWindow(filePath: string, imgWidth?: number, imgHeight?: number) {
   try {
-    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-    const editorId = `screenshot-editor-${Date.now()}`;
-    const sw = window.screen.width;
-    const sh = window.screen.height;
-    const w = Math.min(780, sw * 0.6);
-    const h = Math.min(560, sh * 0.6);
-    new WebviewWindow(editorId, {
-      url: `/#/screenshot-editor?file=${encodeURIComponent(filePath)}`,
-      width: w, height: h,
-      x: (sw - w) / 2, y: (sh - h) / 2,
-      minWidth: 400, minHeight: 300,
-      decorations: false, transparent: true, shadow: true,
-      resizable: true, skipTaskbar: false, title: '截图编辑器',
+    await invoke('open_screenshot_editor', {
+      path: filePath,
+      width: imgWidth ?? 0,
+      height: imgHeight ?? 0,
     });
   } catch (e) {
     logger.error('screenshot', '创建编辑器窗口失败', e);
@@ -129,7 +132,7 @@ function scrollToSelected() {
 }
 
 function openInEditor(record: ScreenshotRecord) {
-  void openEditorWindow(record.path);
+  void openEditorWindow(record.path, record.width, record.height);
 }
 
 /** 钉住历史中的截图到桌面 */
@@ -137,22 +140,25 @@ async function pinRecord(record: ScreenshotRecord) {
   try {
     const dataUrl = await invoke<string>('read_image_as_base64', { path: record.path });
     const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-    const sw = window.screen.width;
-    const sh = window.screen.height;
-    const pw = Math.min(record.width, sw * 0.4);
-    const ph = Math.min(record.height, sh * 0.4);
-    const ratio = Math.min(pw / record.width, ph / record.height, 1);
-    const finalW = Math.round(record.width * ratio);
-    const finalH = Math.round(record.height * ratio);
+    const dpr = window.devicePixelRatio || 2;
+    const sw = window.screen.availWidth || window.screen.width;
+    const sh = window.screen.availHeight || window.screen.height;
+    const baseW = record.width / dpr;
+    const baseH = record.height / dpr;
+    const maxW = sw * 0.5;
+    const maxH = sh * 0.5;
+    const ratio = Math.min(maxW / baseW, maxH / baseH, 1);
+    const finalW = Math.round(baseW * ratio);
+    const finalH = Math.round(baseH * ratio);
 
     const pinId = `pin-${Date.now()}`;
     const encoded = encodeURIComponent(dataUrl);
     new WebviewWindow(pinId, {
       url: `/#/pin?type=image&content=${encoded}&w=${finalW}&h=${finalH}`,
       width: finalW, height: finalH,
-      x: (sw - finalW) / 2, y: (sh - finalH) / 2,
+      x: Math.round((sw - finalW) / 2), y: Math.round((sh - finalH) / 2),
       decorations: false, transparent: true, alwaysOnTop: true,
-      shadow: false, resizable: true, skipTaskbar: true,
+      shadow: true, resizable: true, skipTaskbar: true,
     });
   } catch (e) {
     logger.error('screenshot', '钉住失败', e);

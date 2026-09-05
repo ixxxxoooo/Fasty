@@ -229,6 +229,12 @@ onMounted(async () => {
     isStandalone.value = false;
   }
 
+  // 独立小窗置顶状态同步
+  const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
+  if (isStandalone.value && plugin?.pluginSetting?.detach?.alwaysOnTop) {
+    isPinned.value = true;
+  }
+
   // 从 URL query 恢复分离窗口携带的数据
   const rawData = route.query.data;
   if (typeof rawData === 'string' && rawData) {
@@ -249,7 +255,6 @@ onMounted(async () => {
   }
 
   // 应用 manifest 中声明的 pluginSetting.height
-  const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
   if (plugin?.pluginSetting?.height && !isStandalone.value) {
     try {
       await invoke('set_expend_height', { height: plugin.pluginSetting.height });
@@ -359,7 +364,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="plugin-view">
+  <div :class="['plugin-view', { 'is-standalone': isStandalone }]">
     <header class="plugin-header" data-tauri-drag-region>
       <!-- 主窗口：返回按钮 -->
       <button v-if="!isStandalone" class="header-btn" @click="goBack" title="返回">
@@ -388,6 +393,7 @@ onUnmounted(() => {
         <!-- 自定义扩展区域（向后兼容，插件可通过 Teleport 注入） -->
         <div
           ref="headerExtraRef"
+          id="plugin-header-extra"
           class="header-extra"
           :class="{ 'header-extra-compact': subInputVisible }"
         />
@@ -402,8 +408,8 @@ onUnmounted(() => {
           :title="isPinned ? '取消置顶' : '置顶窗口'"
           @click="togglePin"
         >
-          <PinOff v-if="isPinned" :size="14" />
-          <Pin v-else :size="14" />
+          <PinOff v-if="isPinned" :size="isStandalone ? 12 : 14" />
+          <Pin v-else :size="isStandalone ? 12 : 14" />
         </button>
 
         <!-- 分离到独立窗口按钮（主窗口显示） -->
@@ -424,7 +430,7 @@ onUnmounted(() => {
           title="关闭窗口"
           @click="closeWindow"
         >
-          <X :size="14" />
+          <X :size="isStandalone ? 12 : 14" />
         </button>
       </div>
     </header>
@@ -469,6 +475,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.1s ease;
   flex-shrink: 0;
+  -webkit-app-region: no-drag;
 }
 
 .header-btn:hover:not(:disabled) {
@@ -572,6 +579,30 @@ onUnmounted(() => {
 
 .header-actions {
   display: flex;
+  gap: 2px;
+}
+
+/* ──────── 独立小窗 / 悬浮窗精简标题栏 ──────── */
+.plugin-view.is-standalone .plugin-header {
+  padding: 3px 8px;
+  min-height: 26px;
+  height: 26px;
+  gap: 4px;
+}
+
+.plugin-view.is-standalone .plugin-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.plugin-view.is-standalone .header-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+}
+
+.plugin-view.is-standalone .header-actions {
   gap: 2px;
 }
 

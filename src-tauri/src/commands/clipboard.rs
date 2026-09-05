@@ -85,3 +85,18 @@ pub fn write_to_clipboard(content: String) -> Result<(), String> {
     board.set_text(&content).map_err(|e| format!("写入剪贴板失败: {e}"))?;
     Ok(())
 }
+
+/// 启停剪贴板后台监听（与设置 clipboard_enabled 同步）
+///
+/// # 参数
+/// - `enabled`: true 启动，false 停止
+#[tauri::command]
+pub fn set_clipboard_monitor(enabled: bool) {
+    clipboard_service::set_monitor_enabled(enabled);
+}
+
+/// 查询剪贴板监听是否运行中
+#[tauri::command]
+pub fn is_clipboard_monitoring() -> bool {
+    clipboard_service::is_monitoring()
+}

@@ -2,7 +2,7 @@
 <!-- Hosts 切换 — 管理多套 hosts 方案，一键切换 -->
 <script setup lang="ts">
 import { ref, onMounted, computed, inject, type Ref } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 import { Plus, Trash2, Check, Copy, Edit3, Power, PowerOff, Save, X } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -42,10 +42,7 @@ function saveData() {
 /** 读取系统 /etc/hosts */
 async function readSystemHosts(): Promise<string> {
   try {
-    const result = await invoke<{ stdout: string }>('exec_command', {
-      cmd: 'cat',
-      args: ['/etc/hosts'],
-    });
+    const result = await fasty.execCommand('cat', ['/etc/hosts']);
     return result.stdout;
   } catch { return ''; }
 }
@@ -54,14 +51,14 @@ async function readSystemHosts(): Promise<string> {
 async function writeSystemHosts(content: string) {
   const escaped = content.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const script = `do shell script "echo \\"${escaped}\\" > /etc/hosts" with administrator privileges`;
-  await invoke('exec_command', { cmd: 'osascript', args: ['-e', script] });
+  await fasty.execCommand('osascript', ['-e', script]);
 }
 
 /** 刷新 DNS 缓存 */
 async function flushDns() {
   try {
     const script = 'do shell script "dscacheutil -flushcache && killall -HUP mDNSResponder 2>/dev/null || true" with administrator privileges';
-    await invoke('exec_command', { cmd: 'osascript', args: ['-e', script] });
+    await fasty.execCommand('osascript', ['-e', script]);
   } catch {}
 }
 

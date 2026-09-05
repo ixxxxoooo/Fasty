@@ -123,32 +123,14 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                 "window" => crate::commands::screenshot::capture_window(),
                 _ => return,
             };
-            // 截图成功后弹出独立编辑器窗口（不打开 launcher）
-            if let Ok(path) = result {
-                let label = format!("screenshot-editor-{}", std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
-                let encoded = urlencoding::encode(&path);
-                let url = format!("/#/screenshot-editor?file={encoded}");
-                match tauri::WebviewWindowBuilder::new(
+            if let Ok(res) = result {
+                if let Err(e) = crate::commands::screenshot::open_editor_window(
                     &app_clone,
-                    &label,
-                    tauri::WebviewUrl::App(url.into()),
-                )
-                .title("截图编辑器")
-                .inner_size(720.0, 520.0)
-                .min_inner_size(400.0, 300.0)
-                .decorations(false)
-                .transparent(true)
-                .resizable(true)
-                .shadow(true)
-                .skip_taskbar(false)
-                .build()
-                {
-                    Ok(win) => {
-                        log::info!("弹出截图编辑器窗口: {label}");
-                        let _ = win.set_focus();
-                    }
-                    Err(e) => log::error!("创建截图编辑器窗口失败: {e}"),
+                    &res.path,
+                    res.width,
+                    res.height,
+                ) {
+                    log::error!("{e}");
                 }
             }
         });

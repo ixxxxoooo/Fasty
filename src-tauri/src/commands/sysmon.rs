@@ -99,16 +99,11 @@ pub struct FullSystemInfo {
     pub networks: Vec<NetworkInfo>,
 }
 
-/// 获取完整系统信息
-#[tauri::command]
-pub fn get_system_info() -> FullSystemInfo {
-    debug!("[sysmon] 获取系统信息");
-
+/// 构建完整系统信息（在阻塞线程中执行）
+fn build_system_info() -> FullSystemInfo {
     let mut sys = System::new_all();
     sys.refresh_all();
-
-    // 短暂等待以获取准确的 CPU 使用率
-    std::thread::sleep(std::time::Duration::from_millis(200));
+    // 二次刷新 CPU：不阻塞 async 运行时（已在 spawn_blocking 内）
     sys.refresh_cpu_usage();
 
     let cpu = {
@@ -202,6 +197,15 @@ pub fn get_system_info() -> FullSystemInfo {
     }
 }
 
+/// 获取完整系统信息（async，不阻塞 IPC 线程）
+#[tauri::command]
+pub async fn get_system_info() -> FullSystemInfo {
+    debug!("[sysmon] 获取系统信息");
+    tauri::async_runtime::spawn_blocking(build_system_info)
+        .await
+        .unwrap_or_else(|_| build_system_info())
+}
+
 // ============ 进程管理 ============
 
 /// 进程信息
@@ -225,81 +229,91 @@ pub struct ProcessInfo {
     pub user: String,
 }
 
-/// 获取进程列表
+/// 获取进程列表（async + spawn_blocking）
 ///
-/// @param sort_by 排序字段：cpu / memory / name / pid
-/// @param limit 最大返回数量
+/// # 参数
+/// - `sort_by`: 排序字段：cpu / memory / name / pid
+/// - `limit`: 最大返回数量
 #[tauri::command]
-pub fn get_processes(sort_by: Option<String>, limit: Option<usize>) -> Vec<ProcessInfo> {
+pub async fn get_processes(sort_by: Option<String>, limit: Option<usize>) -> Vec<ProcessInfo> {
     debug!("[sysmon] 获取进程列表");
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut sys = System::new_all();
+        sys.refresh_all();
+        sys.refresh_cpu_usage();
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
 
-    let mut sys = System::new_all();
-    sys.refresh_all();
-    std::thread::sleep(std::time::Duration::from_millis(200));
-    sys.refresh_cpu_usage();
-    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        let users = sysinfo::Users::new_with_refreshed_list();
+        let mut procs: Vec<ProcessInfo> = sys
+            .processes()
+            .iter()
+            .map(|(pid, p)| {
+                let user = p
+                    .user_id()
+                    .and_then(|uid| users.iter().find(|u| u.id() == uid).map(|u| u.name().to_string()))
+                    .unwrap_or_default();
+                ProcessInfo {
+                    pid: pid.as_u32(),
+                    name: p.name().to_string_lossy().to_string(),
+                    cpu_usage: (p.cpu_usage() * 10.0).round() / 10.0,
+                    memory: p.memory(),
+                    status: format!("{:?}", p.status()),
+                    exe: p
+                        .exe()
+                        .map(|e| e.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                    run_time: p.run_time(),
+                    user,
+                }
+            })
+            .collect();
 
-    let mut procs: Vec<ProcessInfo> = sys
-        .processes()
-        .iter()
-        .map(|(pid, p)| {
-            let user = p
-                .user_id()
-                .and_then(|uid| {
-                    sysinfo::Users::new_with_refreshed_list()
-                        .iter()
-                        .find(|u| u.id() == uid)
-                        .map(|u| u.name().to_string())
-                })
-                .unwrap_or_default();
-            ProcessInfo {
-                pid: pid.as_u32(),
-                name: p.name().to_string_lossy().to_string(),
-                cpu_usage: (p.cpu_usage() * 10.0).round() / 10.0,
-                memory: p.memory(),
-                status: format!("{:?}", p.status()),
-                exe: p
-                    .exe()
-                    .map(|e| e.to_string_lossy().to_string())
-                    .unwrap_or_default(),
-                run_time: p.run_time(),
-                user,
-            }
-        })
-        .collect();
+        let sort_field = sort_by.unwrap_or_else(|| "cpu".to_string());
+        match sort_field.as_str() {
+            "memory" => procs.sort_by(|a, b| b.memory.cmp(&a.memory)),
+            "name" => procs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+            "pid" => procs.sort_by(|a, b| a.pid.cmp(&b.pid)),
+            _ => procs.sort_by(|a, b| {
+                b.cpu_usage
+                    .partial_cmp(&a.cpu_usage)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            }),
+        }
 
-    // 排序
-    let sort_field = sort_by.unwrap_or_else(|| "cpu".to_string());
-    match sort_field.as_str() {
-        "memory" => procs.sort_by(|a, b| b.memory.cmp(&a.memory)),
-        "name" => procs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
-        "pid" => procs.sort_by(|a, b| a.pid.cmp(&b.pid)),
-        _ => procs.sort_by(|a, b| b.cpu_usage.partial_cmp(&a.cpu_usage).unwrap_or(std::cmp::Ordering::Equal)),
-    }
-
-    let max = limit.unwrap_or(200);
-    procs.truncate(max);
-    procs
+        let max = limit.unwrap_or(200);
+        procs.truncate(max);
+        procs
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// 终止指定进程
 ///
-/// @param pid 进程 PID
+/// # 参数
+/// - `pid`: 进程 PID
+/// - `plugin_id`: 调用方插件 ID
 #[tauri::command]
-pub fn kill_process(pid: u32) -> Result<String, String> {
+pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> Result<String, String> {
+    use crate::services::permission_guard::require_permission;
+    require_permission(plugin_id.as_deref(), "shell")?;
     debug!("[sysmon] 终止进程: {pid}");
 
-    let sys = System::new_all();
-    let spid = sysinfo::Pid::from_u32(pid);
-    if let Some(process) = sys.process(spid) {
-        if process.kill() {
-            Ok(format!("进程 {pid} 已终止"))
+    tauri::async_runtime::spawn_blocking(move || {
+        let sys = System::new_all();
+        let spid = sysinfo::Pid::from_u32(pid);
+        if let Some(process) = sys.process(spid) {
+            if process.kill() {
+                Ok(format!("进程 {pid} 已终止"))
+            } else {
+                Err(format!("无法终止进程 {pid}，权限不足"))
+            }
         } else {
-            Err(format!("无法终止进程 {pid}，权限不足"))
+            Err(format!("进程 {pid} 不存在"))
         }
-    } else {
-        Err(format!("进程 {pid} 不存在"))
-    }
+    })
+    .await
+    .map_err(|e| format!("终止进程任务失败: {e}"))?
 }
 
 // ============ 端口查询 ============

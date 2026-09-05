@@ -60,11 +60,11 @@ async function loadProcesses() {
 }
 
 /** 终止进程 */
-async function killProcess(pid: number, name: string) {
+async function handleKillProcess(pid: number, name: string) {
   if (!confirm(`确定要终止进程 "${name}" (PID: ${pid}) 吗？`)) return;
   killingPid.value = pid;
   try {
-    const msg = await invoke<string>('kill_process', { pid });
+    const msg = await fasty.killProcess(pid);
     logger.info('process-manager', msg);
     await loadProcesses();
   } catch (e: any) {
@@ -206,7 +206,7 @@ onUnmounted(() => {
               <button
                 class="kill-btn"
                 :disabled="killingPid === proc.pid"
-                @click.stop="killProcess(proc.pid, proc.name)"
+                @click.stop="handleKillProcess(proc.pid, proc.name)"
                 title="终止进程"
               >
                 <Loader2 v-if="killingPid === proc.pid" :size="12" class="spin" />

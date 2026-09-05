@@ -2,7 +2,7 @@
 <!-- 网页快开 — 收藏常用网页，快速搜索并打开 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, nextTick, type Ref } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 import { useRoute } from 'vue-router';
 import { Plus, Trash2, ExternalLink, Star, Search, Edit3, Save, X, Globe, Check } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
@@ -79,7 +79,7 @@ function saveData() {
 async function openUrl(bookmark: WebBookmark) {
   bookmark.visits++;
   saveData();
-  try { await invoke('shell_open_url', { url: bookmark.url }); } catch (e) { logger.error('web-launcher', '打开失败', e); }
+  try { await fasty.shellOpenUrl(bookmark.url); } catch (e) { logger.error('web-launcher', '打开失败', e); }
 }
 
 /** 直接打开输入的 URL */
@@ -87,7 +87,7 @@ async function openDirectUrl(url: string) {
   if (!url.trim()) return;
   let finalUrl = url.trim();
   if (!finalUrl.startsWith('http')) finalUrl = 'https://' + finalUrl;
-  try { await invoke('shell_open_url', { url: finalUrl }); } catch {}
+  try { await fasty.shellOpenUrl(finalUrl); } catch {}
 }
 
 function addBookmark() {

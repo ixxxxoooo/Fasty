@@ -1,52 +1,65 @@
 // @author ygw
 //! Shell / 系统操作 API — 提供给插件的系统级能力
 
-use serde::{Serialize, Deserialize};
+use crate::services::permission_guard::require_permission;
+use serde::{Deserialize, Serialize};
 use std::process::Command;
 
 /// 系统默认程序打开文件/文件夹
-///
-/// @param path 文件或文件夹路径
 #[tauri::command]
-pub fn shell_open_path(path: String) -> Result<(), String> {
-    Command::new("open")
-        .arg(&path)
-        .spawn()
-        .map_err(|e| format!("打开文件失败: {e}"))?;
-    Ok(())
+pub async fn shell_open_path(path: String, plugin_id: Option<String>) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Command::new("open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("打开文件失败: {e}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("打开文件任务失败: {e}"))?
 }
 
 /// 在 Finder 中显示文件
-///
-/// @param path 文件路径
 #[tauri::command]
-pub fn shell_show_in_folder(path: String) -> Result<(), String> {
-    Command::new("open")
-        .arg("-R")
-        .arg(&path)
-        .spawn()
-        .map_err(|e| format!("在 Finder 中显示失败: {e}"))?;
-    Ok(())
+pub async fn shell_show_in_folder(path: String, plugin_id: Option<String>) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Command::new("open")
+            .arg("-R")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("在 Finder 中显示失败: {e}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("显示文件任务失败: {e}"))?
 }
 
 /// 用默认浏览器打开 URL
-///
-/// @param url URL 地址
 #[tauri::command]
-pub fn shell_open_url(url: String) -> Result<(), String> {
-    Command::new("open")
-        .arg(&url)
-        .spawn()
-        .map_err(|e| format!("打开 URL 失败: {e}"))?;
-    Ok(())
+pub async fn shell_open_url(url: String, plugin_id: Option<String>) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| format!("打开 URL 失败: {e}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("打开 URL 任务失败: {e}"))?
 }
 
 /// 删除文件到废纸篓
-///
-/// @param path 文件路径
 #[tauri::command]
-pub fn shell_trash_item(path: String) -> Result<(), String> {
-    trash::delete(&path).map_err(|e| format!("移动到废纸篓失败: {e}"))
+pub async fn shell_trash_item(path: String, plugin_id: Option<String>) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        trash::delete(&path).map_err(|e| format!("移动到废纸篓失败: {e}"))
+    })
+    .await
+    .map_err(|e| format!("废纸篓任务失败: {e}"))?
 }
 
 /// 播放系统提示音
@@ -58,9 +71,6 @@ pub fn shell_beep() {
 }
 
 /// 弹出系统通知
-///
-/// @param title 通知标题
-/// @param body 通知内容
 #[tauri::command]
 pub fn show_notification(title: String, body: String) -> Result<(), String> {
     notify_rust::Notification::new()
@@ -146,14 +156,16 @@ pub async fn read_current_folder_path() -> Result<String, String> {
         return ""
     "#;
 
-    let output = std::process::Command::new("osascript")
-        .arg("-e")
-        .arg(script)
-        .output()
-        .map_err(|e| format!("读取 Finder 路径失败: {e}"))?;
-
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    Ok(path)
+    tauri::async_runtime::spawn_blocking(move || {
+        let output = Command::new("osascript")
+            .arg("-e")
+            .arg(script)
+            .output()
+            .map_err(|e| format!("读取 Finder 路径失败: {e}"))?;
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    })
+    .await
+    .map_err(|e| format!("读取 Finder 任务失败: {e}"))?
 }
 
 /// 读取当前浏览器窗口 URL（支持 Safari/Chrome/Edge）
@@ -185,14 +197,16 @@ pub async fn read_current_browser_url() -> Result<String, String> {
         return ""
     "#;
 
-    let output = std::process::Command::new("osascript")
-        .arg("-e")
-        .arg(script)
-        .output()
-        .map_err(|e| format!("读取浏览器 URL 失败: {e}"))?;
-
-    let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    Ok(url)
+    tauri::async_runtime::spawn_blocking(move || {
+        let output = Command::new("osascript")
+            .arg("-e")
+            .arg(script)
+            .output()
+            .map_err(|e| format!("读取浏览器 URL 失败: {e}"))?;
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    })
+    .await
+    .map_err(|e| format!("读取浏览器任务失败: {e}"))?
 }
 
 #[cfg(test)]

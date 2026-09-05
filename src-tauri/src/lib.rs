@@ -10,8 +10,8 @@ mod storage;
 use commands::app::{get_app_icon, open_app, refresh_apps};
 use commands::clipboard::{
     add_clipboard_entry, clear_clipboard_history, delete_clipboard_entry, get_clipboard_favorites,
-    get_clipboard_history, search_clipboard, toggle_clipboard_favorite, toggle_clipboard_pin,
-    write_to_clipboard,
+    get_clipboard_history, is_clipboard_monitoring, search_clipboard, set_clipboard_monitor,
+    toggle_clipboard_favorite, toggle_clipboard_pin, write_to_clipboard,
 };
 use commands::db::{db_clear, db_get, db_list, db_put, db_remove};
 use commands::fs::{file_exists, file_metadata, read_dir, read_file, write_file};
@@ -231,6 +231,7 @@ pub fn run() {
             });
 
             // 启动剪贴板后台监听（由设置控制）
+            services::clipboard_service::set_app_handle(app.handle().clone());
             if services::settings_service::get_setting("clipboard_enabled")
                 .map(|v| v == "true")
                 .unwrap_or(true)
@@ -306,6 +307,8 @@ pub fn run() {
             toggle_clipboard_pin,
             toggle_clipboard_favorite,
             write_to_clipboard,
+            set_clipboard_monitor,
+            is_clipboard_monitoring,
             // 工具
             format_json,
             minify_json,
@@ -398,11 +401,13 @@ pub fn run() {
             commands::screenshot::capture_area,
             commands::screenshot::capture_fullscreen,
             commands::screenshot::capture_window,
+            commands::screenshot::get_image_dimensions,
             commands::screenshot::read_image_as_base64,
             commands::screenshot::save_base64_image,
             commands::screenshot::copy_image_to_clipboard,
             commands::screenshot::get_screenshot_history,
             commands::screenshot::delete_screenshot,
+            commands::screenshot::open_screenshot_editor,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

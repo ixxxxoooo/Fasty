@@ -2,7 +2,7 @@
 <!-- 批量重命名 — 正则替换、序号添加、大小写转换、实时预览 -->
 <script setup lang="ts">
 import { ref, computed, watch, inject } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 import { FolderOpen, Play, Trash2, ArrowUp, ArrowDown, RefreshCw } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -28,11 +28,13 @@ const suffix = ref('');
 /** 选择文件夹 */
 async function selectFolder() {
   try {
-    const result = await invoke<string | null>('show_open_dialog', {
-      options: { directory: true, multiple: false, title: '选择文件夹' },
+    const result = await fasty.showOpenDialog({
+      directory: true,
+      multiple: false,
+      title: '选择文件夹',
     });
-    if (result) {
-      selectedDir.value = Array.isArray(result) ? result[0] : result;
+    if (result && result.length > 0) {
+      selectedDir.value = result[0];
       await loadFiles();
     }
   } catch (e) {
@@ -44,7 +46,7 @@ async function selectFolder() {
 async function loadFiles() {
   if (!selectedDir.value) return;
   try {
-    const entries = await invoke<{ name: string; path: string; is_dir: boolean }[]>('read_dir', { path: selectedDir.value });
+    const entries = await fasty.fs.readDir(selectedDir.value);
     files.value = entries
       .filter(e => !e.is_dir && !e.name.startsWith('.'))
       .map(e => ({ name: e.name, path: e.path, newName: e.name, changed: false }));
@@ -117,7 +119,7 @@ async function executeRename() {
   for (const f of changed) {
     try {
       const newPath = f.path.replace(/[^/]+$/, f.newName);
-      await invoke('exec_command', { cmd: 'mv', args: [f.path, newPath] });
+      await fasty.execCommand('mv', [f.path, newPath]);
       success++;
     } catch (e) {
       logger.error('batch-rename', `重命名失败: ${f.name}`, e);

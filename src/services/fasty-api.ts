@@ -71,6 +71,12 @@ export function getCurrentPluginId(): string | null {
   return _currentPluginId;
 }
 
+/** 当前调用方插件 ID（传给 Rust 侧权限校验） */
+function callerPluginId(): string | null {
+  return _currentPluginId;
+}
+
+
 /**
  * 清除指定插件的权限缓存
  * @param pluginId 插件 ID，不传则清除全部
@@ -122,7 +128,7 @@ async function requirePermission(permission: string): Promise<void> {
 async function shellOpenPath(path: string): Promise<void> {
   await requirePermission('shell.execute');
   logger.info('fasty-api', `shellOpenPath: ${path}`);
-  return invoke('shell_open_path', { path });
+  return invoke('shell_open_path', { path, pluginId: callerPluginId() });
 }
 
 /**
@@ -132,7 +138,7 @@ async function shellOpenPath(path: string): Promise<void> {
 async function shellShowInFolder(path: string): Promise<void> {
   await requirePermission('shell.execute');
   logger.info('fasty-api', `shellShowInFolder: ${path}`);
-  return invoke('shell_show_in_folder', { path });
+  return invoke('shell_show_in_folder', { path, pluginId: callerPluginId() });
 }
 
 /**
@@ -142,7 +148,7 @@ async function shellShowInFolder(path: string): Promise<void> {
 async function shellOpenUrl(url: string): Promise<void> {
   await requirePermission('shell.execute');
   logger.info('fasty-api', `shellOpenUrl: ${url}`);
-  return invoke('shell_open_url', { url });
+  return invoke('shell_open_url', { url, pluginId: callerPluginId() });
 }
 
 /**
@@ -152,7 +158,7 @@ async function shellOpenUrl(url: string): Promise<void> {
 async function shellTrashItem(path: string): Promise<void> {
   await requirePermission('shell.execute');
   logger.info('fasty-api', `shellTrashItem: ${path}`);
-  return invoke('shell_trash_item', { path });
+  return invoke('shell_trash_item', { path, pluginId: callerPluginId() });
 }
 
 /** 播放系统提示音 */
@@ -444,7 +450,7 @@ const fs = {
    */
   async readFile(path: string): Promise<string> {
     await requirePermission('fs.read');
-    return invoke<string>('read_file', { path });
+    return invoke<string>('read_file', { path, pluginId: callerPluginId() });
   },
 
   /**
@@ -453,7 +459,7 @@ const fs = {
    */
   async writeFile(path: string, content: string): Promise<void> {
     await requirePermission('fs.write');
-    return invoke('write_file', { path, content });
+    return invoke('write_file', { path, content, pluginId: callerPluginId() });
   },
 
   /**
@@ -462,7 +468,7 @@ const fs = {
    */
   async readDir(path: string): Promise<DirEntry[]> {
     await requirePermission('fs.read');
-    return invoke<DirEntry[]>('read_dir', { path });
+    return invoke<DirEntry[]>('read_dir', { path, pluginId: callerPluginId() });
   },
 
   /**
@@ -471,7 +477,7 @@ const fs = {
    */
   async fileExists(path: string): Promise<boolean> {
     await requirePermission('fs.read');
-    return invoke<boolean>('file_exists', { path });
+    return invoke<boolean>('file_exists', { path, pluginId: callerPluginId() });
   },
 
   /**
@@ -480,7 +486,7 @@ const fs = {
    */
   async fileMetadata(path: string): Promise<FileMetadataInfo> {
     await requirePermission('fs.read');
-    return invoke<FileMetadataInfo>('file_metadata', { path });
+    return invoke<FileMetadataInfo>('file_metadata', { path, pluginId: callerPluginId() });
   },
 };
 
@@ -548,7 +554,7 @@ async function removeFeature(code: string): Promise<void> {
 async function httpRequest(options: HttpRequestOptions): Promise<HttpResponse> {
   await requirePermission('network');
   logger.info('fasty-api', `httpRequest: ${options.method ?? 'GET'} ${options.url}`);
-  return invoke<HttpResponse>('http_request', { options });
+  return invoke<HttpResponse>('http_request', { options, pluginId: callerPluginId() });
 }
 
 /**
@@ -558,7 +564,7 @@ async function httpRequest(options: HttpRequestOptions): Promise<HttpResponse> {
 async function execCommand(cmd: string, args: string[] = []): Promise<CommandResult> {
   await requirePermission('shell.execute');
   logger.info('fasty-api', `execCommand: ${cmd} ${args.join(' ')}`);
-  return invoke<CommandResult>('exec_command', { cmd, args });
+  return invoke<CommandResult>('exec_command', { cmd, args, pluginId: callerPluginId() });
 }
 
 /**
@@ -568,7 +574,17 @@ async function execCommand(cmd: string, args: string[] = []): Promise<CommandRes
 async function spawnProcess(cmd: string, args: string[] = []): Promise<number> {
   await requirePermission('shell.execute');
   logger.info('fasty-api', `spawnProcess: ${cmd}`);
-  return invoke<number>('spawn_process', { cmd, args });
+  return invoke<number>('spawn_process', { cmd, args, pluginId: callerPluginId() });
+}
+
+/**
+ * 终止指定进程
+ * @requires shell
+ */
+async function killProcess(pid: number): Promise<string> {
+  await requirePermission('shell');
+  logger.info('fasty-api', `killProcess: ${pid}`);
+  return invoke<string>('kill_process', { pid, pluginId: callerPluginId() });
 }
 
 // ─────────────────────── 事件 API ───────────────────────
@@ -814,6 +830,7 @@ export const fasty = {
   httpRequest,
   execCommand,
   spawnProcess,
+  killProcess,
 
   // 子输入框
   setSubInput,
