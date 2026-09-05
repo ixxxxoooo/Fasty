@@ -1,19 +1,19 @@
 <!-- @author ygw -->
-<!-- 钉到桌面浮窗 — 独立窗口展示文本或图片内容，支持透明背景 -->
+<!-- 钉住浮窗 — 默认只显示图片，鼠标悬停时出现关闭和钉住按钮 -->
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { X } from 'lucide-vue-next';
+import { X, Pin } from 'lucide-vue-next';
 
 const route = useRoute();
-
-/** 展示的内容 */
 const content = ref('');
-/** 内容类型 */
 const contentType = ref('text');
+const hovered = ref(false);
+/** 指定的显示宽高（来自截图编辑器） */
+const pinW = ref(0);
+const pinH = ref(0);
 
-/** 是否为图片内容 */
 const isImage = computed(() => {
   if (contentType.value === 'image') return true;
   const c = content.value.trim();
@@ -21,204 +21,208 @@ const isImage = computed(() => {
     /^https?:\/\/.+\.(png|jpg|jpeg|gif|webp|svg|bmp|ico)(\?.*)?$/i.test(c);
 });
 
-/** 是否为文件路径 */
 const isFile = computed(() => {
   if (contentType.value === 'file') return true;
   const c = content.value.trim();
   return c.startsWith('/') && !c.includes('\n') && c.length < 500;
 });
 
-/** 关闭浮窗 */
 async function closePin() {
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.destroy();
-  } catch {
-    window.close();
-  }
+  try { await getCurrentWebviewWindow().destroy(); } catch { window.close(); }
 }
 
-/** 转义 HTML 特殊字符 */
+/** 拖拽支持 */
+let dragStartX = 0, dragStartY = 0;
+let winStartX = 0, winStartY = 0;
+let isDragging = false;
+
+async function startDrag(e: MouseEvent) {
+  if (e.button !== 0) return;
+  isDragging = true;
+  dragStartX = e.screenX;
+  dragStartY = e.screenY;
+  try {
+    const win = getCurrentWebviewWindow();
+    const pos = await win.outerPosition();
+    const sf = await win.scaleFactor();
+    winStartX = pos.x / sf;
+    winStartY = pos.y / sf;
+  } catch {}
+  document.addEventListener('mousemove', onDrag);
+  document.addEventListener('mouseup', stopDrag);
+}
+
+async function onDrag(e: MouseEvent) {
+  if (!isDragging) return;
+  const dx = e.screenX - dragStartX;
+  const dy = e.screenY - dragStartY;
+  try {
+    const { LogicalPosition } = await import('@tauri-apps/api/dpi');
+    await getCurrentWebviewWindow().setPosition(new LogicalPosition(winStartX + dx, winStartY + dy));
+  } catch {}
+}
+
+function stopDrag() {
+  isDragging = false;
+  document.removeEventListener('mousemove', onDrag);
+  document.removeEventListener('mouseup', stopDrag);
+}
+
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** 图片加载后调整窗口为图片原始尺寸 */
-async function onImageLoad(e: Event) {
-  const img = e.target as HTMLImageElement;
-  if (!img) return;
-  try {
-    const win = getCurrentWebviewWindow();
-    const dragBarH = 24;
-    const padding = 8;
-    // 限制最大尺寸不超过屏幕 80%
-    const maxW = window.screen.width * 0.8;
-    const maxH = window.screen.height * 0.8;
-    const w = Math.min(img.naturalWidth + padding * 2, maxW);
-    const h = Math.min(img.naturalHeight + dragBarH + padding, maxH);
-    await win.setSize(new (await import('@tauri-apps/api/dpi')).LogicalSize(w, h));
-  } catch {
-    // 非 Tauri 环境忽略
-  }
-}
-
-onMounted(() => {
-  // 兼容两种参数格式：
-  // 格式 1: ?data=JSON（ClipboardHistory 使用）
-  // 格式 2: ?type=xxx&content=xxx（Screenshot 使用）
+onMounted(async () => {
   const rawData = route.query.data;
   const rawType = route.query.type;
   const rawContent = route.query.content;
+  const rawW = route.query.w;
+  const rawH = route.query.h;
+
+  if (typeof rawW === 'string') pinW.value = parseInt(rawW) || 0;
+  if (typeof rawH === 'string') pinH.value = parseInt(rawH) || 0;
 
   if (typeof rawData === 'string' && rawData) {
     try {
       const parsed = JSON.parse(rawData) as { content: string; type: string };
       content.value = parsed.content || '';
       contentType.value = parsed.type || 'text';
-    } catch {
-      content.value = '';
-    }
+    } catch { content.value = ''; }
   } else if (typeof rawContent === 'string' && rawContent) {
     content.value = decodeURIComponent(rawContent);
     contentType.value = (typeof rawType === 'string' ? rawType : 'text');
   }
+
+  /* 图片模式：窗口就是图片大小，不需要额外调整 */
+  /* 文本模式：保持默认窗口大小 */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key === 'w')) {
+      e.preventDefault();
+      void closePin();
+    }
+  });
 });
 </script>
 
 <template>
-  <div :class="['pin-view', { 'pin-image-mode': isImage }]">
-    <!-- 拖拽栏 + 关闭按钮 -->
-    <div class="pin-drag-bar" data-tauri-drag-region>
-      <button class="pin-close-btn" @click="closePin" title="关闭">
-        <X :size="12" />
-      </button>
-    </div>
+  <div
+    :class="['pin-root', { 'is-image': isImage }]"
+    @mouseenter="hovered = true"
+    @mouseleave="hovered = false"
+    @mousedown="startDrag"
+  >
+    <!-- 图片模式 — 图片填满整个窗口 -->
+    <template v-if="isImage">
+      <img :src="content" class="pin-img" draggable="false" />
+      <!-- 悬停操作按钮 -->
+      <transition name="fade">
+        <div v-show="hovered" class="hover-actions">
+          <button class="ha-btn" @click.stop="closePin" title="关闭 ESC">
+            <X :size="12" />
+          </button>
+        </div>
+      </transition>
+    </template>
 
-    <!-- 内容区 -->
-    <div class="pin-content">
-      <!-- 图片展示 — 原始尺寸 -->
-      <img v-if="isImage" :src="content" alt="钉住图片" class="pin-image" @load="onImageLoad" />
-
-      <!-- 文件路径展示 -->
-      <div v-else-if="isFile" class="pin-file">
-        <span class="pin-file-path">{{ content }}</span>
+    <!-- 文本 / 文件模式 -->
+    <template v-else>
+      <div class="pin-bar" data-tauri-drag-region>
+        <div style="flex:1" data-tauri-drag-region />
+        <button class="bar-btn" @click.stop="closePin" title="关闭"><X :size="12" /></button>
       </div>
-
-      <!-- 文本展示 -->
-      <pre v-else class="pin-text" v-html="escapeHtml(content)" />
-    </div>
+      <div class="pin-body">
+        <div v-if="isFile" class="pin-file"><span>{{ content }}</span></div>
+        <pre v-else class="pin-text" v-html="escapeHtml(content)" />
+      </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.pin-view {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
+.pin-root {
   width: 100%;
-  border-radius: 10px;
+  height: 100vh;
   overflow: hidden;
-  /* 文本模式：浅色半透明毛玻璃 */
-  background: rgba(255, 255, 255, 0.85);
+  position: relative;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.88);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  cursor: grab;
+  user-select: none;
 }
+.pin-root:active { cursor: grabbing; }
 
 /* 图片模式：完全透明背景 */
-.pin-view.pin-image-mode {
+.pin-root.is-image {
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
-}
-
-@media (prefers-color-scheme: dark) {
-  .pin-view:not(.pin-image-mode) {
-    background: rgba(40, 40, 45, 0.88);
-  }
-}
-
-.pin-drag-bar {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 6px;
-  flex-shrink: 0;
-  cursor: grab;
-}
-
-.pin-close-btn {
-  width: 18px;
-  height: 18px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.08);
-  color: rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-}
-.pin-image-mode .pin-close-btn {
-  background: rgba(0, 0, 0, 0.35);
-  color: rgba(255, 255, 255, 0.8);
-}
-.pin-close-btn:hover {
-  background: rgba(255, 59, 48, 0.8);
-  color: #fff;
-}
-
-@media (prefers-color-scheme: dark) {
-  .pin-close-btn {
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.5);
-  }
-}
-
-.pin-content {
-  flex: 1;
-  overflow: auto;
-  padding: 0 8px 8px;
-}
-
-.pin-image {
-  display: block;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.10);
   border-radius: 4px;
 }
 
-.pin-file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-}
-.pin-file-path {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Mono', 'Menlo', monospace;
-  font-size: 13px;
-  color: rgba(0, 0, 0, 0.75);
-  word-break: break-all;
+/* 图片填满整个窗口 */
+.pin-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
 }
 
-.pin-text {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Mono', 'Menlo', monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  color: rgba(0, 0, 0, 0.85);
-  white-space: pre-wrap;
-  word-break: break-all;
-  user-select: text;
-  margin: 0;
-  padding: 4px;
+/* 悬停操作层 — 右上角半透明按钮 */
+.hover-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  z-index: 10;
 }
+.ha-btn {
+  width: 22px; height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.45);
+  color: rgba(255,255,255,0.9);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ha-btn:hover { background: rgba(255,59,48,0.85); color: #fff; }
+
+/* 淡入淡出 */
+.fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* 文本/文件模式 */
+.pin-bar {
+  height: 22px;
+  display: flex; align-items: center;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.bar-btn {
+  width: 16px; height: 16px;
+  border: none; border-radius: 50%;
+  background: rgba(0,0,0,0.06);
+  color: rgba(0,0,0,0.4);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.bar-btn:hover { background: rgba(255,59,48,0.8); color: #fff; }
+.pin-body { flex: 1; overflow: auto; padding: 0 8px 8px; }
+.pin-file { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; color: rgba(0,0,0,0.7); word-break: break-all; padding: 6px; }
+.pin-text { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 1.5; color: rgba(0,0,0,0.85); white-space: pre-wrap; word-break: break-all; margin: 0; padding: 4px; }
 
 @media (prefers-color-scheme: dark) {
-  .pin-file-path { color: rgba(255, 255, 255, 0.8); }
-  .pin-text { color: rgba(255, 255, 255, 0.9); }
+  .pin-root:not(.is-image) { background: rgba(40,40,45,0.88); }
+  .bar-btn { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.5); }
+  .pin-file { color: rgba(255,255,255,0.8); }
+  .pin-text { color: rgba(255,255,255,0.9); }
 }
 </style>
