@@ -1,11 +1,11 @@
 <!-- @author ygw -->
-<!-- 截图工具首页 — 快捷截图按钮 + 紧凑历史网格 + 点击预览大图 + 插件设置 -->
+<!-- 截图工具首页 — 快捷截图 + 历史列表(键盘导航) + 预览 + 编辑/钉住 -->
 <script setup lang="ts">
-import { ref, onMounted, inject, type Ref } from 'vue';
+import { ref, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Camera, Monitor, AppWindow, Scan, Loader2,
-  Trash2, Settings, X, ZoomIn,
+  Trash2, Settings, Pencil, Pin,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -23,10 +23,12 @@ const history = ref<ScreenshotRecord[]>([]);
 const isCapturing = ref(false);
 const showSettings = ref(false);
 const historyDays = ref(30);
-/** 预览大图 */
 const previewRecord = ref<ScreenshotRecord | null>(null);
 const previewDataUrl = ref('');
 const isLoadingPreview = ref(false);
+/** 当前键盘选中的历史索引 */
+const selectedIdx = ref(-1);
+const historyListRef = ref<HTMLDivElement | null>(null);
 
 // ═══════════ 截图操作 ═══════════
 
@@ -52,13 +54,19 @@ async function doCapture(mode: 'area' | 'fullscreen' | 'window') {
   }
 }
 
+/** 打开编辑器窗口 — 居中显示 */
 async function openEditorWindow(filePath: string) {
   try {
     const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
     const editorId = `screenshot-editor-${Date.now()}`;
+    const sw = window.screen.width;
+    const sh = window.screen.height;
+    const w = Math.min(780, sw * 0.6);
+    const h = Math.min(560, sh * 0.6);
     new WebviewWindow(editorId, {
       url: `/#/screenshot-editor?file=${encodeURIComponent(filePath)}`,
-      width: 720, height: 520,
+      width: w, height: h,
+      x: (sw - w) / 2, y: (sh - h) / 2,
       minWidth: 400, minHeight: 300,
       decorations: false, transparent: true, shadow: true,
       resizable: true, skipTaskbar: false, title: '截图编辑器',
@@ -83,13 +91,13 @@ async function deleteRecord(id: string, e: Event) {
   try {
     await invoke('delete_screenshot', { id });
     history.value = history.value.filter(r => r.id !== id);
-    if (previewRecord.value?.id === id) previewRecord.value = null;
+    if (previewRecord.value?.id === id) { previewRecord.value = null; previewDataUrl.value = ''; }
+    if (selectedIdx.value >= history.value.length) selectedIdx.value = history.value.length - 1;
   } catch (e) {
     logger.error('screenshot', '删除记录失败', e);
   }
 }
 
-/** 点击预览大图 */
 async function showPreview(record: ScreenshotRecord) {
   previewRecord.value = record;
   isLoadingPreview.value = true;
@@ -102,9 +110,75 @@ async function showPreview(record: ScreenshotRecord) {
   }
 }
 
-/** 打开编辑器 */
+/** 选中某项历史并预览 */
+function selectAndPreview(idx: number) {
+  if (idx < 0 || idx >= history.value.length) return;
+  selectedIdx.value = idx;
+  void showPreview(history.value[idx]);
+  scrollToSelected();
+}
+
+/** 确保选中项在可视区域内 */
+function scrollToSelected() {
+  nextTick(() => {
+    const list = historyListRef.value;
+    if (!list) return;
+    const item = list.children[selectedIdx.value] as HTMLElement | undefined;
+    item?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
+
 function openInEditor(record: ScreenshotRecord) {
   void openEditorWindow(record.path);
+}
+
+/** 钉住历史中的截图到桌面 */
+async function pinRecord(record: ScreenshotRecord) {
+  try {
+    const dataUrl = await invoke<string>('read_image_as_base64', { path: record.path });
+    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+    const sw = window.screen.width;
+    const sh = window.screen.height;
+    const pw = Math.min(record.width, sw * 0.4);
+    const ph = Math.min(record.height, sh * 0.4);
+    const ratio = Math.min(pw / record.width, ph / record.height, 1);
+    const finalW = Math.round(record.width * ratio);
+    const finalH = Math.round(record.height * ratio);
+
+    const pinId = `pin-${Date.now()}`;
+    const encoded = encodeURIComponent(dataUrl);
+    new WebviewWindow(pinId, {
+      url: `/#/pin?type=image&content=${encoded}&w=${finalW}&h=${finalH}`,
+      width: finalW, height: finalH,
+      x: (sw - finalW) / 2, y: (sh - finalH) / 2,
+      decorations: false, transparent: true, alwaysOnTop: true,
+      shadow: false, resizable: true, skipTaskbar: true,
+    });
+  } catch (e) {
+    logger.error('screenshot', '钉住失败', e);
+  }
+}
+
+// ═══════════ 键盘导航 ═══════════
+
+function onKeyDown(e: KeyboardEvent) {
+  if (!history.value.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    const next = selectedIdx.value < history.value.length - 1 ? selectedIdx.value + 1 : 0;
+    selectAndPreview(next);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    const prev = selectedIdx.value > 0 ? selectedIdx.value - 1 : history.value.length - 1;
+    selectAndPreview(prev);
+  } else if (e.key === 'Enter' && previewRecord.value) {
+    openInEditor(previewRecord.value);
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (previewRecord.value) {
+      const fakeEvent = { stopPropagation: () => {} } as Event;
+      void deleteRecord(previewRecord.value.id, fakeEvent);
+    }
+  }
 }
 
 // ═══════════ 设置 ═══════════
@@ -122,15 +196,23 @@ async function clearHistory() {
   for (const r of history.value) { try { await invoke('delete_screenshot', { id: r.id }); } catch {} }
   history.value = [];
   previewRecord.value = null;
+  selectedIdx.value = -1;
 }
 
 onMounted(async () => {
+  document.addEventListener('keydown', onKeyDown);
   await loadSettings();
   await loadHistory();
+  /* 自动选中第一条 */
+  if (history.value.length) selectAndPreview(0);
   const cmd = initialCommand?.value;
   if (cmd === 'area') await doCapture('area');
   else if (cmd === 'fullscreen') await doCapture('fullscreen');
   else if (cmd === 'window') await doCapture('window');
+});
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', onKeyDown);
 });
 </script>
 
@@ -167,11 +249,11 @@ onMounted(async () => {
           <div class="s-row"><span>清除全部</span><button class="s-btn" @click="clearHistory">清除</button></div>
         </div>
 
-        <div v-if="history.length > 0" class="history-list">
+        <div v-if="history.length > 0" ref="historyListRef" class="history-list" tabindex="-1">
           <div
-            v-for="record in history" :key="record.id"
-            :class="['h-item', { active: previewRecord?.id === record.id }]"
-            @click="showPreview(record)"
+            v-for="(record, idx) in history" :key="record.id"
+            :class="['h-item', { active: selectedIdx === idx }]"
+            @click="selectAndPreview(idx)"
           >
             <img :src="`data:image/png;base64,${record.thumbnail}`" class="h-thumb" />
             <div class="h-info">
@@ -192,13 +274,17 @@ onMounted(async () => {
             <div v-else class="preview-loading"><Loader2 :size="20" class="spin" /></div>
           </div>
           <div class="preview-actions">
-            <span class="preview-meta">{{ previewRecord.width }}×{{ previewRecord.height }} · {{ previewRecord.created_at }}</span>
-            <button class="p-btn" @click="openInEditor(previewRecord)" title="打开编辑器"><ZoomIn :size="14" /> 编辑</button>
+            <span class="preview-meta">{{ previewRecord.width }}×{{ previewRecord.height }}</span>
+            <div class="action-btns">
+              <button class="p-btn" @click="openInEditor(previewRecord)" title="编辑"><Pencil :size="13" /></button>
+              <button class="p-btn" @click="pinRecord(previewRecord)" title="钉住到桌面"><Pin :size="13" /></button>
+            </div>
           </div>
         </template>
         <div v-else class="preview-empty">
           <Camera :size="28" />
           <p>点击左侧截图可预览</p>
+          <p class="hint">↑↓ 键切换选中</p>
         </div>
       </div>
     </div>
@@ -206,59 +292,61 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.screenshot-plugin { display:flex; flex-direction:column; height:100%; overflow:hidden; }
+.screenshot-plugin { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 
 /* 截图按钮行 */
-.capture-row { display:flex; gap:6px; padding:10px 12px 6px; flex-shrink:0; }
-.cap-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-bg-primary); color:var(--color-text-primary); cursor:pointer; font-size:12px; font-weight:500; transition:all 0.12s; }
-.cap-btn:hover { border-color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary)); }
-.cap-btn.primary { border-color:var(--color-accent); color:var(--color-accent); }
-.cap-btn:disabled { opacity:0.5; cursor:not-allowed; }
-.capturing-hint { display:flex; align-items:center; justify-content:center; gap:5px; padding:4px; font-size:11px; color:var(--color-text-tertiary); }
+.capture-row { display: flex; gap: 6px; padding: 10px 12px 6px; flex-shrink: 0; }
+.cap-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-primary); color: var(--color-text-primary); cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.12s; }
+.cap-btn:hover { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary)); }
+.cap-btn.primary { border-color: var(--color-accent); color: var(--color-accent); }
+.cap-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.capturing-hint { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px; font-size: 11px; color: var(--color-text-tertiary); }
 
 /* 主体 */
-.body { flex:1; display:flex; gap:1px; overflow:hidden; min-height:0; background:var(--color-border-light); }
+.body { flex: 1; display: flex; gap: 1px; overflow: hidden; min-height: 0; background: var(--color-border-light); }
 
 /* 历史列表 */
-.history-col { width:200px; min-width:160px; flex-shrink:0; display:flex; flex-direction:column; background:var(--color-bg-primary); overflow:hidden; }
-.history-head { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border-bottom:1px solid var(--color-border-light); }
-.h-title { font-size:11px; font-weight:600; color:var(--color-text-secondary); }
-.icon-btn { width:20px; height:20px; border:none; border-radius:3px; background:transparent; color:var(--color-text-tertiary); cursor:pointer; display:flex; align-items:center; justify-content:center; }
-.icon-btn:hover { background:var(--color-bg-tertiary); }
+.history-col { width: 200px; min-width: 160px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--color-bg-primary); overflow: hidden; }
+.history-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--color-border-light); }
+.h-title { font-size: 11px; font-weight: 600; color: var(--color-text-secondary); }
+.icon-btn { width: 20px; height: 20px; border: none; border-radius: 3px; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.icon-btn:hover { background: var(--color-bg-tertiary); }
 
-.settings-panel { padding:6px 10px; background:var(--color-bg-tertiary); border-bottom:1px solid var(--color-border-light); }
-.s-row { display:flex; align-items:center; justify-content:space-between; padding:3px 0; font-size:10px; color:var(--color-text-secondary); }
-.s-input { width:50px; padding:2px 4px; border:1px solid var(--color-border); border-radius:3px; font-size:10px; text-align:center; background:var(--color-bg-primary); color:var(--color-text-primary); }
-.s-btn { padding:2px 8px; border:1px solid var(--color-border); border-radius:3px; font-size:10px; cursor:pointer; background:var(--color-bg-primary); color:var(--color-text-secondary); }
-.s-btn:hover { background:var(--color-error); color:#fff; border-color:var(--color-error); }
+.settings-panel { padding: 6px 10px; background: var(--color-bg-tertiary); border-bottom: 1px solid var(--color-border-light); }
+.s-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; font-size: 10px; color: var(--color-text-secondary); }
+.s-input { width: 50px; padding: 2px 4px; border: 1px solid var(--color-border); border-radius: 3px; font-size: 10px; text-align: center; background: var(--color-bg-primary); color: var(--color-text-primary); }
+.s-btn { padding: 2px 8px; border: 1px solid var(--color-border); border-radius: 3px; font-size: 10px; cursor: pointer; background: var(--color-bg-primary); color: var(--color-text-secondary); }
+.s-btn:hover { background: var(--color-error); color: #fff; border-color: var(--color-error); }
 
-.history-list { flex:1; overflow-y:auto; min-height:0; }
-.h-item { display:flex; align-items:center; gap:8px; padding:6px 10px; cursor:pointer; border-bottom:1px solid var(--color-border-light); transition:background 0.1s; position:relative; }
-.h-item:hover { background:var(--color-bg-tertiary); }
-.h-item.active { background:color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary)); }
-.h-thumb { width:48px; height:36px; object-fit:cover; border-radius:3px; border:1px solid var(--color-border-light); flex-shrink:0; }
-.h-info { flex:1; display:flex; flex-direction:column; gap:1px; min-width:0; }
-.h-size { font-size:11px; font-weight:500; color:var(--color-text-primary); }
-.h-time { font-size:9px; color:var(--color-text-tertiary); }
-.h-del { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:18px; height:18px; border:none; border-radius:3px; background:transparent; color:var(--color-text-tertiary); cursor:pointer; display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity 0.1s; }
-.h-item:hover .h-del { opacity:1; }
-.h-del:hover { background:var(--color-error); color:#fff; }
+.history-list { flex: 1; overflow-y: auto; min-height: 0; outline: none; }
+.h-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; border-bottom: 1px solid var(--color-border-light); transition: background 0.1s; position: relative; }
+.h-item:hover { background: var(--color-bg-tertiary); }
+.h-item.active { background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-primary)); }
+.h-thumb { width: 48px; height: 36px; object-fit: cover; border-radius: 3px; border: 1px solid var(--color-border-light); flex-shrink: 0; }
+.h-info { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.h-size { font-size: 11px; font-weight: 500; color: var(--color-text-primary); }
+.h-time { font-size: 9px; color: var(--color-text-tertiary); }
+.h-del { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border: none; border-radius: 3px; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.1s; }
+.h-item:hover .h-del { opacity: 1; }
+.h-del:hover { background: var(--color-error); color: #fff; }
 
-.empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--color-text-tertiary); font-size:11px; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-tertiary); font-size: 11px; }
 
 /* 预览区域 */
-.preview-col { flex:1; display:flex; flex-direction:column; background:var(--color-bg-primary); overflow:hidden; }
-.preview-wrap { flex:1; display:flex; align-items:center; justify-content:center; overflow:auto; padding:8px; background:var(--color-bg-tertiary); min-height:0; }
-.preview-img { max-width:100%; max-height:100%; object-fit:contain; border-radius:4px; box-shadow:0 1px 6px rgba(0,0,0,0.08); }
-.preview-loading { display:flex; align-items:center; justify-content:center; flex:1; }
-.preview-actions { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border-top:1px solid var(--color-border-light); flex-shrink:0; }
-.preview-meta { font-size:10px; color:var(--color-text-tertiary); }
-.p-btn { display:flex; align-items:center; gap:4px; padding:4px 10px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg-primary); color:var(--color-text-secondary); font-size:11px; cursor:pointer; }
-.p-btn:hover { border-color:var(--color-accent); color:var(--color-accent); }
+.preview-col { flex: 1; display: flex; flex-direction: column; background: var(--color-bg-primary); overflow: hidden; }
+.preview-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 8px; background: var(--color-bg-tertiary); min-height: 0; }
+.preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+.preview-loading { display: flex; align-items: center; justify-content: center; flex: 1; }
+.preview-actions { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-top: 1px solid var(--color-border-light); flex-shrink: 0; }
+.preview-meta { font-size: 10px; color: var(--color-text-tertiary); }
+.action-btns { display: flex; gap: 4px; }
+.p-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-primary); color: var(--color-text-secondary); cursor: pointer; transition: all 0.12s; }
+.p-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
-.preview-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--color-text-tertiary); }
-.preview-empty p { font-size:11px; }
+.preview-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-tertiary); }
+.preview-empty p { font-size: 11px; margin: 0; }
+.preview-empty .hint { font-size: 9px; opacity: 0.6; }
 
-.spin { animation:spin 1s linear infinite; }
-@keyframes spin { to { transform:rotate(360deg); } }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>

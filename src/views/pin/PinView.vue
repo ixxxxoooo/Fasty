@@ -1,18 +1,15 @@
 <!-- @author ygw -->
-<!-- 钉住浮窗 — 默认只显示图片，鼠标悬停时出现关闭和钉住按钮 -->
+<!-- 钉住浮窗 — 只显示图片，鼠标悬停显示按钮，支持滚轮缩放和拖拽 -->
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { X, Pin } from 'lucide-vue-next';
+import { X } from 'lucide-vue-next';
 
 const route = useRoute();
 const content = ref('');
 const contentType = ref('text');
 const hovered = ref(false);
-/** 指定的显示宽高（来自截图编辑器） */
-const pinW = ref(0);
-const pinH = ref(0);
 
 const isImage = computed(() => {
   if (contentType.value === 'image') return true;
@@ -31,7 +28,8 @@ async function closePin() {
   try { await getCurrentWebviewWindow().destroy(); } catch { window.close(); }
 }
 
-/** 拖拽支持 */
+// ═══════════ 拖拽移动 ═══════════
+
 let dragStartX = 0, dragStartY = 0;
 let winStartX = 0, winStartY = 0;
 let isDragging = false;
@@ -68,9 +66,30 @@ function stopDrag() {
   document.removeEventListener('mouseup', stopDrag);
 }
 
+// ═══════════ 滚轮缩放 — 等比缩放窗口大小 ═══════════
+
+/** 原始窗口宽高（首次记录） */
+let baseW = 0;
+let baseH = 0;
+let currentScale = 1;
+
+async function onWheel(e: WheelEvent) {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -0.05 : 0.05;
+  currentScale = Math.max(0.2, Math.min(5, currentScale + delta));
+  const newW = Math.round(baseW * currentScale);
+  const newH = Math.round(baseH * currentScale);
+  try {
+    const { LogicalSize } = await import('@tauri-apps/api/dpi');
+    await getCurrentWebviewWindow().setSize(new LogicalSize(Math.max(60, newW), Math.max(40, newH)));
+  } catch {}
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+
+// ═══════════ 初始化 ═══════════
 
 onMounted(async () => {
   const rawData = route.query.data;
@@ -79,8 +98,8 @@ onMounted(async () => {
   const rawW = route.query.w;
   const rawH = route.query.h;
 
-  if (typeof rawW === 'string') pinW.value = parseInt(rawW) || 0;
-  if (typeof rawH === 'string') pinH.value = parseInt(rawH) || 0;
+  if (typeof rawW === 'string' && parseInt(rawW)) baseW = parseInt(rawW);
+  if (typeof rawH === 'string' && parseInt(rawH)) baseH = parseInt(rawH);
 
   if (typeof rawData === 'string' && rawData) {
     try {
@@ -93,8 +112,20 @@ onMounted(async () => {
     contentType.value = (typeof rawType === 'string' ? rawType : 'text');
   }
 
-  /* 图片模式：窗口就是图片大小，不需要额外调整 */
-  /* 文本模式：保持默认窗口大小 */
+  /* 如果没有传入宽高参数，用当前窗口大小作为基准 */
+  if (!baseW || !baseH) {
+    try {
+      const win = getCurrentWebviewWindow();
+      const size = await win.outerSize();
+      const sf = await win.scaleFactor();
+      baseW = size.width / sf;
+      baseH = size.height / sf;
+    } catch {
+      baseW = window.innerWidth;
+      baseH = window.innerHeight;
+    }
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key === 'w')) {
       e.preventDefault();
@@ -110,14 +141,14 @@ onMounted(async () => {
     @mouseenter="hovered = true"
     @mouseleave="hovered = false"
     @mousedown="startDrag"
+    @wheel.prevent="onWheel"
   >
-    <!-- 图片模式 — 图片填满整个窗口 -->
+    <!-- 图片模式 -->
     <template v-if="isImage">
       <img :src="content" class="pin-img" draggable="false" />
-      <!-- 悬停操作按钮 -->
       <transition name="fade">
         <div v-show="hovered" class="hover-actions">
-          <button class="ha-btn" @click.stop="closePin" title="关闭 ESC">
+          <button class="ha-btn close-ha" @click.stop="closePin" title="关闭 ESC">
             <X :size="12" />
           </button>
         </div>
@@ -140,80 +171,50 @@ onMounted(async () => {
 
 <style scoped>
 .pin-root {
-  width: 100%;
-  height: 100vh;
-  overflow: hidden;
-  position: relative;
+  width: 100%; height: 100vh;
+  overflow: hidden; position: relative;
   border-radius: 6px;
   background: rgba(255,255,255,0.88);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
   box-shadow: 0 2px 12px rgba(0,0,0,0.12);
-  cursor: grab;
-  user-select: none;
+  cursor: grab; user-select: none;
 }
 .pin-root:active { cursor: grabbing; }
 
-/* 图片模式：完全透明背景 */
 .pin-root.is-image {
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: 0 1px 6px rgba(0,0,0,0.10);
   border-radius: 4px;
 }
 
-/* 图片填满整个窗口 */
 .pin-img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 100%; height: 100%;
   object-fit: contain;
   pointer-events: none;
 }
 
-/* 悬停操作层 — 右上角半透明按钮 */
+/* 悬停操作层 */
 .hover-actions {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: flex;
-  gap: 4px;
-  z-index: 10;
+  position: absolute; top: 4px; right: 4px;
+  display: flex; gap: 4px; z-index: 10;
 }
 .ha-btn {
-  width: 22px; height: 22px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0,0,0,0.45);
-  color: rgba(255,255,255,0.9);
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border: none; border-radius: 50%;
+  background: rgba(0,0,0,0.45); color: rgba(255,255,255,0.9);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
   transition: background 0.15s;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.ha-btn:hover { background: rgba(255,59,48,0.85); color: #fff; }
+.close-ha:hover { background: rgba(255,59,48,0.85); color: #fff; }
 
-/* 淡入淡出 */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
-/* 文本/文件模式 */
-.pin-bar {
-  height: 22px;
-  display: flex; align-items: center;
-  padding: 0 4px;
-  flex-shrink: 0;
-}
-.bar-btn {
-  width: 16px; height: 16px;
-  border: none; border-radius: 50%;
-  background: rgba(0,0,0,0.06);
-  color: rgba(0,0,0,0.4);
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-}
+/* 文本模式 */
+.pin-bar { height: 22px; display: flex; align-items: center; padding: 0 4px; flex-shrink: 0; }
+.bar-btn { width: 16px; height: 16px; border: none; border-radius: 50%; background: rgba(0,0,0,0.06); color: rgba(0,0,0,0.4); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .bar-btn:hover { background: rgba(255,59,48,0.8); color: #fff; }
 .pin-body { flex: 1; overflow: auto; padding: 0 8px 8px; }
 .pin-file { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; color: rgba(0,0,0,0.7); word-break: break-all; padding: 6px; }
