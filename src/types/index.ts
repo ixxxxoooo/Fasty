@@ -90,6 +90,8 @@ export interface PluginManifest {
   description: string;
   icon: string;
   builtin: boolean;
+  /** 插件分类：development / utility / system / network */
+  category?: string;
   commands: PluginCommand[];
   permissions: string[];
   contentMatch?: ContentMatcher;

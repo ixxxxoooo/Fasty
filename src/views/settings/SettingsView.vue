@@ -27,6 +27,12 @@ import {
   Eye,
   Layout,
   FileDiff,
+  Trash2,
+  Activity,
+  Network,
+  Monitor,
+  Power,
+  CheckCircle2,
 } from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
@@ -64,9 +70,64 @@ const sections = [
   { id: 'search', label: '搜索', icon: Search },
   { id: 'shortcuts', label: '快捷键', icon: Keyboard },
   { id: 'clipboard', label: '剪贴板', icon: Clipboard },
-  { id: 'plugins', label: '插件', icon: Puzzle },
+  { id: 'plugins', label: '已安装', icon: Puzzle },
+  { id: 'market', label: '插件市场', icon: Download },
   { id: 'about', label: '关于', icon: Info },
 ];
+
+/** 插件市场搜索词 */
+const marketSearch = ref('');
+
+/** 插件分类 */
+const marketCategory = ref<string>('all');
+const pluginCategories = [
+  { key: 'all', label: '全部' },
+  { key: 'development', label: '开发工具' },
+  { key: 'utility', label: '实用工具' },
+  { key: 'system', label: '系统工具' },
+  { key: 'network', label: '网络工具' },
+];
+
+/** 获取插件的分类 */
+function getPluginCategory(plugin: PluginInfo): string {
+  return plugin.category || 'utility';
+}
+
+/** 市场展示的插件（支持搜索和分类过滤） */
+const marketPlugins = computed(() => {
+  let list = pluginsStore.plugins;
+  // 分类过滤
+  if (marketCategory.value !== 'all') {
+    list = list.filter((p) => getPluginCategory(p) === marketCategory.value);
+  }
+  // 搜索过滤
+  const q = marketSearch.value.toLowerCase().trim();
+  if (q) {
+    list = list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        p.commands.some((c) => c.keywords.some((k) => k.toLowerCase().includes(q)))
+    );
+  }
+  return list;
+});
+
+/** 已安装且 installed=true 的插件 */
+const installedPlugins = computed(() => pluginsStore.plugins.filter((p) => p.installed));
+
+/** 未安装的插件（市场中显示的可安装项） */
+const uninstalledPlugins = computed(() => pluginsStore.plugins.filter((p) => !p.installed));
+
+/** 卸载插件 */
+async function handleUninstallPlugin(id: string) {
+  try {
+    await pluginsStore.removePlugin(id);
+  } catch (e) {
+    console.error('卸载插件失败:', e);
+  }
+}
 
 /** 全局快捷键列表 */
 const globalShortcuts = computed(() => [
@@ -130,6 +191,10 @@ const pluginIconMap: Record<string, Component> = {
   binary: Binary,
   puzzle: Puzzle,
   'file-diff': FileDiff,
+  globe: Globe,
+  monitor: Monitor,
+  network: Network,
+  activity: Activity,
 };
 
 /** 获取插件图标组件 */
@@ -549,31 +614,21 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <!-- ═══════════ 插件 ═══════════ -->
+        <!-- ═══════════ 已安装插件 ═══════════ -->
         <section v-if="activeSection === 'plugins'" class="settings-section">
           <div class="section-header">
             <Puzzle :size="20" class="section-header-icon" />
             <div>
-              <h2 class="section-title">插件</h2>
-              <p class="section-desc">管理已安装插件或安装第三方插件</p>
+              <h2 class="section-title">已安装插件</h2>
+              <p class="section-desc">管理已安装的插件，可启用/禁用或卸载</p>
             </div>
           </div>
 
-          <!-- 安装区域 -->
-          <div class="install-zone" :class="{ 'drag-over': isDragOver }">
-            <button class="install-btn" :disabled="isInstalling" @click="handleInstallPlugin">
-              <FolderPlus :size="16" />
-              {{ isInstalling ? '安装中...' : '选择目录安装' }}
-            </button>
-            <span class="install-hint">或将插件目录直接拖拽到此处</span>
-            <p v-if="installMessage" class="install-message">{{ installMessage }}</p>
-          </div>
-
-          <!-- 插件列表 -->
           <div v-if="pluginsStore.isLoading" class="empty-hint">加载插件中...</div>
+          <div v-else-if="installedPlugins.length === 0" class="empty-hint">暂无已安装插件，前往插件市场安装</div>
 
           <ul v-else class="plugin-list">
-            <li v-for="plugin in pluginsStore.plugins" :key="plugin.id" class="plugin-item">
+            <li v-for="plugin in installedPlugins" :key="plugin.id" class="plugin-item">
               <div class="plugin-header" @click="toggleExpand(plugin.id)">
                 <div class="plugin-icon-wrap">
                   <component :is="getPluginIcon(plugin.icon)" :size="20" />
@@ -583,23 +638,24 @@ onUnmounted(() => {
                     <span class="plugin-name">{{ plugin.name }}</span>
                     <span class="plugin-version">v{{ plugin.version }}</span>
                     <span v-if="plugin.builtin" class="plugin-badge builtin">内置</span>
-                    <span v-if="!plugin.builtin" class="plugin-badge third-party">第三方</span>
+                    <span v-else class="plugin-badge third-party">第三方</span>
                   </div>
                   <span class="plugin-desc">{{ plugin.description }}</span>
                 </div>
                 <div class="plugin-actions" @click.stop>
-                  <button
-                    v-if="!plugin.installed"
-                    class="reinstall-btn"
-                    @click="handleReinstall(plugin.id)"
-                  >
-                    <Download :size="14" />
-                    重新安装
-                  </button>
-                  <label v-else class="toggle">
+                  <!-- 启用/禁用开关 -->
+                  <label class="toggle">
                     <input type="checkbox" :checked="plugin.enabled" @change="handleTogglePlugin(plugin)" />
                     <span class="toggle-slider" />
                   </label>
+                  <!-- 卸载按钮 -->
+                  <button
+                    class="uninstall-btn"
+                    title="卸载插件"
+                    @click="handleUninstallPlugin(plugin.id)"
+                  >
+                    <Trash2 :size="13" />
+                  </button>
                 </div>
                 <component
                   :is="expandedPluginId === plugin.id ? ChevronDown : ChevronRight"
@@ -646,6 +702,98 @@ onUnmounted(() => {
               </div>
             </li>
           </ul>
+
+          <!-- 安装第三方插件区域 -->
+          <div class="install-zone" :class="{ 'drag-over': isDragOver }">
+            <button class="install-btn" :disabled="isInstalling" @click="handleInstallPlugin">
+              <FolderPlus :size="16" />
+              {{ isInstalling ? '安装中...' : '安装第三方插件' }}
+            </button>
+            <span class="install-hint">选择目录或将插件目录拖拽到此处</span>
+            <p v-if="installMessage" class="install-message">{{ installMessage }}</p>
+          </div>
+        </section>
+
+        <!-- ═══════════ 插件市场 ═══════════ -->
+        <section v-if="activeSection === 'market'" class="settings-section">
+          <div class="section-header">
+            <Download :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">插件市场</h2>
+              <p class="section-desc">浏览并安装丰富的效率插件</p>
+            </div>
+          </div>
+
+          <!-- 搜索 + 分类 -->
+          <div class="market-toolbar">
+            <div class="market-search-wrap">
+              <Search :size="14" class="market-search-icon" />
+              <input
+                v-model="marketSearch"
+                type="text"
+                class="market-search-input"
+                placeholder="搜索插件..."
+              />
+            </div>
+          </div>
+
+          <div class="market-categories">
+            <button
+              v-for="cat in pluginCategories"
+              :key="cat.key"
+              :class="['market-cat-btn', { active: marketCategory === cat.key }]"
+              @click="marketCategory = cat.key"
+            >
+              {{ cat.label }}
+            </button>
+          </div>
+
+          <!-- 插件卡片网格 -->
+          <div v-if="marketPlugins.length === 0" class="empty-hint">
+            {{ marketSearch ? '未找到匹配的插件' : '该分类下暂无插件' }}
+          </div>
+
+          <div v-else class="market-grid">
+            <div v-for="plugin in marketPlugins" :key="plugin.id" class="market-card">
+              <div class="market-card-header">
+                <div class="market-card-icon">
+                  <component :is="getPluginIcon(plugin.icon)" :size="22" />
+                </div>
+                <div class="market-card-meta">
+                  <span class="market-card-name">{{ plugin.name }}</span>
+                  <span class="market-card-version">v{{ plugin.version }} · {{ plugin.author }}</span>
+                </div>
+              </div>
+              <p class="market-card-desc">{{ plugin.description }}</p>
+              <div class="market-card-footer">
+                <div class="market-card-tags">
+                  <span v-if="plugin.builtin" class="market-tag builtin">内置</span>
+                  <span v-else class="market-tag third-party">第三方</span>
+                </div>
+                <button
+                  v-if="plugin.installed && plugin.enabled"
+                  class="market-installed-btn"
+                  disabled
+                >
+                  <CheckCircle2 :size="13" /> 已安装
+                </button>
+                <button
+                  v-else-if="plugin.installed && !plugin.enabled"
+                  class="market-enable-btn"
+                  @click="handleTogglePlugin(plugin)"
+                >
+                  <Power :size="13" /> 启用
+                </button>
+                <button
+                  v-else
+                  class="market-install-btn"
+                  @click="handleReinstall(plugin.id)"
+                >
+                  <Download :size="13" /> 安装
+                </button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- ═══════════ 关于 ═══════════ -->
@@ -1260,4 +1408,188 @@ onUnmounted(() => {
   font-size: 13px;
 }
 .about-row:last-child { border-bottom: none; }
+
+/* ─── 卸载按钮 ─── */
+.uninstall-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.1s;
+}
+.uninstall-btn:hover {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 8%, transparent);
+}
+
+/* ─── 插件市场 ─── */
+.market-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.market-search-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.market-search-icon { color: var(--color-text-tertiary); flex-shrink: 0; }
+.market-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+.market-categories {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.market-cat-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+.market-cat-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.market-cat-btn.active {
+  background: var(--color-accent);
+  color: #fff;
+  border-color: var(--color-accent);
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.market-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-primary);
+  transition: all 0.15s;
+}
+.market-card:hover {
+  border-color: var(--color-accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.market-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.market-card-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+.market-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.market-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.market-card-version {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.market-card-desc {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  margin-bottom: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.market-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.market-card-tags { display: flex; gap: 4px; }
+.market-tag {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.market-tag.builtin {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+}
+.market-tag.third-party {
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+  color: var(--color-warning);
+}
+.market-install-btn,
+.market-enable-btn,
+.market-installed-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+.market-install-btn {
+  background: var(--color-accent);
+  color: #fff;
+}
+.market-install-btn:hover { opacity: 0.9; }
+.market-enable-btn {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+}
+.market-enable-btn:hover {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+.market-installed-btn {
+  background: var(--color-bg-tertiary);
+  color: var(--color-success);
+  cursor: default;
+}
 </style>

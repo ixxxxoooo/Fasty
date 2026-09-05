@@ -1,17 +1,18 @@
 {
   "id": "calc-pad",
-  "name": "Calc Pad",
+  "name": "计算稿纸",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "数学计算稿纸",
+  "description": "多行数学计算稿纸，支持实时运算、变量定义、历史记录，像写草稿一样做计算",
   "icon": "calculator",
   "builtin": true,
+  "category": "utility",
   "commands": [
     {
       "name": "calculate",
-      "title": "Calc Pad",
-      "subtitle": "数学计算稿纸",
-      "keywords": ["calc", "计算", "math", "数学", "稿纸"],
+      "title": "计算稿纸",
+      "subtitle": "多行实时数学计算",
+      "keywords": ["calc", "计算", "math", "数学", "稿纸", "calculator"],
       "shortcut": ""
     }
   ],

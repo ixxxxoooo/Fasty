@@ -1,0 +1,24 @@
+{
+  "id": "ip-query",
+  "name": "IP 查询助手",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "查询本机 IP 地址、公网 IP、地理位置信息，支持任意 IP/域名查询，展示 ISP、经纬度等详细信息",
+  "icon": "globe",
+  "builtin": true,
+  "category": "network",
+  "commands": [
+    {
+      "name": "query",
+      "title": "IP 查询助手",
+      "subtitle": "查询本机/公网 IP 地址及地理位置",
+      "keywords": ["ip", "地址", "网络", "network", "location", "地理", "查询", "dns"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["network"],
+  "contentMatch": {
+    "type": "regex",
+    "pattern": "^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$"
+  }
+}

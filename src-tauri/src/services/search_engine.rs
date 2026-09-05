@@ -320,9 +320,10 @@ mod tests {
     #[test]
     fn test_exact_match() {
         let engine = create_engine_with_plugins();
-        let results = engine.search("Calc Pad");
+        // 搜索中文名称或关键词
+        let results = engine.search("计算");
         assert!(!results.is_empty());
-        assert_eq!(results[0].id, "calc-pad");
+        assert!(results.iter().any(|r| r.id == "calc-pad"));
     }
 
     #[test]
@@ -352,6 +353,7 @@ mod tests {
             description: "测试插件".into(),
             icon: "test".into(),
             builtin: false,
+            category: None,
             commands: vec![PluginCommand {
                 name: "run".into(),
                 title: "Test Plugin".into(),

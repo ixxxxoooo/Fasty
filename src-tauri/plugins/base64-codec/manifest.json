@@ -1,15 +1,16 @@
 {
   "id": "base64-codec",
-  "name": "Base64 Codec",
+  "name": "Base64 编解码",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "Base64 编码与解码工具",
+  "description": "Base64 编码与解码工具，支持文本和文件的 Base64 转换，实时预览结果，一键复制",
   "icon": "binary",
   "builtin": true,
+  "category": "development",
   "commands": [
     {
       "name": "codec",
-      "title": "Base64 Codec",
+      "title": "Base64 编解码",
       "subtitle": "Base64 编码 / 解码",
       "keywords": ["base64", "encode", "decode", "编码", "解码", "binary"],
       "shortcut": ""

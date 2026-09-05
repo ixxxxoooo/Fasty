@@ -1,16 +1,17 @@
 {
   "id": "timestamp-converter",
-  "name": "Timestamp Converter",
+  "name": "时间戳转换",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "时间戳与日期互转",
+  "description": "Unix 时间戳与日期互转，支持秒级/毫秒级自动识别，输出多种常用格式（ISO 8601、RFC 2822、UTC、本地时间），一键复制",
   "icon": "clock",
   "builtin": true,
+  "category": "development",
   "commands": [
     {
       "name": "convert",
-      "title": "Timestamp Converter",
-      "subtitle": "时间戳转换",
+      "title": "时间戳转换",
+      "subtitle": "时间戳转换 — 秒/毫秒/日期互转",
       "keywords": ["timestamp", "时间戳", "time", "日期", "时间"],
       "shortcut": ""
     }

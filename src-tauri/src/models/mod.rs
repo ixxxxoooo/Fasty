@@ -105,6 +105,9 @@ pub struct PluginManifest {
     pub description: String,
     pub icon: String,
     pub builtin: bool,
+    /// 插件分类：development / utility / system / network
+    #[serde(default)]
+    pub category: Option<String>,
     pub commands: Vec<PluginCommand>,
     pub permissions: Vec<String>,
     #[serde(rename = "contentMatch")]

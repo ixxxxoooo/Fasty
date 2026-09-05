@@ -1,0 +1,24 @@
+{
+  "id": "port-scanner",
+  "name": "端口查询器",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "查询本机端口占用情况，查看哪个进程占用了指定端口，支持批量端口扫描，快速定位端口冲突问题",
+  "icon": "network",
+  "builtin": true,
+  "category": "network",
+  "commands": [
+    {
+      "name": "scan",
+      "title": "端口查询器",
+      "subtitle": "查询端口占用及对应进程",
+      "keywords": ["port", "端口", "scan", "扫描", "lsof", "占用", "进程", "网络", "listen"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["shell"],
+  "contentMatch": {
+    "type": "regex",
+    "pattern": "^\\d{1,5}$"
+  }
+}

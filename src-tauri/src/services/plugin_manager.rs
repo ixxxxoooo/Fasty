@@ -158,6 +158,7 @@ impl PluginManager {
                 description: "格式化和压缩 JSON".into(),
                 icon: "braces".into(),
                 builtin: true,
+                category: None,
                 commands: vec![PluginCommand {
                     name: "format".into(),
                     title: "JSON Formatter".into(),
@@ -184,6 +185,7 @@ impl PluginManager {
                 description: "时间戳与日期互转".into(),
                 icon: "clock".into(),
                 builtin: true,
+                category: None,
                 commands: vec![PluginCommand {
                     name: "convert".into(),
                     title: "Timestamp Converter".into(),
@@ -210,6 +212,7 @@ impl PluginManager {
                 description: "数学计算稿纸".into(),
                 icon: "calculator".into(),
                 builtin: true,
+                category: None,
                 commands: vec![PluginCommand {
                     name: "calculate".into(),
                     title: "Calc Pad".into(),
@@ -236,6 +239,7 @@ impl PluginManager {
                 description: "剪贴板历史记录".into(),
                 icon: "clipboard-list".into(),
                 builtin: true,
+                category: None,
                 commands: vec![PluginCommand {
                     name: "history".into(),
                     title: "Clipboard History".into(),

@@ -1,16 +1,17 @@
 {
   "id": "clipboard-history",
-  "name": "Clipboard History",
+  "name": "剪贴板历史",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "剪贴板历史记录",
+  "description": "自动记录剪贴板历史，支持文本/图片/文件分类查看、关键词搜索、收藏常用内容、钉到桌面，回车即复制",
   "icon": "clipboard-list",
   "builtin": true,
+  "category": "utility",
   "commands": [
     {
       "name": "history",
-      "title": "Clipboard History",
-      "subtitle": "剪贴板历史",
+      "title": "剪贴板历史",
+      "subtitle": "查看和管理剪贴板历史记录",
       "keywords": ["clipboard", "剪贴板", "paste", "复制", "历史"],
       "shortcut": ""
     }

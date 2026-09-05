@@ -12,6 +12,7 @@ pub mod screen;
 pub mod search;
 pub mod settings;
 pub mod shortcuts;
+pub mod sysmon;
 pub mod system;
 pub mod tools;
 pub mod window;

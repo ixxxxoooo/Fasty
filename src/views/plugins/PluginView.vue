@@ -42,7 +42,7 @@ const isPinned = ref(false);
 /** 正在打开新窗口 */
 const isOpeningWindow = ref(false);
 
-/** 插件名称映射 */
+/** 插件名称映射（备用，优先从 pluginsStore 获取） */
 const pluginNames: Record<string, string> = {
   'json-formatter': 'JSON 格式化',
   'timestamp-converter': '时间戳转换',
@@ -50,9 +50,13 @@ const pluginNames: Record<string, string> = {
   'clipboard-history': '剪贴板历史',
   'base64-codec': 'Base64 编解码',
   'text-diff': '文本对比',
+  'ip-query': 'IP 查询助手',
+  'system-info': '系统信息',
+  'port-scanner': '端口查询器',
+  'process-manager': '进程管理',
 };
 
-/** 插件组件映射 */
+/** 插件组件映射 — 所有插件前端组件注册 */
 const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> = {
   'json-formatter': defineAsyncComponent(() => import('@/views/tools/JsonFormatter.vue')),
   'timestamp-converter': defineAsyncComponent(
@@ -64,6 +68,10 @@ const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
   ),
   'base64-codec': defineAsyncComponent(() => import('@/views/tools/Base64Codec.vue')),
   'text-diff': defineAsyncComponent(() => import('@/views/tools/TextDiff.vue')),
+  'ip-query': defineAsyncComponent(() => import('@/views/tools/IpQuery.vue')),
+  'system-info': defineAsyncComponent(() => import('@/views/tools/SystemInfo.vue')),
+  'port-scanner': defineAsyncComponent(() => import('@/views/tools/PortScanner.vue')),
+  'process-manager': defineAsyncComponent(() => import('@/views/tools/ProcessManager.vue')),
 };
 
 /** 当前插件名称 */

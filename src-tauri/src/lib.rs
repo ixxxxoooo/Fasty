@@ -372,6 +372,16 @@ pub fn run() {
             http_request,
             exec_command,
             spawn_process,
+            // 系统监控
+            commands::sysmon::get_system_info,
+            commands::sysmon::get_processes,
+            commands::sysmon::kill_process,
+            commands::sysmon::query_port,
+            commands::sysmon::scan_ports,
+            commands::sysmon::get_listening_ports,
+            commands::sysmon::get_local_ips,
+            commands::sysmon::query_public_ip,
+            commands::sysmon::query_ip,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");
