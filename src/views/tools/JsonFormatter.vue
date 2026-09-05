@@ -1,9 +1,9 @@
 <!-- @author ygw -->
 <!-- JSON 格式化 — 单框原地格式化 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
-import { Copy, Trash2, AlignLeft, Minimize2 } from 'lucide-vue-next';
+import { Copy, Trash2, AlignLeft, Minimize2, Check } from 'lucide-vue-next';
 import { formatJson, minifyJson } from '@/services/tauri';
 import { useKeyboard } from '@/composables/useKeyboard';
 
@@ -14,6 +14,8 @@ const error = ref<string | null>(null);
 const indent = ref(2);
 const copied = ref(false);
 const nodeCount = ref(0);
+
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 内容字节大小 */
 const contentSize = computed(() => {
@@ -92,9 +94,14 @@ async function handleMinify() {
 /** 复制内容到剪贴板 */
 async function handleCopy() {
   if (!content.value) return;
-  await navigator.clipboard.writeText(content.value);
+  try {
+    await navigator.clipboard.writeText(content.value);
+  } catch {
+    return;
+  }
   copied.value = true;
-  setTimeout(() => (copied.value = false), 1500);
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (copied.value = false), 1500);
 }
 
 /** 清空内容 */
@@ -141,6 +148,10 @@ onMounted(() => {
   }
 });
 
+onUnmounted(() => {
+  if (copyTimer) clearTimeout(copyTimer);
+});
+
 watch(indent, () => {
   if (content.value.trim() && !error.value) {
     void handleFormat();
@@ -152,21 +163,29 @@ watch(indent, () => {
   <div class="json-formatter">
     <div class="toolbar">
       <div class="toolbar-left">
-        <button class="tool-btn primary" @click="handleFormat">
+        <button
+          class="tool-btn primary"
+          title="格式化 (⌘⇧F)"
+          @click="handleFormat"
+        >
           <AlignLeft :size="14" />
-          格式化
+          <span class="btn-label">格式化</span>
         </button>
-        <button class="tool-btn" @click="handleMinify">
+        <button class="tool-btn" title="压缩 (⌘⇧M)" @click="handleMinify">
           <Minimize2 :size="14" />
-          压缩
+          <span class="btn-label">压缩</span>
         </button>
-        <button class="tool-btn" :disabled="!content" @click="handleCopy">
-          <Copy :size="14" />
-          {{ copied ? '已复制' : '复制' }}
+        <button
+          class="tool-btn"
+          :disabled="!content"
+          title="复制"
+          @click="handleCopy"
+        >
+          <Check v-if="copied" :size="14" class="copied-icon" />
+          <Copy v-else :size="14" />
         </button>
-        <button class="tool-btn" @click="handleClear">
+        <button class="tool-btn" title="清空" @click="handleClear">
           <Trash2 :size="14" />
-          清空
         </button>
       </div>
       <div class="toolbar-right">
@@ -210,7 +229,7 @@ watch(indent, () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--color-border-light);
   gap: 8px;
   flex-shrink: 0;
@@ -218,14 +237,15 @@ watch(indent, () => {
 
 .toolbar-left {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 
 .tool-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
@@ -254,16 +274,28 @@ watch(indent, () => {
   background: var(--color-accent-hover);
 }
 
+.btn-label {
+  line-height: 1;
+}
+
+.copied-icon {
+  color: var(--color-success);
+}
+
+.tool-btn.primary .copied-icon {
+  color: #ffffff;
+}
+
 .indent-label {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--color-text-secondary);
 }
 
 .indent-select {
-  padding: 4px 8px;
+  padding: 3px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg-primary);
@@ -281,7 +313,7 @@ watch(indent, () => {
   flex: 1;
   border: none;
   outline: none;
-  padding: 16px;
+  padding: 12px;
   resize: none;
   font-family: var(--font-mono);
   font-size: 13px;
@@ -295,7 +327,7 @@ watch(indent, () => {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 6px 12px;
+  padding: 4px 12px;
   border-top: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
   font-size: 11px;

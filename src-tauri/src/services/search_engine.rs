@@ -13,6 +13,8 @@ pub struct SearchEngine {
     items: Vec<SearchItem>,
     /// 插件内容匹配规则（plugin_id -> matcher）
     content_matchers: HashMap<String, ContentMatcher>,
+    /// 缓存的模糊匹配器（避免每次搜索重新创建）
+    fuzzy_matcher: SkimMatcherV2,
 }
 
 static SEARCH_ENGINE: OnceLock<Mutex<SearchEngine>> = OnceLock::new();
@@ -23,6 +25,7 @@ impl SearchEngine {
         Self {
             items: Vec::new(),
             content_matchers: HashMap::new(),
+            fuzzy_matcher: SkimMatcherV2::default(),
         }
     }
 
@@ -139,7 +142,6 @@ impl SearchEngine {
             return self.items.iter().take(10).cloned().collect();
         }
 
-        let matcher = SkimMatcherV2::default();
         let query_lower = query.to_lowercase();
         let mut results: Vec<SearchItem> = self
             .items
@@ -148,16 +150,16 @@ impl SearchEngine {
                 let mut best_score: i64 = 0;
 
                 // 匹配标题
-                if let Some(score) = matcher.fuzzy_match(&item.title, query) {
-                    best_score = best_score.max(score as i64);
+                if let Some(score) = self.fuzzy_matcher.fuzzy_match(&item.title, query) {
+                    best_score = best_score.max(score);
                 }
-                if let Some(score) = matcher.fuzzy_match(&item.title, &query_lower) {
-                    best_score = best_score.max(score as i64);
+                if let Some(score) = self.fuzzy_matcher.fuzzy_match(&item.title, &query_lower) {
+                    best_score = best_score.max(score);
                 }
 
                 // 匹配副标题（支持中文）
-                if let Some(score) = matcher.fuzzy_match(&item.subtitle, query) {
-                    best_score = best_score.max(score as i64);
+                if let Some(score) = self.fuzzy_matcher.fuzzy_match(&item.subtitle, query) {
+                    best_score = best_score.max(score);
                 }
 
                 // 匹配关键词
@@ -165,11 +167,11 @@ impl SearchEngine {
                     if keyword.contains(query) || query.contains(keyword.as_str()) {
                         best_score = best_score.max(100);
                     }
-                    if let Some(score) = matcher.fuzzy_match(keyword, query) {
-                        best_score = best_score.max(score as i64);
+                    if let Some(score) = self.fuzzy_matcher.fuzzy_match(keyword, query) {
+                        best_score = best_score.max(score);
                     }
-                    if let Some(score) = matcher.fuzzy_match(keyword, &query_lower) {
-                        best_score = best_score.max(score as i64);
+                    if let Some(score) = self.fuzzy_matcher.fuzzy_match(keyword, &query_lower) {
+                        best_score = best_score.max(score);
                     }
                 }
 

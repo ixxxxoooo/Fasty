@@ -56,7 +56,7 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--color-border-light);
 }
 
@@ -70,7 +70,7 @@ defineExpose({
   border: none;
   outline: none;
   background: transparent;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 400;
   color: var(--color-text-primary);
   font-family: var(--font-sans);

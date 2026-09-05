@@ -1,10 +1,12 @@
 <!-- @author ygw -->
-<!-- 插件页面容器 — 根据插件 ID 动态加载对应组件 -->
+<!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ExternalLink } from 'lucide-vue-next';
+import { ArrowLeft, ExternalLink, Pin, PinOff, X } from 'lucide-vue-next';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { Effect, EffectState } from '@tauri-apps/api/window';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { usePluginsStore } from '@/stores/plugins';
 
@@ -13,7 +15,16 @@ const router = useRouter();
 const pluginsStore = usePluginsStore();
 
 /** 插件 ID */
-const pluginId = computed(() => route.params.pluginId as string);
+const pluginId = computed(() => String(route.params.pluginId ?? ''));
+
+/** 是否为独立窗口（非 launcher 主窗口） */
+const isStandalone = ref(false);
+
+/** 是否已钉住（置顶） */
+const isPinned = ref(false);
+
+/** 正在打开新窗口 */
+const isOpeningWindow = ref(false);
 
 /** 插件名称映射 */
 const pluginNames: Record<string, string> = {
@@ -44,15 +55,37 @@ const pluginName = computed(() => {
 /** 当前插件组件 */
 const pluginComponent = computed(() => pluginComponents[pluginId.value] ?? null);
 
-const isOpeningWindow = ref(false);
-
-/** 返回 Launcher */
+/** 返回 Launcher（仅主窗口有效） */
 function goBack() {
-  router.push('/');
+  if (!isStandalone.value) {
+    router.push('/');
+  }
+}
+
+/** 关闭独立窗口 */
+async function closeWindow() {
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.destroy();
+  } catch {
+    // 忽略
+  }
+}
+
+/** 切换钉住状态（always on top） */
+async function togglePin() {
+  try {
+    const win = getCurrentWebviewWindow();
+    isPinned.value = !isPinned.value;
+    await win.setAlwaysOnTop(isPinned.value);
+  } catch {
+    // 忽略
+  }
 }
 
 /**
  * 在新窗口中打开当前插件
+ * 使用 /?plugin=<id> 入口 + 前端路由跳转
  */
 async function openInNewWindow() {
   if (isOpeningWindow.value) return;
@@ -60,11 +93,23 @@ async function openInNewWindow() {
   try {
     const label = `plugin-${pluginId.value}-${Date.now()}`;
     new WebviewWindow(label, {
-      url: `/plugin/${pluginId.value}`,
+      url: `/?plugin=${encodeURIComponent(pluginId.value)}`,
       title: pluginName.value,
       width: 800,
       height: 600,
+      minWidth: 480,
+      minHeight: 360,
       center: true,
+      decorations: false,
+      transparent: true,
+      alwaysOnTop: false,
+      shadow: true,
+      visible: false,
+      windowEffects: {
+        effects: [Effect.HudWindow],
+        radius: 16,
+        state: EffectState.Active,
+      },
     });
   } catch (e) {
     console.error('打开独立窗口失败:', e);
@@ -73,25 +118,41 @@ async function openInNewWindow() {
   }
 }
 
-/** Esc 返回 Launcher */
+/** ESC 返回/关闭，Cmd+D 独立窗口 */
 useKeyboard([
   {
     key: 'Escape',
-    handler: () => goBack(),
+    handler: () => {
+      if (isStandalone.value) {
+        void closeWindow();
+      } else {
+        goBack();
+      }
+    },
     fireInInput: true,
   },
   {
     key: 'd',
     meta: true,
     handler: () => {
-      void openInNewWindow();
+      if (!isStandalone.value) {
+        void openInNewWindow();
+      }
     },
     fireInInput: true,
   },
 ]);
 
-onMounted(() => {
-  if (pluginsStore.plugins.length === 0) {
+/** 检测当前是否为独立窗口 */
+onMounted(async () => {
+  try {
+    const win = getCurrentWebviewWindow();
+    isStandalone.value = win.label !== 'launcher';
+  } catch {
+    isStandalone.value = false;
+  }
+
+  if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     void pluginsStore.loadPlugins();
   }
 });
@@ -99,20 +160,48 @@ onMounted(() => {
 
 <template>
   <div class="plugin-view">
-    <header class="plugin-header">
-      <button class="back-btn" @click="goBack">
+    <header class="plugin-header" data-tauri-drag-region>
+      <!-- 主窗口：返回按钮 -->
+      <button v-if="!isStandalone" class="header-btn" @click="goBack" title="返回">
         <ArrowLeft :size="16" />
-        <span>返回</span>
       </button>
+
       <h1 class="plugin-title">{{ pluginName }}</h1>
-      <button
-        class="window-btn"
-        :title="`独立窗口 (${formatShortcut('meta+d')})`"
-        :disabled="isOpeningWindow"
-        @click="openInNewWindow"
-      >
-        <ExternalLink :size="16" />
-      </button>
+
+      <div class="header-actions">
+        <!-- 钉住按钮（独立窗口显示） -->
+        <button
+          v-if="isStandalone"
+          class="header-btn"
+          :class="{ active: isPinned }"
+          :title="isPinned ? '取消置顶' : '置顶窗口'"
+          @click="togglePin"
+        >
+          <PinOff v-if="isPinned" :size="14" />
+          <Pin v-else :size="14" />
+        </button>
+
+        <!-- 独立窗口按钮（主窗口显示） -->
+        <button
+          v-if="!isStandalone"
+          class="header-btn"
+          :title="`独立窗口 (${formatShortcut('meta+d')})`"
+          :disabled="isOpeningWindow"
+          @click="openInNewWindow"
+        >
+          <ExternalLink :size="14" />
+        </button>
+
+        <!-- 关闭按钮（独立窗口显示） -->
+        <button
+          v-if="isStandalone"
+          class="header-btn close-btn"
+          title="关闭窗口"
+          @click="closeWindow"
+        >
+          <X :size="14" />
+        </button>
+      </div>
     </header>
 
     <div class="plugin-content">
@@ -135,59 +224,65 @@ onMounted(() => {
 .plugin-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
+  -webkit-app-region: drag;
 }
 
-.back-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border: none;
-  background: transparent;
-  color: var(--color-accent);
-  font-size: 13px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background 0.1s ease;
-}
-
-.back-btn:hover {
-  background: var(--color-bg-tertiary);
-}
-
-.plugin-title {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.window-btn {
+.header-btn {
+  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  width: 28px;
+  height: 28px;
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.1s ease;
+  flex-shrink: 0;
 }
 
-.window-btn:hover:not(:disabled) {
+.header-btn:hover:not(:disabled) {
   background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
 }
 
-.window-btn:disabled {
+.header-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* 钉住激活状态 */
+.header-btn.active {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+/* 关闭按钮悬停为红色 */
+.close-btn:hover {
+  color: var(--color-error) !important;
+  background: color-mix(in srgb, var(--color-error) 12%, transparent) !important;
+}
+
+.plugin-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+.header-actions {
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
 }
 
 .plugin-content {

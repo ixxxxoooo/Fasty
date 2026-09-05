@@ -1,9 +1,8 @@
 <!-- @author ygw -->
 <!-- Launcher 主页面 — 搜索入口与结果导航 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { useSearchStore } from '@/stores/search';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent } from '@/services/tauri';
@@ -16,8 +15,6 @@ const router = useRouter();
 const searchStore = useSearchStore();
 const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
 const showActionPanel = ref(false);
-
-let unlistenNavigate: UnlistenFn | null = null;
 
 /** 当前选中项 */
 const selectedItem = computed(() => {
@@ -42,7 +39,7 @@ const actions = computed<ActionItem[]>(() => [
     shortcut: 'Esc',
     action: () => {
       searchStore.clearSearch();
-      searchStore.initSearch();
+      searchInputRef.value?.focus();
     },
     disabled: !searchStore.query,
   },
@@ -102,16 +99,20 @@ async function handleHideWindow() {
 useKeyboard([
   {
     key: 'ArrowDown',
+    // ActionPanel 打开时交由其自身处理，避免双重导航
+    skipWhen: () => showActionPanel.value,
     handler: () => searchStore.selectNext(),
     fireInInput: true,
   },
   {
     key: 'ArrowUp',
+    skipWhen: () => showActionPanel.value,
     handler: () => searchStore.selectPrev(),
     fireInInput: true,
   },
   {
     key: 'Enter',
+    skipWhen: () => showActionPanel.value,
     handler: () => {
       if (selectedItem.value) {
         activateItem(selectedItem.value);
@@ -121,13 +122,11 @@ useKeyboard([
   },
   {
     key: 'Escape',
+    skipWhen: () => showActionPanel.value,
     fireInInput: true,
     handler: () => {
-      if (showActionPanel.value) {
-        showActionPanel.value = false;
-      } else if (searchStore.query) {
+      if (searchStore.query) {
         searchStore.clearSearch();
-        searchStore.initSearch();
         searchInputRef.value?.focus();
       } else {
         void handleHideWindow();
@@ -150,22 +149,9 @@ useKeyboard([
   },
 ]);
 
-onMounted(async () => {
+/** Launcher 挂载时加载默认列表 */
+onMounted(() => {
   searchStore.initSearch();
-
-  try {
-    unlistenNavigate = await listen<string>('navigate', (event) => {
-      if (event.payload === 'settings') {
-        router.push('/settings');
-      }
-    });
-  } catch {
-    // 非 Tauri 环境忽略
-  }
-});
-
-onUnmounted(() => {
-  unlistenNavigate?.();
 });
 </script>
 
@@ -209,7 +195,7 @@ onUnmounted(() => {
 }
 
 .launcher-footer {
-  padding: 8px 20px;
+  padding: 6px 16px;
   border-top: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
 }

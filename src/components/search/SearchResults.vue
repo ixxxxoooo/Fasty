@@ -42,6 +42,7 @@ const iconMap: Record<string, Component> = {
   clock: Clock,
   calculator: Calculator,
   clipboard: Clipboard,
+  'clipboard-list': Clipboard,
   settings: Settings,
   command: Command,
   search: Search,
@@ -67,8 +68,6 @@ function getTypeLabel(type: SearchItem['item_type']): string {
   switch (type) {
     case 'plugin':
       return '插件';
-    case 'command':
-      return '命令';
     case 'setting':
       return '设置';
     default:
@@ -115,7 +114,7 @@ function handleClick(item: SearchItem, index: number) {
       <li
         v-for="(item, index) in results"
         :key="item.id"
-        :ref="(el) => (itemRefs[index] = el as HTMLElement)"
+        :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
         :class="cn('result-item', { selected: index === selectedIndex })"
         @click="handleClick(item, index)"
       >
@@ -178,8 +177,8 @@ function handleClick(item: SearchItem, index: number) {
 .result-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 7px 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: background 0.1s ease;

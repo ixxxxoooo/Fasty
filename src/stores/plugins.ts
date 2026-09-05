@@ -14,14 +14,20 @@ import type { PluginInfo } from '@/types';
 export const usePluginsStore = defineStore('plugins', () => {
   const plugins = ref<PluginInfo[]>([]);
   const isLoading = ref(false);
+  const isLoaded = ref(false);
+  const error = ref<string | null>(null);
 
   /** 加载插件列表 */
-  async function loadPlugins() {
+  async function loadPlugins(force = false) {
+    if (isLoaded.value && !force) return;
     isLoading.value = true;
+    error.value = null;
     try {
       plugins.value = await getPlugins();
+      isLoaded.value = true;
     } catch (e) {
       console.error('加载插件列表失败:', e);
+      error.value = '加载插件列表失败';
     } finally {
       isLoading.value = false;
     }
@@ -33,12 +39,13 @@ export const usePluginsStore = defineStore('plugins', () => {
    * @param enabled 是否启用
    */
   async function togglePlugin(id: string, enabled: boolean) {
+    error.value = null;
     if (enabled) {
       await enablePlugin(id);
     } else {
       await disablePlugin(id);
     }
-    await loadPlugins();
+    await loadPlugins(true);
   }
 
   /**
@@ -46,8 +53,9 @@ export const usePluginsStore = defineStore('plugins', () => {
    * @param id 插件 ID
    */
   async function removePlugin(id: string) {
+    error.value = null;
     await uninstallPlugin(id);
-    await loadPlugins();
+    await loadPlugins(true);
   }
 
   /**
@@ -55,9 +63,19 @@ export const usePluginsStore = defineStore('plugins', () => {
    * @param id 插件 ID
    */
   async function installPlugin(id: string) {
+    error.value = null;
     await reinstallPlugin(id);
-    await loadPlugins();
+    await loadPlugins(true);
   }
 
-  return { plugins, isLoading, loadPlugins, togglePlugin, removePlugin, installPlugin };
+  return {
+    plugins,
+    isLoading,
+    isLoaded,
+    error,
+    loadPlugins,
+    togglePlugin,
+    removePlugin,
+    installPlugin,
+  };
 });

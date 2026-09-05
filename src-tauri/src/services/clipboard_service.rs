@@ -143,8 +143,11 @@ mod tests {
     #[test]
     fn test_search_history() {
         setup();
-        add_entry("unique_search_token_xyz", "text", None);
-        let results = search_history("unique_search_token_xyz");
-        assert!(results.iter().any(|e| e.content.contains("unique_search_token_xyz")));
+        // 先添加再立即搜索，避免被其他测试的 clear_history 清除
+        let token = format!("search_test_{}", std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
+        add_entry(&token, "text", None);
+        let results = search_history(&token);
+        assert!(results.iter().any(|e| e.content.contains(&token)));
     }
 }

@@ -7,11 +7,6 @@ export async function searchItems(query: string): Promise<SearchItem[]> {
   return invoke('search', { query });
 }
 
-/** 获取单个设置项 */
-export async function getSetting(key: string): Promise<string | null> {
-  return invoke('get_setting', { key });
-}
-
 /** 保存设置项 */
 export async function setSetting(key: string, value: string): Promise<void> {
   return invoke('set_setting', { key, value });
@@ -55,21 +50,6 @@ export async function formatJson(input: string, indent?: number): Promise<ToolRe
 /** JSON 压缩 */
 export async function minifyJson(input: string): Promise<ToolResult> {
   return invoke('minify_json', { input });
-}
-
-/** 时间戳转日期 */
-export async function timestampToDate(timestamp: number, format?: string): Promise<ToolResult> {
-  return invoke('timestamp_to_date', { timestamp, format });
-}
-
-/** 日期转时间戳 */
-export async function dateToTimestamp(dateStr: string): Promise<ToolResult> {
-  return invoke('date_to_timestamp', { dateStr });
-}
-
-/** 获取当前时间戳 */
-export async function getCurrentTimestamp(): Promise<ToolResult> {
-  return invoke('get_current_timestamp');
 }
 
 /** 数学表达式计算 */

@@ -1,8 +1,11 @@
 // @author ygw
 import { defineStore } from 'pinia';
-import { ref, watch } from 'vue';
+import { ref, watch, onUnmounted } from 'vue';
 import { searchItems } from '@/services/tauri';
 import type { SearchItem } from '@/types';
+
+/** 搜索防抖时间（毫秒）— Rust 内存搜索极快，无需长防抖 */
+const SEARCH_DEBOUNCE_MS = 30;
 
 export const useSearchStore = defineStore('search', () => {
   const query = ref('');
@@ -12,20 +15,39 @@ export const useSearchStore = defineStore('search', () => {
 
   /** 防抖搜索定时器 */
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 请求序号，用于丢弃过期响应，避免竞态 */
+  let requestSeq = 0;
+
+  /**
+   * 执行搜索请求
+   * @param q 搜索关键词
+   */
+  async function runSearch(q: string) {
+    const seq = ++requestSeq;
+    isLoading.value = true;
+    try {
+      const items = await searchItems(q);
+      // 仅当本次请求仍是最新时才应用结果
+      if (seq === requestSeq) {
+        results.value = items;
+        selectedIndex.value = 0;
+      }
+    } catch (e) {
+      if (seq === requestSeq) {
+        console.error('搜索失败:', e);
+      }
+    } finally {
+      if (seq === requestSeq) {
+        isLoading.value = false;
+      }
+    }
+  }
 
   watch(query, (newQuery) => {
     if (searchTimer) clearTimeout(searchTimer);
-    searchTimer = setTimeout(async () => {
-      isLoading.value = true;
-      try {
-        results.value = await searchItems(newQuery);
-      } catch (e) {
-        console.error('搜索失败:', e);
-      } finally {
-        isLoading.value = false;
-      }
-      selectedIndex.value = 0;
-    }, 30);
+    searchTimer = setTimeout(() => {
+      void runSearch(newQuery);
+    }, SEARCH_DEBOUNCE_MS);
   });
 
   /** 选中下一项 */
@@ -38,29 +60,19 @@ export const useSearchStore = defineStore('search', () => {
     if (selectedIndex.value > 0) selectedIndex.value--;
   }
 
-  /** 重置选中索引 */
-  function resetSelection() {
-    selectedIndex.value = 0;
-  }
-
-  /** 清空搜索状态 */
+  /** 清空搜索状态（触发防抖，自动加载默认列表） */
   function clearSearch() {
     query.value = '';
-    results.value = [];
-    selectedIndex.value = 0;
   }
 
-  /** 初始化加载默认列表 */
-  async function initSearch() {
-    isLoading.value = true;
-    try {
-      results.value = await searchItems('');
-    } catch (e) {
-      console.error('加载默认列表失败:', e);
-    } finally {
-      isLoading.value = false;
-    }
+  /** 立即加载默认列表 */
+  function initSearch() {
+    void runSearch(query.value);
   }
+
+  onUnmounted(() => {
+    if (searchTimer) clearTimeout(searchTimer);
+  });
 
   return {
     query,
@@ -69,7 +81,6 @@ export const useSearchStore = defineStore('search', () => {
     isLoading,
     selectNext,
     selectPrev,
-    resetSelection,
     clearSearch,
     initSearch,
   };

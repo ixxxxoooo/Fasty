@@ -5,6 +5,9 @@ import { getAllSettings, setSetting } from '@/services/tauri';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+/** 合法的主题值，防止脏数据写入 */
+const THEME_VALUES: ThemeMode[] = ['light', 'dark', 'system'];
+
 export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<ThemeMode>('system');
   const language = ref('zh-CN');
@@ -16,6 +19,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /** 从后端加载所有设置 */
   async function loadSettings() {
+    if (isLoaded.value) return;
     isLoading.value = true;
     try {
       const settings = await getAllSettings();
@@ -38,7 +42,9 @@ export const useSettingsStore = defineStore('settings', () => {
   function applySetting(key: string, value: string) {
     switch (key) {
       case 'theme':
-        theme.value = value as ThemeMode;
+        if (THEME_VALUES.includes(value as ThemeMode)) {
+          theme.value = value as ThemeMode;
+        }
         break;
       case 'language':
         language.value = value;
@@ -49,9 +55,11 @@ export const useSettingsStore = defineStore('settings', () => {
       case 'clipboard_enabled':
         clipboardEnabled.value = value === 'true';
         break;
-      case 'clipboard_limit':
-        clipboardLimit.value = parseInt(value, 10) || 50;
+      case 'clipboard_limit': {
+        const parsed = parseInt(value, 10);
+        clipboardLimit.value = Number.isFinite(parsed) && parsed > 0 ? parsed : 50;
         break;
+      }
     }
   }
 

@@ -2,13 +2,18 @@
 <!-- 时间戳转换 — 单输入多格式输出 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { Copy, Check } from 'lucide-vue-next';
+import { useRoute } from 'vue-router';
+import { Copy, Check, ArrowDownToLine } from 'lucide-vue-next';
+import { detectInputType, parseTimestampInput } from '@/utils/time';
+
+const route = useRoute();
 
 const input = ref('');
 const unit = ref<'seconds' | 'milliseconds'>('seconds');
 const copiedKey = ref('');
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
 const now = ref(new Date());
 
@@ -27,35 +32,10 @@ const currentTimestamp = computed(() =>
 const currentDateDisplay = computed(() => formatDateTime(now.value));
 
 /** 输入类型 */
-const inputType = computed<'timestamp' | 'date' | 'empty'>(() => {
-  const raw = input.value.trim();
-  if (!raw) return 'empty';
-  if (/^\d+$/.test(raw)) return 'timestamp';
-  if (/[-/:]/.test(raw)) return 'date';
-  return 'empty';
-});
+const inputType = computed(() => detectInputType(input.value));
 
 /** 解析后的 Date 对象 */
-const parsedDate = computed<Date | null>(() => {
-  const raw = input.value.trim();
-  if (!raw) return null;
-
-  if (inputType.value === 'timestamp') {
-    let ts = parseInt(raw, 10);
-    if (isNaN(ts)) return null;
-    if (raw.length <= 10) ts *= 1000;
-    const d = new Date(ts);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  if (inputType.value === 'date') {
-    const normalized = raw.replace(/\//g, '-');
-    const d = new Date(normalized);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  return null;
-});
+const parsedDate = computed<Date | null>(() => parseTimestampInput(input.value));
 
 /** 转换结果列表 */
 const formatResults = computed(() => {
@@ -123,9 +103,14 @@ function formatRelative(date: Date): string {
  * @param key 标识键
  */
 async function copyText(text: string, key: string) {
-  await navigator.clipboard.writeText(text);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    return;
+  }
   copiedKey.value = key;
-  setTimeout(() => (copiedKey.value = ''), 1500);
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (copiedKey.value = ''), 1500);
 }
 
 /** 填入当前时间戳 */
@@ -133,7 +118,16 @@ function fillCurrentTimestamp() {
   input.value = String(currentTimestamp.value);
 }
 
+/** 从路由 query 加载初始内容 */
+function loadInitialContent() {
+  const initial = route.query.initialContent;
+  if (typeof initial === 'string' && initial) {
+    input.value = initial;
+  }
+}
+
 onMounted(() => {
+  loadInitialContent();
   timer = setInterval(() => {
     now.value = new Date();
   }, 1000);
@@ -141,6 +135,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
+  if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
 
@@ -169,8 +164,8 @@ onUnmounted(() => {
         <div class="current-row">
           <span class="current-label">时间戳</span>
           <code class="current-value">{{ currentTimestamp }}</code>
-          <button class="icon-btn" title="填入" @click="fillCurrentTimestamp">
-            填入
+          <button class="icon-btn" title="填入到输入框" @click="fillCurrentTimestamp">
+            <ArrowDownToLine :size="14" />
           </button>
           <button
             class="icon-btn"
@@ -213,7 +208,7 @@ onUnmounted(() => {
         <li v-for="item in formatResults" :key="item.key" class="result-item">
           <span class="result-label">{{ item.label }}</span>
           <code class="result-value">{{ item.value }}</code>
-          <button class="icon-btn" @click="copyText(item.value, item.key)">
+          <button class="icon-btn" :title="`复制 ${item.label}`" @click="copyText(item.value, item.key)">
             <Copy v-if="copiedKey !== item.key" :size="14" />
             <Check v-else :size="14" class="copied" />
           </button>
@@ -229,10 +224,10 @@ onUnmounted(() => {
 
 <style scoped>
 .timestamp-converter {
-  padding: 16px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   overflow-y: auto;
   height: 100%;
 }
@@ -242,14 +237,14 @@ onUnmounted(() => {
 .results-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -276,7 +271,7 @@ onUnmounted(() => {
 }
 
 .unit-btn {
-  padding: 4px 10px;
+  padding: 3px 10px;
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
@@ -292,12 +287,12 @@ onUnmounted(() => {
 }
 
 .current-card {
-  padding: 12px 16px;
+  padding: 10px 14px;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .current-row {
@@ -315,25 +310,25 @@ onUnmounted(() => {
 .current-value {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: 18px;
+  font-size: 16px;
   color: var(--color-accent);
 }
 
 .current-date {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
   color: var(--color-text-primary);
 }
 
 .convert-input {
   width: 100%;
-  padding: 12px 14px;
+  padding: 9px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 15px;
+  font-size: 14px;
   font-family: var(--font-mono);
   user-select: text;
 }
@@ -354,7 +349,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 7px 10px;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-md);
 }
@@ -362,14 +357,14 @@ onUnmounted(() => {
 .result-label {
   font-size: 11px;
   color: var(--color-text-tertiary);
-  min-width: 140px;
+  min-width: 150px;
   flex-shrink: 0;
 }
 
 .result-value {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12px;
   color: var(--color-text-primary);
   user-select: text;
   overflow: hidden;
@@ -380,8 +375,9 @@ onUnmounted(() => {
 .icon-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);

@@ -1,28 +1,33 @@
 // @author ygw
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useSearchStore } from '../search';
 
 /** Mock Tauri search 接口 */
 vi.mock('@/services/tauri', () => ({
-  searchItems: vi.fn().mockResolvedValue([
-    {
-      id: 'json-formatter',
-      title: 'JSON Formatter',
-      subtitle: 'JSON 格式化',
-      icon: 'braces',
-      item_type: 'plugin',
-      keywords: ['json'],
-      score: 100,
-      plugin_id: 'json-formatter',
-    },
-  ]),
+  searchItems: vi.fn(),
 }));
+
+const mockItem = (id: string) => ({
+  id,
+  title: id,
+  subtitle: '',
+  icon: 'plugin',
+  item_type: 'plugin' as const,
+  keywords: [],
+  score: 100,
+  plugin_id: id,
+});
 
 describe('useSearchStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   /** 测试初始状态 */
@@ -35,28 +40,98 @@ describe('useSearchStore', () => {
     expect(store.isLoading).toBe(false);
   });
 
-  /** 测试 query 更新 */
-  it('更新 query 应触发搜索', async () => {
+  /** 测试 query 更新触发搜索 */
+  it('更新 query 应触发防抖搜索', async () => {
     const { searchItems } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([mockItem('json')]);
     const store = useSearchStore();
 
     store.query = 'json';
+    await vi.advanceTimersByTimeAsync(200);
 
-    // 等待防抖
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
+    expect(searchItems).toHaveBeenCalledTimes(1);
     expect(searchItems).toHaveBeenCalledWith('json');
     expect(store.results).toHaveLength(1);
-    expect(store.results[0].id).toBe('json-formatter');
+    expect(store.results[0].id).toBe('json');
+  });
+
+  /** 测试防抖合并：快速连续输入只触发一次请求 */
+  it('连续输入应合并为一次搜索请求', async () => {
+    const { searchItems } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([mockItem('final')]);
+    const store = useSearchStore();
+
+    store.query = 'a';
+    await vi.advanceTimersByTimeAsync(10);
+    store.query = 'ab';
+    await vi.advanceTimersByTimeAsync(10);
+    store.query = 'abc';
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(searchItems).toHaveBeenCalledTimes(1);
+    expect(searchItems).toHaveBeenCalledWith('abc');
+  });
+
+  /** 测试竞态：过期响应应被丢弃 */
+  it('过期请求响应不应覆盖最新结果', async () => {
+    const { searchItems } = await import('@/services/tauri');
+    const mock = searchItems as unknown as ReturnType<typeof vi.fn>;
+    let resolveFirst!: (v: unknown) => void;
+    mock.mockReturnValueOnce(new Promise((r) => (resolveFirst = r)));
+    mock.mockResolvedValue([mockItem('latest')]);
+    const store = useSearchStore();
+
+    // 第一次查询（慢响应）
+    store.query = 'old';
+    await vi.advanceTimersByTimeAsync(200);
+    // 第二次查询（快响应）
+    store.query = 'new';
+    await vi.advanceTimersByTimeAsync(200);
+    // 慢响应后到
+    resolveFirst([mockItem('stale')]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mock).toHaveBeenCalledTimes(2);
+    expect(store.results[0].id).toBe('latest');
+  });
+
+  /** 测试 initSearch 加载默认列表 */
+  it('initSearch 应加载默认列表', async () => {
+    const { searchItems } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([mockItem('default')]);
+    const store = useSearchStore();
+
+    await store.initSearch();
+
+    expect(searchItems).toHaveBeenCalledWith('');
+    expect(store.results[0].id).toBe('default');
+  });
+
+  /** 测试 clearSearch 重置状态并重新加载 */
+  it('clearSearch 应清空 query 并恢复默认列表', async () => {
+    const { searchItems } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([mockItem('default')]);
+    const store = useSearchStore();
+
+    store.query = 'abc';
+    await vi.advanceTimersByTimeAsync(200);
+    expect(store.results[0].id).toBe('default');
+    store.selectedIndex = 1;
+
+    store.clearSearch();
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(store.query).toBe('');
+    expect(store.selectedIndex).toBe(0);
+    // 空查询重新加载默认列表
+    expect(searchItems).toHaveBeenLastCalledWith('');
+    expect(store.results[0].id).toBe('default');
   });
 
   /** 测试 selectNext */
   it('selectNext 应选中下一项', () => {
     const store = useSearchStore();
-    store.results = [
-      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'a' },
-      { id: 'b', title: 'B', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'b' },
-    ];
+    store.results = [mockItem('a'), mockItem('b')];
 
     store.selectNext();
     expect(store.selectedIndex).toBe(1);
@@ -68,32 +143,13 @@ describe('useSearchStore', () => {
   /** 测试 selectPrev */
   it('selectPrev 应选中上一项', () => {
     const store = useSearchStore();
-    store.results = [
-      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'a' },
-      { id: 'b', title: 'B', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'b' },
-    ];
+    store.results = [mockItem('a'), mockItem('b')];
     store.selectedIndex = 1;
 
     store.selectPrev();
     expect(store.selectedIndex).toBe(0);
 
     store.selectPrev();
-    expect(store.selectedIndex).toBe(0);
-  });
-
-  /** 测试 clearSearch */
-  it('clearSearch 应重置搜索状态', () => {
-    const store = useSearchStore();
-    store.query = 'test';
-    store.results = [
-      { id: 'a', title: 'A', subtitle: '', icon: '', item_type: 'plugin', keywords: [], score: 0, plugin_id: 'a' },
-    ];
-    store.selectedIndex = 1;
-
-    store.clearSearch();
-
-    expect(store.query).toBe('');
-    expect(store.results).toEqual([]);
     expect(store.selectedIndex).toBe(0);
   });
 });

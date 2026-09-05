@@ -1,7 +1,8 @@
 <!-- @author ygw -->
 <!-- 计算稿纸 — 多行输入实时计算，支持变量赋值 -->
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
 
@@ -12,6 +13,8 @@ interface LineResult {
   error: string | null;
 }
 
+const route = useRoute();
+
 const input = ref('');
 const lineResults = ref<LineResult[]>([]);
 const variables = ref<Record<string, number>>({});
@@ -19,13 +22,25 @@ const historyExpanded = ref(false);
 const history = ref<Array<{ expression: string; result: string }>>([]);
 const copiedIndex = ref<number | null>(null);
 
+/** 计算版本号，用于丢弃过期计算 */
+let computeVersion = 0;
+let evalTimer: ReturnType<typeof setTimeout> | null = null;
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** 输入行列表 */
 const lines = computed(() => input.value.split('\n'));
 
-/** 是否为变量赋值行 */
-function isAssignment(line: string): boolean {
-  return /^\s*[a-zA-Z_]\w*\s*=/.test(line);
-}
+/** 行索引 → 结果 映射，避免模板 O(n²) 查找 */
+const resultMap = computed(() => {
+  const map = new Map<number, LineResult>();
+  for (const r of lineResults.value) map.set(r.lineIndex, r);
+  return map;
+});
+
+/** 对齐行与结果，供模板一次遍历 */
+const alignedLines = computed(() =>
+  lines.value.map((line, index) => ({ line, index, ...resultMap.value.get(index) })),
+);
 
 /**
  * 替换表达式中的变量引用
@@ -34,7 +49,7 @@ function isAssignment(line: string): boolean {
  */
 function substituteVariables(expr: string): string {
   return expr.replace(/\b([a-zA-Z_]\w*)\b/g, (match) => {
-    if (match in variables.value) {
+    if (Object.prototype.hasOwnProperty.call(variables.value, match)) {
       return String(variables.value[match]);
     }
     return match;
@@ -45,11 +60,12 @@ function substituteVariables(expr: string): string {
  * 计算单行表达式
  * @param line 行内容
  * @param index 行索引
+ * @param version 本次计算版本号
  */
-async function evaluateLine(line: string, index: number) {
+async function evaluateLine(line: string, index: number, version: number) {
   const trimmed = line.trim();
   if (!trimmed) {
-    updateLineResult(index, trimmed, null, null);
+    updateLineResult(index, trimmed, null, null, version);
     return;
   }
 
@@ -62,13 +78,13 @@ async function evaluateLine(line: string, index: number) {
       const res = await calculate(expr);
       if (res.success) {
         variables.value[varName] = parseFloat(res.data);
-        updateLineResult(index, trimmed, res.data, null);
+        updateLineResult(index, trimmed, res.data, null, version);
         addToHistory(trimmed, res.data);
       } else {
-        updateLineResult(index, trimmed, null, res.error ?? '计算失败');
+        updateLineResult(index, trimmed, null, res.error ?? '计算失败', version);
       }
     } catch (e) {
-      updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败');
+      updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败', version);
     }
     return;
   }
@@ -78,25 +94,27 @@ async function evaluateLine(line: string, index: number) {
   try {
     const res = await calculate(expr);
     if (res.success) {
-      updateLineResult(index, trimmed, res.data, null);
+      updateLineResult(index, trimmed, res.data, null, version);
       addToHistory(trimmed, res.data);
     } else {
-      updateLineResult(index, trimmed, null, res.error ?? '计算失败');
+      updateLineResult(index, trimmed, null, res.error ?? '计算失败', version);
     }
   } catch (e) {
-    updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败');
+    updateLineResult(index, trimmed, null, e instanceof Error ? e.message : '计算失败', version);
   }
 }
 
 /**
- * 更新行计算结果
+ * 更新行计算结果（仅当版本仍最新时生效）
  */
 function updateLineResult(
   index: number,
   expression: string,
   result: string | null,
   error: string | null,
+  version: number,
 ) {
+  if (version !== computeVersion) return;
   const existing = lineResults.value.findIndex((r) => r.lineIndex === index);
   const entry: LineResult = { lineIndex: index, expression, result, error };
   if (existing >= 0) {
@@ -117,42 +135,59 @@ function addToHistory(expression: string, result: string) {
 }
 
 /**
- * 获取行结果
- * @param index 行索引
- */
-function getLineResult(index: number): LineResult | undefined {
-  return lineResults.value.find((r) => r.lineIndex === index);
-}
-
-/**
  * 复制结果
  * @param result 结果文本
  * @param index 行索引
  */
 async function copyResult(result: string, index: number) {
-  await navigator.clipboard.writeText(result);
+  try {
+    await navigator.clipboard.writeText(result);
+  } catch {
+    return;
+  }
   copiedIndex.value = index;
-  setTimeout(() => (copiedIndex.value = null), 1500);
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (copiedIndex.value = null), 1500);
 }
 
 /** 清空输入和状态 */
 function handleClear() {
+  computeVersion++;
   input.value = '';
   lineResults.value = [];
   variables.value = {};
 }
 
+/** 从路由 query 加载初始内容 */
+function loadInitialContent() {
+  const initial = route.query.initialContent;
+  if (typeof initial === 'string' && initial) {
+    input.value = initial;
+  }
+}
+
 /** 防抖计算所有行 */
-let evalTimer: ReturnType<typeof setTimeout> | null = null;
 watch(input, () => {
   if (evalTimer) clearTimeout(evalTimer);
+  const version = ++computeVersion;
   evalTimer = setTimeout(async () => {
     variables.value = {};
     lineResults.value = [];
-    for (let i = 0; i < lines.value.length; i++) {
-      await evaluateLine(lines.value[i], i);
+    const currentLines = input.value.split('\n');
+    for (let i = 0; i < currentLines.length; i++) {
+      if (version !== computeVersion) return;
+      await evaluateLine(currentLines[i], i, version);
     }
   }, 200);
+});
+
+onMounted(() => {
+  loadInitialContent();
+});
+
+onUnmounted(() => {
+  if (evalTimer) clearTimeout(evalTimer);
+  if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
 
@@ -160,9 +195,8 @@ watch(input, () => {
   <div class="calc-pad">
     <div class="calc-header">
       <span class="calc-title">计算稿纸</span>
-      <button class="clear-btn" @click="handleClear">
+      <button class="clear-btn" title="清空" @click="handleClear">
         <Trash2 :size="14" />
-        清空
       </button>
     </div>
 
@@ -180,23 +214,24 @@ watch(input, () => {
       <!-- 右侧结果 -->
       <div class="result-panel">
         <div
-          v-for="(line, index) in lines"
+          v-for="{ line, index, result, error } in alignedLines"
           :key="index"
           class="result-line"
           :class="{ empty: !line.trim() }"
         >
           <template v-if="line.trim()">
             <span
-              v-if="getLineResult(index)?.result"
+              v-if="result"
               class="result-value"
-              @click="copyResult(getLineResult(index)!.result!, index)"
+              title="点击复制"
+              @click="copyResult(result, index)"
             >
-              {{ getLineResult(index)?.result }}
+              {{ result }}
               <Check v-if="copiedIndex === index" :size="12" class="copied-icon" />
               <Copy v-else :size="12" class="copy-icon" />
             </span>
-            <span v-else-if="getLineResult(index)?.error" class="result-error">
-              {{ getLineResult(index)?.error }}
+            <span v-else-if="error" class="result-error">
+              {{ error }}
             </span>
             <span v-else class="result-pending">...</span>
           </template>
@@ -233,7 +268,7 @@ watch(input, () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--color-border-light);
   flex-shrink: 0;
 }
@@ -247,8 +282,9 @@ watch(input, () => {
 .clear-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-text-secondary);
@@ -259,6 +295,7 @@ watch(input, () => {
 
 .clear-btn:hover {
   background: var(--color-bg-secondary);
+  color: var(--color-error);
 }
 
 .calc-body {
@@ -278,10 +315,10 @@ watch(input, () => {
   height: 100%;
   border: none;
   outline: none;
-  padding: 16px;
+  padding: 12px;
   resize: none;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.8;
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
@@ -290,20 +327,20 @@ watch(input, () => {
 
 .result-panel {
   overflow-y: auto;
-  padding: 16px 12px;
+  padding: 12px 10px;
   background: var(--color-bg-secondary);
 }
 
 .result-line {
-  height: 25.2px;
-  line-height: 25.2px;
+  height: 23.4px;
+  line-height: 23.4px;
   margin-bottom: 0;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .result-line.empty {
-  height: 25.2px;
+  height: 23.4px;
 }
 
 .result-value {
@@ -338,7 +375,7 @@ watch(input, () => {
 
 .result-error {
   color: var(--color-error);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .result-pending {
@@ -355,7 +392,7 @@ watch(input, () => {
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 8px 16px;
+  padding: 6px 16px;
   border: none;
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
@@ -370,7 +407,7 @@ watch(input, () => {
 
 .history-list {
   list-style: none;
-  max-height: 160px;
+  max-height: 140px;
   overflow-y: auto;
 }
 
@@ -378,7 +415,7 @@ watch(input, () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 16px;
+  padding: 5px 16px;
   font-family: var(--font-mono);
   font-size: 12px;
   border-bottom: 1px solid var(--color-border-light);

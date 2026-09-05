@@ -6,7 +6,7 @@ export interface SearchItem {
   title: string;
   subtitle: string;
   icon: string;
-  item_type: 'plugin' | 'setting' | 'command';
+  item_type: 'plugin' | 'setting';
   keywords: string[];
   score: number;
   plugin_id: string | null;
@@ -81,6 +81,3 @@ export interface PluginInfo extends PluginManifest {
   enabled: boolean;
   installed: boolean;
 }
-
-/** 路由页面类型 */
-export type ViewType = 'launcher' | 'plugin' | 'settings';

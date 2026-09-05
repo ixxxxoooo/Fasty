@@ -91,7 +91,12 @@ function handleKeydown(event: KeyboardEvent) {
  */
 async function executeAction(action: ActionItem) {
   if (action.disabled) return;
-  await action.action();
+  try {
+    await action.action();
+  } catch (e) {
+    console.error('执行操作失败:', e);
+    return;
+  }
   emit('execute', action);
   emit('close');
 }
@@ -126,7 +131,7 @@ async function executeAction(action: ActionItem) {
           <li
             v-for="(action, index) in filteredActions"
             :key="action.id"
-            :ref="(el) => (itemRefs[index] = el as HTMLElement)"
+            :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
             :class="cn('action-item', {
               selected: index === selectedIndex,
               disabled: action.disabled,

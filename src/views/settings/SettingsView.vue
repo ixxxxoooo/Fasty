@@ -12,6 +12,7 @@ import {
   Braces,
   Clock,
   Calculator,
+  ClipboardList,
   Download,
   ChevronDown,
   ChevronRight,
@@ -72,6 +73,7 @@ const pluginIconMap: Record<string, Component> = {
   clock: Clock,
   calculator: Calculator,
   clipboard: Clipboard,
+  'clipboard-list': ClipboardList,
   puzzle: Puzzle,
 };
 
@@ -93,7 +95,11 @@ function goBack() {
  * @param theme 主题模式
  */
 async function updateTheme(theme: ThemeMode) {
-  await settingsStore.updateSetting('theme', theme);
+  try {
+    await settingsStore.updateSetting('theme', theme);
+  } catch (e) {
+    console.error('更新主题失败:', e);
+  }
 }
 
 /**
@@ -101,7 +107,11 @@ async function updateTheme(theme: ThemeMode) {
  * @param lang 语言代码
  */
 async function updateLanguage(lang: string) {
-  await settingsStore.updateSetting('language', lang);
+  try {
+    await settingsStore.updateSetting('language', lang);
+  } catch (e) {
+    console.error('更新语言失败:', e);
+  }
 }
 
 /**
@@ -117,7 +127,11 @@ function toggleExpand(id: string) {
  * @param plugin 插件信息
  */
 async function handleTogglePlugin(plugin: PluginInfo) {
-  await pluginsStore.togglePlugin(plugin.id, !plugin.enabled);
+  try {
+    await pluginsStore.togglePlugin(plugin.id, !plugin.enabled);
+  } catch (e) {
+    console.error('切换插件状态失败:', e);
+  }
 }
 
 /**
@@ -125,7 +139,11 @@ async function handleTogglePlugin(plugin: PluginInfo) {
  * @param id 插件 ID
  */
 async function handleReinstall(id: string) {
-  await pluginsStore.installPlugin(id);
+  try {
+    await pluginsStore.installPlugin(id);
+  } catch (e) {
+    console.error('重新安装插件失败:', e);
+  }
 }
 
 /** Esc 返回 */
@@ -145,10 +163,9 @@ onMounted(() => {
 
 <template>
   <div class="settings-view">
-    <header class="settings-header">
+    <header class="settings-header" data-tauri-drag-region>
       <button class="back-btn" @click="goBack">
         <ArrowLeft :size="16" />
-        <span>返回</span>
       </button>
       <h1 class="settings-title">设置</h1>
     </header>
@@ -412,16 +429,19 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
+  -webkit-app-region: drag;
 }
 
 .back-btn {
+  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   border: none;
   background: transparent;
   color: var(--color-accent);
@@ -435,8 +455,9 @@ onMounted(() => {
 }
 
 .settings-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  user-select: none;
 }
 
 .settings-body {
@@ -487,7 +508,7 @@ onMounted(() => {
 .settings-content {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
+  padding: 16px 20px;
 }
 
 .settings-section {
@@ -495,7 +516,7 @@ onMounted(() => {
 }
 
 .section-title {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   margin-bottom: 4px;
 }
@@ -503,21 +524,21 @@ onMounted(() => {
 .section-desc {
   font-size: 13px;
   color: var(--color-text-tertiary);
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .subsection-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-secondary);
-  margin: 20px 0 8px;
+  margin: 16px 0 6px;
 }
 
 .setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0;
+  padding: 11px 0;
   border-bottom: 1px solid var(--color-border-light);
   gap: 16px;
 }

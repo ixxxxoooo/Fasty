@@ -1,6 +1,6 @@
 // @author ygw
 // 计算稿纸组件测试
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import Calculator from '../Calculator.vue';
 
@@ -13,9 +13,20 @@ vi.mock('@/services/tauri', () => ({
   }),
 }));
 
+/** Mock vue-router */
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 describe('Calculator (CalcPad)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   /** 测试多行输入 */
@@ -34,8 +45,8 @@ describe('Calculator (CalcPad)', () => {
     const wrapper = mount(Calculator);
 
     await wrapper.find('.calc-textarea').setValue('2 + 3 * 4');
+    await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    await new Promise((resolve) => setTimeout(resolve, 250));
 
     expect(calculate).toHaveBeenCalled();
     expect(wrapper.find('.result-value').text()).toContain('42');

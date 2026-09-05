@@ -15,6 +15,8 @@ export default defineConfig({
       '@': resolve(__dirname, 'src'),
       '@tauri-apps/api/core': resolve(__dirname, 'src/__mocks__/tauri-api-core.ts'),
       '@tauri-apps/api/window': resolve(__dirname, 'src/__mocks__/tauri-api-window.ts'),
+      '@tauri-apps/api/event': resolve(__dirname, 'src/__mocks__/tauri-api-event.ts'),
+      '@tauri-apps/api/webviewWindow': resolve(__dirname, 'src/__mocks__/tauri-api-webviewWindow.ts'),
     },
   },
 });

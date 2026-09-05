@@ -106,6 +106,15 @@ pub fn init_database_at_path(db_path: &Path) -> SqliteResult<()> {
     }
 
     let conn = Connection::open(db_path)?;
+
+    // 开启 WAL 模式，提升读写并发；设置 busy_timeout 避免锁竞争报错
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         PRAGMA busy_timeout=5000;
+         PRAGMA synchronous=NORMAL;
+         PRAGMA foreign_keys=ON;",
+    )?;
+
     init_schema(&conn)?;
 
     DB.set(Mutex::new(conn)).map_err(|_| {
@@ -147,6 +156,17 @@ pub fn execute(sql: &str, params: &[&dyn rusqlite::ToSql]) -> SqliteResult<usize
     conn.execute(sql, params)
 }
 
+/// 批量执行多条写操作（在同一事务中），减少 I/O 开销
+pub fn execute_batch_ops(ops: &[(&str, &[&dyn rusqlite::ToSql])]) -> SqliteResult<()> {
+    let conn = get_connection();
+    let conn = conn.lock().expect("数据库锁被污染");
+    let tx = conn.unchecked_transaction()?;
+    for (sql, params) in ops {
+        tx.execute(sql, *params)?;
+    }
+    tx.commit()
+}
+
 /// 查询并映射结果行
 pub fn query<T, F>(sql: &str, params: &[&dyn rusqlite::ToSql], map_row: F) -> SqliteResult<Vec<T>>
 where
@@ -171,6 +191,31 @@ where
     match rows.next() {
         Some(row) => Ok(Some(row?)),
         None => Ok(None),
+    }
+}
+
+/// 在单个事务内执行多个写操作，保证原子性
+///
+/// # 参数
+/// - `f`: 事务内执行的闭包，返回 Ok 则提交，返回 Err 则回滚
+///
+/// # 返回值
+/// 事务执行结果
+pub fn with_transaction<T>(
+    f: impl FnOnce(&rusqlite::Transaction<'_>) -> SqliteResult<T>,
+) -> SqliteResult<T> {
+    let conn = get_connection();
+    let mut conn = conn.lock().expect("数据库锁被污染");
+    let tx = conn.transaction()?;
+    match f(&tx) {
+        Ok(value) => {
+            tx.commit()?;
+            Ok(value)
+        }
+        Err(e) => {
+            let _ = tx.rollback();
+            Err(e)
+        }
     }
 }
 
@@ -221,5 +266,62 @@ mod tests {
         .expect("查询失败");
 
         assert_eq!(value.as_deref(), Some("test_value"));
+    }
+
+    #[test]
+    fn test_transaction_commit() {
+        ensure_test_db();
+        with_transaction(|tx| {
+            tx.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+                rusqlite::params!["tx_key", "tx_value"],
+            )?;
+            Ok(())
+        })
+        .expect("事务提交失败");
+
+        let value: Option<String> = query_single(
+            "SELECT value FROM settings WHERE key = ?1",
+            &[&"tx_key"],
+            |row| row.get(0),
+        )
+        .expect("查询失败");
+        assert_eq!(value.as_deref(), Some("tx_value"));
+    }
+
+    #[test]
+    fn test_transaction_rollback() {
+        ensure_test_db();
+        let result: rusqlite::Result<()> = with_transaction(|tx| {
+            tx.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+                rusqlite::params!["rb_key", "rb_value"],
+            )?;
+            Err(rusqlite::Error::InvalidParameterName(String::from(
+                "模拟失败",
+            )))
+        });
+        assert!(result.is_err());
+
+        let value: Option<String> = query_single(
+            "SELECT value FROM settings WHERE key = ?1",
+            &[&"rb_key"],
+            |row| row.get(0),
+        )
+        .expect("查询失败");
+        assert!(value.is_none());
+    }
+
+    #[test]
+    fn test_wal_mode_enabled() {
+        ensure_test_db();
+        let mode: String = query_single(
+            "PRAGMA journal_mode",
+            &[],
+            |row| row.get(0),
+        )
+        .expect("查询失败")
+        .unwrap();
+        assert_eq!(mode.to_uppercase(), "WAL");
     }
 }

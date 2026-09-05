@@ -22,6 +22,12 @@ export interface ShortcutConfig {
    * 对于 Escape 等系统级快捷键应设为 true
    */
   fireInInput?: boolean;
+  /**
+   * 条件跳过：返回 true 时该快捷键完全不处理
+   * （不 preventDefault / 不 stopPropagation，事件可继续冒泡）
+   * 用于与其他组件的键盘监听（如 ActionPanel）避免冲突
+   */
+  skipWhen?: () => boolean;
 }
 
 /**
@@ -41,9 +47,7 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
       target.isContentEditable;
 
     for (const shortcut of shortcuts) {
-      const keyMatch =
-        event.key === shortcut.key ||
-        event.key.toLowerCase() === shortcut.key.toLowerCase();
+      const keyMatch = event.key.toLowerCase() === shortcut.key.toLowerCase();
 
       // 修饰键匹配：设置了 meta 则要求按下；未设置则不强制要求（但不阻止）
       const metaMatch = shortcut.meta
@@ -56,6 +60,11 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
       if (keyMatch && metaMatch && shiftMatch && altMatch) {
         // 如果焦点在输入框内，且该快捷键没有标记 fireInInput，则跳过
         if (isInInput && !shortcut.fireInInput && !shortcut.meta) {
+          continue;
+        }
+
+        // 条件跳过：不拦截事件，交由其他监听处理
+        if (shortcut.skipWhen?.()) {
           continue;
         }
 
@@ -83,7 +92,7 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
  * @returns 是否为 Mac
  */
 export function isMac(): boolean {
-  return navigator.platform.toUpperCase().includes('MAC');
+  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 
 /**

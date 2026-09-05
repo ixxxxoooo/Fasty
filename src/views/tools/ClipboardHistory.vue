@@ -1,7 +1,7 @@
 <!-- @author ygw -->
 <!-- 剪贴板历史工具 — 浏览、搜索、复制、删除剪贴板记录 -->
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   Search,
   Copy,
@@ -10,6 +10,8 @@ import {
   PinOff,
   Eraser,
   ClipboardPaste,
+  Plus,
+  Check,
 } from 'lucide-vue-next';
 import {
   getClipboardHistory,
@@ -18,7 +20,10 @@ import {
   clearClipboardHistory,
   toggleClipboardPin,
 } from '@/services/tauri';
+import { useSettingsStore } from '@/stores/settings';
 import type { ClipboardEntry } from '@/types';
+
+const settingsStore = useSettingsStore();
 
 const entries = ref<ClipboardEntry[]>([]);
 const filterQuery = ref('');
@@ -26,6 +31,9 @@ const isLoading = ref(false);
 const copiedId = ref<number | null>(null);
 const pasteInput = ref('');
 const showPasteBox = ref(false);
+const actionError = ref<string | null>(null);
+
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 过滤后的条目列表（置顶优先） */
 const filteredEntries = computed(() => {
@@ -33,9 +41,12 @@ const filteredEntries = computed(() => {
   const list = [...entries.value];
   list.sort((a, b) => {
     if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-    return (
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+    const ta = new Date(a.created_at).getTime();
+    const tb = new Date(b.created_at).getTime();
+    if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
+    if (Number.isNaN(ta)) return 1;
+    if (Number.isNaN(tb)) return -1;
+    return tb - ta;
   });
   if (!q) return list;
   return list.filter(
@@ -48,10 +59,12 @@ const filteredEntries = computed(() => {
 /** 加载剪贴板历史 */
 async function loadHistory() {
   isLoading.value = true;
+  actionError.value = null;
   try {
-    entries.value = await getClipboardHistory(100);
+    entries.value = await getClipboardHistory(settingsStore.clipboardLimit);
   } catch (e) {
     console.error('加载剪贴板历史失败:', e);
+    actionError.value = '加载剪贴板历史失败';
   } finally {
     isLoading.value = false;
   }
@@ -69,6 +82,7 @@ async function pasteFromClipboard() {
     }
   } catch (e) {
     console.error('读取剪贴板失败:', e);
+    actionError.value = '读取剪贴板失败';
   }
 }
 
@@ -78,10 +92,15 @@ async function pasteFromClipboard() {
 async function addManualEntry() {
   const text = pasteInput.value.trim();
   if (!text) return;
-  await addClipboardEntry(text, 'text');
-  pasteInput.value = '';
-  showPasteBox.value = false;
-  await loadHistory();
+  try {
+    await addClipboardEntry(text, 'text');
+    pasteInput.value = '';
+    showPasteBox.value = false;
+    await loadHistory();
+  } catch (e) {
+    console.error('添加剪贴板条目失败:', e);
+    actionError.value = '添加失败，请重试';
+  }
 }
 
 /**
@@ -89,9 +108,14 @@ async function addManualEntry() {
  * @param entry 剪贴板条目
  */
 async function copyEntry(entry: ClipboardEntry) {
-  await navigator.clipboard.writeText(entry.content);
+  try {
+    await navigator.clipboard.writeText(entry.content);
+  } catch {
+    return;
+  }
   copiedId.value = entry.id;
-  setTimeout(() => (copiedId.value = null), 1500);
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (copiedId.value = null), 1500);
 }
 
 /**
@@ -99,14 +123,24 @@ async function copyEntry(entry: ClipboardEntry) {
  * @param id 条目 ID
  */
 async function deleteEntry(id: number) {
-  await deleteClipboardEntry(id);
-  entries.value = entries.value.filter((e) => e.id !== id);
+  try {
+    await deleteClipboardEntry(id);
+    entries.value = entries.value.filter((e) => e.id !== id);
+  } catch (e) {
+    console.error('删除剪贴板条目失败:', e);
+    actionError.value = '删除失败，请重试';
+  }
 }
 
 /** 清空全部历史 */
 async function clearAll() {
-  await clearClipboardHistory();
-  await loadHistory();
+  try {
+    await clearClipboardHistory();
+    await loadHistory();
+  } catch (e) {
+    console.error('清空剪贴板历史失败:', e);
+    actionError.value = '清空失败，请重试';
+  }
 }
 
 /**
@@ -114,9 +148,14 @@ async function clearAll() {
  * @param id 条目 ID
  */
 async function togglePin(id: number) {
-  await toggleClipboardPin(id);
-  const entry = entries.value.find((e) => e.id === id);
-  if (entry) entry.is_pinned = !entry.is_pinned;
+  try {
+    await toggleClipboardPin(id);
+    const entry = entries.value.find((e) => e.id === id);
+    if (entry) entry.is_pinned = !entry.is_pinned;
+  } catch (e) {
+    console.error('切换置顶失败:', e);
+    actionError.value = '操作失败，请重试';
+  }
 }
 
 /**
@@ -151,8 +190,15 @@ function truncate(text: string, maxLen = 120): string {
   return text.slice(0, maxLen) + '...';
 }
 
-onMounted(() => {
-  loadHistory();
+onMounted(async () => {
+  if (!settingsStore.isLoaded) {
+    await settingsStore.loadSettings();
+  }
+  await loadHistory();
+});
+
+onUnmounted(() => {
+  if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
 
@@ -168,24 +214,19 @@ onMounted(() => {
           placeholder="搜索剪贴板历史..."
         />
       </div>
-      <button class="tool-btn accent" @click="pasteFromClipboard" title="从剪贴板粘贴">
-        <ClipboardPaste :size="14" />
-        粘贴
+      <button class="tool-btn" title="从系统剪贴板粘贴" @click="pasteFromClipboard">
+        <ClipboardPaste :size="15" />
       </button>
-      <button
-        class="tool-btn"
-        @click="showPasteBox = !showPasteBox"
-        title="手动添加"
-      >
-        +
+      <button class="tool-btn" title="手动添加" @click="showPasteBox = !showPasteBox">
+        <Plus :size="15" />
       </button>
       <button
         class="tool-btn danger"
         :disabled="entries.length === 0"
+        title="清空全部历史"
         @click="clearAll"
       >
-        <Eraser :size="14" />
-        清空
+        <Eraser :size="15" />
       </button>
     </div>
 
@@ -195,17 +236,17 @@ onMounted(() => {
         v-model="pasteInput"
         class="paste-textarea"
         placeholder="输入要添加的文本..."
-        rows="3"
+        rows="2"
       />
       <div class="paste-actions">
         <button class="tool-btn accent" @click="addManualEntry" :disabled="!pasteInput.trim()">
           添加
         </button>
-        <button class="tool-btn" @click="showPasteBox = false">
-          取消
-        </button>
+        <button class="tool-btn" @click="showPasteBox = false">取消</button>
       </div>
     </div>
+
+    <div v-if="actionError" class="error-bar">{{ actionError }}</div>
 
     <div v-if="isLoading" class="empty-state">加载中...</div>
 
@@ -251,8 +292,8 @@ onMounted(() => {
             title="复制"
             @click.stop="copyEntry(entry)"
           >
-            <Copy :size="14" />
-            <span v-if="copiedId === entry.id" class="copied-tip">✓</span>
+            <Check v-if="copiedId === entry.id" :size="14" class="copied-icon" />
+            <Copy v-else :size="14" />
           </button>
           <button
             class="action-btn danger"
@@ -277,8 +318,8 @@ onMounted(() => {
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--color-border-light);
   flex-shrink: 0;
 }
@@ -288,7 +329,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-md);
 }
@@ -311,8 +352,10 @@ onMounted(() => {
 .tool-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 5px;
+  min-width: 28px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
@@ -320,6 +363,10 @@ onMounted(() => {
   border-radius: var(--radius-md);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.tool-btn:hover:not(:disabled) {
+  background: var(--color-bg-secondary);
 }
 
 .tool-btn:disabled {
@@ -333,22 +380,18 @@ onMounted(() => {
   border-color: var(--color-accent);
 }
 
-.tool-btn.accent:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
 .tool-btn.danger {
   color: var(--color-error);
   border-color: var(--color-error);
 }
 
 .paste-box {
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .paste-textarea {
@@ -372,6 +415,14 @@ onMounted(() => {
 .paste-actions {
   display: flex;
   gap: 6px;
+}
+
+.error-bar {
+  padding: 6px 12px;
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
+  color: var(--color-error);
+  font-size: 12px;
+  border-bottom: 1px solid var(--color-border-light);
 }
 
 .empty-state {
@@ -403,7 +454,7 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-light);
   cursor: pointer;
   transition: background 0.1s ease;
@@ -428,7 +479,7 @@ onMounted(() => {
   line-height: 1.4;
   word-break: break-all;
   user-select: text;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .entry-meta {
@@ -483,9 +534,7 @@ onMounted(() => {
   color: var(--color-error);
 }
 
-.copied-tip {
-  position: absolute;
-  font-size: 10px;
+.copied-icon {
   color: var(--color-success);
 }
 </style>

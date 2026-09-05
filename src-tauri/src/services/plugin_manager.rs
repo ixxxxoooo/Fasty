@@ -42,7 +42,7 @@ impl PluginManager {
                     name: "format".into(),
                     title: "JSON Formatter".into(),
                     subtitle: "JSON 格式化 / 美化 / 压缩".into(),
-                    keywords: vec![
+                    keywords: [
                         "json", "format", "格式化", "美化", "压缩",
                     ]
                     .iter()
@@ -68,7 +68,7 @@ impl PluginManager {
                     name: "convert".into(),
                     title: "Timestamp Converter".into(),
                     subtitle: "时间戳转换".into(),
-                    keywords: vec![
+                    keywords: [
                         "timestamp", "时间戳", "time", "日期", "时间",
                     ]
                     .iter()
@@ -94,7 +94,7 @@ impl PluginManager {
                     name: "calculate".into(),
                     title: "Calc Pad".into(),
                     subtitle: "数学计算稿纸".into(),
-                    keywords: vec![
+                    keywords: [
                         "calc", "计算", "math", "数学", "稿纸",
                     ]
                     .iter()
@@ -120,7 +120,7 @@ impl PluginManager {
                     name: "history".into(),
                     title: "Clipboard History".into(),
                     subtitle: "剪贴板历史".into(),
-                    keywords: vec![
+                    keywords: [
                         "clipboard", "剪贴板", "paste", "复制", "历史",
                     ]
                     .iter()
@@ -161,10 +161,29 @@ impl PluginManager {
             })
             .collect();
 
-        // 确保 DB 中存在所有内置插件记录
-        for plugin in &self.plugins {
-            Self::upsert_plugin_record(&plugin.manifest.id, &plugin.manifest.name, plugin.enabled, plugin.installed);
-        }
+        // 确保 DB 中存在所有内置插件记录（单事务批量写入，提升启动性能）
+        let _ = database::with_transaction(|tx| {
+            for plugin in &self.plugins {
+                let enabled_val: i64 = if plugin.enabled { 1 } else { 0 };
+                let installed_val: i64 = if plugin.installed { 1 } else { 0 };
+                tx.execute(
+                    "INSERT INTO plugins (id, name, enabled, installed, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, CURRENT_TIMESTAMP)
+                     ON CONFLICT(id) DO UPDATE SET
+                       name = excluded.name,
+                       enabled = excluded.enabled,
+                       installed = excluded.installed,
+                       updated_at = CURRENT_TIMESTAMP",
+                    rusqlite::params![
+                        &plugin.manifest.id,
+                        &plugin.manifest.name,
+                        enabled_val,
+                        installed_val
+                    ],
+                )?;
+            }
+            Ok(())
+        });
 
         info!("插件管理器初始化完成，共 {} 个插件", self.plugins.len());
     }

@@ -1,6 +1,6 @@
 // @author ygw
 //! Fasty 后端入口 — 模块导出与 Tauri 应用初始化
-//! 包含系统托盘、窗口管理、插件扫描、命令注册
+//! 包含系统托盘、窗口管理（失焦隐藏 + 位置持久化）、插件扫描
 
 mod commands;
 mod models;
@@ -23,38 +23,105 @@ use commands::tools::{
 };
 use log::info;
 use services::plugin_manager::init_plugin_manager;
+use services::settings_service;
 use storage::database;
 use tauri::{Emitter, Manager};
 
-/// 切换窗口显示/隐藏
+// ───────────────────────────── 窗口管理 ──────────────────────────────
+
+/// 切换 launcher 窗口显示/隐藏
 fn toggle_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
         if window.is_visible().unwrap_or(false) {
             let _ = window.hide();
         } else {
-            let _ = window.show();
-            let _ = window.set_focus();
+            restore_and_show(&window);
         }
     }
 }
 
-/// 显示窗口
+/// 显示 launcher 窗口（恢复上次保存的位置与尺寸）
 fn show_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
-        let _ = window.show();
-        let _ = window.set_focus();
+        restore_and_show(&window);
     }
 }
 
-/// 初始化系统托盘
+/// 恢复窗口位置/尺寸并显示
+fn restore_and_show(window: &tauri::WebviewWindow) {
+    // 恢复尺寸
+    if let (Some(w), Some(h)) = (
+        settings_service::get_setting("window_width"),
+        settings_service::get_setting("window_height"),
+    ) {
+        if let (Ok(w), Ok(h)) = (w.parse::<u32>(), h.parse::<u32>()) {
+            if w >= 400 && h >= 300 {
+                let _ = window.set_size(tauri::PhysicalSize::new(w, h));
+            }
+        }
+    }
+
+    // 恢复位置
+    if let (Some(x), Some(y)) = (
+        settings_service::get_setting("window_x"),
+        settings_service::get_setting("window_y"),
+    ) {
+        if let (Ok(x), Ok(y)) = (x.parse::<i32>(), y.parse::<i32>()) {
+            let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+        }
+    }
+
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// 保存窗口当前位置与尺寸到数据库（单事务批量写入）
+fn save_window_geometry(window: &tauri::WebviewWindow) {
+    let pos = window.outer_position().ok();
+    let size = window.outer_size().ok();
+    let sql = "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)";
+
+    let mut ops: Vec<(String, String)> = Vec::with_capacity(4);
+    if let Some(p) = pos {
+        ops.push(("window_x".into(), p.x.to_string()));
+        ops.push(("window_y".into(), p.y.to_string()));
+    }
+    if let Some(s) = size {
+        ops.push(("window_width".into(), s.width.to_string()));
+        ops.push(("window_height".into(), s.height.to_string()));
+    }
+
+    if !ops.is_empty() {
+        // 构建批量操作引用
+        let batch: Vec<(&str, Vec<&dyn rusqlite::ToSql>)> = ops
+            .iter()
+            .map(|(k, v)| (sql, vec![k as &dyn rusqlite::ToSql, v as &dyn rusqlite::ToSql]))
+            .collect();
+        let batch_refs: Vec<(&str, &[&dyn rusqlite::ToSql])> = batch
+            .iter()
+            .map(|(s, p)| (*s, p.as_slice()))
+            .collect();
+        let _ = database::execute_batch_ops(&batch_refs);
+    }
+}
+
+// ───────────────────────────── 系统托盘 ──────────────────────────────
+
+/// 初始化系统托盘（含重启、退出菜单）
 fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    use tauri::menu::{Menu, MenuItem};
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
     let show_item = MenuItem::with_id(app, "show", "显示 Fasty", true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "settings", "设置...", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let restart_item = MenuItem::with_id(app, "restart", "重新启动", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "退出 Fasty", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show_item, &settings_item, &quit_item])?;
+
+    let menu = Menu::with_items(
+        app,
+        &[&show_item, &settings_item, &separator, &restart_item, &quit_item],
+    )?;
 
     let _tray = TrayIconBuilder::with_id("fasty_tray")
         .icon(app.default_window_icon().unwrap().clone())
@@ -66,10 +133,10 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             "show" => show_window(app),
             "settings" => {
                 show_window(app);
-                // 前端通过事件导航到设置页
-                if let Some(window) = app.get_webview_window("launcher") {
-                    let _ = window.emit("navigate", "settings");
-                }
+                let _ = app.emit_to("launcher", "navigate", "settings");
+            }
+            "restart" => {
+                app.restart();
             }
             "quit" => {
                 app.exit(0);
@@ -91,11 +158,15 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// 隐藏窗口的 Tauri 命令（前端 ESC 调用）
+// ───────────────────────────── Tauri 命令 ──────────────────────────────
+
+/// 隐藏当前窗口（前端 ESC 调用）
 #[tauri::command]
 fn hide_window(window: tauri::WebviewWindow) {
     let _ = window.hide();
 }
+
+// ───────────────────────────── 启动入口 ──────────────────────────────
 
 /// 启动 Tauri 应用
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -117,27 +188,36 @@ pub fn run() {
             // 初始化系统托盘
             setup_tray(app)?;
 
-            // 显示窗口（避免白屏闪烁，visible 初始为 false）
+            // 配置 launcher 窗口行为
             if let Some(window) = app.get_webview_window("launcher") {
-                // 窗口关闭请求时隐藏而非退出
-                let window_clone = window.clone();
+                let w = window.clone();
                 window.on_window_event(move |event| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                        api.prevent_close();
-                        let _ = window_clone.hide();
+                    match event {
+                        // 关闭请求 → 隐藏（不退出进程）
+                        tauri::WindowEvent::CloseRequested { api, .. } => {
+                            api.prevent_close();
+                            save_window_geometry(&w);
+                            let _ = w.hide();
+                        }
+                        // 失焦 → 自动隐藏（Spotlight/Raycast 风格）
+                        tauri::WindowEvent::Focused(false) => {
+                            save_window_geometry(&w);
+                            let _ = w.hide();
+                        }
+                        _ => {}
                     }
                 });
 
-                // 延迟显示窗口，确保前端渲染完成
+                // 延迟显示避免白屏闪烁
                 let window_show = window.clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    std::thread::sleep(std::time::Duration::from_millis(100));
                     let _ = window_show.show();
                     let _ = window_show.set_focus();
                 });
             }
 
-            info!("Fasty 后端初始化完成（含托盘）");
+            info!("Fasty 后端初始化完成");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
