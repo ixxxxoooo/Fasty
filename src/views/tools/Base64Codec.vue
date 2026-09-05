@@ -1,7 +1,7 @@
 <!-- @author ygw -->
 <!-- Base64 编解码工具 — 验证插件系统的示例插件 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { Copy, Trash2, ArrowRightLeft, Check, Binary } from 'lucide-vue-next';
 import { base64Encode, base64Decode } from '@/services/tauri';
@@ -9,8 +9,14 @@ import { useKeyboard } from '@/composables/useKeyboard';
 
 const route = useRoute();
 
+/** 插件数据共享（分离窗口时携带数据） */
+const pluginData = inject<Record<string, string>>('pluginData', {});
+
 const content = ref('');
 const mode = ref<'encode' | 'decode'>('encode');
+
+/** 同步到 pluginData */
+watch(content, (val) => { pluginData.content = val; });
 const error = ref<string | null>(null);
 const copied = ref(false);
 
@@ -110,9 +116,13 @@ useKeyboard([
 ]);
 
 onMounted(() => {
-  const initial = route.query.initialContent;
-  if (typeof initial === 'string' && initial) {
-    content.value = initial;
+  if (pluginData.content) {
+    content.value = pluginData.content;
+  } else {
+    const initial = route.query.initialContent;
+    if (typeof initial === 'string' && initial) {
+      content.value = initial;
+    }
   }
 });
 

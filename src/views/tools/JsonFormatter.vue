@@ -1,13 +1,17 @@
 <!-- @author ygw -->
-<!-- JSON 格式化 — 单框原地格式化 -->
+<!-- JSON 格式化 — CodeMirror 语法高亮编辑器 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { Copy, Trash2, AlignLeft, Minimize2, Check } from 'lucide-vue-next';
 import { formatJson, minifyJson } from '@/services/tauri';
 import { useKeyboard } from '@/composables/useKeyboard';
+import CodeEditor from '@/components/editor/CodeEditor.vue';
 
 const route = useRoute();
+
+/** 插件数据共享（分离窗口时携带数据） */
+const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const content = ref('');
 const error = ref<string | null>(null);
@@ -15,7 +19,14 @@ const indent = ref(2);
 const copied = ref(false);
 const nodeCount = ref(0);
 
+/** 检测当前是否深色主题 */
+const isDark = ref(document.documentElement.classList.contains('dark'));
+let themeObserver: MutationObserver | null = null;
+
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 同步 content 到 pluginData 供分离窗口携带 */
+watch(content, (val) => { pluginData.content = val; });
 
 /** 内容字节大小 */
 const contentSize = computed(() => {
@@ -43,7 +54,9 @@ function countNodes(obj: unknown): number {
   );
 }
 
-/** JSON 格式化 */
+/**
+ * JSON 格式化
+ */
 async function handleFormat() {
   error.value = null;
   if (!content.value.trim()) return;
@@ -67,7 +80,9 @@ async function handleFormat() {
   }
 }
 
-/** JSON 压缩 */
+/**
+ * JSON 压缩
+ */
 async function handleMinify() {
   error.value = null;
   if (!content.value.trim()) return;
@@ -91,7 +106,9 @@ async function handleMinify() {
   }
 }
 
-/** 复制内容到剪贴板 */
+/**
+ * 复制内容到剪贴板
+ */
 async function handleCopy() {
   if (!content.value) return;
   try {
@@ -104,17 +121,13 @@ async function handleCopy() {
   copyTimer = setTimeout(() => (copied.value = false), 1500);
 }
 
-/** 清空内容 */
+/**
+ * 清空内容
+ */
 function handleClear() {
   content.value = '';
   error.value = null;
   nodeCount.value = 0;
-}
-
-/** 粘贴后自动格式化 */
-async function handlePaste() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  void handleFormat();
 }
 
 /** 注册快捷键 */
@@ -123,33 +136,39 @@ useKeyboard([
     key: 'f',
     meta: true,
     shift: true,
-    handler: () => {
-      void handleFormat();
-    },
+    handler: () => { void handleFormat(); },
     fireInInput: true,
   },
   {
     key: 'm',
     meta: true,
     shift: true,
-    handler: () => {
-      void handleMinify();
-    },
+    handler: () => { void handleMinify(); },
     fireInInput: true,
   },
 ]);
 
-/** 从路由 query 加载初始内容 */
+/** 加载初始内容：优先从 pluginData 恢复 */
 onMounted(() => {
-  const initial = route.query.initialContent;
-  if (typeof initial === 'string' && initial) {
-    content.value = initial;
-    void handleFormat();
+  if (pluginData.content) {
+    content.value = pluginData.content;
+  } else {
+    const initial = route.query.initialContent;
+    if (typeof initial === 'string' && initial) {
+      content.value = initial;
+      void handleFormat();
+    }
   }
+  // 监听主题变化
+  themeObserver = new MutationObserver(() => {
+    isDark.value = document.documentElement.classList.contains('dark');
+  });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 });
 
 onUnmounted(() => {
   if (copyTimer) clearTimeout(copyTimer);
+  themeObserver?.disconnect();
 });
 
 watch(indent, () => {
@@ -200,12 +219,11 @@ watch(indent, () => {
     </div>
 
     <div class="editor-area">
-      <textarea
+      <CodeEditor
         v-model="content"
-        class="editor-textarea"
+        language="json"
+        :dark="isDark"
         placeholder='粘贴 JSON，如 {"name": "Fasty"}'
-        spellcheck="false"
-        @paste="handlePaste"
       />
     </div>
 
@@ -306,21 +324,6 @@ watch(indent, () => {
 .editor-area {
   flex: 1;
   overflow: hidden;
-  display: flex;
-}
-
-.editor-textarea {
-  flex: 1;
-  border: none;
-  outline: none;
-  padding: 12px;
-  resize: none;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--color-text-primary);
-  background: var(--color-bg-primary);
-  user-select: text;
 }
 
 .status-bar {

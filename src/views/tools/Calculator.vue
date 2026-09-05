@@ -1,10 +1,13 @@
 <!-- @author ygw -->
 <!-- 计算稿纸 — 多行输入实时计算，支持变量赋值 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
+
+/** 插件数据共享（分离窗口时携带数据） */
+const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface LineResult {
   lineIndex: number;
@@ -160,16 +163,21 @@ function handleClear() {
   variables.value = {};
 }
 
-/** 从路由 query 加载初始内容 */
+/** 加载初始内容：优先从 pluginData 恢复 */
 function loadInitialContent() {
-  const initial = route.query.initialContent;
-  if (typeof initial === 'string' && initial) {
-    input.value = initial;
+  if (pluginData.content) {
+    input.value = pluginData.content;
+  } else {
+    const initial = route.query.initialContent;
+    if (typeof initial === 'string' && initial) {
+      input.value = initial;
+    }
   }
 }
 
-/** 防抖计算所有行 */
+/** 防抖计算所有行；同步到 pluginData */
 watch(input, () => {
+  pluginData.content = input.value;
   if (evalTimer) clearTimeout(evalTimer);
   const version = ++computeVersion;
   evalTimer = setTimeout(async () => {

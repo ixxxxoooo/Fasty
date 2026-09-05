@@ -1,7 +1,7 @@
 <!-- @author ygw -->
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, provide, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, ExternalLink, Pin, PinOff, X } from 'lucide-vue-next';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -22,6 +22,13 @@ const pluginId = computed(() => String(route.params.pluginId ?? ''));
 /** 是否为独立窗口（非 launcher 主窗口） */
 const isStandalone = ref(false);
 
+/**
+ * 插件数据共享容器 —— 用于分离窗口时携带当前数据
+ * 各插件组件通过 inject('pluginData') 获取并读写
+ */
+const pluginData = reactive<Record<string, string>>({})
+provide('pluginData', pluginData)
+
 /** 是否已钉住（置顶） */
 const isPinned = ref(false);
 
@@ -35,6 +42,7 @@ const pluginNames: Record<string, string> = {
   'calc-pad': '计算稿纸',
   'clipboard-history': '剪贴板历史',
   'base64-codec': 'Base64 编解码',
+  'text-diff': '文本对比',
 };
 
 /** 插件组件映射 */
@@ -48,6 +56,7 @@ const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
     () => import('@/views/tools/ClipboardHistory.vue'),
   ),
   'base64-codec': defineAsyncComponent(() => import('@/views/tools/Base64Codec.vue')),
+  'text-diff': defineAsyncComponent(() => import('@/views/tools/TextDiff.vue')),
 };
 
 /** 当前插件名称 */
@@ -98,7 +107,11 @@ async function detachToNewWindow() {
   isOpeningWindow.value = true;
   try {
     const label = `plugin-${pluginId.value}-${Date.now()}`;
-    const pluginUrl = `/#/plugin/${encodeURIComponent(pluginId.value)}`;
+    // 将插件当前数据编码到 URL query 中，新窗口可恢复
+    const dataParam = Object.keys(pluginData).length > 0
+      ? `?data=${encodeURIComponent(JSON.stringify(pluginData))}`
+      : '';
+    const pluginUrl = `/#/plugin/${encodeURIComponent(pluginId.value)}${dataParam}`;
     logger.info('pluginView', `分离插件到独立窗口: ${label}, url: ${pluginUrl}`);
 
     // 获取主窗口当前位置和大小（物理像素），转换为逻辑像素
@@ -173,13 +186,25 @@ useKeyboard([
   },
 ]);
 
-/** 检测当前是否为独立窗口 */
+/** 检测当前是否为独立窗口，并恢复携带的数据 */
 onMounted(async () => {
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
   } catch {
     isStandalone.value = false;
+  }
+
+  // 从 URL query 恢复分离窗口携带的数据
+  const rawData = route.query.data;
+  if (typeof rawData === 'string' && rawData) {
+    try {
+      const parsed = JSON.parse(rawData) as Record<string, string>;
+      Object.assign(pluginData, parsed);
+      logger.debug('pluginView', '已恢复插件数据', parsed);
+    } catch {
+      logger.warn('pluginView', '恢复插件数据失败');
+    }
   }
 
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
