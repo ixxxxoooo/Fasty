@@ -251,16 +251,26 @@ function redrawCanvas() {
   const renderScaleY = h / imgH.value;
   ctx.save();
   ctx.scale(renderScaleX, renderScaleY);
-  for (const shape of shapes.value) drawShape(ctx, shape);
-  if (currentShape.value) drawShape(ctx, currentShape.value);
+  /**
+   * compensate = 1 / renderScale，用来补偿 lineWidth、fontSize 等视觉属性
+   * 使它们在屏幕上始终保持用户期望的像素大小，不随图片缩放而变化
+   */
+  const compensate = 1 / Math.min(renderScaleX, renderScaleY);
+  for (const shape of shapes.value) drawShape(ctx, shape, compensate);
+  if (currentShape.value) drawShape(ctx, currentShape.value, compensate);
   ctx.restore();
 }
 
-function drawShape(ctx: CanvasRenderingContext2D, shape: DrawShape) {
+/**
+ * 绘制单个标注图形
+ * @param compensate 补偿系数，用于 lineWidth/fontSize 等视觉属性不随缩放变化
+ */
+function drawShape(ctx: CanvasRenderingContext2D, shape: DrawShape, compensate: number = 1) {
   ctx.save();
   ctx.strokeStyle = shape.color;
   ctx.fillStyle = shape.color;
-  ctx.lineWidth = shape.lineWidth;
+  /* lineWidth 乘以补偿系数，确保画面上始终显示为用户设置的粗细 */
+  ctx.lineWidth = shape.lineWidth * compensate;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -282,7 +292,7 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: DrawShape) {
       const x1 = shape.x, y1 = shape.y, x2 = shape.x2 ?? x1, y2 = shape.y2 ?? y1;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       const angle = Math.atan2(y2 - y1, x2 - x1);
-      const hl = Math.max(10, shape.lineWidth * 4);
+      const hl = Math.max(10 * compensate, shape.lineWidth * compensate * 4);
       ctx.beginPath();
       ctx.moveTo(x2, y2);
       ctx.lineTo(x2 - hl * Math.cos(angle - Math.PI / 6), y2 - hl * Math.sin(angle - Math.PI / 6));
@@ -301,9 +311,11 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: DrawShape) {
         ctx.stroke();
       }
       break;
-    case 'text':
-      if (shape.text) { ctx.font = `${shape.fontSize ?? 16}px -apple-system, system-ui, sans-serif`; ctx.fillText(shape.text, shape.x, shape.y); }
+    case 'text': {
+      const fs = (shape.fontSize ?? 16) * compensate;
+      if (shape.text) { ctx.font = `${fs}px -apple-system, system-ui, sans-serif`; ctx.fillText(shape.text, shape.x, shape.y); }
       break;
+    }
     case 'highlight': {
       ctx.globalAlpha = 0.35;
       const hx = Math.min(shape.x, shape.x2 ?? shape.x), hy = Math.min(shape.y, shape.y2 ?? shape.y);
@@ -313,9 +325,10 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: DrawShape) {
       break;
     }
     case 'step': {
-      const r = Math.max(12, shape.lineWidth * 4);
+      const r = Math.max(12 * compensate, shape.lineWidth * compensate * 4);
       ctx.beginPath(); ctx.arc(shape.x, shape.y, r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `bold ${r}px -apple-system, system-ui, sans-serif`;
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${r}px -apple-system, system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(shape.stepNumber ?? 1), shape.x, shape.y);
       break;
