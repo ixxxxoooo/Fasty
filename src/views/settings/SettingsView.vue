@@ -54,6 +54,19 @@ const isDragOver = ref(false);
 /** 快捷键相关状态 */
 const shortcutError = ref<string | null>(null);
 
+/** 插件详情页状态 */
+const detailPlugin = ref<PluginInfo | null>(null);
+
+/** 打开插件详情 */
+function openPluginDetail(plugin: PluginInfo) {
+  detailPlugin.value = plugin;
+}
+
+/** 关闭插件详情 */
+function closePluginDetail() {
+  detailPlugin.value = null;
+}
+
 let unlistenDragDrop: UnlistenFn | null = null;
 
 /** 设置分类列表 — 更丰富的分组 */
@@ -801,84 +814,161 @@ onUnmounted(() => {
 
         <!-- ═══════════ 插件市场 ═══════════ -->
         <section v-if="activeSection === 'market'" class="settings-section">
-          <div class="section-header">
-            <Download :size="20" class="section-header-icon" />
-            <div>
-              <h2 class="section-title">插件市场</h2>
-              <p class="section-desc">浏览并安装丰富的效率插件</p>
-            </div>
-          </div>
-
-          <!-- 搜索 + 分类 -->
-          <div class="market-toolbar">
-            <div class="market-search-wrap">
-              <Search :size="14" class="market-search-icon" />
-              <input
-                v-model="marketSearch"
-                type="text"
-                class="market-search-input"
-                placeholder="搜索插件..."
-              />
-            </div>
-          </div>
-
-          <div class="market-categories">
-            <button
-              v-for="cat in pluginCategories"
-              :key="cat.key"
-              :class="['market-cat-btn', { active: marketCategory === cat.key }]"
-              @click="marketCategory = cat.key"
-            >
-              {{ cat.label }}
-            </button>
-          </div>
-
-          <!-- 插件卡片网格 -->
-          <div v-if="marketPlugins.length === 0" class="empty-hint">
-            {{ marketSearch ? '未找到匹配的插件' : '该分类下暂无插件' }}
-          </div>
-
-          <div v-else class="market-grid">
-            <div v-for="plugin in marketPlugins" :key="plugin.id" class="market-card">
-              <div class="market-card-header">
-                <div class="market-card-icon">
-                  <component :is="getPluginIcon(plugin.icon)" :size="22" />
-                </div>
-                <div class="market-card-meta">
-                  <span class="market-card-name">{{ plugin.name }}</span>
-                  <span class="market-card-version">v{{ plugin.version }} · {{ plugin.author }}</span>
-                </div>
-              </div>
-              <p class="market-card-desc">{{ plugin.description }}</p>
-              <div class="market-card-footer">
-                <div class="market-card-tags">
-                  <span v-if="plugin.builtin" class="market-tag builtin">内置</span>
-                  <span v-else class="market-tag third-party">第三方</span>
-                </div>
-                <button
-                  v-if="plugin.installed && plugin.enabled"
-                  class="market-installed-btn"
-                  disabled
-                >
-                  <CheckCircle2 :size="13" /> 已安装
-                </button>
-                <button
-                  v-else-if="plugin.installed && !plugin.enabled"
-                  class="market-enable-btn"
-                  @click="handleTogglePlugin(plugin)"
-                >
-                  <Power :size="13" /> 启用
-                </button>
-                <button
-                  v-else
-                  class="market-install-btn"
-                  @click="handleReinstall(plugin.id)"
-                >
-                  <Download :size="13" /> 安装
-                </button>
+          <!-- 插件详情页 -->
+          <template v-if="detailPlugin">
+            <div class="section-header">
+              <button class="detail-back-btn" @click="closePluginDetail">
+                <ArrowLeft :size="16" />
+              </button>
+              <div>
+                <h2 class="section-title">{{ detailPlugin.name }}</h2>
+                <p class="section-desc">插件详情</p>
               </div>
             </div>
-          </div>
+
+            <div class="detail-body">
+              <div class="detail-hero">
+                <div class="detail-icon-wrap">
+                  <component :is="getPluginIcon(detailPlugin.icon)" :size="36" />
+                </div>
+                <div class="detail-info">
+                  <h3 class="detail-name">{{ detailPlugin.name }}</h3>
+                  <p class="detail-version">v{{ detailPlugin.version }} · {{ detailPlugin.author }}</p>
+                  <div class="detail-tags">
+                    <span v-if="detailPlugin.builtin" class="market-tag builtin">内置</span>
+                    <span v-else class="market-tag third-party">第三方</span>
+                    <span v-if="detailPlugin.installed && detailPlugin.enabled" class="market-tag installed">已安装</span>
+                    <span v-else-if="!detailPlugin.installed" class="market-tag">未安装</span>
+                  </div>
+                </div>
+                <div class="detail-action">
+                  <button
+                    v-if="detailPlugin.installed && detailPlugin.enabled"
+                    class="market-installed-btn"
+                    disabled
+                  >
+                    <CheckCircle2 :size="14" /> 已安装
+                  </button>
+                  <button
+                    v-else
+                    class="market-install-btn"
+                    @click="handleReinstall(detailPlugin.id)"
+                  >
+                    <Download :size="14" /> 安装
+                  </button>
+                </div>
+              </div>
+
+              <p class="detail-desc">{{ detailPlugin.description }}</p>
+
+              <!-- 命令列表 -->
+              <div class="detail-section">
+                <h4 class="detail-section-title">功能命令</h4>
+                <p class="detail-section-hint">以下命令可通过快捷键关键字触发</p>
+                <div class="detail-commands">
+                  <div v-for="cmd in detailPlugin.commands" :key="cmd.name" class="detail-cmd-item">
+                    <div class="cmd-header">
+                      <span class="cmd-title">{{ cmd.title }}</span>
+                      <span v-if="cmd.subtitle" class="cmd-subtitle">{{ cmd.subtitle }}</span>
+                    </div>
+                    <div v-if="cmd.keywords.length" class="cmd-keywords">
+                      <span class="keyword-label">关键字：</span>
+                      <span v-for="kw in cmd.keywords" :key="kw" class="keyword-tag">{{ kw }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 权限 -->
+              <div v-if="detailPlugin.permissions?.length" class="detail-section">
+                <h4 class="detail-section-title">所需权限</h4>
+                <div class="detail-perms">
+                  <span v-for="perm in detailPlugin.permissions" :key="perm" class="perm-tag">{{ perm }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- 插件列表（市场首页） -->
+          <template v-else>
+            <div class="section-header">
+              <Download :size="20" class="section-header-icon" />
+              <div>
+                <h2 class="section-title">插件市场</h2>
+                <p class="section-desc">浏览并安装丰富的效率插件，卸载后可随时重新安装</p>
+              </div>
+            </div>
+
+            <!-- 搜索 + 分类 -->
+            <div class="market-toolbar">
+              <div class="market-search-wrap">
+                <Search :size="14" class="market-search-icon" />
+                <input
+                  v-model="marketSearch"
+                  type="text"
+                  class="market-search-input"
+                  placeholder="搜索插件..."
+                />
+              </div>
+            </div>
+
+            <div class="market-categories">
+              <button
+                v-for="cat in pluginCategories"
+                :key="cat.key"
+                :class="['market-cat-btn', { active: marketCategory === cat.key }]"
+                @click="marketCategory = cat.key"
+              >
+                {{ cat.label }}
+              </button>
+            </div>
+
+            <!-- 插件卡片网格 -->
+            <div v-if="marketPlugins.length === 0" class="empty-hint">
+              {{ marketSearch ? '未找到匹配的插件' : '该分类下暂无插件' }}
+            </div>
+
+            <div v-else class="market-grid">
+              <div
+                v-for="plugin in marketPlugins"
+                :key="plugin.id"
+                class="market-card"
+                @click="openPluginDetail(plugin)"
+              >
+                <div class="market-card-header">
+                  <div class="market-card-icon">
+                    <component :is="getPluginIcon(plugin.icon)" :size="22" />
+                  </div>
+                  <div class="market-card-meta">
+                    <span class="market-card-name">{{ plugin.name }}</span>
+                    <span class="market-card-version">v{{ plugin.version }} · {{ plugin.author }}</span>
+                  </div>
+                </div>
+                <p class="market-card-desc">{{ plugin.description }}</p>
+                <div class="market-card-footer">
+                  <div class="market-card-tags">
+                    <span v-if="plugin.builtin" class="market-tag builtin">内置</span>
+                    <span v-else class="market-tag third-party">第三方</span>
+                  </div>
+                  <button
+                    v-if="plugin.installed && plugin.enabled"
+                    class="market-installed-btn"
+                    disabled
+                    @click.stop
+                  >
+                    <CheckCircle2 :size="13" /> 已安装
+                  </button>
+                  <button
+                    v-else
+                    class="market-install-btn"
+                    @click.stop="handleReinstall(plugin.id)"
+                  >
+                    <Download :size="13" /> 安装
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
         </section>
 
         <!-- ═══════════ 关于 ═══════════ -->
@@ -1743,6 +1833,7 @@ onUnmounted(() => {
   border-radius: var(--radius-lg);
   background: var(--color-bg-primary);
   transition: all 0.15s;
+  cursor: pointer;
 }
 .market-card:hover {
   border-color: var(--color-accent);
@@ -1842,5 +1933,129 @@ onUnmounted(() => {
   background: var(--color-bg-tertiary);
   color: var(--color-success);
   cursor: default;
+}
+.market-tag.installed {
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+  color: var(--color-success);
+}
+
+/* ─── 插件详情页 ─── */
+.detail-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.detail-back-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+.detail-body { padding: 4px 0; }
+
+.detail-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-secondary);
+  margin-bottom: 16px;
+}
+.detail-icon-wrap {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+.detail-info { flex: 1; min-width: 0; }
+.detail-name { font-size: 18px; font-weight: 700; color: var(--color-text-primary); margin: 0; }
+.detail-version { font-size: 12px; color: var(--color-text-tertiary); margin: 2px 0 6px; }
+.detail-tags { display: flex; gap: 4px; }
+.detail-action { flex-shrink: 0; }
+
+.detail-desc {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+}
+
+.detail-section { margin-bottom: 18px; }
+.detail-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 4px;
+}
+.detail-section-hint {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  margin: 0 0 10px;
+}
+
+.detail-commands {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.detail-cmd-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+.cmd-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cmd-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.cmd-subtitle {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.cmd-keywords {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.keyword-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.keyword-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  color: var(--color-accent);
+}
+.detail-perms {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.perm-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
 }
 </style>

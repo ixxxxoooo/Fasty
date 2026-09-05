@@ -3,7 +3,7 @@
   "name": "时间戳转换",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "Unix 时间戳与日期互转，支持秒级/毫秒级自动识别，输出多种常用格式（ISO 8601、RFC 2822、UTC、本地时间），一键复制",
+  "description": "时间戳与日期互转，支持 Unix 秒/毫秒、ISO 8601、RFC 2822、相对时间等多种格式",
   "icon": "clock",
   "builtin": true,
   "category": "development",
@@ -11,14 +11,18 @@
     {
       "name": "convert",
       "title": "时间戳转换",
-      "subtitle": "时间戳转换 — 秒/毫秒/日期互转",
+      "subtitle": "时间戳与日期互转",
       "keywords": ["timestamp", "时间戳", "time", "日期", "时间"],
+      "shortcut": ""
+    },
+    {
+      "name": "now",
+      "title": "当前时间戳",
+      "subtitle": "获取当前 Unix 时间戳",
+      "keywords": ["当前时间", "现在", "now", "当前时间戳"],
       "shortcut": ""
     }
   ],
-  "permissions": ["clipboard.read", "clipboard.write"],
-  "contentMatch": {
-    "type": "regex",
-    "pattern": "^\\d{10,13}$"
-  }
+  "permissions": [],
+  "contentMatch": null
 }

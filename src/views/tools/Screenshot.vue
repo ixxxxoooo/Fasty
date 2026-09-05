@@ -78,81 +78,112 @@ const isSaving = ref(false);
 
 const colors = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#5856d6', '#af52de', '#000000', '#ffffff'];
 
+/** 判断是否为独立编辑器窗口 */
+const isStandalone = computed(() => {
+  const win = getCurrentWebviewWindow();
+  return win.label !== 'launcher';
+});
+
+/** 关闭独立编辑器窗口 */
+async function closeEditor() {
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.destroy();
+  } catch {
+    window.close();
+  }
+}
+
 // ═══════════ 截图操作 ═══════════
 
-async function captureArea() {
+/**
+ * 执行截图并弹出独立预览/编辑窗口
+ * @param mode 截图模式
+ */
+async function doCapture(mode: 'area' | 'fullscreen' | 'window') {
   isCapturing.value = true;
   try {
-    // 先隐藏主窗口
     const win = getCurrentWebviewWindow();
     await win.hide();
     await new Promise(r => setTimeout(r, 300));
-    const path = await invoke<string>('capture_area');
-    await win.show();
-    await openEditor(path);
+
+    const cmd = mode === 'area' ? 'capture_area' : mode === 'fullscreen' ? 'capture_fullscreen' : 'capture_window';
+    const path = await invoke<string>(cmd);
+
+    // 获取截图尺寸信息，弹出独立编辑窗口
+    const dataUrl = await invoke<string>('read_image_as_base64', { path });
+    const img = new Image();
+    await new Promise<void>((resolve) => {
+      img.onload = () => resolve();
+      img.onerror = () => resolve();
+      img.src = dataUrl;
+    });
+
+    // 计算独立窗口大小 — 适配截图尺寸，加上工具栏和操作栏
+    const toolbarH = 46;
+    const actionBarH = 42;
+    const maxW = Math.min(img.width + 20, 1200);
+    const maxH = Math.min(img.height + toolbarH + actionBarH + 20, 900);
+    const winW = Math.max(maxW, 400);
+    const winH = Math.max(maxH, 300);
+
+    // 获取鼠标位置附近弹出
+    const sf = await win.scaleFactor();
+    const pos = await win.outerPosition();
+    const logicalX = pos.x / sf;
+    const logicalY = pos.y / sf;
+
+    const editorId = `screenshot-editor-${Date.now()}`;
+    const encodedPath = encodeURIComponent(path);
+    const editorWin = new WebviewWindow(editorId, {
+      url: `/#/plugin/screenshot?command=capture&file=${encodedPath}`,
+      width: winW,
+      height: winH,
+      x: logicalX,
+      y: logicalY,
+      decorations: false,
+      transparent: true,
+      resizable: true,
+      skipTaskbar: false,
+      title: '截图编辑器',
+    });
+    logger.info('screenshot', `弹出独立编辑窗口: ${editorId}, 尺寸: ${winW}x${winH}`);
   } catch (e: any) {
     const win = getCurrentWebviewWindow();
     await win.show();
-    if (!String(e).includes('取消')) logger.error('screenshot', '区域截图失败', e);
+    if (!String(e).includes('取消')) logger.error('screenshot', `${mode}截图失败`, e);
   } finally {
     isCapturing.value = false;
   }
 }
 
-async function captureFullscreen() {
-  isCapturing.value = true;
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.hide();
-    await new Promise(r => setTimeout(r, 300));
-    const path = await invoke<string>('capture_fullscreen');
-    await win.show();
-    await openEditor(path);
-  } catch (e: any) {
-    const win = getCurrentWebviewWindow();
-    await win.show();
-    if (!String(e).includes('取消')) logger.error('screenshot', '全屏截图失败', e);
-  } finally {
-    isCapturing.value = false;
-  }
-}
-
-async function captureWindow() {
-  isCapturing.value = true;
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.hide();
-    await new Promise(r => setTimeout(r, 300));
-    const path = await invoke<string>('capture_window');
-    await win.show();
-    await openEditor(path);
-  } catch (e: any) {
-    const win = getCurrentWebviewWindow();
-    await win.show();
-    if (!String(e).includes('取消')) logger.error('screenshot', '窗口截图失败', e);
-  } finally {
-    isCapturing.value = false;
-  }
-}
+async function captureArea() { await doCapture('area'); }
+async function captureFullscreen() { await doCapture('fullscreen'); }
+async function captureWindow() { await doCapture('window'); }
 
 // ═══════════ 编辑器 ═══════════
+
+/** 缩放级别 */
+const zoomLevel = ref(1);
+const dpr = ref(window.devicePixelRatio || 2);
 
 async function openEditor(filePath: string) {
   editFilePath.value = filePath;
   const dataUrl = await invoke<string>('read_image_as_base64', { path: filePath });
   editImageSrc.value = dataUrl;
+  dpr.value = window.devicePixelRatio || 2;
 
   const img = new Image();
   img.onload = () => {
     editImage.value = img;
-    // 缩放到容器内
-    const containerW = 700;
-    const containerH = 440;
-    const scaleX = containerW / img.width;
-    const scaleY = containerH / img.height;
-    canvasScale.value = Math.min(scaleX, scaleY, 1);
-    canvasWidth.value = Math.floor(img.width * canvasScale.value);
-    canvasHeight.value = Math.floor(img.height * canvasScale.value);
+    // 计算初始缩放比例 — 适配容器
+    const containerW = window.innerWidth - 40;
+    const containerH = window.innerHeight - 120;
+    const fitScale = Math.min(containerW / img.width, containerH / img.height, 1);
+    zoomLevel.value = fitScale;
+    canvasScale.value = fitScale;
+    canvasWidth.value = Math.floor(img.width * fitScale);
+    canvasHeight.value = Math.floor(img.height * fitScale);
     shapes.value = [];
     undoStack.value = [];
     redoStack.value = [];
@@ -162,12 +193,45 @@ async function openEditor(filePath: string) {
   img.src = dataUrl;
 }
 
+/** 缩放画布 */
+function setZoom(level: number) {
+  if (!editImage.value) return;
+  zoomLevel.value = Math.max(0.1, Math.min(5, level));
+  canvasScale.value = zoomLevel.value;
+  canvasWidth.value = Math.floor(editImage.value.width * zoomLevel.value);
+  canvasHeight.value = Math.floor(editImage.value.height * zoomLevel.value);
+  nextTick(() => redrawCanvas());
+}
+
+/** 滚轮缩放 */
+function onCanvasWheel(e: WheelEvent) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setZoom(zoomLevel.value + delta);
+  }
+}
+
+/** 缩放百分比显示 */
+const zoomPercent = computed(() => Math.round(zoomLevel.value * 100));
+
 function redrawCanvas() {
   const canvas = canvasRef.value;
   if (!canvas || !editImage.value) return;
+
+  // 高 DPI 支持：canvas 内部分辨率 = 显示尺寸 × devicePixelRatio
+  const ratio = dpr.value;
+  canvas.width = canvasWidth.value * ratio;
+  canvas.height = canvasHeight.value * ratio;
+  canvas.style.width = canvasWidth.value + 'px';
+  canvas.style.height = canvasHeight.value + 'px';
+
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  ctx.scale(ratio, ratio);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, canvasWidth.value, canvasHeight.value);
   ctx.drawImage(editImage.value, 0, 0, canvasWidth.value, canvasHeight.value);
 
@@ -604,6 +668,11 @@ onMounted(async () => {
 
     <!-- ═══════════ 编辑器 ═══════════ -->
     <template v-if="view === 'editor'">
+      <!-- 独立窗口时的拖拽栏 -->
+      <div v-if="isStandalone" class="editor-drag-bar" data-tauri-drag-region>
+        <span class="drag-title">截图编辑器</span>
+        <button class="drag-close-btn" @click="closeEditor"><X :size="12" /></button>
+      </div>
       <div class="editor-toolbar">
         <button class="toolbar-btn back" @click="backToHome"><ChevronLeft :size="14" /> 返回</button>
         <div class="toolbar-divider" />
@@ -645,11 +714,9 @@ onMounted(async () => {
         <button class="toolbar-btn" @click="clearAnnotations" :disabled="shapes.length === 0" title="清除标注"><Eraser :size="14" /></button>
       </div>
 
-      <div class="editor-canvas-wrap">
+      <div class="editor-canvas-wrap" @wheel="onCanvasWheel">
         <canvas
           ref="canvasRef"
-          :width="canvasWidth"
-          :height="canvasHeight"
           class="editor-canvas"
           :class="{ crosshair: currentTool !== 'select' }"
           @mousedown="onMouseDown"
@@ -671,6 +738,21 @@ onMounted(async () => {
       </div>
 
       <div class="editor-actions">
+        <!-- 缩放控制 -->
+        <div class="zoom-controls">
+          <button class="action-icon-btn small" @click="setZoom(zoomLevel - 0.1)" title="缩小" :disabled="zoomLevel <= 0.1">
+            <Minus :size="14" />
+          </button>
+          <span class="zoom-label">{{ zoomPercent }}%</span>
+          <button class="action-icon-btn small" @click="setZoom(zoomLevel + 0.1)" title="放大" :disabled="zoomLevel >= 5">
+            <Scan :size="14" />
+          </button>
+          <button class="action-icon-btn small" @click="setZoom(1)" title="原始尺寸">1:1</button>
+        </div>
+
+        <div class="action-spacer" />
+
+        <!-- 操作按钮 -->
         <button class="action-icon-btn" @click="copyToClipboard" title="复制到剪贴板">
           <Check v-if="copiedField === 'copy'" :size="16" class="copied" />
           <Copy v-else :size="16" />
@@ -690,6 +772,12 @@ onMounted(async () => {
 
 <style scoped>
 .screenshot-plugin { display:flex; flex-direction:column; height:100%; overflow:hidden; }
+
+/* 独立窗口拖拽栏 */
+.editor-drag-bar { height:28px; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 12px; background:var(--color-bg-secondary); border-bottom:1px solid var(--color-border-light); cursor:grab; flex-shrink:0; -webkit-app-region:drag; }
+.drag-title { font-size:11px; font-weight:500; color:var(--color-text-secondary); pointer-events:none; }
+.drag-close-btn { width:18px; height:18px; border:none; border-radius:50%; background:rgba(0,0,0,0.06); color:var(--color-text-tertiary); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-app-region:no-drag; }
+.drag-close-btn:hover { background:rgba(255,59,48,0.8); color:#fff; }
 
 /* 首页 — 截图按钮 */
 .capture-buttons { display:flex; gap:8px; padding:12px 12px 8px; flex-shrink:0; }
@@ -741,9 +829,13 @@ onMounted(async () => {
 .editor-canvas.crosshair { cursor:crosshair; }
 .text-input-overlay { position:absolute; border:1px dashed var(--color-accent); background:transparent; outline:none; font-family:-apple-system,system-ui,sans-serif; min-width:60px; padding:2px 4px; }
 
-/* 编辑器操作 — 纯图标按钮 */
-.editor-actions { display:flex; align-items:center; justify-content:center; gap:4px; padding:6px; border-top:1px solid var(--color-border-light); flex-shrink:0; }
-.action-icon-btn { display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--color-border-light); border-radius:var(--radius-md); background:var(--color-bg-primary); color:var(--color-text-secondary); cursor:pointer; transition:all 0.1s; }
+/* 编辑器操作栏 */
+.editor-actions { display:flex; align-items:center; gap:4px; padding:6px 8px; border-top:1px solid var(--color-border-light); flex-shrink:0; }
+.action-spacer { flex:1; }
+.zoom-controls { display:flex; align-items:center; gap:2px; }
+.zoom-label { font-size:11px; color:var(--color-text-tertiary); min-width:36px; text-align:center; user-select:none; }
+.action-icon-btn { display:flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid var(--color-border-light); border-radius:var(--radius-md); background:var(--color-bg-primary); color:var(--color-text-secondary); cursor:pointer; transition:all 0.1s; font-size:11px; font-weight:600; }
+.action-icon-btn.small { width:26px; height:26px; font-size:10px; }
 .action-icon-btn:hover:not(:disabled) { border-color:var(--color-accent); color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 5%, var(--color-bg-primary)); }
 .action-icon-btn:disabled { opacity:0.3; cursor:not-allowed; }
 

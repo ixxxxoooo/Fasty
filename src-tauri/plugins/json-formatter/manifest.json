@@ -3,7 +3,7 @@
   "name": "JSON 格式化",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "专业的 JSON 格式化、美化、压缩工具，支持语法高亮、错误提示、一键复制，自动识别剪贴板中的 JSON 内容",
+  "description": "JSON 格式化与压缩工具，支持语法高亮、自动检测、在原地格式化/压缩",
   "icon": "braces",
   "builtin": true,
   "category": "development",
@@ -11,12 +11,19 @@
     {
       "name": "format",
       "title": "JSON 格式化",
-      "subtitle": "JSON 格式化 / 美化 / 压缩",
-      "keywords": ["json", "format", "格式化", "美化", "压缩"],
+      "subtitle": "美化和格式化 JSON 数据",
+      "keywords": ["json", "format", "格式化", "美化"],
+      "shortcut": ""
+    },
+    {
+      "name": "minify",
+      "title": "JSON 压缩",
+      "subtitle": "压缩 JSON 为单行",
+      "keywords": ["json", "minify", "压缩", "最小化"],
       "shortcut": ""
     }
   ],
-  "permissions": ["clipboard.read", "clipboard.write"],
+  "permissions": [],
   "contentMatch": {
     "type": "regex",
     "pattern": "^\\s*[{\\[]"

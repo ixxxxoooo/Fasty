@@ -339,7 +339,8 @@ mod tests {
         let engine = create_engine_with_plugins();
         let results = engine.search("剪贴板");
         assert!(!results.is_empty());
-        assert_eq!(results[0].id, "clipboard-history");
+        // 插件有多个 commands 时 ID 格式为 plugin_id:command_name
+        assert!(results[0].id.starts_with("clipboard-history"));
     }
 
     #[test]

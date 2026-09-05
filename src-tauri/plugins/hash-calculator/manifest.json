@@ -3,7 +3,7 @@
   "name": "Hash 计算器",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "计算文本或文件的 Hash 值，支持 MD5、SHA-1、SHA-256、SHA-512 等常用算法，一键复制",
+  "description": "计算文本的 MD5、SHA-1、SHA-256、SHA-512 哈希值，支持一键复制",
   "icon": "hash",
   "builtin": true,
   "category": "development",
@@ -11,11 +11,25 @@
     {
       "name": "hash",
       "title": "Hash 计算器",
-      "subtitle": "计算 MD5 / SHA 等 Hash 值",
+      "subtitle": "计算文本哈希值",
       "keywords": ["hash", "md5", "sha", "sha256", "摘要", "校验", "checksum"],
+      "shortcut": ""
+    },
+    {
+      "name": "md5",
+      "title": "MD5 计算",
+      "subtitle": "快速计算 MD5 哈希",
+      "keywords": ["md5", "哈希", "校验"],
+      "shortcut": ""
+    },
+    {
+      "name": "sha256",
+      "title": "SHA-256 计算",
+      "subtitle": "快速计算 SHA-256 哈希",
+      "keywords": ["sha256", "sha-256", "哈希"],
       "shortcut": ""
     }
   ],
-  "permissions": ["clipboard.read", "clipboard.write"],
+  "permissions": [],
   "contentMatch": null
 }

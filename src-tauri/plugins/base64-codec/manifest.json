@@ -3,7 +3,7 @@
   "name": "Base64 编解码",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "Base64 编码与解码工具，支持文本和文件的 Base64 转换，实时预览结果，一键复制",
+  "description": "Base64 编码与解码工具，支持文本与 Base64 互转",
   "icon": "binary",
   "builtin": true,
   "category": "development",
@@ -11,11 +11,25 @@
     {
       "name": "codec",
       "title": "Base64 编解码",
-      "subtitle": "Base64 编码 / 解码",
+      "subtitle": "编码或解码 Base64",
       "keywords": ["base64", "encode", "decode", "编码", "解码", "binary"],
+      "shortcut": ""
+    },
+    {
+      "name": "encode",
+      "title": "Base64 编码",
+      "subtitle": "将文本编码为 Base64",
+      "keywords": ["base64编码", "encode", "编码"],
+      "shortcut": ""
+    },
+    {
+      "name": "decode",
+      "title": "Base64 解码",
+      "subtitle": "将 Base64 解码为文本",
+      "keywords": ["base64解码", "decode", "解码"],
       "shortcut": ""
     }
   ],
-  "permissions": ["clipboard.read", "clipboard.write"],
+  "permissions": [],
   "contentMatch": null
 }

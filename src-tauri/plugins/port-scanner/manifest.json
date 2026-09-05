@@ -3,22 +3,26 @@
   "name": "端口查询器",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "查询本机端口占用情况，查看哪个进程占用了指定端口，支持批量端口扫描，快速定位端口冲突问题",
+  "description": "端口占用查询、端口范围扫描、监听端口列表，快速定位端口使用情况",
   "icon": "network",
   "builtin": true,
-  "category": "network",
+  "category": "system",
   "commands": [
     {
       "name": "scan",
       "title": "端口查询器",
-      "subtitle": "查询端口占用及对应进程",
+      "subtitle": "查询端口占用 / 扫描端口",
       "keywords": ["port", "端口", "scan", "扫描", "lsof", "占用", "进程", "网络", "listen"],
+      "shortcut": ""
+    },
+    {
+      "name": "listening",
+      "title": "监听端口列表",
+      "subtitle": "查看所有正在监听的端口",
+      "keywords": ["监听", "listening", "端口列表", "服务端口"],
       "shortcut": ""
     }
   ],
   "permissions": ["shell"],
-  "contentMatch": {
-    "type": "regex",
-    "pattern": "^\\d{1,5}$"
-  }
+  "contentMatch": null
 }

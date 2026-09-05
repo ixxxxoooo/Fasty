@@ -113,15 +113,31 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                 "window" => crate::commands::screenshot::capture_window(),
                 _ => return,
             };
-            // 截图成功后通知前端打开编辑器
+            // 截图成功后弹出独立编辑器窗口（不打开 launcher）
             if let Ok(path) = result {
-                let _ = app_clone.emit_to(
-                    "launcher",
-                    "navigate",
-                    format!("plugin:screenshot:capture?file={}", urlencoding::encode(&path)),
-                );
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                crate::show_window(&app_clone);
+                let label = format!("screenshot-editor-{}", std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
+                let encoded = urlencoding::encode(&path);
+                let url = format!("/#/plugin/screenshot?command=capture&file={encoded}");
+                match tauri::WebviewWindowBuilder::new(
+                    &app_clone,
+                    &label,
+                    tauri::WebviewUrl::App(url.into()),
+                )
+                .title("截图编辑器")
+                .inner_size(800.0, 600.0)
+                .decorations(false)
+                .transparent(true)
+                .resizable(true)
+                .skip_taskbar(false)
+                .build()
+                {
+                    Ok(win) => {
+                        log::info!("弹出截图编辑器窗口: {label}");
+                        let _ = win.set_focus();
+                    }
+                    Err(e) => log::error!("创建截图编辑器窗口失败: {e}"),
+                }
             }
         });
         return;

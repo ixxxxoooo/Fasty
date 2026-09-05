@@ -3,7 +3,7 @@
   "name": "URL 编解码",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "URL 编码与解码工具，支持完整 URL 和组件级编解码，自动识别已编码内容",
+  "description": "URL 编码与解码工具，支持 encodeURIComponent 和 encodeURI 两种模式",
   "icon": "link",
   "builtin": true,
   "category": "development",
@@ -11,14 +11,25 @@
     {
       "name": "codec",
       "title": "URL 编解码",
-      "subtitle": "URL 编码 / 解码",
+      "subtitle": "编码或解码 URL",
       "keywords": ["url", "encode", "decode", "编码", "解码", "链接", "percent", "uri"],
+      "shortcut": ""
+    },
+    {
+      "name": "encode",
+      "title": "URL 编码",
+      "subtitle": "将文本进行 URL 编码",
+      "keywords": ["url编码", "encode", "百分号编码"],
+      "shortcut": ""
+    },
+    {
+      "name": "decode",
+      "title": "URL 解码",
+      "subtitle": "将 URL 编码还原为文本",
+      "keywords": ["url解码", "decode", "百分号解码"],
       "shortcut": ""
     }
   ],
-  "permissions": ["clipboard.read", "clipboard.write"],
-  "contentMatch": {
-    "type": "regex",
-    "pattern": "^https?://|^%[0-9A-Fa-f]{2}"
-  }
+  "permissions": [],
+  "contentMatch": null
 }

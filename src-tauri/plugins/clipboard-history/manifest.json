@@ -12,7 +12,14 @@
       "name": "history",
       "title": "剪贴板历史",
       "subtitle": "查看和管理剪贴板历史记录",
-      "keywords": ["clipboard", "剪贴板", "paste", "复制", "历史"],
+      "keywords": ["clipboard", "剪贴板", "paste", "复制", "历史", "粘贴板"],
+      "shortcut": ""
+    },
+    {
+      "name": "favorites",
+      "title": "剪贴板收藏",
+      "subtitle": "查看收藏的剪贴板内容",
+      "keywords": ["收藏", "favorites", "常用", "剪贴板收藏"],
       "shortcut": ""
     }
   ],
