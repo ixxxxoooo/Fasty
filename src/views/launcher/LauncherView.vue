@@ -24,7 +24,9 @@ const fileResults = ref<FileResult[]>([]);
 
 /** 文件搜索防抖定时器 */
 let fileSearchTimer: ReturnType<typeof setTimeout> | null = null;
-const FILE_SEARCH_DEBOUNCE_MS = 300;
+/** 文件搜索请求序号，防止旧结果覆盖新结果 */
+let fileSearchSeq = 0;
+const FILE_SEARCH_DEBOUNCE_MS = 400;
 
 /** 合并 mainPush 推送结果到搜索结果列表前面 */
 const mergedResults = computed(() => {
@@ -168,26 +170,37 @@ async function handleHideWindow() {
   }
 }
 
-/** 监听搜索词变化，并行查询文件 */
+/** 监听搜索词变化，并行查询文件（带序号防竞态） */
 watch(
   () => searchStore.query,
   (q) => {
     if (fileSearchTimer) clearTimeout(fileSearchTimer);
+    const seq = ++fileSearchSeq;
     fileSearchTimer = setTimeout(async () => {
-      if (fileSearchEnabled.value && q.trim().length >= 2) {
-        try {
-          fileResults.value = await searchFiles(q);
-          logger.debug('launcher', `文件搜索: ${fileResults.value.length} 条结果`);
-        } catch (e) {
+      if (!fileSearchEnabled.value || q.trim().length < 2) {
+        if (seq === fileSearchSeq) fileResults.value = [];
+        return;
+      }
+      try {
+        const res = await searchFiles(q);
+        if (seq === fileSearchSeq) {
+          fileResults.value = res;
+          logger.debug('launcher', `文件搜索: ${res.length} 条结果`);
+        }
+      } catch (e) {
+        if (seq === fileSearchSeq) {
           logger.error('launcher', '文件搜索失败', e);
           fileResults.value = [];
         }
-      } else {
-        fileResults.value = [];
       }
     }, FILE_SEARCH_DEBOUNCE_MS);
   },
 );
+
+/** 关闭文件搜索时立即清空旧结果 */
+watch(fileSearchEnabled, (enabled) => {
+  if (!enabled) fileResults.value = [];
+});
 
 /** 构建键盘快捷键列表 */
 const shortcuts = [

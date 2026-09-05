@@ -1,7 +1,7 @@
 <!-- @author ygw -->
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
-import { ref, watch, nextTick, type Component } from 'vue';
+import { ref, shallowRef, watch, nextTick, type Component } from 'vue';
 import { Folder } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 import { getAppIcon } from '@/services/tauri';
@@ -30,9 +30,17 @@ const emit = defineEmits<{
 const listRef = ref<HTMLElement | null>(null);
 const itemRefs = ref<(HTMLElement | null)[]>([]);
 
-/** 应用图标 LRU 缓存（最多 100 个） */
-const iconCache = ref(new Map<string, string>());
+/**
+ * 应用图标 LRU 缓存（最多 100 个）
+ * 使用 shallowRef + 整体替换，避免 Map.set 触发依赖此 ref 的所有组件重渲染
+ */
+const iconCache = shallowRef(new Map<string, string>());
 const MAX_ICON_CACHE = 100;
+
+/** 并发控制：最多同时加载 3 个图标，避免大量 IPC 导致卡顿 */
+let activeIconLoads = 0;
+const MAX_CONCURRENT_ICON_LOADS = 3;
+const iconLoadQueue: string[] = [];
 
 /**
  * 获取 Lucide 图标组件
@@ -73,29 +81,35 @@ function shortenPath(path: string): string {
 }
 
 /**
- * 写入图标缓存（LRU 策略）
+ * 写入图标缓存（LRU 策略，整体替换 Map 引用）
  * @param path 应用路径
  * @param base64 图标 base64 数据
  */
 function setIconCache(path: string, base64: string) {
-  const cache = iconCache.value;
-  if (cache.has(path)) {
-    cache.delete(path);
-  }
-  cache.set(path, base64);
-  while (cache.size > MAX_ICON_CACHE) {
-    const firstKey = cache.keys().next().value;
-    if (firstKey) cache.delete(firstKey);
+  const next = new Map(iconCache.value);
+  next.delete(path);
+  next.set(path, base64);
+  while (next.size > MAX_ICON_CACHE) {
+    const firstKey = next.keys().next().value;
+    if (firstKey) next.delete(firstKey);
     else break;
   }
+  iconCache.value = next;
 }
 
 /**
- * 延迟加载应用图标
- * @param path 应用路径
+ * 处理图标加载队列中的下一个
  */
-async function loadAppIcon(path: string) {
-  if (iconCache.value.has(path)) return;
+async function processIconQueue() {
+  if (activeIconLoads >= MAX_CONCURRENT_ICON_LOADS || iconLoadQueue.length === 0) return;
+
+  const path = iconLoadQueue.shift()!;
+  if (iconCache.value.has(path)) {
+    void processIconQueue();
+    return;
+  }
+
+  activeIconLoads++;
   try {
     const base64 = await getAppIcon(path);
     if (base64) {
@@ -103,16 +117,35 @@ async function loadAppIcon(path: string) {
     }
   } catch {
     // 图标加载失败时保持占位符
+  } finally {
+    activeIconLoads--;
+    void processIconQueue();
   }
 }
 
-/** 为应用结果预加载图标 */
+/**
+ * 延迟加载应用图标（带并发控制）
+ * @param path 应用路径
+ */
+function loadAppIcon(path: string) {
+  if (iconCache.value.has(path)) return;
+  if (!iconLoadQueue.includes(path)) {
+    iconLoadQueue.push(path);
+  }
+  void processIconQueue();
+}
+
+/** 为应用结果预加载图标（限制数量，仅前 5 个） */
 watch(
   () => props.results,
   (items) => {
+    // 清空旧队列，优先加载当前结果的图标
+    iconLoadQueue.length = 0;
+    let count = 0;
     for (const item of items) {
       if (item.item_type === 'app' && item.subtitle) {
-        void loadAppIcon(item.subtitle);
+        loadAppIcon(item.subtitle);
+        if (++count >= 5) break;
       }
     }
   },
@@ -125,7 +158,7 @@ watch(
   async (index) => {
     await nextTick();
     const el = itemRefs.value[index];
-    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   },
 );
 

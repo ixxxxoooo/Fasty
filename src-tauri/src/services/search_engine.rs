@@ -1,23 +1,52 @@
 // @author ygw
 //! 内存搜索引擎，支持插件动态注册、模糊匹配与中文关键词
+//!
+//! 性能优化：
+//! 1. RwLock 替代 Mutex — 搜索（读）不阻塞其他搜索
+//! 2. 预计算 lowercase 字段 — 避免每次搜索重复 to_lowercase
+//! 3. 减少 fuzzy 匹配次数 — 仅对 query_lower 匹配一次
+//! 4. 缓存编译后的 Regex — 避免每次 content_match 重新编译
+//! 5. 优先 contains 快速筛选 — 命中后跳过昂贵的 fuzzy
 
 use crate::models::{AppInfo, ContentMatcher, PluginManifest, SearchItem};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
 use regex::Regex;
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{OnceLock, RwLock};
+
+/// 预编译的内容匹配规则
+struct CachedContentMatcher {
+    /// 原始匹配器配置
+    config: ContentMatcher,
+    /// 预编译的 pattern 正则
+    compiled_pattern: Option<Regex>,
+    /// 预编译的 exclude 正则
+    compiled_exclude: Option<Regex>,
+}
+
+/// 搜索引擎内部索引项（含预计算字段）
+struct IndexedItem {
+    /// 原始搜索项（用于返回给前端）
+    item: SearchItem,
+    /// 标题小写（预计算，避免搜索时反复 to_lowercase）
+    title_lower: String,
+    /// 副标题小写
+    subtitle_lower: String,
+    /// 关键词小写列表
+    keywords_lower: Vec<String>,
+}
 
 /// 搜索引擎实例
 pub struct SearchEngine {
-    items: Vec<SearchItem>,
-    /// 插件内容匹配规则（plugin_id -> matchers）
-    content_matchers: HashMap<String, Vec<ContentMatcher>>,
-    /// 缓存的模糊匹配器（避免每次搜索重新创建）
+    items: Vec<IndexedItem>,
+    /// 插件内容匹配规则（plugin_id -> 预编译匹配器列表）
+    content_matchers: HashMap<String, Vec<CachedContentMatcher>>,
+    /// 缓存的模糊匹配器
     fuzzy_matcher: SkimMatcherV2,
 }
 
-static SEARCH_ENGINE: OnceLock<Mutex<SearchEngine>> = OnceLock::new();
+static SEARCH_ENGINE: OnceLock<RwLock<SearchEngine>> = OnceLock::new();
 
 impl SearchEngine {
     /// 创建空的搜索引擎
@@ -29,19 +58,52 @@ impl SearchEngine {
         }
     }
 
+    /// 创建索引项，预计算 lowercase 字段
+    fn make_indexed(item: SearchItem) -> IndexedItem {
+        let title_lower = item.title.to_lowercase();
+        let subtitle_lower = item.subtitle.to_lowercase();
+        let keywords_lower = item.keywords.iter().map(|k| k.to_lowercase()).collect();
+        IndexedItem {
+            item,
+            title_lower,
+            subtitle_lower,
+            keywords_lower,
+        }
+    }
+
+    /// 预编译内容匹配器的正则表达式
+    fn compile_matcher(matcher: ContentMatcher) -> CachedContentMatcher {
+        let compiled_pattern = if !matcher.pattern.is_empty() {
+            Regex::new(&matcher.pattern).ok()
+        } else {
+            None
+        };
+        let compiled_exclude = matcher
+            .exclude
+            .as_ref()
+            .and_then(|e| Regex::new(e).ok());
+        CachedContentMatcher {
+            config: matcher,
+            compiled_pattern,
+            compiled_exclude,
+        }
+    }
+
     /// 注册插件到搜索索引
     ///
     /// # 参数
     /// - `manifest`: 插件清单
     pub fn register_plugin(&mut self, manifest: &PluginManifest) {
         log::info!("注册插件到搜索索引: {}", manifest.id);
-        // 先移除旧条目，避免重复注册
         self.unregister_plugin(&manifest.id);
 
         if let Some(ref matchers) = manifest.content_match {
             if !matchers.is_empty() {
-                self.content_matchers
-                    .insert(manifest.id.clone(), matchers.clone());
+                let cached: Vec<CachedContentMatcher> = matchers
+                    .iter()
+                    .map(|m| Self::compile_matcher(m.clone()))
+                    .collect();
+                self.content_matchers.insert(manifest.id.clone(), cached);
             }
         }
 
@@ -52,7 +114,7 @@ impl SearchEngine {
                 format!("{}:{}", manifest.id, cmd.name)
             };
 
-            self.items.push(SearchItem {
+            self.items.push(Self::make_indexed(SearchItem {
                 id: item_id,
                 title: cmd.title.clone(),
                 subtitle: cmd.subtitle.clone(),
@@ -61,7 +123,7 @@ impl SearchEngine {
                 keywords: cmd.keywords.clone(),
                 score: 0,
                 plugin_id: Some(manifest.id.clone()),
-            });
+            }));
         }
     }
 
@@ -72,7 +134,7 @@ impl SearchEngine {
     pub fn unregister_plugin(&mut self, plugin_id: &str) {
         let before = self.items.len();
         self.items
-            .retain(|item| item.plugin_id.as_deref() != Some(plugin_id));
+            .retain(|idx| idx.item.plugin_id.as_deref() != Some(plugin_id));
         self.content_matchers.remove(plugin_id);
         let removed = before - self.items.len();
         if removed > 0 {
@@ -93,7 +155,7 @@ impl SearchEngine {
                 keywords.push(bid.to_lowercase());
             }
 
-            self.items.push(SearchItem {
+            self.items.push(Self::make_indexed(SearchItem {
                 id: format!("app:{}", app.path),
                 title: app.name.clone(),
                 subtitle: app.path.clone(),
@@ -102,7 +164,7 @@ impl SearchEngine {
                 keywords,
                 score: 0,
                 plugin_id: None,
-            });
+            }));
         }
 
         log::info!("注册 {} 个应用到搜索索引", apps.len());
@@ -111,7 +173,7 @@ impl SearchEngine {
     /// 从搜索索引移除所有应用条目
     pub fn unregister_apps(&mut self) {
         let before = self.items.len();
-        self.items.retain(|item| item.item_type != "app");
+        self.items.retain(|idx| idx.item.item_type != "app");
         let removed = before - self.items.len();
         if removed > 0 {
             log::info!("从搜索索引移除应用条目，共 {removed} 条");
@@ -120,10 +182,10 @@ impl SearchEngine {
 
     /// 注册设置项到搜索索引
     pub fn register_settings(&mut self) {
-        self.items.retain(|item| item.item_type != "setting");
+        self.items.retain(|idx| idx.item.item_type != "setting");
         log::info!("注册设置项到搜索索引");
 
-        self.items.push(SearchItem {
+        self.items.push(Self::make_indexed(SearchItem {
             id: "settings".to_string(),
             title: "Settings".to_string(),
             subtitle: "设置".to_string(),
@@ -137,7 +199,7 @@ impl SearchEngine {
             ],
             score: 0,
             plugin_id: None,
-        });
+        }));
     }
 
     /// 根据文本内容匹配插件
@@ -155,7 +217,7 @@ impl SearchEngine {
 
         for (plugin_id, matchers) in &self.content_matchers {
             for matcher in matchers {
-                if Self::matches_content(trimmed, matcher) {
+                if Self::matches_content_cached(trimmed, matcher) {
                     return Some(plugin_id.clone());
                 }
             }
@@ -164,43 +226,39 @@ impl SearchEngine {
         None
     }
 
-    /// 判断文本是否匹配规则（支持 regex/over/img/files 类型）
-    fn matches_content(text: &str, matcher: &ContentMatcher) -> bool {
-        match matcher.match_type.as_str() {
+    /// 使用预编译正则判断文本是否匹配规则
+    fn matches_content_cached(text: &str, matcher: &CachedContentMatcher) -> bool {
+        let cfg = &matcher.config;
+        match cfg.match_type.as_str() {
             "regex" => {
-                if matcher.pattern.is_empty() {
-                    return false;
-                }
-                if let Some(min) = matcher.min_length {
+                if let Some(min) = cfg.min_length {
                     if text.len() < min {
                         return false;
                     }
                 }
-                if let Some(max) = matcher.max_length {
+                if let Some(max) = cfg.max_length {
                     if text.len() > max {
                         return false;
                     }
                 }
-                match Regex::new(&matcher.pattern) {
-                    Ok(re) => re.is_match(text),
-                    Err(_) => false,
+                match &matcher.compiled_pattern {
+                    Some(re) => re.is_match(text),
+                    None => false,
                 }
             }
             "over" => {
-                if let Some(min) = matcher.min_length {
+                if let Some(min) = cfg.min_length {
                     if text.len() < min {
                         return false;
                     }
                 }
-                if let Some(max) = matcher.max_length {
+                if let Some(max) = cfg.max_length {
                     if text.len() > max {
                         return false;
                     }
                 }
-                if let Some(ref exclude) = matcher.exclude {
-                    if let Ok(re) = Regex::new(exclude) {
-                        return !re.is_match(text);
-                    }
+                if let Some(ref re) = matcher.compiled_exclude {
+                    return !re.is_match(text);
                 }
                 true
             }
@@ -214,11 +272,15 @@ impl SearchEngine {
                     || text.ends_with(".svg")
             }
             "files" => {
+                // 先用路径格式初筛，避免直接访问磁盘
+                if !text.starts_with('/') && !text.starts_with('~') {
+                    return false;
+                }
                 let path = std::path::Path::new(text);
                 if !path.exists() {
                     return false;
                 }
-                if let Some(ref ft) = matcher.file_type {
+                if let Some(ref ft) = cfg.file_type {
                     match ft.as_str() {
                         "file" => {
                             if !path.is_file() {
@@ -233,7 +295,7 @@ impl SearchEngine {
                         _ => {}
                     }
                 }
-                if let Some(ref exts) = matcher.extensions {
+                if let Some(ref exts) = cfg.extensions {
                     if let Some(ext) = path.extension() {
                         let ext_str = ext.to_string_lossy().to_lowercase();
                         return exts.iter().any(|e| e.to_lowercase() == ext_str);
@@ -259,7 +321,8 @@ impl SearchEngine {
 
         // 空查询返回所有项（最多 10 条）
         if query.is_empty() {
-            let results: Vec<SearchItem> = self.items.iter().take(10).cloned().collect();
+            let results: Vec<SearchItem> =
+                self.items.iter().take(10).map(|idx| idx.item.clone()).collect();
             log::debug!(
                 "空查询搜索完成，返回 {} 条，耗时 {:?}",
                 results.len(),
@@ -272,42 +335,62 @@ impl SearchEngine {
         let mut results: Vec<SearchItem> = self
             .items
             .iter()
-            .filter_map(|item| {
+            .filter_map(|idx| {
                 let mut best_score: i64 = 0;
 
-                // 匹配标题
-                if let Some(score) = self.fuzzy_matcher.fuzzy_match(&item.title, query) {
-                    best_score = best_score.max(score);
-                }
-                if let Some(score) = self.fuzzy_matcher.fuzzy_match(&item.title, &query_lower) {
-                    best_score = best_score.max(score);
-                }
-
-                // 匹配副标题（支持中文）
-                if let Some(score) = self.fuzzy_matcher.fuzzy_match(&item.subtitle, query) {
-                    best_score = best_score.max(score);
-                }
-
-                // 匹配关键词
-                for keyword in &item.keywords {
-                    if keyword.contains(query) || query.contains(keyword.as_str()) {
-                        best_score = best_score.max(100);
-                    }
-                    if let Some(score) = self.fuzzy_matcher.fuzzy_match(keyword, query) {
-                        best_score = best_score.max(score);
-                    }
-                    if let Some(score) = self.fuzzy_matcher.fuzzy_match(keyword, &query_lower) {
-                        best_score = best_score.max(score);
-                    }
-                }
-
-                // 精确 ID 匹配
-                if item.id.contains(query) || item.id.contains(&query_lower) {
+                // 1. 精确 ID 匹配（最高优先级）
+                if idx.item.id.contains(query) || idx.item.id.contains(&query_lower) {
                     best_score = best_score.max(200);
                 }
 
+                // 2. 关键词 contains 快速匹配（比 fuzzy 快 10x+）
+                for kw in &idx.keywords_lower {
+                    if kw.contains(&query_lower) || query_lower.contains(kw.as_str()) {
+                        best_score = best_score.max(100);
+                    }
+                }
+
+                // 3. 标题 contains 快速匹配
+                if idx.title_lower.contains(&query_lower) {
+                    best_score = best_score.max(150);
+                }
+
+                // 4. 仅当快速匹配未命中时才使用 fuzzy（昂贵操作）
+                if best_score == 0 {
+                    // 标题模糊匹配（仅 query_lower，避免重复）
+                    if let Some(score) =
+                        self.fuzzy_matcher.fuzzy_match(&idx.title_lower, &query_lower)
+                    {
+                        best_score = best_score.max(score);
+                    }
+
+                    // 副标题模糊匹配
+                    if best_score == 0 {
+                        if let Some(score) = self
+                            .fuzzy_matcher
+                            .fuzzy_match(&idx.subtitle_lower, &query_lower)
+                        {
+                            best_score = best_score.max(score);
+                        }
+                    }
+
+                    // 关键词模糊匹配
+                    if best_score == 0 {
+                        for kw in &idx.keywords_lower {
+                            if let Some(score) =
+                                self.fuzzy_matcher.fuzzy_match(kw, &query_lower)
+                            {
+                                best_score = best_score.max(score);
+                                if best_score > 50 {
+                                    break; // 已有不错的匹配，跳过剩余关键词
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if best_score > 0 {
-                    let mut result = item.clone();
+                    let mut result = idx.item.clone();
                     result.score = best_score;
                     Some(result)
                 } else {
@@ -335,22 +418,22 @@ impl Default for SearchEngine {
     }
 }
 
-/// 获取全局搜索引擎实例
-pub fn get_search_engine() -> &'static Mutex<SearchEngine> {
-    SEARCH_ENGINE.get_or_init(|| Mutex::new(SearchEngine::new()))
+/// 获取全局搜索引擎实例（RwLock，支持并发读）
+pub fn get_search_engine() -> &'static RwLock<SearchEngine> {
+    SEARCH_ENGINE.get_or_init(|| RwLock::new(SearchEngine::new()))
 }
 
 /// 注册设置项（便捷方法）
 pub fn register_settings_item() {
     let engine = get_search_engine();
-    let mut engine = engine.lock().expect("搜索引擎锁被污染");
+    let mut engine = engine.write().expect("搜索引擎锁被污染");
     engine.register_settings();
 }
 
 /// 执行搜索
 pub fn search(query: &str) -> Vec<SearchItem> {
     let engine = get_search_engine();
-    let engine = engine.lock().expect("搜索引擎锁被污染");
+    let engine = engine.read().expect("搜索引擎锁被污染");
     engine.search(query)
 }
 
@@ -358,7 +441,7 @@ pub fn search(query: &str) -> Vec<SearchItem> {
 #[allow(dead_code)]
 pub fn match_content(text: &str) -> Option<String> {
     let engine = get_search_engine();
-    let engine = engine.lock().expect("搜索引擎锁被污染");
+    let engine = engine.read().expect("搜索引擎锁被污染");
     engine.match_content(text)
 }
 
@@ -394,7 +477,6 @@ mod tests {
     #[test]
     fn test_exact_match() {
         let engine = create_engine_with_plugins();
-        // 搜索中文名称或关键词
         let results = engine.search("计算");
         assert!(!results.is_empty());
         assert!(results.iter().any(|r| r.id == "calc-pad"));
@@ -413,7 +495,6 @@ mod tests {
         let engine = create_engine_with_plugins();
         let results = engine.search("剪贴板");
         assert!(!results.is_empty());
-        // 插件有多个 commands 时 ID 格式为 plugin_id:command_name
         assert!(results[0].id.starts_with("clipboard-history"));
     }
 

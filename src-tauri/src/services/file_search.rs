@@ -1,10 +1,21 @@
 // @author ygw
 //! 文件搜索服务 — 基于 macOS Spotlight (mdfind)
+//!
+//! 优化要点：
+//! 1. 使用 spawn + piped stdout 流式读取，读满 limit 行后立即 kill 子进程
+//! 2. 限定搜索目录（用户主目录常用文件夹），避免全磁盘扫描
+//! 3. 引入请求代数（generation），新请求自动取消旧的 mdfind 进程
+//! 4. 最小查询长度 2 字符，避免过于宽泛的搜索
 
 use crate::models::FileResult;
-use std::process::Command;
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// 使用 mdfind 搜索本地文件
+/// 全局请求代数计数器，用于取消过期的搜索请求
+static FILE_SEARCH_GEN: AtomicU64 = AtomicU64::new(0);
+
+/// 使用 mdfind 搜索本地文件（优化版）
 ///
 /// # 参数
 /// - `query`: 搜索关键词
@@ -18,51 +29,105 @@ pub fn search_files(query: &str, limit: usize) -> Vec<FileResult> {
         return Vec::new();
     }
 
+    // 递增代数，标记本次请求为最新
+    let gen = FILE_SEARCH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+
     let start = std::time::Instant::now();
-    log::info!("文件搜索请求: query={query:?}, limit={limit}");
+    log::debug!("文件搜索请求: query={query:?}, limit={limit}, gen={gen}");
 
-    let output = Command::new("mdfind").arg("-name").arg(query).output();
+    // 限定搜索范围到用户常用目录，大幅减少 Spotlight 工作量
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/Users".to_string());
+    let search_dirs = [
+        format!("{home}/Documents"),
+        format!("{home}/Downloads"),
+        format!("{home}/Desktop"),
+        format!("{home}/Projects"),
+        "/Applications".to_string(),
+    ];
 
-    let results = match output {
-        Ok(output) => {
-            if !output.status.success() {
-                log::warn!(
-                    "mdfind 返回非零状态: {}",
-                    String::from_utf8_lossy(&output.stderr)
-                );
-            }
-
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            stdout
-                .lines()
-                .take(limit)
-                .filter_map(|line| {
-                    let path = std::path::Path::new(line);
-                    let name = path.file_name()?.to_str()?.to_string();
-                    let file_type = if path.is_dir() {
-                        "folder".to_string()
-                    } else {
-                        "file".to_string()
-                    };
-                    let size = std::fs::metadata(path).ok().map(|m| m.len());
-
-                    Some(FileResult {
-                        name,
-                        path: line.to_string(),
-                        file_type,
-                        size,
-                    })
-                })
-                .collect()
+    // 构建 mdfind 命令：限定目录 + 文件名搜索
+    let mut cmd = Command::new("mdfind");
+    for dir in &search_dirs {
+        let path = std::path::Path::new(dir);
+        if path.exists() {
+            cmd.arg("-onlyin").arg(dir);
         }
+    }
+    cmd.arg("-name").arg(query);
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::null());
+
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
         Err(e) => {
-            log::error!("mdfind 执行失败: {e}");
-            Vec::new()
+            log::error!("mdfind 启动失败: {e}");
+            return Vec::new();
         }
     };
 
-    log::info!(
-        "文件搜索完成: 返回 {} 条结果，耗时 {:?}",
+    let stdout = match child.stdout.take() {
+        Some(s) => s,
+        None => {
+            let _ = child.kill();
+            return Vec::new();
+        }
+    };
+
+    let reader = BufReader::new(stdout);
+    let mut results = Vec::with_capacity(limit);
+
+    for line in reader.lines() {
+        // 检查是否已被新请求取代
+        if FILE_SEARCH_GEN.load(Ordering::SeqCst) != gen {
+            log::debug!("文件搜索被新请求取代，取消 gen={gen}");
+            let _ = child.kill();
+            let _ = child.wait();
+            return Vec::new();
+        }
+
+        // 已读满 limit 条，提前终止
+        if results.len() >= limit {
+            break;
+        }
+
+        let line = match line {
+            Ok(l) => l,
+            Err(_) => continue,
+        };
+
+        let path = std::path::Path::new(&line);
+        let name = match path.file_name().and_then(|n| n.to_str()) {
+            Some(n) => n.to_string(),
+            None => continue,
+        };
+
+        let file_type = if path.is_dir() {
+            "folder".to_string()
+        } else {
+            "file".to_string()
+        };
+
+        // 延迟获取文件大小 — 仅对文件获取，目录跳过
+        let size = if file_type == "file" {
+            std::fs::metadata(path).ok().map(|m| m.len())
+        } else {
+            None
+        };
+
+        results.push(FileResult {
+            name,
+            path: line,
+            file_type,
+            size,
+        });
+    }
+
+    // 确保子进程被终止（读满后 mdfind 可能还在运行）
+    let _ = child.kill();
+    let _ = child.wait();
+
+    log::debug!(
+        "文件搜索完成: 返回 {} 条结果，耗时 {:?} (gen={gen})",
         results.len(),
         start.elapsed()
     );
@@ -95,5 +160,11 @@ mod tests {
             assert!(!r.path.is_empty());
             assert!(r.file_type == "file" || r.file_type == "folder");
         }
+    }
+
+    #[test]
+    fn test_limit_respected() {
+        let results = search_files("test", 3);
+        assert!(results.len() <= 3);
     }
 }

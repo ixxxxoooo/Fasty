@@ -199,7 +199,7 @@ impl AppScanner {
     /// 注册到搜索引擎
     pub fn register_to_search_engine(&self) {
         let engine = crate::services::search_engine::get_search_engine();
-        let mut engine = engine.lock().expect("搜索引擎锁被污染");
+        let mut engine = engine.write().expect("搜索引擎锁被污染");
         engine.register_apps(&self.apps);
     }
 }
@@ -393,7 +393,7 @@ mod tests {
         scanner.register_to_search_engine();
 
         let engine = crate::services::search_engine::get_search_engine();
-        let engine = engine.lock().unwrap();
+        let engine = engine.read().unwrap();
         let results = engine.search("搜索测试");
         assert!(results.iter().any(|r| r.item_type == "app"));
     }

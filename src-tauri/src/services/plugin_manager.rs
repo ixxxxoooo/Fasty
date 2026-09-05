@@ -427,7 +427,7 @@ impl PluginManager {
         };
 
         let engine = get_search_engine();
-        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.register_plugin(&manifest);
 
         Ok(())
@@ -452,7 +452,7 @@ impl PluginManager {
         Self::upsert_plugin_record(id, &plugin.manifest.name, false, plugin.installed);
 
         let engine = get_search_engine();
-        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.unregister_plugin(id);
 
         Ok(())
@@ -483,7 +483,7 @@ impl PluginManager {
         }
 
         let engine = get_search_engine();
-        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.unregister_plugin(id);
 
         Ok(())
@@ -504,7 +504,7 @@ impl PluginManager {
         Self::upsert_plugin_record(&manifest.id, &manifest.name, true, true);
 
         let engine = get_search_engine();
-        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.register_plugin(&manifest);
 
         self.plugins.push(PluginInfo {
@@ -539,7 +539,7 @@ impl PluginManager {
         };
 
         let engine = get_search_engine();
-        let mut engine = engine.lock().map_err(|e| e.to_string())?;
+        let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.register_plugin(&manifest);
 
         Ok(())
@@ -719,7 +719,7 @@ pub fn init_plugin_manager() {
     drop(pm);
 
     let engine = get_search_engine();
-    let mut engine = engine.lock().expect("搜索引擎锁被污染");
+    let mut engine = engine.write().expect("搜索引擎锁被污染");
     for manifest in enabled_plugins {
         engine.register_plugin(&manifest);
     }
