@@ -385,6 +385,15 @@ pub fn run() {
             commands::sysmon::get_local_ips,
             commands::sysmon::query_public_ip,
             commands::sysmon::query_ip,
+            // 截图工具
+            commands::screenshot::capture_area,
+            commands::screenshot::capture_fullscreen,
+            commands::screenshot::capture_window,
+            commands::screenshot::read_image_as_base64,
+            commands::screenshot::save_base64_image,
+            commands::screenshot::copy_image_to_clipboard,
+            commands::screenshot::get_screenshot_history,
+            commands::screenshot::delete_screenshot,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

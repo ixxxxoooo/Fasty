@@ -1,0 +1,21 @@
+{
+  "id": "screenshot",
+  "name": "截图工具",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "屏幕截图工具，支持区域截图、窗口截图、全屏截图，内置编辑器支持标注、箭头、文字、马赛克等操作，可钉到桌面",
+  "icon": "camera",
+  "builtin": true,
+  "category": "utility",
+  "commands": [
+    {
+      "name": "capture",
+      "title": "截图工具",
+      "subtitle": "区域截图 / 窗口截图 / 全屏截图",
+      "keywords": ["screenshot", "截图", "截屏", "capture", "屏幕", "snip", "截取"],
+      "shortcut": ""
+    }
+  ],
+  "permissions": ["clipboard.write", "screen", "filesystem"],
+  "contentMatch": null
+}

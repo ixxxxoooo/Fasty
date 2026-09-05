@@ -39,6 +39,7 @@ import {
   Fingerprint,
   Languages,
   FileEdit,
+  Camera,
 } from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
@@ -75,7 +76,6 @@ const sections = [
   { id: 'appearance', label: '外观', icon: Palette },
   { id: 'search', label: '搜索', icon: Search },
   { id: 'shortcuts', label: '快捷键', icon: Keyboard },
-  { id: 'clipboard', label: '剪贴板', icon: Clipboard },
   { id: 'plugins', label: '已安装', icon: Puzzle },
   { id: 'market', label: '插件市场', icon: Download },
   { id: 'about', label: '关于', icon: Info },
@@ -207,6 +207,7 @@ const pluginIconMap: Record<string, Component> = {
   fingerprint: Fingerprint,
   languages: Languages,
   'file-edit': FileEdit,
+  camera: Camera,
 };
 
 /** 获取插件图标组件 */
@@ -571,58 +572,6 @@ onUnmounted(() => {
               </div>
             </div>
             <p v-else class="empty-hint">暂无已启用的插件</p>
-          </div>
-        </section>
-
-        <!-- ═══════════ 剪贴板 ═══════════ -->
-        <section v-if="activeSection === 'clipboard'" class="settings-section">
-          <div class="section-header">
-            <Clipboard :size="20" class="section-header-icon" />
-            <div>
-              <h2 class="section-title">剪贴板</h2>
-              <p class="section-desc">剪贴板历史记录和行为设置</p>
-            </div>
-          </div>
-
-          <div class="setting-group">
-            <div class="setting-row">
-              <div class="setting-info">
-                <ClipboardList :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">记录剪贴板历史</span>
-                  <span class="setting-desc">自动保存复制的文本内容到历史记录</span>
-                </div>
-              </div>
-              <label class="toggle">
-                <input
-                  type="checkbox"
-                  :checked="settingsStore.clipboardEnabled"
-                  @change="settingsStore.updateSetting('clipboard_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
-                />
-                <span class="toggle-slider" />
-              </label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <Settings :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">历史记录数量</span>
-                  <span class="setting-desc">最多保存的剪贴板条目数</span>
-                </div>
-              </div>
-              <select
-                :value="settingsStore.clipboardLimit"
-                class="setting-select"
-                @change="settingsStore.updateSetting('clipboard_limit', ($event.target as HTMLSelectElement).value)"
-              >
-                <option :value="25">25 条</option>
-                <option :value="50">50 条</option>
-                <option :value="100">100 条</option>
-                <option :value="200">200 条</option>
-                <option :value="500">500 条</option>
-              </select>
-            </div>
           </div>
         </section>
 

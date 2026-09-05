@@ -60,6 +60,7 @@ const pluginNames: Record<string, string> = {
   'uuid-generator': 'UUID 生成器',
   'translator': '翻译助手',
   'batch-rename': '批量重命名',
+  'screenshot': '截图工具',
 };
 
 /** 插件组件映射 — 所有插件前端组件注册 */
@@ -84,6 +85,7 @@ const pluginComponents: Record<string, ReturnType<typeof defineAsyncComponent>> 
   'uuid-generator': defineAsyncComponent(() => import('@/views/tools/UuidGenerator.vue')),
   'translator': defineAsyncComponent(() => import('@/views/tools/Translator.vue')),
   'batch-rename': defineAsyncComponent(() => import('@/views/tools/BatchRename.vue')),
+  'screenshot': defineAsyncComponent(() => import('@/views/tools/Screenshot.vue')),
 };
 
 /** 当前插件名称 */

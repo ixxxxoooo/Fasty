@@ -16,6 +16,8 @@ import {
   Image,
   File,
   ListFilter,
+  ClipboardList,
+  Settings,
   X,
 } from 'lucide-vue-next';
 import {
@@ -31,8 +33,12 @@ import {
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { useKeyboard } from '@/composables/useKeyboard';
+import { useSettingsStore } from '@/stores/settings';
 import { logger } from '@/utils/logger';
 import type { ClipboardEntry, ClipboardCategory } from '@/types';
+
+/** 设置 store */
+const settingsStore = useSettingsStore();
 
 /** 插件数据共享 */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -53,6 +59,8 @@ let copyTimer: ReturnType<typeof setTimeout> | null = null;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 const itemRefs = ref<(HTMLElement | null)[]>([]);
 const searchInputRef = ref<HTMLInputElement | null>(null);
+/** 是否显示设置面板 */
+const showSettingsPanel = ref(false);
 
 /** 分类标签列表 */
 const categories: { key: ClipboardCategory; label: string; icon: any }[] = [
@@ -286,6 +294,10 @@ useKeyboard([
     key: 'f', meta: true, fireInInput: true,
     handler: () => { if (selectedEntry.value) void toggleFavorite(selectedEntry.value.id); },
   },
+  {
+    key: 'Escape', fireInInput: true,
+    handler: () => { if (showSettingsPanel.value) showSettingsPanel.value = false; },
+  },
 ]);
 
 /** 定时刷新列表 */
@@ -310,21 +322,86 @@ onUnmounted(() => {
   <div class="clipboard-history">
     <!-- 搜索框 Teleport 到标题栏 -->
     <Teleport :to="headerExtraEl!" v-if="headerExtraEl">
-      <div class="header-search">
-        <Search :size="13" class="header-search-icon" />
-        <input
-          ref="searchInputRef"
-          v-model="searchQuery"
-          type="text"
-          class="header-search-input"
-          placeholder="搜索剪贴板..."
-          @input="handleSearchInput"
-        />
-        <button v-if="searchQuery" class="header-search-clear" @click="searchQuery = ''; loadEntries()">
-          <X :size="12" />
+      <div class="header-extra-inner">
+        <div class="header-search">
+          <Search :size="13" class="header-search-icon" />
+          <input
+            ref="searchInputRef"
+            v-model="searchQuery"
+            type="text"
+            class="header-search-input"
+            placeholder="搜索剪贴板..."
+            @input="handleSearchInput"
+          />
+          <button v-if="searchQuery" class="header-search-clear" @click="searchQuery = ''; loadEntries()">
+            <X :size="12" />
+          </button>
+        </div>
+        <button
+          class="header-settings-btn"
+          :class="{ active: showSettingsPanel }"
+          title="剪贴板设置"
+          @click="showSettingsPanel = !showSettingsPanel"
+        >
+          <Settings :size="14" />
         </button>
       </div>
     </Teleport>
+
+    <!-- 设置面板 — 覆盖在插件内容上方 -->
+    <Transition name="settings-slide">
+      <div v-if="showSettingsPanel" class="settings-overlay" @click.self="showSettingsPanel = false">
+        <div class="settings-panel">
+          <div class="settings-panel-header">
+            <h3 class="settings-panel-title">剪贴板设置</h3>
+            <button class="settings-panel-close" title="关闭" @click="showSettingsPanel = false">
+              <X :size="14" />
+            </button>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="setting-info">
+                <ClipboardList :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">记录剪贴板历史</span>
+                  <span class="setting-desc">自动保存复制的文本内容到历史记录</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.clipboardEnabled"
+                  @change="settingsStore.updateSetting('clipboard_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <Settings :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">历史记录数量</span>
+                  <span class="setting-desc">最多保存的剪贴板条目数</span>
+                </div>
+              </div>
+              <select
+                :value="settingsStore.clipboardLimit"
+                class="setting-select"
+                @change="settingsStore.updateSetting('clipboard_limit', ($event.target as HTMLSelectElement).value)"
+              >
+                <option :value="25">25 条</option>
+                <option :value="50">50 条</option>
+                <option :value="100">100 条</option>
+                <option :value="200">200 条</option>
+                <option :value="500">500 条</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <!-- 分类标签栏 + 清除按钮同行 -->
     <div class="category-bar">
@@ -443,6 +520,38 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  position: relative;
+}
+
+/* ─── 标题栏扩展区域 ─── */
+.header-extra-inner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.header-settings-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.1s;
+}
+.header-settings-btn:hover,
+.header-settings-btn.active {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.header-settings-btn.active {
+  color: var(--color-accent);
 }
 
 /* ─── 标题栏内搜索框 ─── */
@@ -451,7 +560,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   flex: 1;
-  margin: 0 8px;
   padding: 4px 10px;
   background: var(--color-bg-tertiary);
   border-radius: var(--radius-md);
@@ -731,5 +839,147 @@ onUnmounted(() => {
   background: var(--color-bg-tertiary);
   border-radius: 2px;
   border: 1px solid var(--color-border);
+}
+
+/* ─── 设置面板 ─── */
+.settings-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--color-bg-primary) 60%, transparent);
+  backdrop-filter: blur(2px);
+  display: flex;
+  flex-direction: column;
+}
+.settings-panel {
+  background: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-md);
+  padding: 12px 16px 4px;
+}
+.settings-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.settings-panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.settings-panel-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.settings-panel-close:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.setting-group {
+  display: flex;
+  flex-direction: column;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  gap: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 50%, transparent);
+}
+.setting-row:last-child { border-bottom: none; }
+.setting-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.setting-row-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+.setting-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.setting-desc {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.setting-select {
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  min-width: 100px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg-tertiary);
+  border-radius: 12px;
+  transition: background 0.2s;
+}
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 2px;
+  bottom: 2px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+  box-shadow: var(--shadow-sm);
+}
+.toggle input:checked + .toggle-slider {
+  background: var(--color-accent);
+}
+.toggle input:checked + .toggle-slider::before {
+  transform: translateX(20px);
+}
+
+/* 设置面板滑入动画 */
+.settings-slide-enter-active,
+.settings-slide-leave-active {
+  transition: opacity 0.15s ease;
+}
+.settings-slide-enter-active .settings-panel,
+.settings-slide-leave-active .settings-panel {
+  transition: transform 0.15s ease;
+}
+.settings-slide-enter-from,
+.settings-slide-leave-to {
+  opacity: 0;
+}
+.settings-slide-enter-from .settings-panel,
+.settings-slide-leave-to .settings-panel {
+  transform: translateY(-8px);
 }
 </style>

@@ -9,6 +9,7 @@ pub mod http;
 pub mod input;
 pub mod plugin;
 pub mod screen;
+pub mod screenshot;
 pub mod search;
 pub mod settings;
 pub mod shortcuts;
