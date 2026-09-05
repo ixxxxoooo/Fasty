@@ -18,6 +18,10 @@ import type {
   HttpResponse,
   CommandResult,
   ClipboardEntry,
+  ColorPickResult,
+  PluginEnterAction,
+  MainPushResult,
+  SubInputChangeDetail,
 } from '@/types';
 import { logger } from '@/utils/logger';
 
@@ -81,6 +85,16 @@ async function getAppVersion(): Promise<string> {
   return invoke<string>('get_app_version');
 }
 
+/** 读取当前 Finder 窗口路径（macOS 专用） */
+async function readCurrentFolderPath(): Promise<string> {
+  return invoke<string>('read_current_folder_path');
+}
+
+/** 读取当前浏览器窗口 URL（支持 Safari/Chrome/Edge） */
+async function readCurrentBrowserUrl(): Promise<string> {
+  return invoke<string>('read_current_browser_url');
+}
+
 // ─────────────────────── 窗口 API ───────────────────────
 
 /** 显示主窗口 */
@@ -121,6 +135,14 @@ async function showSaveDialog(options: SaveDialogOptions = {}): Promise<string |
 /** 获取当前是否深色主题 */
 async function isDarkMode(): Promise<boolean> {
   return invoke<boolean>('is_dark_mode');
+}
+
+/**
+ * 设置插件在主窗口中的高度（类似 uTools setExpendHeight）
+ * @param height 窗口高度（像素）
+ */
+async function setExpendHeight(height: number): Promise<void> {
+  return invoke('set_expend_height', { height });
 }
 
 // ─────────────────────── 输入 API ───────────────────────
@@ -243,6 +265,14 @@ async function screenCapture(savePath?: string): Promise<string> {
   return invoke<string>('screen_capture', { savePath });
 }
 
+/**
+ * 屏幕取色器（弹出系统取色面板，用户选色后返回）
+ * @returns 取色结果（hex、rgb 及分量）
+ */
+async function screenColorPick(): Promise<ColorPickResult> {
+  return invoke<ColorPickResult>('screen_color_pick');
+}
+
 // ─────────────────────── 文件系统 API ───────────────────────
 
 const fs = {
@@ -272,16 +302,35 @@ const fs = {
   },
 };
 
+// ─────────────────────── 拖拽 API ───────────────────────
+
+/**
+ * 从插件拖拽文件到其他窗口
+ * @param paths 文件路径（单个或数组）
+ */
+async function startDrag(paths: string | string[]): Promise<void> {
+  const pathArr = Array.isArray(paths) ? paths : [paths];
+  return invoke('start_drag', { paths: pathArr });
+}
+
 // ─────────────────────── 插件间通信 / 动态指令 API ───────────────────────
 
 /**
- * 跳转到另一个插件并传递数据
- * @param pluginId 目标插件 ID
- * @param payload 传递给目标插件的数据
+ * 跳转到另一个插件（增强版）
+ * @param target 目标插件 ID 或 [插件名称, 指令名称] 数组
+ * @param payload 传递的数据
  */
-async function redirect(pluginId: string, payload?: unknown): Promise<void> {
-  logger.info('fasty-api', `redirect: ${pluginId}`);
-  await emit('plugin-redirect', { pluginId, payload });
+async function redirect(
+  target: string | [string, string],
+  payload?: unknown,
+): Promise<void> {
+  if (Array.isArray(target)) {
+    logger.info('fasty-api', `redirect by label: ${target[0]}/${target[1]}`);
+    await emit('plugin-redirect', { pluginName: target[0], cmdLabel: target[1], payload });
+  } else {
+    logger.info('fasty-api', `redirect: ${target}`);
+    await emit('plugin-redirect', { pluginId: target, payload });
+  }
 }
 
 /**
@@ -330,9 +379,15 @@ async function spawnProcess(cmd: string, args: string[] = []): Promise<number> {
 
 type UnlistenFn = () => void;
 
-/** 监听插件进入事件 */
-async function onPluginEnter(callback: (payload: { pluginId: string; code: string }) => void): Promise<UnlistenFn> {
-  return listen<{ pluginId: string; code: string }>('plugin-enter', (event) => {
+/**
+ * 监听插件进入事件（增强版，带触发来源）
+ * @param callback 进入回调，接收完整的 PluginEnterAction
+ * @returns 取消监听函数
+ */
+async function onPluginEnter(
+  callback: (action: PluginEnterAction) => void,
+): Promise<UnlistenFn> {
+  return listen<PluginEnterAction>('plugin-enter', (event) => {
     callback(event.payload);
   });
 }
@@ -372,6 +427,113 @@ async function onPluginRedirect(callback: (payload: { pluginId: string; payload?
   });
 }
 
+// ─────────────────────── 子输入框 API ───────────────────────
+
+/**
+ * 设置子输入框 — 进入插件后，主搜索框变为子输入框
+ * @param onChange 输入变化回调
+ * @param placeholder 占位文本
+ * @param isFocus 是否自动聚焦（默认 true）
+ * @returns 取消监听函数
+ */
+async function setSubInput(
+  onChange: (detail: SubInputChangeDetail) => void,
+  placeholder?: string,
+  isFocus?: boolean,
+): Promise<UnlistenFn> {
+  await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
+  return listen<SubInputChangeDetail>('sub-input-change', (event) => {
+    onChange(event.payload);
+  });
+}
+
+/**
+ * 移除子输入框
+ */
+async function removeSubInput(): Promise<void> {
+  await emit('sub-input-remove', {});
+}
+
+/**
+ * 设置子输入框的值
+ * @param text 输入框文本
+ */
+async function setSubInputValue(text: string): Promise<void> {
+  await emit('sub-input-set-value', { text });
+}
+
+/** 聚焦子输入框 */
+async function subInputFocus(): Promise<void> {
+  await emit('sub-input-focus', {});
+}
+
+/** 子输入框失焦 */
+async function subInputBlur(): Promise<void> {
+  await emit('sub-input-blur', {});
+}
+
+/** 聚焦并选中子输入框内容 */
+async function subInputSelect(): Promise<void> {
+  await emit('sub-input-select', {});
+}
+
+// ─────────────────────── 搜索框推送 API ───────────────────────
+
+/**
+ * 注册搜索框推送回调 — 当用户在搜索框输入时，插件可以推送候选结果
+ * 使用场景：剪贴板历史在搜索时推送匹配条目、翻译插件推送翻译结果
+ * @param callback 接收搜索文本，返回推送结果数组
+ * @param onSelect 用户选中推送项时的回调
+ * @returns 取消监听函数
+ */
+async function onMainPush(
+  callback: (action: { code: string; type: string; payload: string }) => MainPushResult[],
+  onSelect: (action: PluginEnterAction) => boolean | void,
+): Promise<UnlistenFn> {
+  const unlisten = await listen<{ code: string; type: string; payload: string }>(
+    'main-push-request',
+    (event) => {
+      const results = callback(event.payload);
+      void emit('main-push-response', { results });
+    },
+  );
+
+  const unlisten2 = await listen<PluginEnterAction>('main-push-select', (event) => {
+    const shouldEnter = onSelect(event.payload);
+    void emit('main-push-select-result', { enter: shouldEnter === true });
+  });
+
+  return () => {
+    unlisten();
+    unlisten2();
+  };
+}
+
+// ─────────────────────── AI 工具注册 API ───────────────────────
+
+/**
+ * 注册 AI 工具 — 让 AI Agent 可以调用插件能力
+ * @param toolName 工具名称（snake_case）
+ * @param handler 工具处理函数
+ */
+async function registerTool(
+  toolName: string,
+  handler: (input: Record<string, unknown>) => Promise<unknown>,
+): Promise<void> {
+  await emit('ai-tool-register', { name: toolName });
+  await listen<{ input: Record<string, unknown>; requestId: string }>(
+    `ai-tool-call-${toolName}`,
+    async (event) => {
+      try {
+        const result = await handler(event.payload.input);
+        await emit(`ai-tool-result-${event.payload.requestId}`, { success: true, data: result });
+      } catch (e) {
+        await emit(`ai-tool-result-${event.payload.requestId}`, { success: false, error: String(e) });
+      }
+    },
+  );
+}
+
 // ─────────────────────── 导出统一对象 ───────────────────────
 
 /**
@@ -409,6 +571,8 @@ export const fasty = {
   getFileIcon,
   getPlatform,
   getAppVersion,
+  readCurrentFolderPath,
+  readCurrentBrowserUrl,
 
   // 窗口
   showMainWindow,
@@ -419,6 +583,7 @@ export const fasty = {
   showOpenDialog,
   showSaveDialog,
   isDarkMode,
+  setExpendHeight,
 
   // 输入
   pasteText,
@@ -436,9 +601,13 @@ export const fasty = {
   getAllDisplays,
   getCursorPosition,
   screenCapture,
+  screenColorPick,
 
   // 文件系统
   fs,
+
+  // 拖拽
+  startDrag,
 
   // 插件间通信
   redirect,
@@ -449,6 +618,20 @@ export const fasty = {
   httpRequest,
   execCommand,
   spawnProcess,
+
+  // 子输入框
+  setSubInput,
+  removeSubInput,
+  setSubInputValue,
+  subInputFocus,
+  subInputBlur,
+  subInputSelect,
+
+  // 搜索框推送
+  onMainPush,
+
+  // AI
+  registerTool,
 
   // 事件
   onPluginEnter,

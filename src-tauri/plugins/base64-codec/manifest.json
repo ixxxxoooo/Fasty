@@ -7,29 +7,22 @@
   "icon": "binary",
   "builtin": true,
   "category": "development",
+  "pluginSetting": { "height": 500 },
   "commands": [
     {
       "name": "codec",
       "title": "Base64 编解码",
-      "subtitle": "编码或解码 Base64",
-      "keywords": ["base64", "encode", "decode", "编码", "解码", "binary"],
-      "shortcut": ""
-    },
-    {
-      "name": "encode",
-      "title": "Base64 编码",
-      "subtitle": "将文本编码为 Base64",
-      "keywords": ["base64编码", "encode", "编码"],
-      "shortcut": ""
-    },
-    {
-      "name": "decode",
-      "title": "Base64 解码",
-      "subtitle": "将 Base64 解码为文本",
-      "keywords": ["base64解码", "decode", "解码"],
-      "shortcut": ""
+      "subtitle": "编码 / 解码 Base64 文本",
+      "keywords": ["base64", "编码", "解码"]
     }
   ],
   "permissions": [],
-  "contentMatch": null
+  "contentMatch": [
+    {
+      "type": "regex",
+      "label": "Base64 解码",
+      "pattern": "^[A-Za-z0-9+/=]{20,}$",
+      "minLength": 20
+    }
+  ]
 }

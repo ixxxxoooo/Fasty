@@ -4,9 +4,10 @@
 import { ref, computed, onMounted, onUnmounted, inject, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Search, RefreshCw, Loader2, XCircle, ArrowUpDown,
+  RefreshCw, Loader2, XCircle, ArrowUpDown,
   Cpu, MemoryStick, Clock, Activity,
 } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -29,6 +30,8 @@ const isLoading = ref(false);
 const killingPid = ref<number | null>(null);
 const autoRefresh = ref(true);
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
+/** 子输入框监听取消函数 */
+let subInputUnlisten: (() => void) | null = null;
 
 watch(searchQuery, (v) => { pluginData.content = v; });
 
@@ -112,6 +115,20 @@ function memColor(bytes: number): string {
 
 onMounted(async () => {
   if (pluginData.content) searchQuery.value = pluginData.content;
+
+  // 使用子输入框
+  subInputUnlisten = await fasty.setSubInput(
+    ({ text }) => {
+      searchQuery.value = text;
+    },
+    '搜索进程名、PID 或路径...',
+    true,
+  );
+
+  if (pluginData.content) {
+    await fasty.setSubInputValue(pluginData.content);
+  }
+
   isLoading.value = true;
   await loadProcesses();
   isLoading.value = false;
@@ -121,6 +138,8 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  if (subInputUnlisten) subInputUnlisten();
+  void fasty.removeSubInput();
   if (refreshTimer) clearInterval(refreshTimer);
 });
 </script>
@@ -129,15 +148,6 @@ onUnmounted(() => {
   <div class="process-manager">
     <!-- 工具栏 -->
     <div class="toolbar">
-      <div class="search-wrap">
-        <Search :size="14" class="search-icon" />
-        <input
-          v-model="searchQuery"
-          type="text"
-          class="search-input"
-          placeholder="搜索进程名、PID 或路径..."
-        />
-      </div>
       <div class="sort-group">
         <button :class="['sort-btn', { active: sortBy === 'cpu' }]" @click="toggleSort('cpu')" title="按 CPU 排序">
           <Cpu :size="12" /> CPU
@@ -218,10 +228,7 @@ onUnmounted(() => {
 .process-manager { display:flex; flex-direction:column; height:100%; }
 
 .toolbar { display:flex; align-items:center; gap:6px; padding:6px 10px; border-bottom:1px solid var(--color-border-light); flex-shrink:0; }
-.search-wrap { flex:1; display:flex; align-items:center; gap:6px; padding:4px 10px; background:var(--color-bg-secondary); border-radius:var(--radius-md); }
-.search-icon { color:var(--color-text-tertiary); flex-shrink:0; }
-.search-input { flex:1; border:none; outline:none; background:transparent; font-size:12px; color:var(--color-text-primary); }
-.sort-group { display:flex; gap:2px; }
+.sort-group { display:flex; gap:2px; flex:1; }
 .sort-btn { display:flex; align-items:center; gap:3px; padding:4px 8px; border:none; background:transparent; color:var(--color-text-tertiary); font-size:11px; border-radius:var(--radius-sm); cursor:pointer; }
 .sort-btn:hover { background:var(--color-bg-tertiary); color:var(--color-text-primary); }
 .sort-btn.active { color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 10%, transparent); }

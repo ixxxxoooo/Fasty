@@ -22,7 +22,7 @@ use commands::plugin::{
     pick_plugin_directory, reinstall_plugin, uninstall_plugin,
 };
 use commands::screen::{
-    get_all_displays, get_cursor_position, get_primary_display, screen_capture,
+    get_all_displays, get_cursor_position, get_primary_display, screen_capture, screen_color_pick,
 };
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
@@ -30,16 +30,17 @@ use commands::shortcuts::{
     get_launcher_shortcut, get_plugin_shortcuts, set_launcher_shortcut, set_plugin_shortcut,
 };
 use commands::system::{
-    get_app_version, get_file_icon, get_path, get_platform, shell_beep, shell_open_path,
-    shell_open_url, shell_show_in_folder, shell_trash_item, show_notification,
+    get_app_version, get_file_icon, get_path, get_platform, read_current_browser_url,
+    read_current_folder_path, shell_beep, shell_open_path, shell_open_url, shell_show_in_folder,
+    shell_trash_item, show_notification,
 };
 use commands::tools::{
     base64_decode, base64_encode, calculate, compute_hash, date_to_timestamp, format_json,
     get_current_timestamp, minify_json, timestamp_to_date, translate_text,
 };
 use commands::window::{
-    get_window_type, is_dark_mode, set_window_always_on_top, set_window_size, show_main_window,
-    show_open_dialog, show_save_dialog,
+    get_window_type, is_dark_mode, set_expend_height, set_window_always_on_top, set_window_size,
+    show_main_window, show_open_dialog, show_save_dialog, start_drag,
 };
 use log::info;
 use services::plugin_manager::init_plugin_manager;
@@ -322,6 +323,8 @@ pub fn run() {
             show_open_dialog,
             show_save_dialog,
             is_dark_mode,
+            start_drag,
+            set_expend_height,
             // 快捷键
             get_launcher_shortcut,
             set_launcher_shortcut,
@@ -347,6 +350,8 @@ pub fn run() {
             get_file_icon,
             get_platform,
             get_app_version,
+            read_current_folder_path,
+            read_current_browser_url,
             // 输入模拟
             paste_text,
             paste_file,
@@ -362,6 +367,7 @@ pub fn run() {
             get_all_displays,
             get_cursor_position,
             screen_capture,
+            screen_color_pick,
             // 文件系统 API
             read_file,
             write_file,

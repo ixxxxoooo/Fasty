@@ -73,12 +73,36 @@ export interface PluginCommand {
   subtitle: string;
   keywords: string[];
   shortcut: string;
+  /** 触发后不显示主窗口，直接执行（如截图、粘贴等） */
+  mainHide?: boolean;
 }
 
-/** 内容匹配规则 */
+/** 插件运行配置 */
+export interface PluginSetting {
+  /** 插件在主窗口中的默认高度（像素） */
+  height?: number;
+  /** 是否单例模式运行（默认 true） */
+  single?: boolean;
+}
+
+/** 内容匹配规则 — 参考 uTools 的 regex/over/img/files/window 类型 */
 export interface ContentMatcher {
+  /** 匹配类型: regex | over | img | files | window */
   type: string;
-  pattern: string;
+  /** 匹配指令名称（显示给用户） */
+  label?: string;
+  /** 正则表达式（regex 类型） */
+  pattern?: string;
+  /** 排除正则（over 类型） */
+  exclude?: string;
+  /** 最少字符/文件数 */
+  minLength?: number;
+  /** 最多字符/文件数 */
+  maxLength?: number;
+  /** 文件类型过滤（files: "file" | "directory"） */
+  fileType?: string;
+  /** 文件扩展名（files 类型） */
+  extensions?: string[];
 }
 
 /** 插件清单 */
@@ -94,7 +118,10 @@ export interface PluginManifest {
   category?: string;
   commands: PluginCommand[];
   permissions: string[];
-  contentMatch?: ContentMatcher;
+  /** 插件运行配置 */
+  pluginSetting?: PluginSetting;
+  /** 内容匹配规则数组（支持多个匹配规则） */
+  contentMatch?: ContentMatcher[];
 }
 
 /** 插件信息 */
@@ -203,4 +230,47 @@ export interface CommandResult {
   stdout: string;
   stderr: string;
   exit_code: number | null;
+}
+
+/** 取色器结果 */
+export interface ColorPickResult {
+  hex: string;
+  rgb: string;
+  r: number;
+  g: number;
+  b: number;
+}
+
+/** 插件进入时的动作信息 — 参考 uTools onPluginEnter */
+export interface PluginEnterAction {
+  /** 插件 ID */
+  pluginId: string;
+  /** 命令编码（feature.code） */
+  code: string;
+  /** 触发类型：text | img | file | regex | over | window */
+  type: 'text' | 'img' | 'file' | 'regex' | 'over' | 'window';
+  /** 匹配的数据内容 */
+  payload: string | MatchFile[] | null;
+  /** 触发来源：main（主面板搜索）| hotkey（快捷键）| redirect（其他插件跳转） */
+  from: 'main' | 'hotkey' | 'redirect';
+}
+
+/** 匹配的文件信息 */
+export interface MatchFile {
+  isFile: boolean;
+  isDirectory: boolean;
+  name: string;
+  path: string;
+}
+
+/** 搜索框推送结果 — 参考 uTools mainPush */
+export interface MainPushResult {
+  icon: string;
+  title: string;
+  text: string;
+}
+
+/** 子输入框变化回调参数 */
+export interface SubInputChangeDetail {
+  text: string;
 }

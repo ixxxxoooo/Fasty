@@ -128,6 +128,73 @@ pub fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+/// 读取当前 Finder 窗口路径（macOS）
+#[tauri::command]
+pub async fn read_current_folder_path() -> Result<String, String> {
+    let script = r#"
+        tell application "System Events"
+            set frontApp to name of first application process whose frontmost is true
+        end tell
+        if frontApp is "Finder" then
+            tell application "Finder"
+                if (count of windows) > 0 then
+                    set theFolder to (target of front window) as alias
+                    return POSIX path of theFolder
+                end if
+            end tell
+        end if
+        return ""
+    "#;
+
+    let output = std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .map_err(|e| format!("读取 Finder 路径失败: {e}"))?;
+
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(path)
+}
+
+/// 读取当前浏览器窗口 URL（支持 Safari/Chrome/Edge）
+#[tauri::command]
+pub async fn read_current_browser_url() -> Result<String, String> {
+    let script = r#"
+        tell application "System Events"
+            set frontApp to name of first application process whose frontmost is true
+        end tell
+        if frontApp is "Safari" then
+            tell application "Safari"
+                if (count of windows) > 0 then
+                    return URL of current tab of front window
+                end if
+            end tell
+        else if frontApp is "Google Chrome" then
+            tell application "Google Chrome"
+                if (count of windows) > 0 then
+                    return URL of active tab of front window
+                end if
+            end tell
+        else if frontApp is "Microsoft Edge" then
+            tell application "Microsoft Edge"
+                if (count of windows) > 0 then
+                    return URL of active tab of front window
+                end if
+            end tell
+        end if
+        return ""
+    "#;
+
+    let output = std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .map_err(|e| format!("读取浏览器 URL 失败: {e}"))?;
+
+    let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(url)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

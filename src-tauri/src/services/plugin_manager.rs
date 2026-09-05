@@ -170,12 +170,20 @@ impl PluginManager {
                     .map(|s| s.to_string())
                     .collect(),
                     shortcut: String::new(),
+                    main_hide: None,
                 }],
                 permissions: vec!["clipboard.read".into(), "clipboard.write".into()],
-                content_match: Some(ContentMatcher {
+                plugin_setting: None,
+                content_match: Some(vec![ContentMatcher {
                     match_type: "regex".into(),
+                    label: String::new(),
                     pattern: r#"^\s*[\{\[]"#.into(),
-                }),
+                    exclude: None,
+                    min_length: None,
+                    max_length: None,
+                    file_type: None,
+                    extensions: None,
+                }]),
             },
             PluginManifest {
                 id: "timestamp-converter".into(),
@@ -197,12 +205,20 @@ impl PluginManager {
                     .map(|s| s.to_string())
                     .collect(),
                     shortcut: String::new(),
+                    main_hide: None,
                 }],
                 permissions: vec!["clipboard.read".into(), "clipboard.write".into()],
-                content_match: Some(ContentMatcher {
+                plugin_setting: None,
+                content_match: Some(vec![ContentMatcher {
                     match_type: "regex".into(),
+                    label: String::new(),
                     pattern: r"^\d{10,13}$".into(),
-                }),
+                    exclude: None,
+                    min_length: None,
+                    max_length: None,
+                    file_type: None,
+                    extensions: None,
+                }]),
             },
             PluginManifest {
                 id: "calc-pad".into(),
@@ -224,12 +240,20 @@ impl PluginManager {
                     .map(|s| s.to_string())
                     .collect(),
                     shortcut: String::new(),
+                    main_hide: None,
                 }],
                 permissions: vec![],
-                content_match: Some(ContentMatcher {
+                plugin_setting: None,
+                content_match: Some(vec![ContentMatcher {
                     match_type: "regex".into(),
+                    label: String::new(),
                     pattern: r"^[\d\s\+\-\*\/\^\(\)\.]+$".into(),
-                }),
+                    exclude: None,
+                    min_length: None,
+                    max_length: None,
+                    file_type: None,
+                    extensions: None,
+                }]),
             },
             PluginManifest {
                 id: "clipboard-history".into(),
@@ -251,8 +275,10 @@ impl PluginManager {
                     .map(|s| s.to_string())
                     .collect(),
                     shortcut: String::new(),
+                    main_hide: None,
                 }],
                 permissions: vec!["clipboard.read".into()],
+                plugin_setting: None,
                 content_match: None,
             },
         ]
@@ -532,14 +558,30 @@ impl PluginManager {
             return None;
         }
 
+        // 第一轮：匹配精确类型（regex / img / files），优先级高
         for plugin in &self.plugins {
             if !plugin.enabled || !plugin.installed {
                 continue;
             }
+            if let Some(ref matchers) = plugin.manifest.content_match {
+                for matcher in matchers {
+                    if matcher.match_type != "over" && Self::matches_content(trimmed, matcher) {
+                        return Some(plugin.manifest.id.clone());
+                    }
+                }
+            }
+        }
 
-            if let Some(ref matcher) = plugin.manifest.content_match {
-                if Self::matches_content(trimmed, matcher) {
-                    return Some(plugin.manifest.id.clone());
+        // 第二轮：匹配泛文本类型（over），优先级低
+        for plugin in &self.plugins {
+            if !plugin.enabled || !plugin.installed {
+                continue;
+            }
+            if let Some(ref matchers) = plugin.manifest.content_match {
+                for matcher in matchers {
+                    if matcher.match_type == "over" && Self::matches_content(trimmed, matcher) {
+                        return Some(plugin.manifest.id.clone());
+                    }
                 }
             }
         }
@@ -547,15 +589,85 @@ impl PluginManager {
         None
     }
 
-    /// 判断文本是否匹配指定规则
+    /// 判断文本是否匹配指定规则（支持 regex/over/img/files 类型）
     fn matches_content(text: &str, matcher: &ContentMatcher) -> bool {
-        if matcher.match_type != "regex" {
-            return false;
-        }
-
-        match Regex::new(&matcher.pattern) {
-            Ok(re) => re.is_match(text),
-            Err(_) => false,
+        match matcher.match_type.as_str() {
+            "regex" => {
+                if matcher.pattern.is_empty() {
+                    return false;
+                }
+                if let Some(min) = matcher.min_length {
+                    if text.len() < min {
+                        return false;
+                    }
+                }
+                if let Some(max) = matcher.max_length {
+                    if text.len() > max {
+                        return false;
+                    }
+                }
+                match Regex::new(&matcher.pattern) {
+                    Ok(re) => re.is_match(text),
+                    Err(_) => false,
+                }
+            }
+            "over" => {
+                if let Some(min) = matcher.min_length {
+                    if text.len() < min {
+                        return false;
+                    }
+                }
+                if let Some(max) = matcher.max_length {
+                    if text.len() > max {
+                        return false;
+                    }
+                }
+                if let Some(ref exclude) = matcher.exclude {
+                    if let Ok(re) = Regex::new(exclude) {
+                        return !re.is_match(text);
+                    }
+                }
+                true
+            }
+            "img" => {
+                text.starts_with("data:image/")
+                    || text.ends_with(".png")
+                    || text.ends_with(".jpg")
+                    || text.ends_with(".jpeg")
+                    || text.ends_with(".gif")
+                    || text.ends_with(".webp")
+                    || text.ends_with(".svg")
+            }
+            "files" => {
+                let path = std::path::Path::new(text);
+                if !path.exists() {
+                    return false;
+                }
+                if let Some(ref ft) = matcher.file_type {
+                    match ft.as_str() {
+                        "file" => {
+                            if !path.is_file() {
+                                return false;
+                            }
+                        }
+                        "directory" => {
+                            if !path.is_dir() {
+                                return false;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(ref exts) = matcher.extensions {
+                    if let Some(ext) = path.extension() {
+                        let ext_str = ext.to_string_lossy().to_lowercase();
+                        return exts.iter().any(|e| e.to_lowercase() == ext_str);
+                    }
+                    return false;
+                }
+                true
+            }
+            _ => false,
         }
     }
 }

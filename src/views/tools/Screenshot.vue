@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 截图工具 — 区域/窗口/全屏截图、Canvas 编辑器、钉到桌面 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, inject, watch, type Ref } from 'vue';
@@ -11,6 +11,7 @@ import {
   Pin, Trash2, RotateCcw, Type, ArrowRight, Square,
   Circle, Minus, PenTool, Eraser, Grid3x3, Pipette,
   Undo2, Redo2, X, Settings, ChevronLeft, Loader2,
+  ZoomIn, ZoomOut,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -203,13 +204,11 @@ function setZoom(level: number) {
   nextTick(() => redrawCanvas());
 }
 
-/** 滚轮缩放 */
+/** 滚轮缩放画布 — 直接滚动即可缩放，支持 ctrl/meta 兼容 */
 function onCanvasWheel(e: WheelEvent) {
-  if (e.ctrlKey || e.metaKey) {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    setZoom(zoomLevel.value + delta);
-  }
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -0.1 : 0.1;
+  setZoom(zoomLevel.value + delta);
 }
 
 /** 缩放百分比显示 */
@@ -741,11 +740,11 @@ onMounted(async () => {
         <!-- 缩放控制 -->
         <div class="zoom-controls">
           <button class="action-icon-btn small" @click="setZoom(zoomLevel - 0.1)" title="缩小" :disabled="zoomLevel <= 0.1">
-            <Minus :size="14" />
+            <ZoomOut :size="14" />
           </button>
           <span class="zoom-label">{{ zoomPercent }}%</span>
           <button class="action-icon-btn small" @click="setZoom(zoomLevel + 0.1)" title="放大" :disabled="zoomLevel >= 5">
-            <Scan :size="14" />
+            <ZoomIn :size="14" />
           </button>
           <button class="action-icon-btn small" @click="setZoom(1)" title="原始尺寸">1:1</button>
         </div>
@@ -774,9 +773,9 @@ onMounted(async () => {
 .screenshot-plugin { display:flex; flex-direction:column; height:100%; overflow:hidden; }
 
 /* 独立窗口拖拽栏 */
-.editor-drag-bar { height:28px; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 12px; background:var(--color-bg-secondary); border-bottom:1px solid var(--color-border-light); cursor:grab; flex-shrink:0; -webkit-app-region:drag; }
+.editor-drag-bar { height:28px; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 12px; background:var(--color-bg-secondary); border-bottom:1px solid var(--color-border-light); cursor:grab; flex-shrink:0; }
 .drag-title { font-size:11px; font-weight:500; color:var(--color-text-secondary); pointer-events:none; }
-.drag-close-btn { width:18px; height:18px; border:none; border-radius:50%; background:rgba(0,0,0,0.06); color:var(--color-text-tertiary); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-app-region:no-drag; }
+.drag-close-btn { width:18px; height:18px; border:none; border-radius:50%; background:rgba(0,0,0,0.06); color:var(--color-text-tertiary); cursor:pointer; display:flex; align-items:center; justify-content:center; }
 .drag-close-btn:hover { background:rgba(255,59,48,0.8); color:#fff; }
 
 /* 首页 — 截图按钮 */

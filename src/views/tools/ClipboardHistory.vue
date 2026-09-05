@@ -3,7 +3,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, inject, Teleport } from 'vue';
 import {
-  Search,
   Copy,
   Trash2,
   Pin,
@@ -30,6 +29,7 @@ import {
   toggleClipboardFavorite,
   writeToClipboard,
 } from '@/services/tauri';
+import { fasty } from '@/services/fasty-api';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -58,9 +58,10 @@ const activeCategory = ref<ClipboardCategory>('all');
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 const itemRefs = ref<(HTMLElement | null)[]>([]);
-const searchInputRef = ref<HTMLInputElement | null>(null);
 /** 是否显示设置面板 */
 const showSettingsPanel = ref(false);
+/** 子输入框监听取消函数 */
+let subInputUnlisten: (() => void) | null = null;
 
 /** 分类标签列表 */
 const categories: { key: ClipboardCategory; label: string; icon: any }[] = [
@@ -212,6 +213,7 @@ async function pinToDesktop(entry: ClipboardEntry) {
 function switchCategory(category: ClipboardCategory) {
   activeCategory.value = category;
   searchQuery.value = '';
+  void fasty.setSubInputValue('');
   void loadEntries();
 }
 
@@ -305,6 +307,21 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
   if (pluginData.content) searchQuery.value = pluginData.content;
+
+  // 使用子输入框
+  subInputUnlisten = await fasty.setSubInput(
+    ({ text }) => {
+      searchQuery.value = text;
+      handleSearchInput();
+    },
+    '搜索剪贴板...',
+    true,
+  );
+
+  if (pluginData.content) {
+    await fasty.setSubInputValue(pluginData.content);
+  }
+
   await loadEntries();
   refreshTimer = setInterval(() => {
     if (!searchQuery.value.trim()) void loadEntries();
@@ -312,6 +329,8 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  if (subInputUnlisten) subInputUnlisten();
+  void fasty.removeSubInput();
   if (copyTimer) clearTimeout(copyTimer);
   if (searchTimer) clearTimeout(searchTimer);
   if (refreshTimer) clearInterval(refreshTimer);
@@ -320,23 +339,9 @@ onUnmounted(() => {
 
 <template>
   <div class="clipboard-history">
-    <!-- 搜索框 Teleport 到标题栏 -->
+    <!-- 设置按钮 Teleport 到标题栏 -->
     <Teleport :to="headerExtraEl!" v-if="headerExtraEl">
       <div class="header-extra-inner">
-        <div class="header-search">
-          <Search :size="13" class="header-search-icon" />
-          <input
-            ref="searchInputRef"
-            v-model="searchQuery"
-            type="text"
-            class="header-search-input"
-            placeholder="搜索剪贴板..."
-            @input="handleSearchInput"
-          />
-          <button v-if="searchQuery" class="header-search-clear" @click="searchQuery = ''; loadEntries()">
-            <X :size="12" />
-          </button>
-        </div>
         <button
           class="header-settings-btn"
           :class="{ active: showSettingsPanel }"
@@ -527,8 +532,7 @@ onUnmounted(() => {
 .header-extra-inner {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: 1;
+  justify-content: flex-end;
   min-width: 0;
 }
 .header-settings-btn {
@@ -553,49 +557,6 @@ onUnmounted(() => {
 .header-settings-btn.active {
   color: var(--color-accent);
 }
-
-/* ─── 标题栏内搜索框 ─── */
-.header-search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  padding: 4px 10px;
-  background: var(--color-bg-tertiary);
-  border-radius: var(--radius-md);
-  min-width: 0;
-}
-.header-search-icon {
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-}
-.header-search-input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 12px;
-  color: var(--color-text-primary);
-  min-width: 0;
-}
-.header-search-input::placeholder {
-  color: var(--color-text-tertiary);
-}
-.header-search-clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: none;
-  background: var(--color-text-tertiary);
-  color: var(--color-bg-primary);
-  border-radius: 50%;
-  cursor: pointer;
-  flex-shrink: 0;
-  opacity: 0.6;
-}
-.header-search-clear:hover { opacity: 1; }
 
 /* ─── 分类标签栏 ─── */
 .category-bar {

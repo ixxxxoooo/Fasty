@@ -120,3 +120,52 @@ pub fn screen_capture(save_path: Option<String>) -> Result<String, String> {
         Err("用户取消截图或截图失败".to_string())
     }
 }
+
+/// 屏幕取色器 — macOS 使用 NSColorSampler (通过 osascript 调用)
+#[tauri::command]
+pub async fn screen_color_pick() -> Result<crate::models::ColorPickResult, String> {
+    let script = r#"
+        use framework "AppKit"
+        set colorSampler to current application's NSColorSampler's alloc()'s init()
+        set theColor to colorSampler's show()
+        if theColor is missing value then
+            error "用户取消了取色"
+        end if
+        set theColor to theColor's colorUsingColorSpace:(current application's NSColorSpace's sRGBColorSpace())
+        set r to (theColor's redComponent()) * 255 as integer
+        set g to (theColor's greenComponent()) * 255 as integer
+        set b to (theColor's blueComponent()) * 255 as integer
+        return (r as text) & "," & (g as text) & "," & (b as text)
+    "#;
+
+    let output = std::process::Command::new("osascript")
+        .arg("-l")
+        .arg("AppleScript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .map_err(|e| format!("启动取色器失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("取色失败: {stderr}"));
+    }
+
+    let result = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let parts: Vec<&str> = result.split(',').collect();
+    if parts.len() != 3 {
+        return Err("解析颜色值失败".into());
+    }
+
+    let r: u8 = parts[0].parse().map_err(|_| "解析 R 失败")?;
+    let g: u8 = parts[1].parse().map_err(|_| "解析 G 失败")?;
+    let b: u8 = parts[2].parse().map_err(|_| "解析 B 失败")?;
+
+    Ok(crate::models::ColorPickResult {
+        hex: format!("#{:02X}{:02X}{:02X}", r, g, b),
+        rgb: format!("rgb({r}, {g}, {b})"),
+        r,
+        g,
+        b,
+    })
+}

@@ -11,8 +11,8 @@ use std::sync::{Mutex, OnceLock};
 /// 搜索引擎实例
 pub struct SearchEngine {
     items: Vec<SearchItem>,
-    /// 插件内容匹配规则（plugin_id -> matcher）
-    content_matchers: HashMap<String, ContentMatcher>,
+    /// 插件内容匹配规则（plugin_id -> matchers）
+    content_matchers: HashMap<String, Vec<ContentMatcher>>,
     /// 缓存的模糊匹配器（避免每次搜索重新创建）
     fuzzy_matcher: SkimMatcherV2,
 }
@@ -38,9 +38,11 @@ impl SearchEngine {
         // 先移除旧条目，避免重复注册
         self.unregister_plugin(&manifest.id);
 
-        if let Some(ref matcher) = manifest.content_match {
-            self.content_matchers
-                .insert(manifest.id.clone(), matcher.clone());
+        if let Some(ref matchers) = manifest.content_match {
+            if !matchers.is_empty() {
+                self.content_matchers
+                    .insert(manifest.id.clone(), matchers.clone());
+            }
         }
 
         for cmd in &manifest.commands {
@@ -151,24 +153,96 @@ impl SearchEngine {
             return None;
         }
 
-        for (plugin_id, matcher) in &self.content_matchers {
-            if Self::matches_content(trimmed, matcher) {
-                return Some(plugin_id.clone());
+        for (plugin_id, matchers) in &self.content_matchers {
+            for matcher in matchers {
+                if Self::matches_content(trimmed, matcher) {
+                    return Some(plugin_id.clone());
+                }
             }
         }
 
         None
     }
 
-    /// 判断文本是否匹配规则
+    /// 判断文本是否匹配规则（支持 regex/over/img/files 类型）
     fn matches_content(text: &str, matcher: &ContentMatcher) -> bool {
-        if matcher.match_type != "regex" {
-            return false;
-        }
-
-        match Regex::new(&matcher.pattern) {
-            Ok(re) => re.is_match(text),
-            Err(_) => false,
+        match matcher.match_type.as_str() {
+            "regex" => {
+                if matcher.pattern.is_empty() {
+                    return false;
+                }
+                if let Some(min) = matcher.min_length {
+                    if text.len() < min {
+                        return false;
+                    }
+                }
+                if let Some(max) = matcher.max_length {
+                    if text.len() > max {
+                        return false;
+                    }
+                }
+                match Regex::new(&matcher.pattern) {
+                    Ok(re) => re.is_match(text),
+                    Err(_) => false,
+                }
+            }
+            "over" => {
+                if let Some(min) = matcher.min_length {
+                    if text.len() < min {
+                        return false;
+                    }
+                }
+                if let Some(max) = matcher.max_length {
+                    if text.len() > max {
+                        return false;
+                    }
+                }
+                if let Some(ref exclude) = matcher.exclude {
+                    if let Ok(re) = Regex::new(exclude) {
+                        return !re.is_match(text);
+                    }
+                }
+                true
+            }
+            "img" => {
+                text.starts_with("data:image/")
+                    || text.ends_with(".png")
+                    || text.ends_with(".jpg")
+                    || text.ends_with(".jpeg")
+                    || text.ends_with(".gif")
+                    || text.ends_with(".webp")
+                    || text.ends_with(".svg")
+            }
+            "files" => {
+                let path = std::path::Path::new(text);
+                if !path.exists() {
+                    return false;
+                }
+                if let Some(ref ft) = matcher.file_type {
+                    match ft.as_str() {
+                        "file" => {
+                            if !path.is_file() {
+                                return false;
+                            }
+                        }
+                        "directory" => {
+                            if !path.is_dir() {
+                                return false;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(ref exts) = matcher.extensions {
+                    if let Some(ext) = path.extension() {
+                        let ext_str = ext.to_string_lossy().to_lowercase();
+                        return exts.iter().any(|e| e.to_lowercase() == ext_str);
+                    }
+                    return false;
+                }
+                true
+            }
+            _ => false,
         }
     }
 
@@ -361,12 +435,20 @@ mod tests {
                 subtitle: "测试".into(),
                 keywords: vec!["test".into()],
                 shortcut: String::new(),
+                main_hide: None,
             }],
             permissions: vec![],
-            content_match: Some(ContentMatcher {
+            plugin_setting: None,
+            content_match: Some(vec![ContentMatcher {
                 match_type: "regex".into(),
+                label: String::new(),
                 pattern: r"^test$".into(),
-            }),
+                exclude: None,
+                min_length: None,
+                max_length: None,
+                file_type: None,
+                extensions: None,
+            }]),
         };
 
         engine.register_plugin(&manifest);

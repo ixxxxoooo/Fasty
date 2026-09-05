@@ -173,3 +173,27 @@ pub fn show_save_dialog(options: SaveDialogOptions) -> Option<String> {
 pub fn is_dark_mode(window: tauri::WebviewWindow) -> bool {
     matches!(window.theme(), Ok(tauri::Theme::Dark))
 }
+
+/// 从插件拖拽文件到其他窗口（macOS 原生拖拽）
+///
+/// 验证文件存在性，实际拖拽由前端 HTML5 DnD 实现
+#[tauri::command]
+pub async fn start_drag(_window: tauri::WebviewWindow, paths: Vec<String>) -> Result<(), String> {
+    for path in &paths {
+        if !std::path::Path::new(path).exists() {
+            return Err(format!("文件不存在: {path}"));
+        }
+    }
+    Ok(())
+}
+
+/// 设置插件在主窗口中的高度
+#[tauri::command]
+pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<(), String> {
+    if window.label() != "launcher" {
+        return Ok(());
+    }
+    let current_size = window.outer_size().map_err(|e| e.to_string())?;
+    let _ = window.set_size(tauri::PhysicalSize::new(current_size.width, height));
+    Ok(())
+}

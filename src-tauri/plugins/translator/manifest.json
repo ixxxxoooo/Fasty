@@ -3,19 +3,26 @@
   "name": "翻译助手",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "中英文互译工具，自动检测源语言，支持多段文本翻译、一键复制翻译结果",
+  "description": "多语言翻译，支持中英日韩法德西俄",
   "icon": "languages",
   "builtin": true,
   "category": "utility",
+  "pluginSetting": { "height": 480 },
   "commands": [
     {
       "name": "translate",
       "title": "翻译助手",
-      "subtitle": "中英文互译",
-      "keywords": ["translate", "翻译", "中英", "英中", "语言", "translation"],
-      "shortcut": ""
+      "subtitle": "翻译文本到目标语言",
+      "keywords": ["翻译", "translate", "translation"]
     }
   ],
   "permissions": ["network", "clipboard.read", "clipboard.write"],
-  "contentMatch": null
+  "contentMatch": [
+    {
+      "type": "over",
+      "label": "翻译文本",
+      "minLength": 1,
+      "maxLength": 5000
+    }
+  ]
 }

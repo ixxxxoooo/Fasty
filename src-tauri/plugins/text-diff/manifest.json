@@ -3,17 +3,17 @@
   "name": "文本对比",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "左右分栏文本对比工具，支持语法高亮、逐行差异标记、多种编程语言，快速定位文本差异",
+  "description": "左右双栏对比文本差异，支持语法高亮",
   "icon": "file-diff",
   "builtin": true,
   "category": "development",
+  "pluginSetting": { "height": 544 },
   "commands": [
     {
       "name": "diff",
       "title": "文本对比",
-      "subtitle": "左右分栏对比文本差异",
-      "keywords": ["diff", "对比", "比较", "compare", "差异", "文本"],
-      "shortcut": ""
+      "subtitle": "对比两段文本的差异",
+      "keywords": ["diff", "对比", "比较", "差异"]
     }
   ],
   "permissions": ["clipboard.read", "clipboard.write"],

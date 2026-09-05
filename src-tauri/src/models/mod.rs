@@ -84,15 +84,55 @@ pub struct PluginCommand {
     pub title: String,
     pub subtitle: String,
     pub keywords: Vec<String>,
+    #[serde(default)]
     pub shortcut: String,
+    /// 触发后是否隐藏主窗口直接执行（如截图、粘贴等）
+    #[serde(default, rename = "mainHide")]
+    pub main_hide: Option<bool>,
 }
 
-/// 内容匹配规则
+/// 插件运行配置
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginSetting {
+    /// 插件在主窗口中的默认高度（像素）
+    #[serde(default)]
+    pub height: Option<u32>,
+    /// 是否单例模式运行（默认 true）
+    #[serde(default = "default_true")]
+    pub single: bool,
+}
+
+/// 布尔默认值 true（用于 serde 反序列化）
+fn default_true() -> bool {
+    true
+}
+
+/// 内容匹配规则（参考 uTools 的 regex/over/img/files/window 类型）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContentMatcher {
     #[serde(rename = "type")]
     pub match_type: String,
+    /// 匹配指令名称（显示给用户）
+    #[serde(default)]
+    pub label: String,
+    /// 正则表达式（regex 类型使用）
+    #[serde(default)]
     pub pattern: String,
+    /// 排除正则（over 类型使用）
+    #[serde(default)]
+    pub exclude: Option<String>,
+    /// 最少字符/文件数
+    #[serde(default, rename = "minLength")]
+    pub min_length: Option<usize>,
+    /// 最多字符/文件数
+    #[serde(default, rename = "maxLength")]
+    pub max_length: Option<usize>,
+    /// 文件类型过滤（files 类型: "file" | "directory"）
+    #[serde(default, rename = "fileType")]
+    pub file_type: Option<String>,
+    /// 文件扩展名过滤（files 类型使用）
+    #[serde(default)]
+    pub extensions: Option<Vec<String>>,
 }
 
 /// 插件清单
@@ -110,8 +150,12 @@ pub struct PluginManifest {
     pub category: Option<String>,
     pub commands: Vec<PluginCommand>,
     pub permissions: Vec<String>,
+    /// 插件运行配置
+    #[serde(default, rename = "pluginSetting")]
+    pub plugin_setting: Option<PluginSetting>,
+    /// 内容匹配规则（支持多个匹配规则）
     #[serde(rename = "contentMatch")]
-    pub content_match: Option<ContentMatcher>,
+    pub content_match: Option<Vec<ContentMatcher>>,
 }
 
 /// 插件信息（运行时状态）
@@ -141,4 +185,22 @@ pub struct FileResult {
     /// "file" | "folder"
     pub file_type: String,
     pub size: Option<u64>,
+}
+
+/// 插件向搜索框推送的结果项
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MainPushResult {
+    pub icon: String,
+    pub title: String,
+    pub text: String,
+}
+
+/// 取色器结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ColorPickResult {
+    pub hex: String,
+    pub rgb: String,
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
 }

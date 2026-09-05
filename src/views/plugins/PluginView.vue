@@ -1,9 +1,10 @@
 <!-- @author ygw -->
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, reactive, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ExternalLink, Pin, PinOff, X } from 'lucide-vue-next';
+import { ArrowLeft, ExternalLink, Pin, PinOff, Search, X } from 'lucide-vue-next';
+import { listen, emit } from '@tauri-apps/api/event';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -39,6 +40,19 @@ provide('initialCommand', initialCommand)
  */
 const headerExtraRef = ref<HTMLElement | null>(null)
 provide('headerExtraRef', headerExtraRef)
+
+// ── 子输入框状态 ──
+const subInputVisible = ref(false);
+const subInputValue = ref('');
+const subInputPlaceholder = ref('搜索...');
+const subInputRef = ref<HTMLInputElement | null>(null);
+
+/** 向插件提供子输入框引用 */
+provide('subInputRef', subInputRef);
+provide('subInputValue', subInputValue);
+
+/** 子输入框事件监听器 */
+let subInputUnlisteners: (() => void)[] = [];
 
 /** 是否已钉住（置顶） */
 const isPinned = ref(false);
@@ -246,6 +260,59 @@ onMounted(async () => {
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     void pluginsStore.loadPlugins();
   }
+
+  // 监听 setSubInput 事件
+  const unSet = await listen<{ placeholder?: string; isFocus?: boolean }>('sub-input-set', (event) => {
+    subInputVisible.value = true;
+    if (event.payload.placeholder) subInputPlaceholder.value = event.payload.placeholder;
+    if (event.payload.isFocus !== false) {
+      nextTick(() => subInputRef.value?.focus());
+    }
+  });
+  subInputUnlisteners.push(unSet);
+
+  // 监听 removeSubInput 事件
+  const unRemove = await listen('sub-input-remove', () => {
+    subInputVisible.value = false;
+    subInputValue.value = '';
+  });
+  subInputUnlisteners.push(unRemove);
+
+  // 监听 setSubInputValue 事件
+  const unSetVal = await listen<{ text: string }>('sub-input-set-value', (event) => {
+    subInputValue.value = event.payload.text;
+  });
+  subInputUnlisteners.push(unSetVal);
+
+  // 监听 focus / blur / select 事件
+  const unFocus = await listen('sub-input-focus', () => subInputRef.value?.focus());
+  subInputUnlisteners.push(unFocus);
+
+  const unBlur = await listen('sub-input-blur', () => subInputRef.value?.blur());
+  subInputUnlisteners.push(unBlur);
+
+  const unSelect = await listen('sub-input-select', () => {
+    subInputRef.value?.focus();
+    subInputRef.value?.select();
+  });
+  subInputUnlisteners.push(unSelect);
+});
+
+/** 插件路由变化时清除子输入框 */
+watch(pluginId, () => {
+  subInputVisible.value = false;
+  subInputValue.value = '';
+  subInputPlaceholder.value = '搜索...';
+});
+
+/** 子输入框值变化时发送事件 */
+watch(subInputValue, (text) => {
+  void emit('sub-input-change', { text });
+});
+
+onUnmounted(() => {
+  subInputUnlisteners.forEach((fn) => fn());
+  subInputUnlisteners = [];
 });
 </script>
 
@@ -259,8 +326,30 @@ onMounted(async () => {
 
       <h1 class="plugin-title" data-tauri-drag-region>{{ pluginName }}</h1>
 
-      <!-- 标题栏扩展区域：插件可通过 Teleport 注入自定义内容（如搜索框） -->
-      <div ref="headerExtraRef" class="header-extra" />
+      <!-- 标题栏扩展区域：子输入框 + 自定义 Teleport 内容 -->
+      <div class="header-extra-container">
+        <!-- 子输入框（插件通过 fasty.setSubInput 激活） -->
+        <div v-if="subInputVisible" class="sub-input-wrap">
+          <Search :size="13" class="sub-input-icon" />
+          <input
+            ref="subInputRef"
+            v-model="subInputValue"
+            type="text"
+            class="sub-input"
+            :placeholder="subInputPlaceholder"
+          />
+          <button v-if="subInputValue" class="sub-input-clear" @click="subInputValue = ''">
+            <X :size="12" />
+          </button>
+        </div>
+
+        <!-- 自定义扩展区域（向后兼容，插件可通过 Teleport 注入） -->
+        <div
+          ref="headerExtraRef"
+          class="header-extra"
+          :class="{ 'header-extra-compact': subInputVisible }"
+        />
+      </div>
 
       <div class="header-actions">
         <!-- 钉住按钮（独立窗口显示） -->
@@ -362,11 +451,72 @@ onMounted(async () => {
   background: color-mix(in srgb, var(--color-error) 12%, transparent) !important;
 }
 
+.header-extra-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .header-extra {
   flex: 1;
   display: flex;
   align-items: center;
   min-width: 0;
+}
+
+.header-extra-compact {
+  flex: 0 0 auto;
+}
+
+.sub-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.sub-input-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.sub-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  min-width: 0;
+}
+
+.sub-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.sub-input-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: var(--color-text-tertiary);
+  color: var(--color-bg-primary);
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.sub-input-clear:hover {
+  opacity: 1;
 }
 
 .plugin-title {

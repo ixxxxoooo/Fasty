@@ -3,17 +3,17 @@
   "name": "进程管理",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "查看和管理系统运行中的进程，支持按 CPU/内存排序、搜索进程、终止进程，实时刷新进程状态",
+  "description": "查看系统进程、CPU/内存占用，支持搜索和终止进程",
   "icon": "activity",
   "builtin": true,
   "category": "system",
+  "pluginSetting": { "height": 544 },
   "commands": [
     {
-      "name": "manage",
+      "name": "list",
       "title": "进程管理",
       "subtitle": "查看和管理系统进程",
-      "keywords": ["process", "进程", "kill", "终止", "管理", "活动监视器", "ps", "top", "任务"],
-      "shortcut": ""
+      "keywords": ["进程", "process", "任务管理"]
     }
   ],
   "permissions": ["shell"],

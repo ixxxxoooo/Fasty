@@ -3,24 +3,23 @@
   "name": "剪贴板历史",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "自动记录剪贴板历史，支持文本/图片/文件分类查看、关键词搜索、收藏常用内容、钉到桌面，回车即复制",
+  "description": "自动记录剪贴板历史，支持搜索、收藏、分类查看",
   "icon": "clipboard-list",
   "builtin": true,
   "category": "utility",
+  "pluginSetting": { "height": 544 },
   "commands": [
     {
       "name": "history",
       "title": "剪贴板历史",
-      "subtitle": "查看和管理剪贴板历史记录",
-      "keywords": ["clipboard", "剪贴板", "paste", "复制", "历史", "粘贴板"],
-      "shortcut": ""
+      "subtitle": "查看和搜索剪贴板记录",
+      "keywords": ["剪贴板", "clipboard", "粘贴板", "历史"]
     },
     {
       "name": "favorites",
       "title": "剪贴板收藏",
       "subtitle": "查看收藏的剪贴板内容",
-      "keywords": ["收藏", "favorites", "常用", "剪贴板收藏"],
-      "shortcut": ""
+      "keywords": ["收藏", "favorites"]
     }
   ],
   "permissions": ["clipboard.read"],

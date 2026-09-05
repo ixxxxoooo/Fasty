@@ -3,29 +3,26 @@
   "name": "JSON 格式化",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "JSON 格式化与压缩工具，支持语法高亮、自动检测、在原地格式化/压缩",
+  "description": "JSON 格式化与压缩，支持语法高亮",
   "icon": "braces",
   "builtin": true,
   "category": "development",
+  "pluginSetting": { "height": 544 },
   "commands": [
     {
       "name": "format",
       "title": "JSON 格式化",
-      "subtitle": "美化和格式化 JSON 数据",
-      "keywords": ["json", "format", "格式化", "美化"],
-      "shortcut": ""
-    },
-    {
-      "name": "minify",
-      "title": "JSON 压缩",
-      "subtitle": "压缩 JSON 为单行",
-      "keywords": ["json", "minify", "压缩", "最小化"],
-      "shortcut": ""
+      "subtitle": "格式化 / 压缩 / 校验 JSON",
+      "keywords": ["json", "格式化", "format"]
     }
   ],
   "permissions": [],
-  "contentMatch": {
-    "type": "regex",
-    "pattern": "^\\s*[{\\[]"
-  }
+  "contentMatch": [
+    {
+      "type": "regex",
+      "label": "格式化 JSON",
+      "pattern": "^\\s*[{\\[]",
+      "minLength": 2
+    }
+  ]
 }

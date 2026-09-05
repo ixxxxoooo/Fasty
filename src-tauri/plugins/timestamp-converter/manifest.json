@@ -3,26 +3,34 @@
   "name": "时间戳转换",
   "version": "1.0.0",
   "author": "ygw",
-  "description": "时间戳与日期互转，支持 Unix 秒/毫秒、ISO 8601、RFC 2822、相对时间等多种格式",
+  "description": "时间戳与日期格式互转，支持多种常见格式",
   "icon": "clock",
   "builtin": true,
   "category": "development",
+  "pluginSetting": { "height": 500 },
   "commands": [
     {
       "name": "convert",
       "title": "时间戳转换",
-      "subtitle": "时间戳与日期互转",
-      "keywords": ["timestamp", "时间戳", "time", "日期", "时间"],
-      "shortcut": ""
+      "subtitle": "Unix 时间戳 ↔ 日期格式互转",
+      "keywords": ["时间戳", "timestamp", "日期", "time"]
     },
     {
       "name": "now",
-      "title": "当前时间戳",
-      "subtitle": "获取当前 Unix 时间戳",
-      "keywords": ["当前时间", "现在", "now", "当前时间戳"],
-      "shortcut": ""
+      "title": "获取当前时间戳",
+      "subtitle": "复制当前 Unix 时间戳",
+      "keywords": ["当前时间", "now"],
+      "mainHide": true
     }
   ],
   "permissions": [],
-  "contentMatch": null
+  "contentMatch": [
+    {
+      "type": "regex",
+      "label": "时间戳转换",
+      "pattern": "^\\d{10,13}$",
+      "minLength": 10,
+      "maxLength": 13
+    }
+  ]
 }
