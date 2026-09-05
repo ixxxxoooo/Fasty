@@ -1,4 +1,5 @@
 <!-- @author ygw -->
+<!-- 剪贴板历史工具 — 浏览、搜索、复制、删除剪贴板记录 -->
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import {
@@ -8,9 +9,11 @@ import {
   Pin,
   PinOff,
   Eraser,
+  ClipboardPaste,
 } from 'lucide-vue-next';
 import {
   getClipboardHistory,
+  addClipboardEntry,
   deleteClipboardEntry,
   clearClipboardHistory,
   toggleClipboardPin,
@@ -21,15 +24,18 @@ const entries = ref<ClipboardEntry[]>([]);
 const filterQuery = ref('');
 const isLoading = ref(false);
 const copiedId = ref<number | null>(null);
-const selectedIndex = ref(0);
+const pasteInput = ref('');
+const showPasteBox = ref(false);
 
 /** 过滤后的条目列表（置顶优先） */
 const filteredEntries = computed(() => {
   const q = filterQuery.value.trim().toLowerCase();
-  let list = [...entries.value];
+  const list = [...entries.value];
   list.sort((a, b) => {
     if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    return (
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
   });
   if (!q) return list;
   return list.filter(
@@ -52,7 +58,34 @@ async function loadHistory() {
 }
 
 /**
- * 复制条目内容
+ * 从系统剪贴板粘贴到历史
+ */
+async function pasteFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text && text.trim()) {
+      await addClipboardEntry(text.trim(), 'text');
+      await loadHistory();
+    }
+  } catch (e) {
+    console.error('读取剪贴板失败:', e);
+  }
+}
+
+/**
+ * 手动添加文本到剪贴板历史
+ */
+async function addManualEntry() {
+  const text = pasteInput.value.trim();
+  if (!text) return;
+  await addClipboardEntry(text, 'text');
+  pasteInput.value = '';
+  showPasteBox.value = false;
+  await loadHistory();
+}
+
+/**
+ * 复制条目内容到系统剪贴板
  * @param entry 剪贴板条目
  */
 async function copyEntry(entry: ClipboardEntry) {
@@ -73,7 +106,7 @@ async function deleteEntry(id: number) {
 /** 清空全部历史 */
 async function clearAll() {
   await clearClipboardHistory();
-  entries.value = [];
+  await loadHistory();
 }
 
 /**
@@ -89,9 +122,11 @@ async function togglePin(id: number) {
 /**
  * 格式化时间显示
  * @param dateStr ISO 日期字符串
+ * @returns 可读的时间文本
  */
 function formatTime(dateStr: string): string {
   const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return dateStr;
   const now = new Date();
   const diff = now.getTime() - date.getTime();
   if (diff < 60000) return '刚刚';
@@ -109,6 +144,7 @@ function formatTime(dateStr: string): string {
  * 截断长文本
  * @param text 文本内容
  * @param maxLen 最大长度
+ * @returns 截断后的文本
  */
 function truncate(text: string, maxLen = 120): string {
   if (text.length <= maxLen) return text;
@@ -132,6 +168,17 @@ onMounted(() => {
           placeholder="搜索剪贴板历史..."
         />
       </div>
+      <button class="tool-btn accent" @click="pasteFromClipboard" title="从剪贴板粘贴">
+        <ClipboardPaste :size="14" />
+        粘贴
+      </button>
+      <button
+        class="tool-btn"
+        @click="showPasteBox = !showPasteBox"
+        title="手动添加"
+      >
+        +
+      </button>
       <button
         class="tool-btn danger"
         :disabled="entries.length === 0"
@@ -142,17 +189,40 @@ onMounted(() => {
       </button>
     </div>
 
+    <!-- 手动添加输入框 -->
+    <div v-if="showPasteBox" class="paste-box">
+      <textarea
+        v-model="pasteInput"
+        class="paste-textarea"
+        placeholder="输入要添加的文本..."
+        rows="3"
+      />
+      <div class="paste-actions">
+        <button class="tool-btn accent" @click="addManualEntry" :disabled="!pasteInput.trim()">
+          添加
+        </button>
+        <button class="tool-btn" @click="showPasteBox = false">
+          取消
+        </button>
+      </div>
+    </div>
+
     <div v-if="isLoading" class="empty-state">加载中...</div>
 
     <div v-else-if="filteredEntries.length === 0" class="empty-state">
-      {{ filterQuery ? '无匹配条目' : '暂无剪贴板历史' }}
+      <div class="empty-content">
+        <p>{{ filterQuery ? '无匹配条目' : '暂无剪贴板历史' }}</p>
+        <p v-if="!filterQuery" class="empty-hint">
+          点击上方「粘贴」按钮可将剪贴板内容添加到历史记录
+        </p>
+      </div>
     </div>
 
     <ul v-else class="entry-list">
       <li
-        v-for="(entry, index) in filteredEntries"
+        v-for="entry in filteredEntries"
         :key="entry.id"
-        :class="['entry-item', { pinned: entry.is_pinned, selected: index === selectedIndex }]"
+        :class="['entry-item', { pinned: entry.is_pinned }]"
         @click="copyEntry(entry)"
       >
         <div class="entry-content">
@@ -210,6 +280,7 @@ onMounted(() => {
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-light);
+  flex-shrink: 0;
 }
 
 .search-box {
@@ -248,6 +319,7 @@ onMounted(() => {
   font-size: 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .tool-btn:disabled {
@@ -255,9 +327,51 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
+.tool-btn.accent {
+  background: var(--color-accent);
+  color: #ffffff;
+  border-color: var(--color-accent);
+}
+
+.tool-btn.accent:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
 .tool-btn.danger {
   color: var(--color-error);
   border-color: var(--color-error);
+}
+
+.paste-box {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paste-textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-family: var(--font-mono);
+  resize: vertical;
+  user-select: text;
+}
+
+.paste-textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.paste-actions {
+  display: flex;
+  gap: 6px;
 }
 
 .empty-state {
@@ -267,6 +381,16 @@ onMounted(() => {
   justify-content: center;
   color: var(--color-text-tertiary);
   font-size: 14px;
+}
+
+.empty-content {
+  text-align: center;
+}
+
+.empty-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
 }
 
 .entry-list {
@@ -285,8 +409,7 @@ onMounted(() => {
   transition: background 0.1s ease;
 }
 
-.entry-item:hover,
-.entry-item.selected {
+.entry-item:hover {
   background: var(--color-bg-secondary);
 }
 
@@ -330,6 +453,7 @@ onMounted(() => {
   gap: 2px;
   opacity: 0;
   transition: opacity 0.1s ease;
+  flex-shrink: 0;
 }
 
 .entry-item:hover .entry-actions {

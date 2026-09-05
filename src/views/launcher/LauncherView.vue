@@ -1,4 +1,5 @@
 <!-- @author ygw -->
+<!-- Launcher 主页面 — 搜索入口与结果导航 -->
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
@@ -36,7 +37,10 @@ const actions = computed<ActionItem[]>(() => [
     label: '清空搜索',
     icon: 'search',
     shortcut: 'Esc',
-    action: () => searchStore.clearSearch(),
+    action: () => {
+      searchStore.clearSearch();
+      searchStore.initSearch();
+    },
     disabled: !searchStore.query,
   },
   {
@@ -44,10 +48,7 @@ const actions = computed<ActionItem[]>(() => [
     label: '隐藏窗口',
     icon: 'command',
     shortcut: 'Esc',
-    action: async () => {
-      const win = getCurrentWindow();
-      await win.hide();
-    },
+    action: () => hideWindow(),
   },
 ]);
 
@@ -84,10 +85,12 @@ useKeyboard([
   {
     key: 'ArrowDown',
     handler: () => searchStore.selectNext(),
+    fireInInput: true,
   },
   {
     key: 'ArrowUp',
     handler: () => searchStore.selectPrev(),
+    fireInInput: true,
   },
   {
     key: 'Enter',
@@ -96,14 +99,17 @@ useKeyboard([
         activateItem(selectedItem.value);
       }
     },
+    fireInInput: true,
   },
   {
     key: 'Escape',
+    fireInInput: true,
     handler: () => {
       if (showActionPanel.value) {
         showActionPanel.value = false;
       } else if (searchStore.query) {
         searchStore.clearSearch();
+        searchStore.initSearch();
         searchInputRef.value?.focus();
       } else {
         hideWindow();

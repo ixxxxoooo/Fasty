@@ -1,4 +1,5 @@
 <!-- @author ygw -->
+<!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
 import { ref, watch, nextTick, type Component } from 'vue';
 import {
@@ -49,6 +50,7 @@ const iconMap: Record<string, Component> = {
 /**
  * 获取图标组件
  * @param iconName 图标名称
+ * @returns 对应的图标组件
  */
 function getIcon(iconName: string): Component {
   return iconMap[iconName] ?? Wrench;
@@ -57,6 +59,7 @@ function getIcon(iconName: string): Component {
 /**
  * 获取类型标签文本
  * @param type 条目类型
+ * @returns 中文标签
  */
 function getTypeLabel(type: SearchItem['item_type']): string {
   switch (type) {
@@ -82,18 +85,12 @@ watch(
 );
 
 /**
- * 鼠标悬停选中
+ * 鼠标点击 — 直接激活该条目
+ * @param item 搜索项
  * @param index 索引
  */
-function handleMouseEnter(index: number) {
+function handleClick(item: SearchItem, index: number) {
   emit('select', index);
-}
-
-/**
- * 点击激活条目
- * @param item 搜索项
- */
-function handleClick(item: SearchItem) {
   emit('activate', item);
 }
 </script>
@@ -118,8 +115,7 @@ function handleClick(item: SearchItem) {
         :key="item.id"
         :ref="(el) => (itemRefs[index] = el as HTMLElement)"
         :class="cn('result-item', { selected: index === selectedIndex })"
-        @mouseenter="handleMouseEnter(index)"
-        @click="handleClick(item)"
+        @click="handleClick(item, index)"
       >
         <div class="result-icon">
           <component :is="getIcon(item.icon)" :size="18" />
@@ -187,27 +183,29 @@ function handleClick(item: SearchItem) {
   transition: background 0.1s ease;
 }
 
-.result-item:hover,
+/* 只有键盘选中才高亮，不跟随鼠标 hover */
 .result-item.selected {
   background: var(--color-accent);
   color: #ffffff;
 }
 
-.result-item.selected .result-subtitle,
-.result-item:hover .result-subtitle {
+.result-item.selected .result-subtitle {
   color: rgba(255, 255, 255, 0.75);
 }
 
-.result-item.selected .result-type,
-.result-item:hover .result-type {
+.result-item.selected .result-type {
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 
-.result-item.selected .result-icon,
-.result-item:hover .result-icon {
+.result-item.selected .result-icon {
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
+}
+
+/* 鼠标悬停显示轻微背景但不改变选中状态 */
+.result-item:not(.selected):hover {
+  background: var(--color-bg-secondary);
 }
 
 .result-icon {

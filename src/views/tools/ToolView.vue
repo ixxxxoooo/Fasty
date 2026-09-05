@@ -1,4 +1,5 @@
 <!-- @author ygw -->
+<!-- 工具页面容器 — 根据路由参数加载对应工具 -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -50,11 +51,12 @@ function goBack() {
   router.push('/');
 }
 
-/** Esc 返回 Launcher */
+/** Esc 返回 Launcher — 即使在输入框中也生效 */
 useKeyboard([
   {
     key: 'Escape',
     handler: () => goBack(),
+    fireInInput: true,
   },
 ]);
 </script>
@@ -93,6 +95,7 @@ useKeyboard([
   padding: 12px 16px;
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
+  flex-shrink: 0;
 }
 
 .back-btn {

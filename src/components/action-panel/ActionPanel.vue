@@ -1,4 +1,5 @@
 <!-- @author ygw -->
+<!-- Action Panel — ⌘+K 操作面板 -->
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { Search, X } from 'lucide-vue-next';
@@ -94,14 +95,6 @@ async function executeAction(action: ActionItem) {
   emit('execute', action);
   emit('close');
 }
-
-/**
- * 鼠标悬停选中
- * @param index 索引
- */
-function handleMouseEnter(index: number) {
-  selectedIndex.value = index;
-}
 </script>
 
 <template>
@@ -122,6 +115,7 @@ function handleMouseEnter(index: number) {
             placeholder="搜索操作..."
             class="panel-search-input"
             spellcheck="false"
+            @keydown="handleKeydown"
           />
           <button class="panel-close" @click="emit('close')">
             <X :size="16" />
@@ -137,7 +131,6 @@ function handleMouseEnter(index: number) {
               selected: index === selectedIndex,
               disabled: action.disabled,
             })"
-            @mouseenter="handleMouseEnter(index)"
             @click="executeAction(action)"
           >
             <span class="action-label">{{ action.label }}</span>
@@ -235,10 +228,15 @@ function handleMouseEnter(index: number) {
   transition: background 0.1s ease;
 }
 
-.action-item:hover,
+/* 只有键盘选中才高亮 */
 .action-item.selected {
   background: var(--color-accent);
   color: #ffffff;
+}
+
+/* 鼠标悬停轻微背景，不改变选中 */
+.action-item:not(.selected):hover {
+  background: var(--color-bg-secondary);
 }
 
 .action-item.disabled {

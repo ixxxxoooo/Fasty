@@ -1,16 +1,6 @@
 <!-- @author ygw -->
+<!-- Fasty 根组件 — 窗口容器 -->
 <script setup lang="ts">
-import { useKeyboard } from '@/composables/useKeyboard';
-
-/** 全局快捷键：阻止浏览器默认行为 */
-useKeyboard([
-  {
-    key: 'k',
-    meta: true,
-    handler: () => {},
-    preventDefault: true,
-  },
-]);
 </script>
 
 <template>
@@ -30,6 +20,9 @@ useKeyboard([
   display: flex;
   flex-direction: column;
   position: relative;
+  /* 关键：圆角裁剪在最外层 */
+  border-radius: var(--radius-xl);
+  overflow: hidden;
 }
 
 .drag-region {
@@ -45,14 +38,15 @@ useKeyboard([
 .app-container {
   width: 100%;
   height: 100%;
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-bg-primary) 85%, transparent);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: color-mix(in srgb, var(--color-bg-primary) 92%, transparent);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  /* 内容裁剪，防止溢出圆角 */
   overflow: hidden;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-window);
 }
 </style>

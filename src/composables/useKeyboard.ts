@@ -1,11 +1,12 @@
 // @author ygw
+// 全局键盘快捷键管理 composable
 import { onMounted, onUnmounted } from 'vue';
 
 /** 快捷键配置 */
 export interface ShortcutConfig {
-  /** 按键（如 'k', 'Enter', 'Escape'） */
+  /** 按键（如 'k', 'Enter', 'Escape', 'ArrowDown'） */
   key: string;
-  /** 是否需要 Meta/Ctrl 键 */
+  /** 是否需要 Meta(⌘)/Ctrl 键 */
   meta?: boolean;
   /** 是否需要 Shift 键 */
   shift?: boolean;
@@ -15,6 +16,12 @@ export interface ShortcutConfig {
   handler: (event: KeyboardEvent) => void;
   /** 是否阻止默认行为，默认 true */
   preventDefault?: boolean;
+  /**
+   * 当焦点在输入框内时是否仍然触发
+   * 默认 false（输入框内不触发，除非明确设置）
+   * 对于 Escape 等系统级快捷键应设为 true
+   */
+  fireInInput?: boolean;
 }
 
 /**
@@ -27,21 +34,34 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
    * @param event 键盘事件
    */
   function handleKeyDown(event: KeyboardEvent) {
+    const target = event.target as HTMLElement;
+    const isInInput =
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.isContentEditable;
+
     for (const shortcut of shortcuts) {
       const keyMatch =
-        event.key.toLowerCase() === shortcut.key.toLowerCase() ||
-        event.code.toLowerCase() === shortcut.key.toLowerCase();
+        event.key === shortcut.key ||
+        event.key.toLowerCase() === shortcut.key.toLowerCase();
 
+      // 修饰键匹配：设置了 meta 则要求按下；未设置则不强制要求（但不阻止）
       const metaMatch = shortcut.meta
         ? event.metaKey || event.ctrlKey
-        : !event.metaKey && !event.ctrlKey;
+        : !(event.metaKey || event.ctrlKey);
 
       const shiftMatch = shortcut.shift ? event.shiftKey : !event.shiftKey;
       const altMatch = shortcut.alt ? event.altKey : !event.altKey;
 
       if (keyMatch && metaMatch && shiftMatch && altMatch) {
+        // 如果焦点在输入框内，且该快捷键没有标记 fireInInput，则跳过
+        if (isInInput && !shortcut.fireInInput && !shortcut.meta) {
+          continue;
+        }
+
         if (shortcut.preventDefault !== false) {
           event.preventDefault();
+          event.stopPropagation();
         }
         shortcut.handler(event);
         return;
@@ -50,11 +70,11 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
   }
 
   onMounted(() => {
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
   });
 
   onUnmounted(() => {
-    window.removeEventListener('keydown', handleKeyDown);
+    window.removeEventListener('keydown', handleKeyDown, true);
   });
 }
 
@@ -87,6 +107,8 @@ export function formatShortcut(shortcut: string): string {
           return '↵';
         case 'escape':
           return 'Esc';
+        case 'space':
+          return '␣';
         default:
           return part.toUpperCase();
       }

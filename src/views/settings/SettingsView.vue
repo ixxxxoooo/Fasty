@@ -49,11 +49,12 @@ async function updateLanguage(lang: string) {
   await settingsStore.updateSetting('language', lang);
 }
 
-/** Esc 返回 */
+/** Esc 返回 — 在输入框中也生效 */
 useKeyboard([
   {
     key: 'Escape',
     handler: () => goBack(),
+    fireInInput: true,
   },
 ]);
 

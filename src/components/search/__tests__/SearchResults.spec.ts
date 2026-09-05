@@ -1,4 +1,5 @@
 // @author ygw
+// 搜索结果组件测试
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SearchResults from '../SearchResults.vue';
@@ -70,8 +71,8 @@ describe('SearchResults', () => {
     expect(wrapper.text()).toContain('未找到匹配项');
   });
 
-  /** 测试点击激活事件 */
-  it('点击条目应触发 activate 事件', async () => {
+  /** 测试点击激活事件 — 同时触发 select 和 activate */
+  it('点击条目应触发 select 和 activate 事件', async () => {
     const wrapper = mount(SearchResults, {
       props: {
         results: mockResults,
@@ -82,6 +83,21 @@ describe('SearchResults', () => {
     await wrapper.findAll('.result-item')[0].trigger('click');
     expect(wrapper.emitted('activate')).toBeTruthy();
     expect(wrapper.emitted('activate')![0]).toEqual([mockResults[0]]);
+    expect(wrapper.emitted('select')).toBeTruthy();
+    expect(wrapper.emitted('select')![0]).toEqual([0]);
+  });
+
+  /** 测试鼠标悬停不改变选中状态 */
+  it('鼠标悬停不应触发 select 事件', async () => {
+    const wrapper = mount(SearchResults, {
+      props: {
+        results: mockResults,
+        selectedIndex: 0,
+      },
+    });
+
+    await wrapper.findAll('.result-item')[1].trigger('mouseenter');
+    expect(wrapper.emitted('select')).toBeFalsy();
   });
 
   /** 测试加载状态 */

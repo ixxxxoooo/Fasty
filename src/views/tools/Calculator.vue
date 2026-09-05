@@ -1,14 +1,15 @@
 <!-- @author ygw -->
+<!-- 计算器工具 — 支持 +, -, *, /, ^, () 运算 -->
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Calculator as CalcIcon, Trash2 } from 'lucide-vue-next';
+import { Calculator as CalcIcon, Trash2, Copy } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
-import { useKeyboard } from '@/composables/useKeyboard';
 
 const expression = ref('');
 const result = ref('');
 const error = ref<string | null>(null);
 const isCalculating = ref(false);
+const copied = ref(false);
 const history = ref<Array<{ expression: string; result: string }>>([]);
 
 /** 执行计算 */
@@ -38,6 +39,14 @@ async function handleCalculate() {
   }
 }
 
+/** 复制结果 */
+async function handleCopy() {
+  if (!result.value) return;
+  await navigator.clipboard.writeText(result.value);
+  copied.value = true;
+  setTimeout(() => (copied.value = false), 1500);
+}
+
 /** 清空 */
 function handleClear() {
   expression.value = '';
@@ -53,14 +62,6 @@ function useHistory(item: { expression: string; result: string }) {
   expression.value = item.expression;
   result.value = item.result;
 }
-
-/** Enter 键计算 */
-useKeyboard([
-  {
-    key: 'Enter',
-    handler: () => handleCalculate(),
-  },
-]);
 </script>
 
 <template>
@@ -89,6 +90,14 @@ useKeyboard([
         >
           <CalcIcon :size="14" />
           {{ isCalculating ? '计算中...' : '计算' }}
+        </button>
+        <button
+          class="calc-btn"
+          :disabled="!result"
+          @click="handleCopy"
+        >
+          <Copy :size="14" />
+          {{ copied ? '已复制' : '复制结果' }}
         </button>
         <button class="calc-btn" @click="handleClear">
           <Trash2 :size="14" />

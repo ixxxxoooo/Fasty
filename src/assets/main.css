@@ -1,4 +1,5 @@
 /* @author ygw */
+/* Fasty Design Tokens + 全局样式 */
 @import "tailwindcss";
 
 /* Design Tokens */
@@ -27,7 +28,8 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.15);
   --shadow-window: 0 24px 80px rgba(0, 0, 0, 0.2);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "Helvetica Neue", sans-serif;
   --font-mono: "SF Mono", SFMono-Regular, Menlo, monospace;
 }
 
@@ -56,10 +58,13 @@ html,
 body,
 #app {
   height: 100%;
+  /* 最外层也裁剪溢出 */
   overflow: hidden;
   font-family: var(--font-sans);
   background: transparent;
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  /* 整个文档层面也做圆角裁剪 */
+  border-radius: var(--radius-xl);
 }
