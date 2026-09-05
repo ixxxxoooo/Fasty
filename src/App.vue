@@ -43,8 +43,12 @@ onMounted(async () => {
 
   try {
     unlistenNavigate = await listen<string>('navigate', (event) => {
-      if (event.payload === 'settings') {
+      const payload = event.payload;
+      if (payload === 'settings') {
         router.push('/settings');
+      } else if (payload.startsWith('plugin:')) {
+        const pluginId = payload.slice('plugin:'.length);
+        router.push(`/plugin/${pluginId}`);
       }
     });
   } catch {

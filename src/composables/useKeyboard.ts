@@ -17,21 +17,47 @@ export interface ShortcutConfig {
   /** 是否阻止默认行为，默认 true */
   preventDefault?: boolean;
   /**
-   * 当焦点在输入框内时是否仍然触发
-   * 默认 false（输入框内不触发，除非明确设置）
-   * 对于 Escape 等系统级快捷键应设为 true
+   * 当焦点在输入框/文本域/编辑器内时是否仍然触发
+   * 默认 false — 输入框内只触发带 meta 修饰的快捷键
+   * Escape 等系统级快捷键应设为 true
    */
   fireInInput?: boolean;
   /**
-   * 条件跳过：返回 true 时该快捷键完全不处理
-   * （不 preventDefault / 不 stopPropagation，事件可继续冒泡）
-   * 用于与其他组件的键盘监听（如 ActionPanel）避免冲突
+   * 条件跳过：返回 true 时该快捷键不处理
+   * 事件可继续传播给其他监听
    */
   skipWhen?: () => boolean;
 }
 
 /**
+ * 判断元素是否为代码编辑器内部元素（如 CodeMirror）
+ * @param el 目标元素
+ * @returns 是否在编辑器内
+ */
+function isInCodeEditor(el: HTMLElement): boolean {
+  return !!el.closest('.cm-editor');
+}
+
+/**
+ * 判断元素是否为可输入元素
+ * @param el 目标元素
+ * @returns 是否为输入元素
+ */
+function isInputElement(el: HTMLElement): boolean {
+  return (
+    el.tagName === 'INPUT' ||
+    el.tagName === 'TEXTAREA' ||
+    el.isContentEditable ||
+    isInCodeEditor(el)
+  );
+}
+
+/**
  * 全局键盘快捷键 composable
+ *
+ * 使用冒泡阶段监听，不干扰 CodeMirror 等第三方编辑器的内部键盘处理。
+ * 只对匹配的快捷键调用 preventDefault，不调用 stopPropagation（避免阻断事件链）。
+ *
  * @param shortcuts 快捷键配置列表
  */
 export function useKeyboard(shortcuts: ShortcutConfig[]) {
@@ -41,49 +67,49 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
    */
   function handleKeyDown(event: KeyboardEvent) {
     const target = event.target as HTMLElement;
-    const isInInput =
-      target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.isContentEditable;
+    const inInput = isInputElement(target);
+    const inEditor = isInCodeEditor(target);
 
     for (const shortcut of shortcuts) {
-      const keyMatch = event.key.toLowerCase() === shortcut.key.toLowerCase();
+      // 按键匹配（大小写不敏感）
+      if (event.key.toLowerCase() !== shortcut.key.toLowerCase()) continue;
 
-      // 修饰键匹配：设置了 meta 则要求按下；未设置则不强制要求（但不阻止）
-      const metaMatch = shortcut.meta
-        ? event.metaKey || event.ctrlKey
-        : !(event.metaKey || event.ctrlKey);
+      // 修饰键精确匹配
+      const wantMeta = !!shortcut.meta;
+      const wantShift = !!shortcut.shift;
+      const wantAlt = !!shortcut.alt;
+      const hasMeta = event.metaKey || event.ctrlKey;
 
-      const shiftMatch = shortcut.shift ? event.shiftKey : !event.shiftKey;
-      const altMatch = shortcut.alt ? event.altKey : !event.altKey;
+      if (wantMeta !== hasMeta) continue;
+      if (wantShift !== event.shiftKey) continue;
+      if (wantAlt !== event.altKey) continue;
 
-      if (keyMatch && metaMatch && shiftMatch && altMatch) {
-        // 如果焦点在输入框内，且该快捷键没有标记 fireInInput，则跳过
-        if (isInInput && !shortcut.fireInInput && !shortcut.meta) {
-          continue;
-        }
+      // 条件跳过
+      if (shortcut.skipWhen?.()) continue;
 
-        // 条件跳过：不拦截事件，交由其他监听处理
-        if (shortcut.skipWhen?.()) {
-          continue;
-        }
+      // 编辑器内：只允许带 meta 修饰的快捷键通过
+      // 其他按键（方向键、Enter、字母等）必须交给编辑器处理
+      if (inEditor && !wantMeta && !shortcut.fireInInput) continue;
 
-        if (shortcut.preventDefault !== false) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-        shortcut.handler(event);
-        return;
+      // 普通输入框内：非 meta 快捷键仅在 fireInInput=true 时触发
+      if (inInput && !inEditor && !wantMeta && !shortcut.fireInInput) continue;
+
+      // 匹配成功 — 执行
+      if (shortcut.preventDefault !== false) {
+        event.preventDefault();
       }
+      shortcut.handler(event);
+      return; // 只执行第一个匹配的快捷键
     }
   }
 
   onMounted(() => {
-    window.addEventListener('keydown', handleKeyDown, true);
+    // 冒泡阶段监听，让 CodeMirror 等组件先处理键盘事件
+    window.addEventListener('keydown', handleKeyDown, false);
   });
 
   onUnmounted(() => {
-    window.removeEventListener('keydown', handleKeyDown, true);
+    window.removeEventListener('keydown', handleKeyDown, false);
   });
 }
 
@@ -104,23 +130,100 @@ export function formatShortcut(shortcut: string): string {
   const parts = shortcut.split('+');
   return parts
     .map((part) => {
-      switch (part.toLowerCase()) {
+      const lower = part.toLowerCase();
+      switch (lower) {
         case 'meta':
         case 'cmd':
+        case 'command':
+        case 'super':
+        case 'commandorcontrol':
+        case 'cmdorctrl':
           return isMac() ? '⌘' : 'Ctrl';
+        case 'ctrl':
+        case 'control':
+          return isMac() ? '⌃' : 'Ctrl';
+        case 'alt':
+        case 'option':
+          return isMac() ? '⌥' : 'Alt';
         case 'shift':
           return '⇧';
-        case 'alt':
-          return isMac() ? '⌥' : 'Alt';
         case 'enter':
+        case 'return':
           return '↵';
         case 'escape':
+        case 'esc':
           return 'Esc';
         case 'space':
           return '␣';
+        case 'tab':
+          return '⇥';
+        case 'backspace':
+          return '⌫';
+        case 'delete':
+          return '⌦';
+        case 'up':
+        case 'arrowup':
+          return '↑';
+        case 'down':
+        case 'arrowdown':
+          return '↓';
+        case 'left':
+        case 'arrowleft':
+          return '←';
+        case 'right':
+        case 'arrowright':
+          return '→';
+        case 'home':
+          return 'Home';
+        case 'end':
+          return 'End';
+        case 'pageup':
+          return 'PgUp';
+        case 'pagedown':
+          return 'PgDn';
+        case 'insert':
+          return 'Ins';
         default:
-          return part.toUpperCase();
+          return formatCodeKey(part);
       }
     })
     .join('');
+}
+
+/**
+ * 格式化规范化键盘码（如 KeyK → K, Digit1 → 1）
+ * @param code 键盘码
+ * @returns 显示文本
+ */
+function formatCodeKey(code: string): string {
+  if (/^Key[A-Z]$/i.test(code)) {
+    return code.slice(3).toUpperCase();
+  }
+  if (/^Digit\d$/.test(code)) {
+    return code.slice(5);
+  }
+  if (/^F\d{1,2}$/i.test(code)) {
+    return code.toUpperCase();
+  }
+  const codeMap: Record<string, string> = {
+    Space: '␣',
+    Enter: '↵',
+    Escape: 'Esc',
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Backslash: '\\',
+    Semicolon: ';',
+    Equal: '=',
+    Minus: '-',
+    Backquote: '`',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Quote: "'",
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+  };
+  return codeMap[code] ?? code.toUpperCase();
 }

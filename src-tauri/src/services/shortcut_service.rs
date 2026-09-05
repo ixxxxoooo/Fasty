@@ -1,0 +1,318 @@
+// @author ygw
+//! 全局快捷键管理服务
+//! 支持：唤起 Launcher（可自定义）+ 插件命令快捷键（可自定义）
+//! 所有快捷键注册后全局生效，并持久化到数据库
+
+use crate::models::PluginShortcut;
+use crate::services::{plugin_manager, settings_service};
+use crate::storage::database;
+use global_hotkey::hotkey::HotKeyParseError as ShortcutParseError;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+/// 快捷键归属类型（用于冲突检测与触发行为）
+#[derive(Debug, Clone, PartialEq)]
+enum ShortcutOwner {
+    /// 唤起/隐藏 Launcher 窗口
+    LauncherToggle,
+    /// 唤起窗口并打开插件
+    OpenPlugin { plugin_id: String, command: String },
+}
+
+/// 全局快捷键注册表
+struct ShortcutRegistry {
+    /// 规范化快捷键字符串 -> 归属
+    owners: HashMap<String, ShortcutOwner>,
+}
+
+static REGISTRY: OnceLock<Mutex<ShortcutRegistry>> = OnceLock::new();
+
+/// 获取全局快捷键注册表
+fn registry() -> &'static Mutex<ShortcutRegistry> {
+    REGISTRY.get_or_init(|| Mutex::new(ShortcutRegistry { owners: HashMap::new() }))
+}
+
+/// 解析并规范化快捷键字符串
+///
+/// # 参数
+/// - `shortcut`: 原始快捷键，如 "Option+Space"
+///
+/// # 返回值
+/// 规范化的快捷键字符串（如 "alt+Space"），无效则返回错误
+pub fn normalize_shortcut(shortcut: &str) -> Result<String, String> {
+    let parsed: Shortcut = shortcut
+        .parse()
+        .map_err(|e| format!("快捷键无效：{e}"))?;
+    Ok(parsed.into_string())
+}
+
+/// 获取当前唤起 Launcher 的快捷键
+pub fn get_launcher_shortcut() -> String {
+    settings_service::get_setting("shortcut").unwrap_or_else(|| "Option+Space".into())
+}
+
+/// 获取指定插件的自定义快捷键
+pub fn get_plugin_shortcut(plugin_id: &str, command_name: &str) -> Option<String> {
+    database::query_single(
+        "SELECT shortcut FROM command_shortcuts WHERE plugin_id = ?1 AND command_name = ?2",
+        &[&plugin_id, &command_name],
+        |row| row.get::<_, String>(0),
+    )
+    .ok()
+    .flatten()
+}
+
+/// 获取全部自定义插件快捷键
+pub fn get_plugin_shortcuts() -> Vec<PluginShortcut> {
+    database::query(
+        "SELECT plugin_id, command_name, shortcut FROM command_shortcuts WHERE shortcut != ''",
+        &[],
+        |row| {
+            Ok(PluginShortcut {
+                plugin_id: row.get(0)?,
+                command_name: row.get(1)?,
+                shortcut: row.get(2)?,
+            })
+        },
+    )
+    .unwrap_or_default()
+}
+
+/// 保存自定义插件快捷键（空字符串表示清除）
+fn save_plugin_shortcut(plugin_id: &str, command_name: &str, shortcut: &str) {
+    if shortcut.is_empty() {
+        let _ = database::execute(
+            "DELETE FROM command_shortcuts WHERE plugin_id = ?1 AND command_name = ?2",
+            &[&plugin_id, &command_name],
+        );
+    } else {
+        let _ = database::execute(
+            "INSERT OR REPLACE INTO command_shortcuts (plugin_id, command_name, shortcut, updated_at)
+             VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)",
+            &[&plugin_id, &command_name, &shortcut],
+        );
+    }
+}
+
+/// 唤起窗口并跳转到插件
+fn open_plugin(app: &AppHandle, plugin_id: &str) {
+    // 插件被禁用/卸载时退化为仅唤起 Launcher
+    let active = plugin_manager::is_plugin_active(plugin_id);
+    crate::show_window(app);
+    if active {
+        let _ = app.emit_to("launcher", "navigate", format!("plugin:{plugin_id}"));
+    }
+}
+
+/// 注册全局快捷键（内部：冲突检测 + 注册 + 记录）
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+/// - `shortcut`: 原始快捷键字符串
+/// - `owner`: 快捷键归属
+///
+/// # 返回值
+/// 规范化后的快捷键，注册失败返回错误信息
+fn register_shortcut(
+    app: &AppHandle,
+    shortcut: &str,
+    owner: ShortcutOwner,
+) -> Result<String, String> {
+    let canonical = normalize_shortcut(shortcut)?;
+
+    // 冲突检测：同一快捷键已被其他操作占用时报错
+    {
+        let reg = registry().lock().unwrap();
+        if let Some(existing) = reg.owners.get(&canonical) {
+            if existing != &owner {
+                return Err(format!("快捷键 {shortcut} 已被其他操作使用"));
+            }
+        }
+    }
+
+    // 已注册（同一归属）时先卸载再注册，避免重复注册报错
+    let is_registered = {
+        let reg = registry().lock().unwrap();
+        reg.owners.contains_key(&canonical)
+    };
+    if is_registered {
+        let _ = app.global_shortcut().unregister(canonical.as_str());
+    }
+
+    let parsed: Shortcut = canonical.parse().map_err(|e: ShortcutParseError| e.to_string())?;
+    let handler_owner = owner.clone();
+    app.global_shortcut()
+        .on_shortcut(parsed, move |app, _shortcut, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            match &handler_owner {
+                ShortcutOwner::LauncherToggle => crate::toggle_window(app),
+                ShortcutOwner::OpenPlugin { plugin_id, .. } => open_plugin(app, plugin_id),
+            }
+        })
+        .map_err(|e| format!("注册全局快捷键失败：{e}"))?;
+
+    registry().lock().unwrap().owners.insert(canonical.clone(), owner);
+    Ok(canonical)
+}
+
+/// 卸载全局快捷键并清理注册表
+fn unregister_shortcut(app: &AppHandle, shortcut: &str) {
+    if let Ok(canonical) = normalize_shortcut(shortcut) {
+        let _ = app.global_shortcut().unregister(canonical.as_str());
+        registry().lock().unwrap().owners.remove(&canonical);
+    }
+}
+
+/// 初始化全部全局快捷键（应用启动时调用）
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+pub fn init_global_shortcuts(app: &AppHandle) {
+    let launcher = get_launcher_shortcut();
+    match register_shortcut(app, &launcher, ShortcutOwner::LauncherToggle) {
+        Ok(canonical) => log::info!("已注册唤起快捷键: {canonical}"),
+        Err(e) => log::error!("注册唤起快捷键失败 {launcher}: {e}"),
+    }
+
+    for item in get_plugin_shortcuts() {
+        if item.shortcut.is_empty() {
+            continue;
+        }
+        let owner = ShortcutOwner::OpenPlugin {
+            plugin_id: item.plugin_id.clone(),
+            command: item.command_name.clone(),
+        };
+        match register_shortcut(app, &item.shortcut, owner) {
+            Ok(canonical) => log::info!(
+                "已注册插件快捷键 {}:{} → {canonical}",
+                item.plugin_id,
+                item.command_name
+            ),
+            Err(e) => log::error!(
+                "注册插件快捷键失败 {}:{}: {e}",
+                item.plugin_id,
+                item.command_name
+            ),
+        }
+    }
+}
+
+/// 更新唤起 Launcher 的全局快捷键
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+/// - `shortcut`: 新快捷键，如 "Option+Space"
+///
+/// # 返回值
+/// 规范化后的快捷键
+pub fn set_launcher_shortcut(app: &AppHandle, shortcut: &str) -> Result<String, String> {
+    let canonical = normalize_shortcut(shortcut)?;
+
+    // 不允许与插件快捷键冲突
+    {
+        let reg = registry().lock().unwrap();
+        if let Some(existing) = reg.owners.get(&canonical) {
+            if existing != &ShortcutOwner::LauncherToggle {
+                return Err(format!("快捷键 {shortcut} 已被插件快捷键占用"));
+            }
+        }
+    }
+
+    // 卸载旧的唤起快捷键
+    let old = get_launcher_shortcut();
+    if normalize_shortcut(&old).as_ref() != Ok(&canonical) {
+        unregister_shortcut(app, &old);
+    }
+
+    let canonical = register_shortcut(app, shortcut, ShortcutOwner::LauncherToggle)?;
+    settings_service::set_setting("shortcut", &canonical);
+    Ok(canonical)
+}
+
+/// 更新指定插件命令的全局快捷键（空字符串表示清除）
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+/// - `plugin_id`: 插件 ID
+/// - `command_name`: 命令名称
+/// - `shortcut`: 新快捷键，空字符串清除
+///
+/// # 返回值
+/// 规范化后的快捷键（清除时为空字符串）
+pub fn set_plugin_shortcut(
+    app: &AppHandle,
+    plugin_id: &str,
+    command_name: &str,
+    shortcut: &str,
+) -> Result<String, String> {
+    let owner = ShortcutOwner::OpenPlugin {
+        plugin_id: plugin_id.into(),
+        command: command_name.into(),
+    };
+
+    // 预检冲突：新快捷键已被其它操作占用时直接报错，避免误删旧快捷键
+    if !shortcut.trim().is_empty() {
+        let canonical = normalize_shortcut(shortcut)?;
+        let reg = registry().lock().unwrap();
+        if let Some(existing) = reg.owners.get(&canonical) {
+            if existing != &owner {
+                return Err(format!("快捷键 {shortcut} 已被其他操作使用"));
+            }
+        }
+    }
+
+    // 卸载旧的自定义快捷键（若存在）
+    if let Some(old) = get_plugin_shortcut(plugin_id, command_name) {
+        unregister_shortcut(app, &old);
+    }
+
+    let canonical = if shortcut.trim().is_empty() {
+        String::new()
+    } else {
+        register_shortcut(app, shortcut, owner)?
+    };
+
+    save_plugin_shortcut(plugin_id, command_name, &canonical);
+    Ok(canonical)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_normalize_shortcut() {
+        assert_eq!(normalize_shortcut("Option+Space"), Ok("alt+Space".into()));
+        assert_eq!(
+            normalize_shortcut("Command+Shift+K"),
+            Ok("shift+super+KeyK".into())
+        );
+        assert!(normalize_shortcut("K").is_ok());
+        assert!(normalize_shortcut("invalid+key+name").is_err());
+    }
+
+    #[test]
+    fn test_save_and_load_plugin_shortcut() {
+        crate::storage::database::ensure_test_db();
+        save_plugin_shortcut("json-formatter", "format", "Command+Shift+J");
+        let loaded = get_plugin_shortcut("json-formatter", "format");
+        assert_eq!(loaded.as_deref(), Some("Command+Shift+J"));
+
+        let list = get_plugin_shortcuts();
+        assert!(list.iter().any(|s| s.plugin_id == "json-formatter"));
+
+        save_plugin_shortcut("json-formatter", "format", "");
+        assert!(get_plugin_shortcut("json-formatter", "format").is_none());
+    }
+
+    #[test]
+    fn test_launcher_shortcut_default() {
+        crate::storage::database::ensure_test_db();
+        let value = get_launcher_shortcut();
+        assert!(!value.is_empty());
+    }
+}

@@ -567,6 +567,21 @@ pub fn get_plugin_manager() -> &'static Mutex<PluginManager> {
     PLUGIN_MANAGER.get_or_init(|| Mutex::new(PluginManager::new()))
 }
 
+/// 判断插件当前是否启用且已安装（用于全局快捷键触发时决定是否跳转）
+///
+/// # 参数
+/// - `id`: 插件 ID
+///
+/// # 返回值
+/// 启用且已安装返回 true
+pub fn is_plugin_active(id: &str) -> bool {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    pm.get_plugin_list()
+        .iter()
+        .any(|p| p.manifest.id == id && p.enabled && p.installed)
+}
+
 /// 初始化插件管理器并注册搜索引擎索引
 pub fn init_plugin_manager() {
     log::info!("开始初始化插件管理器并注册搜索索引");

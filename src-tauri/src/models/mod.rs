@@ -68,6 +68,14 @@ impl ToolResult {
     }
 }
 
+/// 自定义插件命令快捷键
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginShortcut {
+    pub plugin_id: String,
+    pub command_name: String,
+    pub shortcut: String,
+}
+
 /// 插件命令
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PluginCommand {

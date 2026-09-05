@@ -37,6 +37,13 @@ export interface SettingItem {
   updated_at: string;
 }
 
+/** 自定义插件命令快捷键 */
+export interface PluginShortcut {
+  plugin_id: string;
+  command_name: string;
+  shortcut: string;
+}
+
 /** 工具执行结果 */
 export interface ToolResult {
   success: boolean;

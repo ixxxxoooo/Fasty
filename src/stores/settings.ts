@@ -1,7 +1,7 @@
 // @author ygw
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { getAllSettings, setSetting } from '@/services/tauri';
+import { getAllSettings, setSetting, setLauncherShortcut } from '@/services/tauri';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -15,6 +15,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const clipboardEnabled = ref(true);
   const clipboardLimit = ref(50);
   const fileSearchEnabled = ref(false);
+  const globalShortcut = ref('Option+Space');
   const isLoading = ref(false);
   const isLoaded = ref(false);
 
@@ -64,6 +65,11 @@ export const useSettingsStore = defineStore('settings', () => {
       case 'file_search_enabled':
         fileSearchEnabled.value = value === 'true';
         break;
+      case 'shortcut':
+        if (value) {
+          globalShortcut.value = value;
+        }
+        break;
     }
   }
 
@@ -77,6 +83,15 @@ export const useSettingsStore = defineStore('settings', () => {
     applySetting(key, value);
   }
 
+  /**
+   * 更新全局唤起快捷键（后端注册 + 持久化）
+   * @param shortcut 新快捷键，如 "Option+Space"
+   */
+  async function updateGlobalShortcut(shortcut: string) {
+    const canonical = await setLauncherShortcut(shortcut);
+    globalShortcut.value = canonical;
+  }
+
   return {
     theme,
     language,
@@ -84,9 +99,11 @@ export const useSettingsStore = defineStore('settings', () => {
     clipboardEnabled,
     clipboardLimit,
     fileSearchEnabled,
+    globalShortcut,
     isLoading,
     isLoaded,
     loadSettings,
     updateSetting,
+    updateGlobalShortcut,
   };
 });

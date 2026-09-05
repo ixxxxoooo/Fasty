@@ -22,8 +22,9 @@ import {
 } from 'lucide-vue-next';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
-import { pickPluginDirectory } from '@/services/tauri';
+import { pickPluginDirectory, getPluginShortcuts, setPluginShortcut } from '@/services/tauri';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
+import ShortcutRecorder from '@/components/settings/ShortcutRecorder.vue';
 import type { PluginInfo } from '@/types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
@@ -42,6 +43,10 @@ const isInstalling = ref(false);
 const installMessage = ref<string | null>(null);
 const isDragOver = ref(false);
 
+/** 快捷键相关状态 */
+const shortcutError = ref<string | null>(null);
+const customPluginShortcuts = ref<Record<string, string>>({});
+
 let unlistenDragDrop: UnlistenFn | null = null;
 
 /** 设置分类列表 */
@@ -53,30 +58,56 @@ const sections = [
   { id: 'plugins', label: '插件', icon: Puzzle },
 ];
 
-/** 全局快捷键列表（只读展示） */
-const globalShortcuts = [
-  { action: '打开 Launcher', keys: formatShortcut('meta+space') },
-  { action: '操作面板', keys: formatShortcut('meta+k') },
-  { action: '打开设置', keys: formatShortcut('meta+,') },
-  { action: '关闭窗口', keys: 'Esc' },
-];
+/** 全局快捷键列表（Launcher 唤起支持自定义） */
+const globalShortcuts = computed(() => [
+  {
+    action: '打开 Launcher',
+    keys: formatShortcut(settingsStore.globalShortcut || 'Option+Space'),
+    editable: true,
+  },
+  { action: '操作面板', keys: formatShortcut('meta+k'), editable: false },
+  { action: '打开设置', keys: formatShortcut('meta+,'), editable: false },
+  { action: '关闭窗口', keys: 'Esc', editable: false },
+]);
 
-/** 插件快捷键列表 */
-const pluginShortcuts = computed(() => {
-  const shortcuts: Array<{ action: string; keys: string; pluginName: string }> = [];
+/** 自定义插件快捷键的 Map 键 */
+function pluginShortcutKey(pluginId: string, commandName: string): string {
+  return `${pluginId}:${commandName}`;
+}
+
+/**
+ * 获取命令生效的快捷键（自定义覆盖 manifest 默认值）
+ * @param plugin 插件信息
+ * @param command 插件命令
+ * @returns 生效快捷键
+ */
+function effectiveShortcut(plugin: PluginInfo, command: { name: string; shortcut: string }): string {
+  const custom = customPluginShortcuts.value[pluginShortcutKey(plugin.id, command.name)];
+  return custom ?? command.shortcut;
+}
+
+/** 可编辑的插件快捷键列表 */
+const editablePluginShortcuts = computed(() => {
+  const list: Array<{
+    pluginId: string;
+    commandName: string;
+    title: string;
+    pluginName: string;
+    effective: string;
+  }> = [];
   for (const plugin of pluginsStore.plugins) {
     if (!plugin.enabled || !plugin.installed) continue;
     for (const cmd of plugin.commands) {
-      if (cmd.shortcut) {
-        shortcuts.push({
-          action: cmd.title,
-          keys: cmd.shortcut,
-          pluginName: plugin.name,
-        });
-      }
+      list.push({
+        pluginId: plugin.id,
+        commandName: cmd.name,
+        title: cmd.title,
+        pluginName: plugin.name,
+        effective: effectiveShortcut(plugin, cmd),
+      });
     }
   }
-  return shortcuts;
+  return list;
 });
 
 /** 插件图标映射 */
@@ -196,6 +227,56 @@ async function handleDropInstall(paths: string[]) {
   await installFromPath(paths[0]);
 }
 
+/** 加载自定义插件快捷键 */
+async function loadPluginShortcuts() {
+  try {
+    const list = await getPluginShortcuts();
+    const map: Record<string, string> = {};
+    for (const item of list) {
+      map[pluginShortcutKey(item.plugin_id, item.command_name)] = item.shortcut;
+    }
+    customPluginShortcuts.value = map;
+  } catch (e) {
+    console.error('加载插件快捷键失败:', e);
+  }
+}
+
+/**
+ * 更新全局唤起快捷键
+ * @param shortcut 新快捷键
+ */
+async function handleSetLauncherShortcut(shortcut: string) {
+  shortcutError.value = null;
+  try {
+    await settingsStore.updateGlobalShortcut(shortcut);
+  } catch (e) {
+    shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+  }
+}
+
+/**
+ * 更新插件命令快捷键
+ * @param pluginId 插件 ID
+ * @param commandName 命令名称
+ * @param shortcut 新快捷键（空字符串清除）
+ */
+async function handleSetPluginShortcut(pluginId: string, commandName: string, shortcut: string) {
+  shortcutError.value = null;
+  try {
+    const canonical = await setPluginShortcut(pluginId, commandName, shortcut);
+    const next = { ...customPluginShortcuts.value };
+    const key = pluginShortcutKey(pluginId, commandName);
+    if (canonical) {
+      next[key] = canonical;
+    } else {
+      delete next[key];
+    }
+    customPluginShortcuts.value = next;
+  } catch (e) {
+    shortcutError.value = e instanceof Error ? e.message : '快捷键设置失败';
+  }
+}
+
 /** Esc 返回 */
 useKeyboard([
   {
@@ -208,6 +289,7 @@ useKeyboard([
 onMounted(async () => {
   settingsStore.loadSettings();
   pluginsStore.loadPlugins();
+  void loadPluginShortcuts();
 
   try {
     const win = getCurrentWebviewWindow();
@@ -343,7 +425,8 @@ onUnmounted(() => {
         <!-- 快捷键设置 -->
         <section v-if="activeSection === 'shortcuts'" class="settings-section">
           <h2 class="section-title">快捷键</h2>
-          <p class="section-desc">全局快捷键（当前版本仅支持查看）</p>
+          <p class="section-desc">点击快捷键后按下新的组合键即可自定义（需包含 Command / Control / Option）</p>
+          <p v-if="shortcutError" class="shortcut-error">{{ shortcutError }}</p>
 
           <h3 class="subsection-title">全局快捷键</h3>
           <ul class="shortcut-list">
@@ -353,25 +436,37 @@ onUnmounted(() => {
               class="shortcut-item"
             >
               <span class="shortcut-action">{{ shortcut.action }}</span>
-              <kbd class="shortcut-keys">{{ shortcut.keys }}</kbd>
+              <ShortcutRecorder
+                v-if="shortcut.editable"
+                :model-value="settingsStore.globalShortcut"
+                @update:model-value="handleSetLauncherShortcut"
+              />
+              <kbd v-else class="shortcut-keys">{{ shortcut.keys }}</kbd>
             </li>
           </ul>
 
-          <h3 v-if="pluginShortcuts.length > 0" class="subsection-title">插件快捷键</h3>
-          <ul v-if="pluginShortcuts.length > 0" class="shortcut-list">
+          <h3 class="subsection-title">插件快捷键</h3>
+          <ul v-if="editablePluginShortcuts.length > 0" class="shortcut-list">
             <li
-              v-for="(shortcut, index) in pluginShortcuts"
-              :key="`${shortcut.pluginName}-${shortcut.action}-${index}`"
+              v-for="(shortcut, index) in editablePluginShortcuts"
+              :key="`${shortcut.pluginId}-${shortcut.commandName}-${index}`"
               class="shortcut-item"
             >
               <div class="shortcut-info">
-                <span class="shortcut-action">{{ shortcut.action }}</span>
+                <span class="shortcut-action">{{ shortcut.title }}</span>
                 <span class="shortcut-plugin">{{ shortcut.pluginName }}</span>
               </div>
-              <kbd class="shortcut-keys">{{ shortcut.keys }}</kbd>
+              <ShortcutRecorder
+                :model-value="shortcut.effective"
+                allow-clear
+                @update:model-value="
+                  (value: string) =>
+                    handleSetPluginShortcut(shortcut.pluginId, shortcut.commandName, value)
+                "
+              />
             </li>
           </ul>
-          <p v-else class="section-desc">暂无插件快捷键</p>
+          <p v-else class="section-desc">暂无可用插件</p>
         </section>
 
         <!-- 剪贴板设置 -->
@@ -511,8 +606,8 @@ onUnmounted(() => {
                         <span class="command-title">{{ cmd.title }}</span>
                         <span class="command-subtitle">{{ cmd.subtitle }}</span>
                       </div>
-                      <kbd v-if="cmd.shortcut" class="command-shortcut">
-                        {{ cmd.shortcut }}
+                      <kbd v-if="effectiveShortcut(plugin, cmd)" class="command-shortcut">
+                        {{ formatShortcut(effectiveShortcut(plugin, cmd)) }}
                       </kbd>
                       <span v-else class="no-shortcut">未设置</span>
                     </li>
@@ -632,6 +727,12 @@ onUnmounted(() => {
   font-size: 13px;
   color: var(--color-text-tertiary);
   margin-bottom: 16px;
+}
+
+.shortcut-error {
+  font-size: 12px;
+  color: var(--color-error);
+  margin: -8px 0 12px;
 }
 
 .subsection-title {

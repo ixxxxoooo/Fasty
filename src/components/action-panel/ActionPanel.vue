@@ -108,9 +108,8 @@ async function executeAction(action: ActionItem) {
       v-if="visible"
       class="action-panel-overlay"
       @click="emit('close')"
-      @keydown="handleKeydown"
     >
-      <div class="action-panel" @click.stop>
+      <div class="action-panel" @click.stop @keydown="handleKeydown">
         <div class="panel-header">
           <Search :size="16" class="panel-search-icon" />
           <input
@@ -120,7 +119,6 @@ async function executeAction(action: ActionItem) {
             placeholder="搜索操作..."
             class="panel-search-input"
             spellcheck="false"
-            @keydown="handleKeydown"
           />
           <button class="panel-close" @click="emit('close')">
             <X :size="16" />

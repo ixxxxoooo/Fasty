@@ -165,7 +165,10 @@ async function detachToNewWindow() {
 useKeyboard([
   {
     key: 'Escape',
-    handler: () => {
+    handler: (e) => {
+      // 编辑器内 ESC 交给 CodeMirror 处理（关闭搜索等）
+      const target = e.target as HTMLElement;
+      if (target.closest('.cm-editor')) return;
       if (isStandalone.value) {
         void closeWindow();
       } else {

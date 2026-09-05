@@ -18,20 +18,23 @@ use commands::plugin::{
 };
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
+use commands::shortcuts::{
+    get_launcher_shortcut, get_plugin_shortcuts, set_launcher_shortcut, set_plugin_shortcut,
+};
 use commands::tools::{
     base64_decode, base64_encode, calculate, date_to_timestamp, format_json,
     get_current_timestamp, minify_json, timestamp_to_date,
 };
 use log::info;
 use services::plugin_manager::init_plugin_manager;
-use services::settings_service;
+use services::{settings_service, shortcut_service};
 use storage::database;
 use tauri::{Emitter, Manager};
 
 // ───────────────────────────── 窗口管理 ──────────────────────────────
 
 /// 切换 launcher 窗口显示/隐藏
-fn toggle_window(app: &tauri::AppHandle) {
+pub(crate) fn toggle_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
         if window.is_visible().unwrap_or(false) {
             let _ = window.hide();
@@ -42,7 +45,7 @@ fn toggle_window(app: &tauri::AppHandle) {
 }
 
 /// 显示 launcher 窗口（恢复上次保存的位置与尺寸）
-fn show_window(app: &tauri::AppHandle) {
+pub(crate) fn show_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
         restore_and_show(&window);
     }
@@ -190,6 +193,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             // 初始化数据库
             database::init_database(app.handle()).map_err(|e| {
@@ -199,6 +203,9 @@ pub fn run() {
 
             // 初始化插件管理器并注册搜索索引
             init_plugin_manager();
+
+            // 初始化全局快捷键（唤起 Launcher + 自定义插件快捷键）
+            shortcut_service::init_global_shortcuts(app.handle());
 
             // 初始化应用扫描器（后台线程，避免阻塞启动）
             std::thread::spawn(|| {
@@ -264,6 +271,10 @@ pub fn run() {
             base64_encode,
             base64_decode,
             hide_window,
+            get_launcher_shortcut,
+            set_launcher_shortcut,
+            get_plugin_shortcuts,
+            set_plugin_shortcut,
             get_plugins,
             enable_plugin,
             disable_plugin,

@@ -7,4 +7,5 @@ pub mod file_search;
 pub mod plugin_manager;
 pub mod search_engine;
 pub mod settings_service;
+pub mod shortcut_service;
 pub mod tools_service;
