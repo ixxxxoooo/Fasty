@@ -138,7 +138,8 @@ async function detachToNewWindow() {
       logger.error('pluginView', `独立窗口创建失败: ${label}`, err);
     });
 
-    // 隐藏主窗口
+    // 主窗口路由回到首页，再隐藏（下次唤醒直接显示 launcher）
+    await router.replace('/');
     await hideWindow();
   } catch (e) {
     logger.error('pluginView', '分离插件窗口异常', e);
