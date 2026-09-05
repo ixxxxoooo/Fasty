@@ -101,20 +101,25 @@ async function detachToNewWindow() {
     const pluginUrl = `/?plugin=${encodeURIComponent(pluginId.value)}`;
     logger.info('pluginView', `分离插件到独立窗口: ${label}`);
 
-    // 获取主窗口当前位置和大小，在原始位置弹出
+    // 获取主窗口当前位置和大小（物理像素），转换为逻辑像素
     const mainWin = getCurrentWebviewWindow();
+    const scaleFactor = await mainWin.scaleFactor();
     const mainPos = await mainWin.outerPosition();
     const mainSize = await mainWin.outerSize();
+    const logicalW = Math.round(mainSize.width / scaleFactor);
+    const logicalH = Math.round(mainSize.height / scaleFactor);
+    const logicalX = Math.round(mainPos.x / scaleFactor);
+    const logicalY = Math.round(mainPos.y / scaleFactor);
 
     const win = new WebviewWindow(label, {
       url: pluginUrl,
       title: pluginName.value,
-      width: mainSize.width,
-      height: mainSize.height,
+      width: logicalW,
+      height: logicalH,
       minWidth: 480,
       minHeight: 360,
-      x: mainPos.x,
-      y: mainPos.y,
+      x: logicalX + 10,
+      y: logicalY - 10,
       decorations: false,
       transparent: true,
       alwaysOnTop: false,
