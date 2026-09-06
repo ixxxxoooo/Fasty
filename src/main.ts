@@ -6,6 +6,15 @@ import router from './router';
 import i18n from './locales';
 import './assets/main.css';
 
+// 生产环境禁用右键菜单（含开发者工具项），输入框/文本域内保留系统菜单以便复制粘贴
+if (import.meta.env.PROD) {
+  document.addEventListener('contextmenu', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable="true"], .cm-editor')) return;
+    e.preventDefault();
+  });
+}
+
 const app = createApp(App);
 app.use(createPinia());
 app.use(i18n);

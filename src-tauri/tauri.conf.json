@@ -27,6 +27,7 @@
         "shadow": true,
         "visible": false,
         "dragDropEnabled": true,
+        "devtools": false,
         "windowEffects": {
           "effects": ["hudWindow"],
           "radius": 16.0,
