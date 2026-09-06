@@ -73,6 +73,7 @@ export default {
       appearance: '外观',
       search: '搜索',
       shortcuts: '快捷键',
+      ai: 'AI',
       plugins: '已安装',
       market: '插件市场',
       about: '关于',
@@ -176,6 +177,37 @@ export default {
       installing: '安装中...',
       success: '✅ 插件 {id} 安装成功',
       failed: '❌ {error}',
+    },
+
+    // AI
+    ai: {
+      title: 'AI',
+      desc: '配置 AI 服务提供商，插件可调用 AI 能力',
+      enabled: '启用 AI',
+      enabledDesc: 'AI 功能总开关',
+      provider: '服务商',
+      providerDesc: '选择 AI 服务提供商',
+      apiKey: 'API Key',
+      apiKeyDesc: 'API 访问密钥',
+      apiKeyPlaceholder: '请输入 API Key...',
+      baseUrl: 'API 地址',
+      baseUrlDesc: '自定义 API 端点（留空使用默认值）',
+      baseUrlPlaceholder: 'https://api.openai.com/v1',
+      model: '默认模型',
+      modelDesc: '插件调用时的默认模型',
+      modelPlaceholder: '如 gpt-4o-mini',
+      maxTokens: '最大 Token',
+      maxTokensDesc: '单次回复最大 Token 数',
+      temperature: '温度',
+      temperatureDesc: '创造性（0.0=精确，1.0=创意）',
+      providers: {
+        openai: 'OpenAI',
+        anthropic: 'Anthropic Claude',
+        deepseek: 'DeepSeek',
+        ollama: 'Ollama（本地）',
+        custom: '自定义',
+      },
+      noKeyHint: 'Ollama 无需 API Key',
     },
 
     // 关于
@@ -930,6 +962,26 @@ console.log(hello);
   themeSwitch: {
     title: '主题切换',
     switching: '正在切换主题...',
+  },
+
+  // ─── AI 助手 ───
+  aiChat: {
+    title: 'AI 助手',
+    inputPlaceholder: '问我任何事...',
+    send: '发送',
+    stop: '停止',
+    clearChat: '清空对话',
+    regenerate: '重新生成',
+    switchModel: '切换模型',
+    defaultModel: '默认模型',
+    fromSettings: '来自设置',
+    emptyHint: '开始与 AI 对话',
+    emptySubHint: 'Enter 发送 · Shift+Enter 换行',
+    notEnabled: 'AI 未启用，请前往 设置 → AI 开启',
+    noApiKey: '未配置 API Key，请前往 设置 → AI 填写',
+    thinking: '💭 思考中...',
+    streamError: '流式输出错误',
+    shortcutHint: 'Enter 发送 · Shift+Enter 换行',
   },
 
   // ─── 钉住浮窗（图片/文本） ───

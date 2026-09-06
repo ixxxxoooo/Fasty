@@ -251,9 +251,45 @@ ${methodDefs}
       return function () {};
     },
 
+    // ─── AI 流式对话特殊方法 ───
+    // chatStream 通过独立 requestId 事件通道实现流式推送
+    // SDK 注册流式事件监听，bridge 将 Tauri Channel 事件转发为 fasty-event
+    // 需重写 ai 对象使 chatStream 挂在 ai 命名空间下
+    _aiChatStream: function (options, onChunk) {
+      var streamId = 'ai_stream_' + (++_requestId) + '_' + Date.now();
+      var unlisten = null;
+      var resolved = false;
+
+      // 监听流式事件
+      if (typeof onChunk === 'function') {
+        unlisten = addEventListener(streamId, function (chunk) {
+          onChunk(chunk);
+          if (chunk && (chunk.type === 'done' || chunk.type === 'error')) {
+            if (unlisten) unlisten();
+          }
+        });
+      }
+
+      var promise = callApi('ai.chatStream', [options, streamId]);
+      promise.abort = function () {
+        promise.then(function (requestId) {
+          if (requestId) callApi('ai.abort', [requestId]);
+        });
+        if (unlisten) unlisten();
+      };
+
+      return promise;
+    },
+
     // ─── 事件监听 API（自动生成） ───
 ${eventDefs}
   };
+
+  // 将 AI chatStream 挂载到 ai 命名空间（覆盖自动生成的占位）
+  if (fasty.ai) {
+    fasty.ai.chatStream = fasty._aiChatStream;
+  }
+  delete fasty._aiChatStream;
 
   // 挂载到全局
   window.fasty = fasty;

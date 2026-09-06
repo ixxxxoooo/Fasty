@@ -1,0 +1,31 @@
+{
+  "id": "ai-chat",
+  "name": "AI 助手",
+  "main": "AiChat.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "AI 对话助手，支持流式输出、多模型切换、对话历史",
+  "category": "utility",
+  "permissions": [
+    "ai"
+  ],
+  "pluginSetting": {
+    "height": 560
+  },
+  "features": [
+    {
+      "code": "ai-chat",
+      "explain": "与 AI 进行对话",
+      "icon": "bot",
+      "cmds": [
+        "AI 助手",
+        "AI 对话",
+        "AI Chat",
+        "chat",
+        "ask",
+        "问一下"
+      ]
+    }
+  ]
+}

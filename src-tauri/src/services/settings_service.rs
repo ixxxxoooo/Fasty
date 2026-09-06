@@ -16,6 +16,14 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("clipboard_retention", "count"),
     ("file_search_enabled", "false"),
     ("show_recent_usage", "false"),
+    // ── AI 配置 ──
+    ("ai_enabled", "false"),
+    ("ai_provider", "openai"),
+    ("ai_api_key", ""),
+    ("ai_base_url", ""),
+    ("ai_model", ""),
+    ("ai_max_tokens", "2048"),
+    ("ai_temperature", "0.7"),
 ];
 
 /// 获取指定设置值

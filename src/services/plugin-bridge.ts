@@ -15,7 +15,7 @@
  * - Ready: { type: 'fasty-ready' }
  */
 
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, Channel } from '@tauri-apps/api/core';
 import { listen, emit } from '@tauri-apps/api/event';
 import { logger } from '@/utils/logger';
 import { API_REGISTRY, FORWARDED_EVENTS } from './api-registry';
@@ -147,6 +147,43 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
     await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
   };
 
+  // ai.chatStream 特殊处理（Tauri Channel 流式 → postMessage 事件转发）
+  handlers['ai.chatStream'] = async (_pid: string, args: unknown[]) => {
+    const [options, streamId] = args as [Record<string, unknown>, string];
+
+    // 权限检查
+    if (API_REGISTRY['ai.chat']?.permission) {
+      await checkPermission(API_REGISTRY['ai.chat'].permission);
+    }
+
+    // 创建 Tauri Channel，将流事件转发给 iframe
+    const channel = new Channel<Record<string, unknown>>();
+    channel.onmessage = (event: Record<string, unknown>) => {
+      postToIframe({
+        type: 'fasty-event',
+        event: streamId,
+        payload: event,
+      });
+    };
+
+    // 发起流式请求
+    const requestId = await invoke<string>('ai_chat_stream', {
+      pluginId,
+      messages: options.messages,
+      model: options.model,
+      tools: options.tools,
+      maxTokens: options.maxTokens,
+      temperature: options.temperature,
+      onEvent: channel,
+    });
+
+    return requestId;
+  };
+
+  // postToIframe 辅助函数引用（在闭包中传递）
+  let postToIframe: (msg: BridgeResponse | BridgeEvent) => void = () => {};
+  (handlers as any)._setPostToIframe = (fn: typeof postToIframe) => { postToIframe = fn; };
+
   return handlers;
 }
 
@@ -166,6 +203,9 @@ export function createPluginBridge(
   const handlers = buildApiHandlers(pluginId);
   const eventUnlisteners: (() => void)[] = [];
 
+  // 延迟设置 postToPlugin（定义在下方）
+  let _postToPluginReady = false;
+
   /**
    * 向插件 iframe 发送消息
    * @param message 消息对象
@@ -174,6 +214,12 @@ export function createPluginBridge(
     if (iframe.contentWindow) {
       iframe.contentWindow.postMessage(message, window.location.origin);
     }
+  }
+
+  // 将 postToPlugin 传递给 ai.chatStream 的特殊处理器
+  if ((handlers as any)._setPostToIframe) {
+    (handlers as any)._setPostToIframe(postToPlugin);
+    delete (handlers as any)._setPostToIframe;
   }
 
   /**

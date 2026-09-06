@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 /// 获取复用的 reqwest 客户端
-fn get_client() -> &'static reqwest::Client {
+pub(crate) fn get_client() -> &'static reqwest::Client {
     HTTP_CLIENT.get_or_init(|| {
         reqwest::Client::builder()
             .pool_max_idle_per_host(5)

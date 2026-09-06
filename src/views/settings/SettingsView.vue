@@ -26,6 +26,12 @@ import {
   Plus,
   X,
   AlertTriangle,
+  Bot,
+  Key,
+  Link,
+  Cpu,
+  Thermometer,
+  Hash,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
@@ -77,6 +83,7 @@ const sections = computed(() => [
   { id: 'appearance', label: t('settings.sections.appearance'), icon: Palette },
   { id: 'search', label: t('settings.sections.search'), icon: Search },
   { id: 'shortcuts', label: t('settings.sections.shortcuts'), icon: Keyboard },
+  { id: 'ai', label: t('settings.sections.ai'), icon: Bot },
   { id: 'plugins', label: t('settings.sections.plugins'), icon: Puzzle },
   { id: 'market', label: t('settings.sections.market'), icon: Download },
   { id: 'about', label: t('settings.sections.about'), icon: Info },
@@ -750,6 +757,160 @@ onUnmounted(() => {
                 </div>
               </div>
             </details>
+          </div>
+        </section>
+
+        <!-- ═══════════ AI 配置 ═══════════ -->
+        <section v-if="activeSection === 'ai'" class="settings-section">
+          <div class="section-header">
+            <Bot :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">{{ $t('settings.ai.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.ai.desc') }}</p>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <!-- AI 总开关 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Power :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.enabled') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.enabledDesc') }}</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.aiEnabled"
+                  @change="settingsStore.updateSetting('ai_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
+            <!-- Provider 选择 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Cpu :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.provider') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.providerDesc') }}</span>
+                </div>
+              </div>
+              <select
+                :value="settingsStore.aiProvider"
+                class="setting-select"
+                @change="settingsStore.updateSetting('ai_provider', ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="openai">{{ $t('settings.ai.providers.openai') }}</option>
+                <option value="anthropic">{{ $t('settings.ai.providers.anthropic') }}</option>
+                <option value="deepseek">{{ $t('settings.ai.providers.deepseek') }}</option>
+                <option value="ollama">{{ $t('settings.ai.providers.ollama') }}</option>
+                <option value="custom">{{ $t('settings.ai.providers.custom') }}</option>
+              </select>
+            </div>
+
+            <!-- API Key -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Key :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.apiKey') }}</span>
+                  <span class="setting-desc">
+                    {{ settingsStore.aiProvider === 'ollama' ? $t('settings.ai.noKeyHint') : $t('settings.ai.apiKeyDesc') }}
+                  </span>
+                </div>
+              </div>
+              <input
+                type="password"
+                class="setting-input"
+                :value="settingsStore.aiApiKey"
+                :placeholder="$t('settings.ai.apiKeyPlaceholder')"
+                :disabled="settingsStore.aiProvider === 'ollama'"
+                @change="settingsStore.updateSetting('ai_api_key', ($event.target as HTMLInputElement).value)"
+              />
+            </div>
+
+            <!-- Base URL -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Link :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.baseUrl') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.baseUrlDesc') }}</span>
+                </div>
+              </div>
+              <input
+                type="text"
+                class="setting-input"
+                :value="settingsStore.aiBaseUrl"
+                :placeholder="$t('settings.ai.baseUrlPlaceholder')"
+                @change="settingsStore.updateSetting('ai_base_url', ($event.target as HTMLInputElement).value)"
+              />
+            </div>
+
+            <!-- 默认模型 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Bot :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.model') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.modelDesc') }}</span>
+                </div>
+              </div>
+              <input
+                type="text"
+                class="setting-input"
+                :value="settingsStore.aiModel"
+                :placeholder="$t('settings.ai.modelPlaceholder')"
+                @change="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
+              />
+            </div>
+
+            <!-- Max Tokens -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Hash :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.maxTokens') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.maxTokensDesc') }}</span>
+                </div>
+              </div>
+              <input
+                type="number"
+                class="setting-input setting-input-narrow"
+                :value="settingsStore.aiMaxTokens"
+                min="256"
+                max="16384"
+                step="256"
+                @change="settingsStore.updateSetting('ai_max_tokens', ($event.target as HTMLInputElement).value)"
+              />
+            </div>
+
+            <!-- Temperature -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Thermometer :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.temperature') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.temperatureDesc') }}</span>
+                </div>
+              </div>
+              <div class="temp-control">
+                <input
+                  type="range"
+                  class="temp-slider"
+                  :value="settingsStore.aiTemperature"
+                  min="0"
+                  max="1"
+                  step="0.1"
+                  @input="settingsStore.updateSetting('ai_temperature', ($event.target as HTMLInputElement).value)"
+                />
+                <span class="temp-value">{{ settingsStore.aiTemperature }}</span>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -2091,5 +2252,45 @@ onUnmounted(() => {
   border-radius: 6px;
   background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);
+}
+
+/* ─── AI 配置 ─── */
+.setting-input {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  min-width: 180px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.setting-input:focus {
+  border-color: var(--color-accent);
+}
+.setting-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.setting-input-narrow {
+  min-width: 100px;
+  max-width: 120px;
+}
+.temp-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.temp-slider {
+  width: 120px;
+  accent-color: var(--color-accent);
+}
+.temp-value {
+  font-size: 13px;
+  font-family: var(--font-mono);
+  color: var(--color-text-secondary);
+  min-width: 28px;
+  text-align: center;
 }
 </style>

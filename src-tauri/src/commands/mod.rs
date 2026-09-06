@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! Tauri 命令层
 
+pub mod ai;
 pub mod app;
 pub mod clipboard;
 pub mod db;

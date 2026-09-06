@@ -510,6 +510,12 @@ pub fn run() {
             commands::ubrowser::ubrowser_hide,
             commands::ubrowser::ubrowser_list,
             commands::ubrowser::ubrowser_set_always_on_top,
+            // ═══ AI (5) ═══
+            commands::ai::ai_chat,
+            commands::ai::ai_chat_stream,
+            commands::ai::ai_get_models,
+            commands::ai::ai_get_config,
+            commands::ai::ai_abort,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

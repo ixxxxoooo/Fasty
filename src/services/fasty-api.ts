@@ -11,7 +11,7 @@
  * - 未声明权限时抛出 PermissionDeniedError
  */
 
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, Channel } from '@tauri-apps/api/core';
 import { listen, emit } from '@tauri-apps/api/event';
 import type {
   PluginEnterAction,
@@ -205,6 +205,191 @@ async function onMainPush(
     unlisten();
     unlisten2();
   };
+}
+
+// ─────────────────────── AI 流式对话（Tauri Channel 特殊处理） ───────────────────────
+
+/** AI 流式事件类型 */
+export interface AiStreamChunk {
+  type: 'delta' | 'tool_call' | 'done' | 'error';
+  content?: string;
+  reasoning_content?: string;
+  tool_call?: { id: string; call_type: string; function: { name: string; arguments: string } };
+  request_id?: string;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  error?: string;
+}
+
+/** AI 工具定义 */
+export interface AiToolDef {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
+/** AI 消息类型 */
+export interface AiMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content?: string;
+  reasoning_content?: string;
+  tool_calls?: Array<{ id: string; call_type: string; function: { name: string; arguments: string } }>;
+  tool_call_id?: string;
+}
+
+/** Function Calling 工具处理器映射 */
+export type ToolHandlers = Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
+
+/** 可中止的 AI 流式请求 */
+export interface AiAbortable extends Promise<void> {
+  abort(): void;
+}
+
+/** AI 对话选项 */
+export interface AiChatOptions {
+  messages: AiMessage[];
+  model?: string;
+  tools?: AiToolDef[];
+  toolHandlers?: ToolHandlers;
+  maxTokens?: number;
+  temperature?: number;
+}
+
+/**
+ * AI 流式对话 — 通过 Tauri Channel 接收增量事件
+ *
+ * 支持 Function Calling 自动循环：
+ * 1. 模型返回 tool_call 事件
+ * 2. 如果传入了 toolHandlers，自动执行对应工具
+ * 3. 将工具结果回传给模型继续生成
+ *
+ * @param options 对话参数
+ * @param onChunk 流式事件回调
+ * @returns 可中止的 Promise
+ */
+function aiChatStream(
+  options: AiChatOptions,
+  onChunk: (chunk: AiStreamChunk) => void,
+): AiAbortable {
+  let requestId: string | null = null;
+  let aborted = false;
+
+  const promise = (async () => {
+    // 权限检查
+    await requirePermission('ai');
+
+    // 构建消息副本（用于 tool call 循环追加）
+    const chatMessages: AiMessage[] = [...options.messages];
+    // tool call 循环上限
+    const MAX_TOOL_ROUNDS = 10;
+    let round = 0;
+
+    while (round < MAX_TOOL_ROUNDS && !aborted) {
+      round++;
+      const pendingToolCalls: Array<{ id: string; name: string; arguments: string }> = [];
+      let streamDone = false;
+
+      // 创建 Tauri Channel
+      await new Promise<void>((resolve, reject) => {
+        const channel = new Channel<AiStreamChunk>();
+        channel.onmessage = (event: AiStreamChunk) => {
+          if (event.type === 'tool_call' && event.tool_call) {
+            // 收集 tool_calls
+            pendingToolCalls.push({
+              id: event.tool_call.id,
+              name: event.tool_call.function.name,
+              arguments: event.tool_call.function.arguments,
+            });
+            onChunk(event);
+          } else if (event.type === 'done') {
+            streamDone = true;
+            // 如果没有 tool_calls 或没有 handlers，直接完成
+            if (pendingToolCalls.length === 0 || !options.toolHandlers) {
+              onChunk(event);
+            }
+            resolve();
+          } else if (event.type === 'error') {
+            onChunk(event);
+            reject(new Error(event.error || '流式错误'));
+          } else {
+            onChunk(event);
+          }
+        };
+
+        invoke<string>('ai_chat_stream', {
+          pluginId: callerPluginId(),
+          messages: chatMessages,
+          model: options.model,
+          tools: options.tools,
+          maxTokens: options.maxTokens,
+          temperature: options.temperature,
+          onEvent: channel,
+        }).then(id => {
+          requestId = id;
+        }).catch(reject);
+      });
+
+      // 如果有 tool_calls 且有 handlers，执行工具并继续
+      if (pendingToolCalls.length > 0 && options.toolHandlers && !aborted) {
+        // 添加 assistant 的 tool_calls 消息
+        chatMessages.push({
+          role: 'assistant',
+          content: '',
+          tool_calls: pendingToolCalls.map(tc => ({
+            id: tc.id,
+            call_type: 'function',
+            function: { name: tc.name, arguments: tc.arguments },
+          })),
+        });
+
+        // 逐个执行工具
+        for (const tc of pendingToolCalls) {
+          if (aborted) break;
+          const handler = options.toolHandlers[tc.name];
+          if (handler) {
+            try {
+              const args = JSON.parse(tc.arguments || '{}');
+              const result = await handler(args);
+              chatMessages.push({
+                role: 'tool',
+                content: typeof result === 'string' ? result : JSON.stringify(result),
+                tool_call_id: tc.id,
+              });
+            } catch (e) {
+              chatMessages.push({
+                role: 'tool',
+                content: `工具执行失败: ${e instanceof Error ? e.message : String(e)}`,
+                tool_call_id: tc.id,
+              });
+            }
+          } else {
+            chatMessages.push({
+              role: 'tool',
+              content: `未找到工具处理器: ${tc.name}`,
+              tool_call_id: tc.id,
+            });
+          }
+        }
+        // 继续循环，将工具结果发回模型
+        continue;
+      }
+
+      // 无 tool_calls 或无 handlers，流式完成
+      break;
+    }
+  })() as AiAbortable;
+
+  // 挂载 abort 方法
+  promise.abort = () => {
+    aborted = true;
+    if (requestId) {
+      void invoke('ai_abort', { pluginId: callerPluginId(), requestId });
+    }
+  };
+
+  return promise;
 }
 
 /**
@@ -509,6 +694,18 @@ export const fasty = {
   onMainPush,
 
   // AI
+  ai: {
+    /** 非流式 AI 对话 */
+    chat:       api('ai.chat'),
+    /** 流式 AI 对话（回调逐 chunk 返回） */
+    chatStream: aiChatStream,
+    /** 获取可用模型列表 */
+    getModels:  api('ai.getModels'),
+    /** 获取 AI 配置（脱敏） */
+    getConfig:  api('ai.getConfig'),
+    /** 中止流式请求 */
+    abort:      api('ai.abort'),
+  },
   registerTool,
 
   // 事件监听

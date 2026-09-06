@@ -73,6 +73,7 @@ export default {
       appearance: 'Appearance',
       search: 'Search',
       shortcuts: 'Shortcuts',
+      ai: 'AI',
       plugins: 'Installed',
       market: 'Plugin Market',
       about: 'About',
@@ -176,6 +177,37 @@ export default {
       installing: 'Installing...',
       success: '✅ Plugin {id} installed',
       failed: '❌ {error}',
+    },
+
+    // AI
+    ai: {
+      title: 'AI',
+      desc: 'Configure AI provider for plugins',
+      enabled: 'Enable AI',
+      enabledDesc: 'AI feature master switch',
+      provider: 'Provider',
+      providerDesc: 'Select AI service provider',
+      apiKey: 'API Key',
+      apiKeyDesc: 'API access key',
+      apiKeyPlaceholder: 'Enter API Key...',
+      baseUrl: 'API Base URL',
+      baseUrlDesc: 'Custom API endpoint (leave empty for default)',
+      baseUrlPlaceholder: 'https://api.openai.com/v1',
+      model: 'Default Model',
+      modelDesc: 'Default model for plugins',
+      modelPlaceholder: 'e.g. gpt-4o-mini',
+      maxTokens: 'Max Tokens',
+      maxTokensDesc: 'Maximum tokens per response',
+      temperature: 'Temperature',
+      temperatureDesc: 'Creativity (0.0=precise, 1.0=creative)',
+      providers: {
+        openai: 'OpenAI',
+        anthropic: 'Anthropic Claude',
+        deepseek: 'DeepSeek',
+        ollama: 'Ollama (Local)',
+        custom: 'Custom',
+      },
+      noKeyHint: 'Ollama does not require an API Key',
     },
 
     // About
@@ -899,6 +931,26 @@ export default {
   themeSwitch: {
     title: 'Theme Switch',
     switching: 'Switching theme...',
+  },
+
+  // ─── AI Chat ───
+  aiChat: {
+    title: 'AI Assistant',
+    inputPlaceholder: 'Ask anything...',
+    send: 'Send',
+    stop: 'Stop',
+    clearChat: 'Clear Chat',
+    regenerate: 'Regenerate',
+    switchModel: 'Switch Model',
+    defaultModel: 'Default',
+    fromSettings: 'From Settings',
+    emptyHint: 'Start a conversation with AI',
+    emptySubHint: 'Enter sends, Shift+Enter for new line',
+    notEnabled: 'AI not enabled. Please enable in Settings → AI.',
+    noApiKey: 'No API Key configured. Please set in Settings → AI.',
+    thinking: '💭 Thinking...',
+    streamError: 'Stream error',
+    shortcutHint: 'Enter to send · Shift+Enter new line',
   },
 
   // ─── Pin Window (pinned image/text) ───

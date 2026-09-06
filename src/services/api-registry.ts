@@ -699,6 +699,37 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
     invoke: 'ubrowser_set_always_on_top',
     mapArgs: (id: string, flag: boolean) => ({ id, flag }),
   },
+
+  // ─── AI API ───
+
+  'ai.chat': {
+    invoke: 'ai_chat',
+    permission: 'ai',
+    injectPluginId: true,
+    mapArgs: (options: { messages: unknown[]; model?: string; tools?: unknown[]; maxTokens?: number; temperature?: number }) => ({
+      messages: options.messages,
+      model: options.model,
+      tools: options.tools,
+      maxTokens: options.maxTokens,
+      temperature: options.temperature,
+    }),
+  },
+  'ai.getModels': {
+    invoke: 'ai_get_models',
+    permission: 'ai',
+    injectPluginId: true,
+    mapArgs: () => ({}),
+  },
+  'ai.getConfig': {
+    invoke: 'ai_get_config',
+    mapArgs: () => ({}),
+  },
+  'ai.abort': {
+    invoke: 'ai_abort',
+    permission: 'ai',
+    injectPluginId: true,
+    mapArgs: (requestId: string) => ({ requestId }),
+  },
 };
 
 // ─────────────────────── SDK 元数据（用于 gen-sdk 脚本） ───────────────────────
@@ -851,4 +882,9 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   { method: 'ubrowser.hide',          path: 'ubrowser.hide',          params: ['id'] },
   { method: 'ubrowser.list',          path: 'ubrowser.list',          params: [] },
   { method: 'ubrowser.setAlwaysOnTop', path: 'ubrowser.setAlwaysOnTop', params: ['id', 'flag'] },
+  // AI
+  { method: 'ai.chat',      path: 'ai.chat',      params: ['options'] },
+  { method: 'ai.getModels',  path: 'ai.getModels',  params: [] },
+  { method: 'ai.getConfig',  path: 'ai.getConfig',  params: [] },
+  { method: 'ai.abort',      path: 'ai.abort',      params: ['requestId'] },
 ];

@@ -20,6 +20,14 @@ export const useSettingsStore = defineStore('settings', () => {
   /** 空搜索时是否显示「最近使用」前 5 条 */
   const showRecentUsage = ref(false);
   const globalShortcut = ref('Option+Space');
+  // ── AI 配置 ──
+  const aiEnabled = ref(false);
+  const aiProvider = ref('openai');
+  const aiApiKey = ref('');
+  const aiBaseUrl = ref('');
+  const aiModel = ref('');
+  const aiMaxTokens = ref(2048);
+  const aiTemperature = ref(0.7);
   const isLoading = ref(false);
   const isLoaded = ref(false);
 
@@ -80,6 +88,32 @@ export const useSettingsStore = defineStore('settings', () => {
           globalShortcut.value = value;
         }
         break;
+      // ── AI 配置 ──
+      case 'ai_enabled':
+        aiEnabled.value = value === 'true';
+        break;
+      case 'ai_provider':
+        aiProvider.value = value || 'openai';
+        break;
+      case 'ai_api_key':
+        aiApiKey.value = value;
+        break;
+      case 'ai_base_url':
+        aiBaseUrl.value = value;
+        break;
+      case 'ai_model':
+        aiModel.value = value;
+        break;
+      case 'ai_max_tokens': {
+        const tokens = parseInt(value, 10);
+        aiMaxTokens.value = Number.isFinite(tokens) && tokens > 0 ? tokens : 2048;
+        break;
+      }
+      case 'ai_temperature': {
+        const temp = parseFloat(value);
+        aiTemperature.value = Number.isFinite(temp) ? temp : 0.7;
+        break;
+      }
     }
   }
 
@@ -117,6 +151,14 @@ export const useSettingsStore = defineStore('settings', () => {
     fileSearchEnabled,
     showRecentUsage,
     globalShortcut,
+    // AI 配置
+    aiEnabled,
+    aiProvider,
+    aiApiKey,
+    aiBaseUrl,
+    aiModel,
+    aiMaxTokens,
+    aiTemperature,
     isLoading,
     isLoaded,
     loadSettings,
