@@ -45,11 +45,12 @@ function kebabToPascal(str: string): string {
 }
 
 /**
- * 使用 Vite import.meta.glob 懒加载所有工具组件
+ * 使用 Vite import.meta.glob 懒加载所有插件 Vue 组件
+ * 统一从 plugins/{id}/*.vue 目录扫描（内置插件与第三方插件同一规范）
  * 返回值类型: Record<路径, () => Promise<Module>>
  */
 const toolModules = import.meta.glob<{ default: Component }>(
-  '@/views/tools/*.vue',
+  '../../plugins/*/*.vue',
 );
 
 /**

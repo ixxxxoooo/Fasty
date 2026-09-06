@@ -28,13 +28,18 @@ impl PluginManager {
     /// 获取内置插件目录
     ///
     /// # 返回值
-    /// 开发环境读取 `src-tauri/plugins/`，生产环境读取 app bundle Resources
+    /// 开发环境读取项目根目录的 `plugins/`，生产环境读取 app bundle Resources
     fn builtin_plugins_dir() -> PathBuf {
-        let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins");
+        // 开发环境：CARGO_MANIFEST_DIR 指向 src-tauri/，上一层就是项目根目录
+        let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("plugins");
         if dev_dir.exists() {
             return dev_dir;
         }
 
+        // 生产环境：从可执行文件位置定位 Resources/plugins
         let mut dir = std::env::current_exe()
             .unwrap_or_default()
             .parent()

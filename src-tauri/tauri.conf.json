@@ -52,7 +52,7 @@
     "active": true,
     "targets": "all",
     "resources": [
-      "plugins/**/*"
+      "../plugins/**/*"
     ],
     "icon": [
       "icons/32x32.png",

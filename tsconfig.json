@@ -17,6 +17,6 @@
     "baseUrl": ".",
     "types": ["vitest/globals"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue"],
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "plugins/**/*.vue", "plugins/**/*.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
