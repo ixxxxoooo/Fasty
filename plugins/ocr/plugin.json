@@ -1,0 +1,57 @@
+{
+  "id": "ocr",
+  "name": "OCR 文字识别",
+  "main": "OcrPlugin.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "极便捷的 OCR 文字识别工具，截图/粘贴/选图一键提取文字",
+  "category": "utility",
+  "permissions": [
+    "media.ocr",
+    "clipboard.read",
+    "clipboard.write",
+    "input.simulate"
+  ],
+  "pluginSetting": {
+    "height": 520
+  },
+  "features": [
+    {
+      "code": "recognize",
+      "explain": "OCR 文字识别工具",
+      "icon": "scan-text",
+      "cmds": [
+        "OCR",
+        "文字识别",
+        "ocr",
+        "识别文字",
+        "图片识别",
+        "提取文字",
+        "text recognition"
+      ]
+    },
+    {
+      "code": "screenshot-ocr",
+      "explain": "截图识别文字",
+      "icon": "scan-text",
+      "mainHide": true,
+      "cmds": [
+        "截图识别",
+        "截图OCR",
+        "screenshot ocr"
+      ]
+    },
+    {
+      "code": "screenshot-ocr-copy",
+      "explain": "截图识别文字并复制",
+      "icon": "scan-text",
+      "mainHide": true,
+      "cmds": [
+        "截图识别并复制",
+        "截图OCR复制",
+        "screenshot ocr copy"
+      ]
+    }
+  ]
+}

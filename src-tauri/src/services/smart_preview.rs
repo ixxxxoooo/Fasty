@@ -543,17 +543,25 @@ fn detect_unit_conversion(text: &str) -> Option<SmartPreview> {
 /// 检测代码片段
 fn detect_code_snippet(text: &str) -> Option<SmartPreview> {
     let lines: Vec<&str> = text.lines().collect();
+
+    // SQL 关键词优先检测，不受行数与长度限制
+    if (text.contains("SELECT ") || text.contains("select "))
+        && (text.contains(" FROM ") || text.contains(" from "))
+    {
+        return Some(SmartPreview::CodeSnippet {
+            language: "SQL".to_string(),
+            line_count: lines.len(),
+        });
+    }
+
+    // 其余语言：需至少两行或字符数达 40，避免短语误判
     if lines.len() < 2 && text.len() < 40 {
         return None;
     }
 
     let mut lang = "";
 
-    if (text.contains("SELECT ") || text.contains("select "))
-        && (text.contains(" FROM ") || text.contains(" from "))
-    {
-        lang = "SQL";
-    } else if text.contains("import React")
+    if text.contains("import React")
         || text.contains("export default")
         || text.contains("const ")
         || text.contains("function(")
@@ -936,5 +944,306 @@ mod tests {
         let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
         let previews = detect(jwt);
         assert!(previews.iter().any(|p| matches!(p, SmartPreview::Jwt { .. })));
+    }
+
+    // ─── 补充：时间戳（毫秒级） ───
+
+    #[test]
+    fn test_detect_timestamp_millis() {
+        // 13 位毫秒时间戳
+        let previews = detect("1725609600000");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Timestamp { .. })),
+            "应识别为毫秒时间戳"
+        );
+    }
+
+    #[test]
+    fn test_timestamp_future() {
+        // 2030 年的合法秒级时间戳（约 1897523123，在检测范围 < 4_102_444_800 内）
+        let previews = detect("1897523123");
+        assert!(previews.iter().any(|p| match p {
+            SmartPreview::Timestamp { relative, .. } => relative.contains("后"),
+            _ => false,
+        }), "未来时间戳的相对时间应含'后'");
+    }
+
+    // ─── 补充：邮箱 ───
+
+    #[test]
+    fn test_detect_email() {
+        let previews = detect("hello@example.com");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Email { domain, .. } if domain == "example.com")),
+            "应识别为 Email 且域名正确"
+        );
+    }
+
+    #[test]
+    fn test_detect_email_not_plain() {
+        // 非邮箱不应产生 Email 类型
+        let previews = detect("not-an-email");
+        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::Email { .. })));
+    }
+
+    // ─── 补充：IP 地址 ───
+
+    #[test]
+    fn test_detect_ipv4() {
+        let previews = detect("192.168.1.1");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::IpAddress { version, .. } if version == "IPv4")),
+            "应识别为 IPv4 地址"
+        );
+    }
+
+    #[test]
+    fn test_detect_ip_invalid_octet() {
+        // 八位组超过 255 不应识别为 IP
+        let previews = detect("999.1.1.1");
+        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::IpAddress { .. })));
+    }
+
+    // ─── 补充：JSON ───
+
+    #[test]
+    fn test_detect_json_object() {
+        let json = r#"{"name":"Alice","age":30}"#;
+        let previews = detect(json);
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Json { .. })),
+            "应识别为 JSON 对象"
+        );
+    }
+
+    #[test]
+    fn test_detect_json_array() {
+        let json = r#"[1, 2, 3]"#;
+        let previews = detect(json);
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Json { .. })),
+            "应识别为 JSON 数组"
+        );
+    }
+
+    #[test]
+    fn test_detect_json_invalid() {
+        // 非 JSON 不应触发
+        let previews = detect("{not valid json}");
+        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::Json { .. })));
+    }
+
+    // ─── 补充：数学表达式 ───
+
+    #[test]
+    fn test_detect_math_basic() {
+        let previews = detect("3 * (4 + 5)");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::MathExpr { result, .. } if result == "27")),
+            "3*(4+5) 应计算为 27"
+        );
+    }
+
+    #[test]
+    fn test_detect_math_float() {
+        let previews = detect("1 / 3");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::MathExpr { .. })),
+            "浮点除法应识别为数学表达式"
+        );
+    }
+
+    #[test]
+    fn test_detect_math_not_pure_number() {
+        // 纯数字不是表达式
+        let previews = detect("12345");
+        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::MathExpr { .. })));
+    }
+
+    // ─── 补充：颜色（rgb / hsl） ───
+
+    #[test]
+    fn test_detect_color_rgb() {
+        let previews = detect("rgb(255, 128, 0)");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff8000")),
+            "rgb(255,128,0) 应转为 #ff8000"
+        );
+    }
+
+    #[test]
+    fn test_detect_color_hsl() {
+        let previews = detect("hsl(30, 100%, 50%)");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Color { .. })),
+            "hsl() 颜色应被识别"
+        );
+    }
+
+    #[test]
+    fn test_detect_color_short_hex() {
+        // #RGB 三位缩写应展开为 #RRGGBB
+        let previews = detect("#f60");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff6600")),
+            "#f60 应展开为 #ff6600"
+        );
+    }
+
+    // ─── 补充：代码片段 ───
+
+    #[test]
+    fn test_detect_code_javascript() {
+        let code = "const x = 1;\nconst y = 2;\nconsole.log(x + y);";
+        let previews = detect(code);
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::CodeSnippet { language, .. } if language.contains("JavaScript"))),
+            "应识别为 JavaScript/TypeScript 代码"
+        );
+    }
+
+    #[test]
+    fn test_detect_code_python() {
+        let code = "def hello():\n    print('Hello World')\nhello()";
+        let previews = detect(code);
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::CodeSnippet { language, .. } if language == "Python")),
+            "应识别为 Python 代码"
+        );
+    }
+
+    #[test]
+    fn test_detect_code_sql() {
+        let code = "SELECT * FROM users WHERE id = 1";
+        let previews = detect(code);
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::CodeSnippet { language, .. } if language == "SQL")),
+            "应识别为 SQL"
+        );
+    }
+
+    #[test]
+    fn test_detect_code_rust() {
+        let code = "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}";
+        let previews = detect(code);
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::CodeSnippet { language, .. } if language == "Rust")),
+            "应识别为 Rust 代码"
+        );
+    }
+
+    // ─── 补充：翻译候选 ───
+
+    #[test]
+    fn test_detect_translation_english() {
+        let previews = detect("The quick brown fox jumps over the lazy dog");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Translation { detected_lang, .. } if detected_lang == "en")),
+            "英文长句应识别为 en 翻译候选"
+        );
+    }
+
+    #[test]
+    fn test_detect_translation_chinese() {
+        let previews = detect("人工智能正在改变世界的方方面面");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Translation { detected_lang, .. } if detected_lang == "zh")),
+            "中文句子应识别为 zh 翻译候选"
+        );
+    }
+
+    // ─── 补充：单位换算（货币 / 温度） ───
+
+    #[test]
+    fn test_detect_unit_usd() {
+        let previews = detect("$100");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::UnitConversion { from_unit, .. } if from_unit == "USD")),
+            "美元符号应触发货币换算"
+        );
+    }
+
+    #[test]
+    fn test_detect_unit_celsius() {
+        let previews = detect("100°C");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::UnitConversion { conversions, .. } if conversions.iter().any(|c| c.contains("212.0 °F")))),
+            "100°C 应换算为 212.0°F"
+        );
+    }
+
+    #[test]
+    fn test_detect_unit_km() {
+        let previews = detect("10km");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::UnitConversion { .. })),
+            "10km 应触发距离换算"
+        );
+    }
+
+    // ─── 补充：PlainText 兜底 ───
+
+    #[test]
+    fn test_detect_plain_text_fallback() {
+        // 纯小数字（不在时间戳范围，不含运算符，不含路径/URL/邮箱特征）
+        // 999 → 不是时间戳（< 1_000_000_000），不是数学表达式（无运算符），兜底为 PlainText
+        let previews = detect("999");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::PlainText { .. })),
+            "不在任何识别范围内的纯数字应兜底为 PlainText"
+        );
+    }
+
+    #[test]
+    fn test_detect_empty_text() {
+        let previews = detect("   ");
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::PlainText { char_count: 0, .. })));
+    }
+
+    // ─── 补充：文件路径变体 ───
+
+    #[test]
+    fn test_detect_file_path_home_tilde() {
+        let previews = detect("~/Desktop");
+        // 路径以 ~/ 开头且为标准格式，应被识别（无论是否实际存在）
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::FilePath { .. })));
+    }
+
+    #[test]
+    fn test_detect_file_path_not_exist() {
+        let previews = detect("/nonexistent/definitely/fake/path");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::FilePath { exists: false, .. })),
+            "不存在的绝对路径仍应识别，但 exists 为 false"
+        );
+    }
+
+    // ─── 补充：URL 协议变体 ───
+
+    #[test]
+    fn test_detect_url_http() {
+        let previews = detect("http://insecure.example.com");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::Url { protocol, .. } if protocol == "http")),
+            "http 协议应被正确识别"
+        );
+    }
+
+    #[test]
+    fn test_detect_url_no_match_plain_domain() {
+        // 无协议前缀的域名不识别为 URL
+        let previews = detect("example.com");
+        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::Url { .. })));
+    }
+
+    // ─── 补充：手机号变体 ───
+
+    #[test]
+    fn test_detect_phone_with_country_code() {
+        let previews = detect("+8613800138000");
+        assert!(
+            previews.iter().any(|p| matches!(p, SmartPreview::PhoneNumber { .. })),
+            "+86 国际格式手机号应被识别"
+        );
     }
 }
