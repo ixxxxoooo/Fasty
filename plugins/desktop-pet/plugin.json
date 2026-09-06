@@ -1,12 +1,13 @@
 {
   "id": "desktop-pet",
   "name": "桌面宠物",
+  "main": "DesktopPet.vue",
+  "logo": "logo.png",
   "version": "1.2.0",
   "author": "ygw",
   "description": "猫耳萌宠女孩，透明异形桌面挂件",
-  "icon": "paw-print",
-  "builtin": true,
   "category": "utility",
+  "permissions": [],
   "pluginSetting": {
     "height": 200,
     "detach": {
@@ -19,14 +20,21 @@
       "autoOpen": true
     }
   },
-  "commands": [
+  "features": [
     {
-      "name": "open",
-      "title": "桌面宠物",
-      "subtitle": "召唤猫耳萌宠女孩",
-      "keywords": ["宠物", "桌宠", "pet", "挂件", "桌面", "萌宠", "女孩"]
+      "code": "open",
+      "explain": "召唤猫耳萌宠女孩",
+      "icon": "paw-print",
+      "cmds": [
+        "桌面宠物",
+        "宠物",
+        "桌宠",
+        "pet",
+        "挂件",
+        "桌面",
+        "萌宠",
+        "女孩"
+      ]
     }
-  ],
-  "permissions": [],
-  "contentMatch": []
+  ]
 }

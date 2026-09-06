@@ -1,0 +1,33 @@
+{
+  "id": "base64-codec",
+  "name": "Base64 编解码",
+  "main": "Base64Codec.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "Base64 编码与解码工具，支持文本与 Base64 互转",
+  "category": "development",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "codec",
+      "explain": "编码 / 解码 Base64 文本",
+      "icon": "binary",
+      "cmds": [
+        "Base64 编解码",
+        "base64",
+        "编码",
+        "解码",
+        {
+          "type": "regex",
+          "label": "Base64 解码",
+          "match": "^[A-Za-z0-9+/=]{20,}$",
+          "minLength": 20
+        }
+      ]
+    }
+  ]
+}

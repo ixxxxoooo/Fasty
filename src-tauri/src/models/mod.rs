@@ -77,18 +77,34 @@ pub struct PluginShortcut {
     pub shortcut: String,
 }
 
-/// 插件命令
+/// 功能指令 — features 数组中的每个元素（对标 uTools feature）
+/// @author ygw
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PluginCommand {
-    pub name: String,
-    pub title: String,
-    pub subtitle: String,
-    pub keywords: Vec<String>,
+pub struct Feature {
+    /// 功能编码（唯一标识，如 "format"、"capture"）
+    pub code: String,
+    /// 功能说明（显示为副标题）
     #[serde(default)]
-    pub shortcut: String,
-    /// 触发后是否隐藏主窗口直接执行（如截图、粘贴等）
+    pub explain: String,
+    /// 功能图标（lucide 图标名）
+    #[serde(default)]
+    pub icon: String,
+    /// 触发后是否隐藏主窗口直接执行（如截图、主题切换等）
     #[serde(default, rename = "mainHide")]
     pub main_hide: Option<bool>,
+    /// 指令列表 — 字符串为功能指令（关键词），对象为匹配指令
+    pub cmds: Vec<FeatureCmd>,
+}
+
+/// 指令项 — cmds 数组中的元素，可以是字符串（功能指令）或对象（匹配指令）
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FeatureCmd {
+    /// 功能指令（字符串关键词，第一个作为显示标题）
+    Keyword(String),
+    /// 匹配指令（内容匹配规则对象）
+    Matcher(CmdMatcher),
 }
 
 /// 插件运行配置
@@ -136,17 +152,20 @@ fn default_true() -> bool {
     true
 }
 
-/// 内容匹配规则（参考 uTools 的 regex/over/img/files/window 类型）
+/// 匹配指令 — cmds 数组中的对象类型元素（对标 uTools cmds 匹配对象）
+/// 支持 regex/over/img/files/window 类型
+/// @author ygw
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ContentMatcher {
+pub struct CmdMatcher {
+    /// 匹配类型: regex | over | img | files | window
     #[serde(rename = "type")]
     pub match_type: String,
     /// 匹配指令名称（显示给用户）
     #[serde(default)]
     pub label: String,
-    /// 正则表达式（regex 类型使用）
-    #[serde(default)]
-    pub pattern: String,
+    /// 匹配正则/模式（对标 uTools 的 match 字段）
+    #[serde(default, rename = "match")]
+    pub match_pattern: String,
     /// 排除正则（over 类型使用）
     #[serde(default)]
     pub exclude: Option<String>,
@@ -164,40 +183,49 @@ pub struct ContentMatcher {
     pub extensions: Option<Vec<String>>,
 }
 
-/// 插件清单
+/// 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范
+/// @author ygw
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PluginManifest {
+    /// 插件唯一标识（Fasty 扩展字段）
     pub id: String,
+    /// 插件显示名称（Fasty 扩展字段）
     pub name: String,
+    /// 入口文件: .vue 为编译型内置插件，.html 为 iframe 加载的第三方插件
+    pub main: String,
+    /// 插件图标文件路径（对标 uTools logo）
+    #[serde(default)]
+    pub logo: Option<String>,
     pub version: String,
     pub author: String,
     pub description: String,
+    /// 插件图标名（lucide 兼容，从 features[0].icon 自动填充）
+    #[serde(default)]
     pub icon: String,
-    pub builtin: bool,
     /// 插件分类：development / utility / system / network
     #[serde(default)]
     pub category: Option<String>,
-    /// 插件 UI 入口文件（第三方插件必填，如 "index.html"）
-    /// 内置插件不需要此字段（使用编译进应用的 Vue 组件）
+    /// 权限声明
     #[serde(default)]
-    pub main: Option<String>,
-    pub commands: Vec<PluginCommand>,
     pub permissions: Vec<String>,
-    /// 插件运行配置
+    /// 插件运行配置（对标 uTools pluginSetting）
     #[serde(default, rename = "pluginSetting")]
     pub plugin_setting: Option<PluginSetting>,
-    /// 内容匹配规则（支持多个匹配规则）
-    #[serde(rename = "contentMatch")]
-    pub content_match: Option<Vec<ContentMatcher>>,
+    /// 功能列表（对标 uTools features，合并原 commands + contentMatch）
+    pub features: Vec<Feature>,
 }
 
 /// 插件信息（运行时状态）
+/// builtin 由扫描来源决定，不存在于 plugin.json 中
+/// @author ygw
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PluginInfo {
     #[serde(flatten)]
     pub manifest: PluginManifest,
     pub enabled: bool,
     pub installed: bool,
+    /// 是否为内置插件（运行时判定：main 以 .vue 结尾 或 来自内置目录）
+    pub builtin: bool,
 }
 
 /// macOS 应用信息

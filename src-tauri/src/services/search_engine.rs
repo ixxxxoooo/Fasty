@@ -8,7 +8,7 @@
 //! 4. 缓存编译后的 Regex — 避免每次 content_match 重新编译
 //! 5. 优先 contains 快速筛选 — 命中后跳过昂贵的 fuzzy
 
-use crate::models::{AppInfo, ContentMatcher, PluginManifest, SearchItem};
+use crate::models::{AppInfo, CmdMatcher, FeatureCmd, PluginManifest, SearchItem};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
 use pinyin::ToPinyin;
@@ -19,8 +19,8 @@ use std::sync::{OnceLock, RwLock};
 /// 预编译的内容匹配规则
 struct CachedContentMatcher {
     /// 原始匹配器配置
-    config: ContentMatcher,
-    /// 预编译的 pattern 正则
+    config: CmdMatcher,
+    /// 预编译的 match_pattern 正则
     compiled_pattern: Option<Regex>,
     /// 预编译的 exclude 正则
     compiled_exclude: Option<Regex>,
@@ -128,9 +128,9 @@ impl SearchEngine {
     }
 
     /// 预编译内容匹配器的正则表达式
-    fn compile_matcher(matcher: ContentMatcher) -> CachedContentMatcher {
-        let compiled_pattern = if !matcher.pattern.is_empty() {
-            Regex::new(&matcher.pattern).ok()
+    fn compile_matcher(matcher: CmdMatcher) -> CachedContentMatcher {
+        let compiled_pattern = if !matcher.match_pattern.is_empty() {
+            Regex::new(&matcher.match_pattern).ok()
         } else {
             None
         };
@@ -145,41 +145,62 @@ impl SearchEngine {
         }
     }
 
-    /// 注册插件到搜索索引
+    /// 注册插件到搜索索引（从 features 提取搜索项和匹配器）
     ///
     /// # 参数
-    /// - `manifest`: 插件清单
+    /// - `manifest`: 插件配置文件
     pub fn register_plugin(&mut self, manifest: &PluginManifest) {
         log::info!("注册插件到搜索索引: {}", manifest.id);
         self.unregister_plugin(&manifest.id);
 
-        if let Some(ref matchers) = manifest.content_match {
-            if !matchers.is_empty() {
-                let cached: Vec<CachedContentMatcher> = matchers
-                    .iter()
-                    .map(|m| Self::compile_matcher(m.clone()))
-                    .collect();
-                self.content_matchers.insert(manifest.id.clone(), cached);
-            }
-        }
+        // 收集所有匹配器
+        let mut all_matchers: Vec<CmdMatcher> = Vec::new();
 
-        for cmd in &manifest.commands {
-            let item_id = if manifest.commands.len() == 1 {
+        for feature in &manifest.features {
+            // 从 cmds 提取关键词（字符串）和匹配器（对象）
+            let mut keywords: Vec<String> = Vec::new();
+            for cmd in &feature.cmds {
+                match cmd {
+                    FeatureCmd::Keyword(kw) => keywords.push(kw.clone()),
+                    FeatureCmd::Matcher(m) => all_matchers.push(m.clone()),
+                }
+            }
+
+            // 第一个关键词作为标题，所有关键词作为搜索词
+            let title = keywords.first().cloned().unwrap_or_else(|| feature.code.clone());
+
+            let item_id = if manifest.features.len() == 1 {
                 manifest.id.clone()
             } else {
-                format!("{}:{}", manifest.id, cmd.name)
+                format!("{}:{}", manifest.id, feature.code)
+            };
+
+            // 图标优先用 feature 级别，回退到 manifest 级别
+            let icon = if !feature.icon.is_empty() {
+                feature.icon.clone()
+            } else {
+                manifest.icon.clone()
             };
 
             self.items.push(Self::make_indexed(SearchItem {
                 id: item_id,
-                title: cmd.title.clone(),
-                subtitle: cmd.subtitle.clone(),
-                icon: manifest.icon.clone(),
+                title,
+                subtitle: feature.explain.clone(),
+                icon,
                 item_type: "plugin".to_string(),
-                keywords: cmd.keywords.clone(),
+                keywords,
                 score: 0,
                 plugin_id: Some(manifest.id.clone()),
             }));
+        }
+
+        // 注册预编译匹配器
+        if !all_matchers.is_empty() {
+            let cached: Vec<CachedContentMatcher> = all_matchers
+                .into_iter()
+                .map(Self::compile_matcher)
+                .collect();
+            self.content_matchers.insert(manifest.id.clone(), cached);
         }
     }
 
@@ -517,7 +538,7 @@ pub fn match_content(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{AppInfo, ContentMatcher, PluginCommand};
+    use crate::models::{AppInfo, CmdMatcher, Feature, FeatureCmd};
     use crate::services::plugin_manager::PluginManager;
 
     /// 创建已注册全部内置插件的测试引擎
@@ -591,32 +612,35 @@ mod tests {
         let manifest = PluginManifest {
             id: "test-plugin".into(),
             name: "Test".into(),
+            main: "index.html".into(),
+            logo: None,
             version: "1.0.0".into(),
             author: "ygw".into(),
             description: "测试插件".into(),
             icon: "test".into(),
-            builtin: false,
             category: None,
-            commands: vec![PluginCommand {
-                name: "run".into(),
-                title: "Test Plugin".into(),
-                subtitle: "测试".into(),
-                keywords: vec!["test".into()],
-                shortcut: String::new(),
-                main_hide: None,
-            }],
             permissions: vec![],
             plugin_setting: None,
-            content_match: Some(vec![ContentMatcher {
-                match_type: "regex".into(),
-                label: String::new(),
-                pattern: r"^test$".into(),
-                exclude: None,
-                min_length: None,
-                max_length: None,
-                file_type: None,
-                extensions: None,
-            }]),
+            features: vec![Feature {
+                code: "run".into(),
+                explain: "测试".into(),
+                icon: "test".into(),
+                main_hide: None,
+                cmds: vec![
+                    FeatureCmd::Keyword("Test Plugin".into()),
+                    FeatureCmd::Keyword("test".into()),
+                    FeatureCmd::Matcher(CmdMatcher {
+                        match_type: "regex".into(),
+                        label: String::new(),
+                        match_pattern: r"^test$".into(),
+                        exclude: None,
+                        min_length: None,
+                        max_length: None,
+                        file_type: None,
+                        extensions: None,
+                    }),
+                ],
+            }],
         };
 
         engine.register_plugin(&manifest);

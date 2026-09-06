@@ -1,0 +1,34 @@
+{
+  "id": "calc-pad",
+  "name": "计算稿纸",
+  "main": "Calculator.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "多行计算器，支持变量赋值和实时结果预览",
+  "category": "utility",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "calc",
+      "explain": "多行计算器",
+      "icon": "calculator",
+      "cmds": [
+        "计算稿纸",
+        "计算",
+        "calculator",
+        "calc",
+        {
+          "type": "regex",
+          "label": "计算",
+          "match": "^[\\d(][\\d+\\-*/().%^\\s,]+$",
+          "minLength": 3,
+          "maxLength": 1000
+        }
+      ]
+    }
+  ]
+}

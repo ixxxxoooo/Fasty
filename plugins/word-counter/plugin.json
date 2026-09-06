@@ -1,0 +1,37 @@
+{
+  "id": "word-counter",
+  "name": "字数统计",
+  "main": "index.html",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "third-party-dev",
+  "description": "统计文本的字符数、单词数、行数，支持从剪贴板读取",
+  "category": "utility",
+  "permissions": [
+    "clipboard.read"
+  ],
+  "pluginSetting": {
+    "height": 400
+  },
+  "features": [
+    {
+      "code": "count",
+      "explain": "统计字符数、单词数、行数",
+      "icon": "hash",
+      "cmds": [
+        "字数统计",
+        "word",
+        "count",
+        "字数",
+        "统计",
+        "字符",
+        "wc",
+        {
+          "type": "over",
+          "label": "统计字数",
+          "minLength": 10
+        }
+      ]
+    }
+  ]
+}

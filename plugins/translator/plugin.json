@@ -1,0 +1,37 @@
+{
+  "id": "translator",
+  "name": "翻译助手",
+  "main": "Translator.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "多语言翻译，支持中英日韩法德西俄",
+  "category": "utility",
+  "permissions": [
+    "network",
+    "clipboard.read",
+    "clipboard.write"
+  ],
+  "pluginSetting": {
+    "height": 480
+  },
+  "features": [
+    {
+      "code": "translate",
+      "explain": "翻译文本到目标语言",
+      "icon": "languages",
+      "cmds": [
+        "翻译助手",
+        "翻译",
+        "translate",
+        "translation",
+        {
+          "type": "over",
+          "label": "翻译文本",
+          "minLength": 1,
+          "maxLength": 5000
+        }
+      ]
+    }
+  ]
+}

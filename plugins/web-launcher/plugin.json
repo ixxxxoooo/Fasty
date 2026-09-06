@@ -1,0 +1,40 @@
+{
+  "id": "web-launcher",
+  "name": "网页快开",
+  "main": "WebLauncher.vue",
+  "logo": "logo.png",
+  "version": "2.0.0",
+  "author": "ygw",
+  "description": "配置搜索引擎与直达链接；选中文字 + 快捷键即可搜索",
+  "category": "utility",
+  "permissions": [
+    "shell.execute"
+  ],
+  "pluginSetting": {
+    "height": 520
+  },
+  "features": [
+    {
+      "code": "open",
+      "explain": "管理搜索引擎与快捷链接",
+      "icon": "external-link",
+      "cmds": [
+        "网页快开",
+        "网页",
+        "网站",
+        "快开",
+        "搜索",
+        "web",
+        "url",
+        "google",
+        "百度",
+        {
+          "type": "regex",
+          "label": "打开网址",
+          "match": "^https?://",
+          "minLength": 8
+        }
+      ]
+    }
+  ]
+}

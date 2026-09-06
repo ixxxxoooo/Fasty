@@ -24,7 +24,7 @@ pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> Result<(
         Ok(())
     } else {
         Err(format!(
-            "插件 \"{id}\" 未声明权限 \"{permission}\"，请在 manifest.json 的 permissions 中添加"
+            "插件 \"{id}\" 未声明权限 \"{permission}\"，请在 plugin.json 的 permissions 中添加"
         ))
     }
 }

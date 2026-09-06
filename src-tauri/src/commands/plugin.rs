@@ -137,18 +137,18 @@ pub fn pick_plugin_directory() -> Option<String> {
 pub fn install_third_party_plugin(source_path: String) -> Result<String, String> {
     let source = std::path::Path::new(&source_path);
 
-    let manifest_path = if source.is_dir() {
-        source.join("manifest.json")
+    let plugin_json = if source.is_dir() {
+        source.join("plugin.json")
     } else {
         return Err("暂不支持压缩包安装，请提供插件目录".into());
     };
 
-    if !manifest_path.exists() {
-        return Err("插件目录中未找到 manifest.json".into());
+    if !plugin_json.exists() {
+        return Err("插件目录中未找到 plugin.json".into());
     }
 
-    let manifest = PluginManager::read_manifest(&manifest_path, false)
-        .map_err(|e| format!("manifest 无效: {e}"))?;
+    let manifest = PluginManager::read_manifest(&plugin_json)
+        .map_err(|e| format!("plugin.json 无效: {e}"))?;
 
     let user_dir = PluginManager::user_plugins_dir();
     std::fs::create_dir_all(&user_dir).map_err(|e| format!("创建插件目录失败: {e}"))?;
@@ -184,7 +184,7 @@ pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
         .find(|p| p.manifest.id == plugin_id)
         .ok_or_else(|| format!("插件不存在: {plugin_id}"))?;
 
-    if plugin.manifest.builtin {
+    if PluginManager::is_builtin(&plugin.manifest) {
         return Err("内置插件无需外部资源路径".into());
     }
 

@@ -1,0 +1,35 @@
+{
+  "id": "url-codec",
+  "name": "URL 编解码",
+  "main": "UrlCodec.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "URL 编码与解码，支持 encodeURIComponent 和 encodeURI",
+  "category": "development",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 480
+  },
+  "features": [
+    {
+      "code": "codec",
+      "explain": "编码 / 解码 URL",
+      "icon": "link",
+      "cmds": [
+        "URL 编解码",
+        "url",
+        "编码",
+        "解码",
+        "encode",
+        "decode",
+        {
+          "type": "regex",
+          "label": "URL 解码",
+          "match": "%[0-9A-Fa-f]{2}",
+          "minLength": 3
+        }
+      ]
+    }
+  ]
+}

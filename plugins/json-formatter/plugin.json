@@ -1,0 +1,33 @@
+{
+  "id": "json-formatter",
+  "name": "JSON 格式化",
+  "main": "JsonFormatter.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "JSON 格式化与压缩，支持语法高亮",
+  "category": "development",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 544
+  },
+  "features": [
+    {
+      "code": "format",
+      "explain": "格式化 / 压缩 / 校验 JSON",
+      "icon": "braces",
+      "cmds": [
+        "JSON 格式化",
+        "json",
+        "格式化",
+        "format",
+        {
+          "type": "regex",
+          "label": "格式化 JSON",
+          "match": "^\\s*[{\\[]",
+          "minLength": 2
+        }
+      ]
+    }
+  ]
+}

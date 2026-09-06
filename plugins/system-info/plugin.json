@@ -1,0 +1,28 @@
+{
+  "id": "system-info",
+  "name": "系统信息",
+  "main": "SystemInfo.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "查看 CPU、内存、磁盘、网络等系统信息",
+  "category": "system",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 544
+  },
+  "features": [
+    {
+      "code": "info",
+      "explain": "CPU / 内存 / 磁盘 / 网络概览",
+      "icon": "monitor",
+      "cmds": [
+        "系统信息",
+        "系统",
+        "system",
+        "信息",
+        "硬件"
+      ]
+    }
+  ]
+}

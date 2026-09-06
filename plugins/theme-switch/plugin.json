@@ -1,0 +1,37 @@
+{
+  "id": "theme-switch",
+  "name": "深色与浅色模式切换",
+  "main": "ThemeSwitch.vue",
+  "logo": "logo.png",
+  "version": "1.2.0",
+  "author": "ygw",
+  "description": "一键在系统深色/浅色之间切换",
+  "category": "utility",
+  "permissions": [
+    "shell.execute"
+  ],
+  "pluginSetting": {
+    "height": 120,
+    "single": true
+  },
+  "features": [
+    {
+      "code": "toggle",
+      "explain": "当前深色则切浅色，当前浅色则切深色",
+      "icon": "sun-moon",
+      "mainHide": true,
+      "cmds": [
+        "切换深色 / 浅色",
+        "主题",
+        "深色",
+        "浅色",
+        "暗黑",
+        "dark",
+        "light",
+        "theme",
+        "模式",
+        "切换"
+      ]
+    }
+  ]
+}

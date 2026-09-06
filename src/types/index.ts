@@ -66,16 +66,22 @@ export interface ActionItem {
   group?: string;
 }
 
-/** 插件命令 */
-export interface PluginCommand {
-  name: string;
-  title: string;
-  subtitle: string;
-  keywords: string[];
-  shortcut: string;
-  /** 触发后不显示主窗口，直接执行（如截图、粘贴等） */
+/** 功能指令 — 对标 uTools feature @author ygw */
+export interface Feature {
+  /** 功能编码（唯一标识） */
+  code: string;
+  /** 功能说明（显示为副标题） */
+  explain?: string;
+  /** 功能图标（lucide 图标名） */
+  icon?: string;
+  /** 触发后是否隐藏主窗口直接执行（如截图、主题切换等） */
   mainHide?: boolean;
+  /** 指令列表 — 字符串为功能指令（关键词），对象为匹配指令 */
+  cmds: FeatureCmd[];
 }
+
+/** 指令项 — 字符串（功能指令/关键词）或匹配指令对象 @author ygw */
+export type FeatureCmd = string | CmdMatcher;
 
 /** 插件运行配置 */
 export interface PluginSetting {
@@ -110,14 +116,14 @@ export interface DetachConfig {
   autoOpen?: boolean;
 }
 
-/** 内容匹配规则 — 参考 uTools 的 regex/over/img/files/window 类型 */
-export interface ContentMatcher {
+/** 匹配指令 — cmds 数组中的对象类型元素（对标 uTools cmds 匹配对象） @author ygw */
+export interface CmdMatcher {
   /** 匹配类型: regex | over | img | files | window */
   type: string;
   /** 匹配指令名称（显示给用户） */
   label?: string;
-  /** 正则表达式（regex 类型） */
-  pattern?: string;
+  /** 匹配正则/模式（对标 uTools 的 match 字段） */
+  match?: string;
   /** 排除正则（over 类型） */
   exclude?: string;
   /** 最少字符/文件数 */
@@ -130,31 +136,34 @@ export interface ContentMatcher {
   extensions?: string[];
 }
 
-/** 插件清单 */
+/** 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范 @author ygw */
 export interface PluginManifest {
   id: string;
   name: string;
+  /** 入口文件: .vue 为编译型内置插件，.html 为 iframe 加载的第三方插件 */
+  main: string;
+  /** 插件图标文件路径（对标 uTools logo） */
+  logo?: string;
   version: string;
   author: string;
   description: string;
-  icon: string;
-  builtin: boolean;
+  /** 插件图标名（lucide 兼容，从 features[0].icon 自动填充） */
+  icon?: string;
   /** 插件分类：development / utility / system / network */
   category?: string;
-  /** 插件 UI 入口文件（第三方插件必填，如 "index.html"）；内置插件无需此字段 */
-  main?: string;
-  commands: PluginCommand[];
   permissions: string[];
-  /** 插件运行配置 */
+  /** 插件运行配置（对标 uTools pluginSetting） */
   pluginSetting?: PluginSetting;
-  /** 内容匹配规则数组（支持多个匹配规则） */
-  contentMatch?: ContentMatcher[];
+  /** 功能列表（对标 uTools features，合并原 commands + contentMatch） */
+  features: Feature[];
 }
 
-/** 插件信息 */
+/** 插件信息（运行时状态） @author ygw */
 export interface PluginInfo extends PluginManifest {
   enabled: boolean;
   installed: boolean;
+  /** 是否为内置插件（运行时判定，不在 plugin.json 中） */
+  builtin: boolean;
 }
 
 // ─────── 系统 API 相关类型 ───────

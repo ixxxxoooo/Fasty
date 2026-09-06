@@ -170,9 +170,9 @@ async function activateItem(item: SearchItem) {
 
     // 检查是否为 mainHide 命令（直接执行，不打开 UI）
     const plugin = pluginsStore.plugins.find(p => p.id === item.plugin_id);
-    const command = plugin?.commands.find(c => c.name === commandName);
+    const feature = plugin?.features.find(f => f.code === commandName);
 
-    if (command?.mainHide) {
+    if (feature?.mainHide) {
       // mainHide 命令：隐藏窗口后通过 Rust 后端直接执行
       await handleHideWindow();
       try {

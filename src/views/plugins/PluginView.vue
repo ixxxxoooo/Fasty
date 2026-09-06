@@ -127,10 +127,10 @@ const pluginComponent = computed(() => getPluginComponent(pluginId.value));
 
 // ── 第三方插件（iframe 加载）状态 ──
 
-/** 是否为第三方外部插件（有 main 入口且非内置） */
+/** 是否为第三方外部插件（main 不以 .vue 结尾，如 .html） */
 const isExternalPlugin = computed(() => {
   const plugin = currentPlugin.value;
-  return plugin && !plugin.builtin && !!plugin.main;
+  return plugin && !!plugin.main && !plugin.main.endsWith('.vue');
 });
 
 /** 外部插件 iframe 的 URL */

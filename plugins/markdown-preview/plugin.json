@@ -1,0 +1,36 @@
+{
+  "id": "markdown-preview",
+  "name": "Markdown 预览",
+  "main": "MarkdownPreview.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "实时 Markdown 编辑与预览，支持 GFM 语法",
+  "category": "development",
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write"
+  ],
+  "pluginSetting": {
+    "height": 544
+  },
+  "features": [
+    {
+      "code": "preview",
+      "explain": "编辑并实时预览 Markdown",
+      "icon": "file-text",
+      "cmds": [
+        "Markdown 预览",
+        "markdown",
+        "md",
+        "预览",
+        {
+          "type": "regex",
+          "label": "预览 Markdown",
+          "match": "^#{1,6}\\s|^[*-]\\s|^\\d+\\.\\s|^```",
+          "minLength": 3
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "memo",
+  "name": "备忘录",
+  "main": "Memo.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "轻量备忘录，支持置顶、搜索和快速编辑",
+  "category": "utility",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "open",
+      "explain": "记录和管理便签笔记",
+      "icon": "sticky-note",
+      "cmds": [
+        "备忘录",
+        "memo",
+        "note",
+        "笔记",
+        "便签"
+      ]
+    }
+  ]
+}

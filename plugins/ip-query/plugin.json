@@ -1,0 +1,37 @@
+{
+  "id": "ip-query",
+  "name": "IP 查询助手",
+  "main": "IpQuery.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "查询本机IP、公网IP、IP地理位置信息",
+  "category": "network",
+  "permissions": [
+    "network"
+  ],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "query",
+      "explain": "查询 IP 地址信息",
+      "icon": "globe",
+      "cmds": [
+        "IP 查询",
+        "ip",
+        "查询",
+        "地址",
+        "网络",
+        {
+          "type": "regex",
+          "label": "IP 地址查询",
+          "match": "^(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)$",
+          "minLength": 7,
+          "maxLength": 15
+        }
+      ]
+    }
+  ]
+}

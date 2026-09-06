@@ -1,0 +1,46 @@
+{
+  "id": "timestamp-converter",
+  "name": "时间戳转换",
+  "main": "TimestampConverter.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "时间戳与日期格式互转，支持多种常见格式",
+  "category": "development",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "convert",
+      "explain": "Unix 时间戳 ↔ 日期格式互转",
+      "icon": "clock",
+      "cmds": [
+        "时间戳转换",
+        "时间戳",
+        "timestamp",
+        "日期",
+        "time",
+        {
+          "type": "regex",
+          "label": "时间戳转换",
+          "match": "^\\d{10,13}$",
+          "minLength": 10,
+          "maxLength": 13
+        }
+      ]
+    },
+    {
+      "code": "now",
+      "explain": "复制当前 Unix 时间戳",
+      "icon": "clock",
+      "mainHide": true,
+      "cmds": [
+        "获取当前时间戳",
+        "当前时间",
+        "now"
+      ]
+    }
+  ]
+}

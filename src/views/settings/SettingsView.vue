@@ -122,7 +122,7 @@ const marketPlugins = computed(() => {
         p.name.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
         p.id.toLowerCase().includes(q) ||
-        p.commands.some((c) => c.keywords.some((k) => k.toLowerCase().includes(q)))
+        p.features.some((f) => f.cmds.some((c) => typeof c === 'string' && c.toLowerCase().includes(q)))
     );
   }
   return list;
@@ -211,14 +211,16 @@ const allSearchableCommands = computed(() => {
   const list: Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[]; icon: string }> = [];
   for (const plugin of pluginsStore.plugins) {
     if (!plugin.installed) continue;
-    for (const cmd of plugin.commands) {
+    for (const feature of plugin.features) {
+      // 从 cmds 中提取关键词（字符串类型）
+      const keywords = feature.cmds.filter((c): c is string => typeof c === 'string');
       list.push({
         pluginId: plugin.id,
-        commandName: cmd.name,
-        title: cmd.title,
+        commandName: feature.code,
+        title: keywords[0] || feature.code,
         pluginName: plugin.name,
-        keywords: cmd.keywords || [],
-        icon: plugin.icon,
+        keywords,
+        icon: feature.icon || plugin.icon || 'puzzle',
       });
     }
   }
@@ -437,11 +439,13 @@ async function loadPluginShortcuts() {
     for (const item of list) {
       if (!item.shortcut) continue;
       const plugin = pluginsStore.plugins.find(p => p.id === item.plugin_id);
-      const cmd = plugin?.commands.find(c => c.name === item.command_name);
+      const feature = plugin?.features.find(f => f.code === item.command_name);
       const webCmd = webQuickCommands.value.find(
         (c) => c.pluginId === item.plugin_id && c.commandName === item.command_name,
       );
-      const title = cmd?.title || webCmd?.title || item.command_name;
+      // 标题：从 feature.cmds 中取第一个字符串，或用 feature.code
+      const featureTitle = feature ? (feature.cmds.find((c): c is string => typeof c === 'string') || feature.code) : undefined;
+      const title = featureTitle || webCmd?.title || item.command_name;
       const pluginName = plugin?.name || webCmd?.pluginName || item.plugin_id;
       bindings.push({
         id: ++bindingIdCounter,
@@ -766,7 +770,7 @@ onUnmounted(() => {
             <li v-for="plugin in installedPlugins" :key="plugin.id" class="plugin-item">
               <div class="plugin-header" @click="toggleExpand(plugin.id)">
                 <div class="plugin-icon-wrap">
-                  <component :is="getPluginIcon(plugin.icon)" :size="20" />
+                  <component :is="getPluginIcon(plugin.icon || 'puzzle')" :size="20" />
                 </div>
                 <div class="plugin-info">
                   <div class="plugin-name-row">
@@ -819,16 +823,16 @@ onUnmounted(() => {
                     <span class="detail-value">{{ plugin.permissions.length ? plugin.permissions.join(', ') : $t('settings.plugins.noPermissions') }}</span>
                   </div>
                 </div>
-                <div v-if="plugin.commands.length > 0" class="commands-section">
+                <div v-if="plugin.features.length > 0" class="commands-section">
                   <span class="detail-section-title">{{ $t('settings.plugins.commands') }}</span>
                   <ul class="command-list">
-                    <li v-for="cmd in plugin.commands" :key="cmd.name" class="command-item">
+                    <li v-for="feature in plugin.features" :key="feature.code" class="command-item">
                       <div class="command-info">
-                        <span class="command-title">{{ cmd.title }}</span>
-                        <span class="command-subtitle">{{ cmd.subtitle }}</span>
+                        <span class="command-title">{{ feature.cmds.find((c: any) => typeof c === 'string') || feature.code }}</span>
+                        <span class="command-subtitle">{{ feature.explain }}</span>
                       </div>
-                      <kbd v-if="shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === cmd.name)?.shortcut" class="command-shortcut">
-                        {{ formatShortcut(shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === cmd.name)?.shortcut || '') }}
+                      <kbd v-if="shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === feature.code)?.shortcut" class="command-shortcut">
+                        {{ formatShortcut(shortcutBindings.find(b => b.pluginId === plugin.id && b.commandName === feature.code)?.shortcut || '') }}
                       </kbd>
                       <span v-else class="no-shortcut">{{ $t('settings.shortcuts.notSet') }}</span>
                     </li>
@@ -866,7 +870,7 @@ onUnmounted(() => {
             <div class="detail-body">
               <div class="detail-hero">
                 <div class="detail-icon-wrap">
-                  <component :is="getPluginIcon(detailPlugin.icon)" :size="36" />
+                  <component :is="getPluginIcon(detailPlugin.icon || 'puzzle')" :size="36" />
                 </div>
                 <div class="detail-info">
                   <h3 class="detail-name">{{ detailPlugin.name }}</h3>
@@ -903,14 +907,14 @@ onUnmounted(() => {
                 <h4 class="detail-section-title">{{ $t('settings.market.commands') }}</h4>
                 <p class="detail-section-hint">{{ $t('settings.market.commandsHint') }}</p>
                 <div class="detail-commands">
-                  <div v-for="cmd in detailPlugin.commands" :key="cmd.name" class="detail-cmd-item">
+                  <div v-for="feature in detailPlugin.features" :key="feature.code" class="detail-cmd-item">
                     <div class="cmd-header">
-                      <span class="cmd-title">{{ cmd.title }}</span>
-                      <span v-if="cmd.subtitle" class="cmd-subtitle">{{ cmd.subtitle }}</span>
+                      <span class="cmd-title">{{ feature.cmds.find((c: any) => typeof c === 'string') || feature.code }}</span>
+                      <span v-if="feature.explain" class="cmd-subtitle">{{ feature.explain }}</span>
                     </div>
-                    <div v-if="cmd.keywords.length" class="cmd-keywords">
+                    <div v-if="feature.cmds.filter((c: any) => typeof c === 'string').length" class="cmd-keywords">
                       <span class="keyword-label">{{ $t('webLauncher.keyword') }}：</span>
-                      <span v-for="kw in cmd.keywords" :key="kw" class="keyword-tag">{{ kw }}</span>
+                      <span v-for="kw in feature.cmds.filter((c: any) => typeof c === 'string')" :key="String(kw)" class="keyword-tag">{{ kw }}</span>
                     </div>
                   </div>
                 </div>
@@ -974,7 +978,7 @@ onUnmounted(() => {
               >
                 <div class="market-card-header">
                   <div class="market-card-icon">
-                    <component :is="getPluginIcon(plugin.icon)" :size="22" />
+                    <component :is="getPluginIcon(plugin.icon || 'puzzle')" :size="22" />
                   </div>
                   <div class="market-card-meta">
                     <span class="market-card-name">{{ plugin.name }}</span>

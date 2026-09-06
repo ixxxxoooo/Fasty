@@ -2,18 +2,18 @@
 /**
  * 插件组件动态注册表
  *
- * 使用 import.meta.glob 自动扫描 views/tools/ 下的所有 Vue 组件，
- * 基于文件名与 manifest id 的命名约定自动建立映射关系。
+ * 使用 import.meta.glob 自动扫描 plugins/ 目录下的所有 Vue 组件，
+ * 基于文件名与 plugin.json 中 main 字段的命名约定自动建立映射关系。
  *
- * 命名约定: manifest id (kebab-case) → Vue 文件名 (PascalCase)
- *   例: json-formatter → JsonFormatter.vue
+ * 命名约定: plugin id (kebab-case) → Vue 文件名 (PascalCase)
+ *   例: json-formatter → JsonFormatter.vue（plugin.json 中 main: "JsonFormatter.vue"）
  *
  * 对于不符合约定的特殊映射（如 calc-pad → Calculator），
  * 在 SPECIAL_MAPPINGS 中显式声明。
  *
  * 新增插件时只需：
- *   1. 创建 manifest.json
- *   2. 创建对应的 Vue 组件（命名遵循约定）
+ *   1. 创建 plugin.json（包含 main 字段指定 Vue 入口）
+ *   2. 创建对应的 Vue 组件
  * 无需手动修改任何映射文件。
  */
 import { defineAsyncComponent, type Component } from 'vue';

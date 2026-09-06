@@ -1,0 +1,39 @@
+{
+  "id": "port-scanner",
+  "name": "端口查询器",
+  "main": "PortScanner.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "查询端口占用、扫描端口范围、查看监听端口",
+  "category": "system",
+  "permissions": [
+    "shell"
+  ],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "scan",
+      "explain": "查询端口占用和扫描",
+      "icon": "network",
+      "cmds": [
+        "端口查询",
+        "端口",
+        "port",
+        "扫描"
+      ]
+    },
+    {
+      "code": "listening",
+      "explain": "查看所有监听中的端口",
+      "icon": "network",
+      "cmds": [
+        "监听端口",
+        "监听",
+        "listening"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "uuid-generator",
+  "name": "UUID 生成器",
+  "main": "UuidGenerator.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "批量生成 UUID，支持大写和去连字符",
+  "category": "development",
+  "permissions": [
+    "clipboard.write"
+  ],
+  "features": [
+    {
+      "code": "generate",
+      "explain": "生成随机 UUID",
+      "icon": "fingerprint",
+      "cmds": [
+        "UUID 生成器",
+        "uuid",
+        "guid",
+        "生成"
+      ]
+    }
+  ]
+}

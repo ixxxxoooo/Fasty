@@ -1,0 +1,28 @@
+{
+  "id": "hash-calculator",
+  "name": "Hash 计算器",
+  "main": "HashCalculator.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "计算文本的 MD5、SHA-1、SHA-256、SHA-512 哈希值",
+  "category": "development",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 480
+  },
+  "features": [
+    {
+      "code": "hash",
+      "explain": "MD5 / SHA-1 / SHA-256 / SHA-512",
+      "icon": "hash",
+      "cmds": [
+        "Hash 计算器",
+        "hash",
+        "哈希",
+        "md5",
+        "sha"
+      ]
+    }
+  ]
+}

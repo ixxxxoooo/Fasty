@@ -1,7 +1,7 @@
 // @author ygw
 //! 插件管理服务 — 内置插件扫描、状态持久化与内容匹配
 
-use crate::models::{ContentMatcher, PluginCommand, PluginInfo, PluginManifest};
+use crate::models::{CmdMatcher, Feature, FeatureCmd, PluginInfo, PluginManifest};
 use crate::services::search_engine::{get_search_engine, register_settings_item};
 use crate::storage::database;
 use log::info;
@@ -58,7 +58,7 @@ impl PluginManager {
         PathBuf::from(home).join(".fasty/plugins")
     }
 
-    /// 扫描所有插件目录，读取 manifest.json
+    /// 扫描所有插件目录，读取 plugin.json
     ///
     /// # 返回值
     /// 所有已发现插件的 manifest 列表
@@ -69,7 +69,7 @@ impl PluginManager {
         let builtin_dir = Self::builtin_plugins_dir();
         log::info!("扫描内置插件目录: {}", builtin_dir.display());
         if builtin_dir.exists() {
-            for manifest in Self::scan_directory(&builtin_dir, true) {
+            for manifest in Self::scan_directory(&builtin_dir) {
                 seen_ids.insert(manifest.id.clone(), manifests.len());
                 manifests.push(manifest);
             }
@@ -78,7 +78,7 @@ impl PluginManager {
         let user_dir = Self::user_plugins_dir();
         log::info!("扫描用户插件目录: {}", user_dir.display());
         if user_dir.exists() {
-            for manifest in Self::scan_directory(&user_dir, false) {
+            for manifest in Self::scan_directory(&user_dir) {
                 if let Some(&idx) = seen_ids.get(&manifest.id) {
                     manifests[idx] = manifest;
                 } else {
@@ -96,28 +96,27 @@ impl PluginManager {
     ///
     /// # 参数
     /// - `dir`: 插件根目录
-    /// - `force_builtin`: 是否强制标记为内置插件
     ///
     /// # 返回值
     /// 该目录下所有有效插件 manifest
-    fn scan_directory(dir: &Path, force_builtin: bool) -> Vec<PluginManifest> {
+    fn scan_directory(dir: &Path) -> Vec<PluginManifest> {
         let mut manifests = Vec::new();
 
         if let Ok(entries) = std::fs::read_dir(dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
                 if path.is_dir() {
-                    let manifest_path = path.join("manifest.json");
-                    if manifest_path.exists() {
-                        match Self::read_manifest(&manifest_path, force_builtin) {
+                    let plugin_json = path.join("plugin.json");
+                    if plugin_json.exists() {
+                        match Self::read_manifest(&plugin_json) {
                             Ok(manifest) => {
                                 log::info!("加载插件: {} v{}", manifest.name, manifest.version);
                                 manifests.push(manifest);
                             }
                             Err(e) => {
                                 log::error!(
-                                    "加载插件 manifest 失败 {}: {e}",
-                                    manifest_path.display()
+                                    "加载插件 plugin.json 失败 {}: {e}",
+                                    plugin_json.display()
                                 );
                             }
                         }
@@ -129,166 +128,177 @@ impl PluginManager {
         manifests
     }
 
-    /// 读取单个 manifest.json
+    /// 读取单个 plugin.json
     ///
     /// # 参数
-    /// - `path`: manifest 文件路径
-    /// - `force_builtin`: 是否强制标记为内置插件
+    /// - `path`: plugin.json 文件路径
     ///
     /// # 返回值
-    /// 解析后的插件 manifest
-    pub fn read_manifest(path: &Path, force_builtin: bool) -> Result<PluginManifest, String> {
+    /// 解析后的插件 manifest（icon 自动从 features[0].icon 填充）
+    pub fn read_manifest(path: &Path) -> Result<PluginManifest, String> {
         let content = std::fs::read_to_string(path).map_err(|e| format!("读取文件失败: {e}"))?;
         let mut manifest: PluginManifest = serde_json::from_str(&content)
             .map_err(|e| format!("解析 JSON 失败: {e}"))?;
 
-        if force_builtin {
-            manifest.builtin = true;
+        // icon 为空时自动从 features[0].icon 填充
+        if manifest.icon.is_empty() {
+            if let Some(first) = manifest.features.first() {
+                if !first.icon.is_empty() {
+                    manifest.icon = first.icon.clone();
+                }
+            }
         }
 
         Ok(manifest)
     }
 
+    /// 判断插件是否为内置类型（main 以 .vue 结尾）
+    ///
+    /// # 参数
+    /// - `manifest`: 插件 manifest
+    ///
+    /// # 返回值
+    /// true 表示内置插件
+    pub fn is_builtin(manifest: &PluginManifest) -> bool {
+        manifest.main.ends_with(".vue")
+    }
+
     /// 硬编码内置插件 fallback（文件系统不可用时使用）
     ///
     /// # 返回值
-    /// 硬编码的内置插件 manifest 列表
+    /// 硬编码的内置插件 manifest 列表（新版 features 格式）
     pub fn scan_builtin_plugins_fallback() -> Vec<PluginManifest> {
         vec![
             PluginManifest {
                 id: "json-formatter".into(),
-                name: "JSON Formatter".into(),
+                name: "JSON 格式化".into(),
+                main: "JsonFormatter.vue".into(),
+                logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
                 author: "ygw".into(),
                 description: "格式化和压缩 JSON".into(),
                 icon: "braces".into(),
-                builtin: true,
-                category: None,
-                main: None,
-                commands: vec![PluginCommand {
-                    name: "format".into(),
-                    title: "JSON Formatter".into(),
-                    subtitle: "JSON 格式化 / 美化 / 压缩".into(),
-                    keywords: [
-                        "json", "format", "格式化", "美化", "压缩",
-                    ]
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
-                    shortcut: String::new(),
-                    main_hide: None,
-                }],
+                category: Some("development".into()),
                 permissions: vec!["clipboard.read".into(), "clipboard.write".into()],
                 plugin_setting: None,
-                content_match: Some(vec![ContentMatcher {
-                    match_type: "regex".into(),
-                    label: String::new(),
-                    pattern: r#"^\s*[\{\[]"#.into(),
-                    exclude: None,
-                    min_length: None,
-                    max_length: None,
-                    file_type: None,
-                    extensions: None,
-                }]),
+                features: vec![Feature {
+                    code: "format".into(),
+                    explain: "JSON 格式化 / 美化 / 压缩".into(),
+                    icon: "braces".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("JSON 格式化".into()),
+                        FeatureCmd::Keyword("json".into()),
+                        FeatureCmd::Keyword("format".into()),
+                        FeatureCmd::Keyword("格式化".into()),
+                        FeatureCmd::Matcher(CmdMatcher {
+                            match_type: "regex".into(),
+                            label: "格式化 JSON".into(),
+                            match_pattern: r#"^\s*[\{\[]"#.into(),
+                            exclude: None,
+                            min_length: None,
+                            max_length: None,
+                            file_type: None,
+                            extensions: None,
+                        }),
+                    ],
+                }],
             },
             PluginManifest {
                 id: "timestamp-converter".into(),
-                name: "Timestamp Converter".into(),
+                name: "时间戳转换".into(),
+                main: "TimestampConverter.vue".into(),
+                logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
                 author: "ygw".into(),
                 description: "时间戳与日期互转".into(),
                 icon: "clock".into(),
-                builtin: true,
-                category: None,
-                main: None,
-                commands: vec![PluginCommand {
-                    name: "convert".into(),
-                    title: "Timestamp Converter".into(),
-                    subtitle: "时间戳转换".into(),
-                    keywords: [
-                        "timestamp", "时间戳", "time", "日期", "时间",
-                    ]
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
-                    shortcut: String::new(),
-                    main_hide: None,
-                }],
+                category: Some("development".into()),
                 permissions: vec!["clipboard.read".into(), "clipboard.write".into()],
                 plugin_setting: None,
-                content_match: Some(vec![ContentMatcher {
-                    match_type: "regex".into(),
-                    label: String::new(),
-                    pattern: r"^\d{10,13}$".into(),
-                    exclude: None,
-                    min_length: None,
-                    max_length: None,
-                    file_type: None,
-                    extensions: None,
-                }]),
+                features: vec![Feature {
+                    code: "convert".into(),
+                    explain: "时间戳转换".into(),
+                    icon: "clock".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("时间戳转换".into()),
+                        FeatureCmd::Keyword("timestamp".into()),
+                        FeatureCmd::Keyword("时间戳".into()),
+                        FeatureCmd::Keyword("time".into()),
+                        FeatureCmd::Matcher(CmdMatcher {
+                            match_type: "regex".into(),
+                            label: "时间戳转换".into(),
+                            match_pattern: r"^\d{10,13}$".into(),
+                            exclude: None,
+                            min_length: None,
+                            max_length: None,
+                            file_type: None,
+                            extensions: None,
+                        }),
+                    ],
+                }],
             },
             PluginManifest {
                 id: "calc-pad".into(),
-                name: "Calc Pad".into(),
+                name: "计算稿纸".into(),
+                main: "Calculator.vue".into(),
+                logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
                 author: "ygw".into(),
                 description: "数学计算稿纸".into(),
                 icon: "calculator".into(),
-                builtin: true,
-                category: None,
-                main: None,
-                commands: vec![PluginCommand {
-                    name: "calculate".into(),
-                    title: "Calc Pad".into(),
-                    subtitle: "数学计算稿纸".into(),
-                    keywords: [
-                        "calc", "计算", "math", "数学", "稿纸",
-                    ]
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
-                    shortcut: String::new(),
-                    main_hide: None,
-                }],
+                category: Some("utility".into()),
                 permissions: vec![],
                 plugin_setting: None,
-                content_match: Some(vec![ContentMatcher {
-                    match_type: "regex".into(),
-                    label: String::new(),
-                    pattern: r"^[\d\s\+\-\*\/\^\(\)\.]+$".into(),
-                    exclude: None,
-                    min_length: None,
-                    max_length: None,
-                    file_type: None,
-                    extensions: None,
-                }]),
+                features: vec![Feature {
+                    code: "calc".into(),
+                    explain: "多行计算器".into(),
+                    icon: "calculator".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("计算稿纸".into()),
+                        FeatureCmd::Keyword("calc".into()),
+                        FeatureCmd::Keyword("计算".into()),
+                        FeatureCmd::Keyword("calculator".into()),
+                        FeatureCmd::Matcher(CmdMatcher {
+                            match_type: "regex".into(),
+                            label: "计算".into(),
+                            match_pattern: r"^[\d(][\d+\-*/().%^\s,]+$".into(),
+                            exclude: None,
+                            min_length: Some(3),
+                            max_length: Some(1000),
+                            file_type: None,
+                            extensions: None,
+                        }),
+                    ],
+                }],
             },
             PluginManifest {
                 id: "clipboard-history".into(),
-                name: "Clipboard History".into(),
+                name: "剪贴板历史".into(),
+                main: "ClipboardHistory.vue".into(),
+                logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
                 author: "ygw".into(),
                 description: "剪贴板历史记录".into(),
                 icon: "clipboard-list".into(),
-                builtin: true,
-                category: None,
-                main: None,
-                commands: vec![PluginCommand {
-                    name: "history".into(),
-                    title: "Clipboard History".into(),
-                    subtitle: "剪贴板历史".into(),
-                    keywords: [
-                        "clipboard", "剪贴板", "paste", "复制", "历史",
-                    ]
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
-                    shortcut: String::new(),
-                    main_hide: None,
-                }],
+                category: Some("utility".into()),
                 permissions: vec!["clipboard.read".into()],
                 plugin_setting: None,
-                content_match: None,
+                features: vec![Feature {
+                    code: "history".into(),
+                    explain: "查看和搜索剪贴板记录".into(),
+                    icon: "clipboard-list".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("剪贴板历史".into()),
+                        FeatureCmd::Keyword("clipboard".into()),
+                        FeatureCmd::Keyword("剪贴板".into()),
+                        FeatureCmd::Keyword("粘贴板".into()),
+                        FeatureCmd::Keyword("历史".into()),
+                    ],
+                }],
             },
         ]
     }
@@ -318,11 +328,13 @@ impl PluginManager {
                     .get(&manifest.id)
                     .copied()
                     .unwrap_or((true, true));
+                let builtin = Self::is_builtin(&manifest);
 
                 PluginInfo {
                     manifest,
                     enabled,
                     installed,
+                    builtin,
                 }
             })
             .collect();
@@ -482,7 +494,7 @@ impl PluginManager {
             .find(|p| p.manifest.id == id)
             .ok_or_else(|| format!("插件不存在: {id}"))?;
 
-        if plugin.manifest.builtin {
+        if Self::is_builtin(&plugin.manifest) {
             plugin.enabled = false;
             plugin.installed = false;
             Self::upsert_plugin_record(id, &plugin.manifest.name, false, false);
@@ -516,10 +528,12 @@ impl PluginManager {
         let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.register_plugin(&manifest);
 
+        let builtin = Self::is_builtin(&manifest);
         self.plugins.push(PluginInfo {
             manifest,
             enabled: true,
             installed: true,
+            builtin,
         });
 
         Ok(())
@@ -554,7 +568,7 @@ impl PluginManager {
         Ok(())
     }
 
-    /// 根据文本内容匹配插件
+    /// 根据文本内容匹配插件（从 features[].cmds 中提取匹配指令）
     ///
     /// # 参数
     /// - `text`: 待匹配的文本内容
@@ -572,10 +586,12 @@ impl PluginManager {
             if !plugin.enabled || !plugin.installed {
                 continue;
             }
-            if let Some(ref matchers) = plugin.manifest.content_match {
-                for matcher in matchers {
-                    if matcher.match_type != "over" && Self::matches_content(trimmed, matcher) {
-                        return Some(plugin.manifest.id.clone());
+            for feature in &plugin.manifest.features {
+                for cmd in &feature.cmds {
+                    if let FeatureCmd::Matcher(matcher) = cmd {
+                        if matcher.match_type != "over" && Self::matches_content(trimmed, matcher) {
+                            return Some(plugin.manifest.id.clone());
+                        }
                     }
                 }
             }
@@ -586,10 +602,12 @@ impl PluginManager {
             if !plugin.enabled || !plugin.installed {
                 continue;
             }
-            if let Some(ref matchers) = plugin.manifest.content_match {
-                for matcher in matchers {
-                    if matcher.match_type == "over" && Self::matches_content(trimmed, matcher) {
-                        return Some(plugin.manifest.id.clone());
+            for feature in &plugin.manifest.features {
+                for cmd in &feature.cmds {
+                    if let FeatureCmd::Matcher(matcher) = cmd {
+                        if matcher.match_type == "over" && Self::matches_content(trimmed, matcher) {
+                            return Some(plugin.manifest.id.clone());
+                        }
                     }
                 }
             }
@@ -599,10 +617,10 @@ impl PluginManager {
     }
 
     /// 判断文本是否匹配指定规则（支持 regex/over/img/files 类型）
-    fn matches_content(text: &str, matcher: &ContentMatcher) -> bool {
+    fn matches_content(text: &str, matcher: &CmdMatcher) -> bool {
         match matcher.match_type.as_str() {
             "regex" => {
-                if matcher.pattern.is_empty() {
+                if matcher.match_pattern.is_empty() {
                     return false;
                 }
                 if let Some(min) = matcher.min_length {
@@ -615,7 +633,7 @@ impl PluginManager {
                         return false;
                     }
                 }
-                match Regex::new(&matcher.pattern) {
+                match Regex::new(&matcher.match_pattern) {
                     Ok(re) => re.is_match(text),
                     Err(_) => false,
                 }
@@ -794,7 +812,7 @@ mod tests {
     }
 
     #[test]
-    fn test_scan_all_plugins_from_manifest() {
+    fn test_scan_all_plugins_from_plugin_json() {
         let plugins = PluginManager::scan_all_plugins();
         assert!(plugins.len() >= 4);
         assert!(plugins.iter().any(|p| p.id == "json-formatter"));
@@ -802,12 +820,15 @@ mod tests {
     }
 
     #[test]
-    fn test_read_manifest_json_formatter() {
+    fn test_read_plugin_json_formatter() {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("plugins/json-formatter/manifest.json");
-        let manifest = PluginManager::read_manifest(&path, true).expect("读取 manifest 失败");
+            .parent()
+            .unwrap()
+            .join("plugins/json-formatter/plugin.json");
+        let manifest = PluginManager::read_manifest(&path).expect("读取 plugin.json 失败");
         assert_eq!(manifest.id, "json-formatter");
-        assert!(manifest.builtin);
+        assert_eq!(manifest.main, "JsonFormatter.vue");
+        assert!(PluginManager::is_builtin(&manifest));
     }
 
     #[test]
@@ -828,7 +849,6 @@ mod tests {
         let mut pm = PluginManager::new();
         pm.init();
 
-        // 纯数字可能匹配 timestamp-converter 或 calc-pad（取决于 HashMap 顺序）
         let result = pm.match_content("1704067200");
         assert!(result.is_some());
         let id = result.unwrap();
@@ -868,5 +888,30 @@ mod tests {
         let plugin = pm.get_plugin("calc-pad").unwrap();
         assert!(plugin.installed);
         assert!(plugin.enabled);
+    }
+
+    #[test]
+    fn test_is_builtin() {
+        let vue_manifest = PluginManifest {
+            id: "test".into(),
+            name: "Test".into(),
+            main: "Test.vue".into(),
+            logo: None,
+            version: "1.0.0".into(),
+            author: "ygw".into(),
+            description: "test".into(),
+            icon: String::new(),
+            category: None,
+            permissions: vec![],
+            plugin_setting: None,
+            features: vec![],
+        };
+        assert!(PluginManager::is_builtin(&vue_manifest));
+
+        let html_manifest = PluginManifest {
+            main: "index.html".into(),
+            ..vue_manifest.clone()
+        };
+        assert!(!PluginManager::is_builtin(&html_manifest));
     }
 }

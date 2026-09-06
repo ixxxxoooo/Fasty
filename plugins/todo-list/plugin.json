@@ -1,0 +1,29 @@
+{
+  "id": "todo-list",
+  "name": "ToDo 待办",
+  "main": "TodoList.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "轻量待办清单，支持分组、优先级和快速添加",
+  "category": "utility",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 500
+  },
+  "features": [
+    {
+      "code": "list",
+      "explain": "管理待办事项",
+      "icon": "check-square",
+      "cmds": [
+        "ToDo 待办",
+        "待办",
+        "todo",
+        "任务",
+        "清单",
+        "task"
+      ]
+    }
+  ]
+}

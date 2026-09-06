@@ -1,0 +1,34 @@
+{
+  "id": "speed-test",
+  "name": "测网速",
+  "main": "SpeedTest.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ygw",
+  "description": "同时测试国内与国外延迟、下载、上传",
+  "category": "network",
+  "permissions": [
+    "network"
+  ],
+  "pluginSetting": {
+    "height": 560
+  },
+  "features": [
+    {
+      "code": "open",
+      "explain": "国内 + 国外一起测",
+      "icon": "gauge",
+      "cmds": [
+        "测网速",
+        "网速",
+        "测速",
+        "speed",
+        "带宽",
+        "ping",
+        "网络",
+        "国内",
+        "国外"
+      ]
+    }
+  ]
+}
