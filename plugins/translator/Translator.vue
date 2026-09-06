@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, inject, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
 import { invoke } from '@tauri-apps/api/core';
@@ -25,6 +26,7 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
+import { resolveEffectiveLanguages, swapLanguages, hasChinese } from './langUtils';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -36,10 +38,22 @@ const input = ref('');
 const result = ref('');
 const sourceLang = ref('auto');
 const targetLang = ref('en');
+
+/** 源语言下拉选项 */
+const sourceLangOptions = computed(() =>
+  languages.value.map((l) => ({ value: l.code, label: l.label })),
+);
+/** 目标语言下拉选项（不含自动检测） */
+const targetLangOptions = computed(() =>
+  languages.value
+    .filter((l) => l.code !== 'auto')
+    .map((l) => ({ value: l.code, label: l.label })),
+);
 const isTranslating = ref(false);
 const copiedField = ref('');
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
 let translateTimer: ReturnType<typeof setTimeout> | null = null;
+let currentRequestId = 0;
 
 // ─── 多翻译引擎与模式 ───
 /**
@@ -121,31 +135,19 @@ const quickLangs = [
   { code: 'de', label: '德' },
 ];
 
-/** 检测是否包含中文字符 */
-function hasChinese(text: string): boolean {
-  return /[\u4e00-\u9fff]/.test(text);
-}
-
 /** 是否为单个英文单词 */
 const isSingleEnglishWord = computed(() => {
   const trimmed = input.value.trim();
   return /^[a-zA-Z\s'-]{1,40}$/.test(trimmed) && trimmed.split(/\s+/).length <= 2;
 });
 
-/** 自动推断目标语言 */
-const effectiveTarget = computed(() => {
-  if (sourceLang.value === 'auto') {
-    return hasChinese(input.value) ? 'en' : 'zh-CN';
-  }
-  return targetLang.value;
-});
+/** 实际生效的源语言与目标语言 */
+const effectiveLanguages = computed(() =>
+  resolveEffectiveLanguages(sourceLang.value, targetLang.value, input.value),
+);
 
-const effectiveSource = computed(() => {
-  if (sourceLang.value === 'auto') {
-    return hasChinese(input.value) ? 'zh-CN' : 'en';
-  }
-  return sourceLang.value;
-});
+const effectiveSource = computed(() => effectiveLanguages.value.source);
+const effectiveTarget = computed(() => effectiveLanguages.value.target);
 
 // ─── 监听输入与变化 ───
 
@@ -162,9 +164,12 @@ watch(input, (v) => {
   translateTimer = setTimeout(() => void triggerTranslationFlow(), 400);
 });
 
-// 切换引擎或 AI 风格时重新翻译
-watch([engine, aiStyle], () => {
-  if (input.value.trim()) void triggerTranslationFlow();
+// 切换引擎、AI 风格或语言时重新翻译
+watch([engine, aiStyle, sourceLang, targetLang], () => {
+  if (input.value.trim()) {
+    if (translateTimer) clearTimeout(translateTimer);
+    void triggerTranslationFlow();
+  }
 });
 
 // ─── 核心翻译分发流程 ───
@@ -172,6 +177,8 @@ watch([engine, aiStyle], () => {
 async function triggerTranslationFlow() {
   const text = input.value.trim();
   if (!text) return;
+
+  const reqId = ++currentRequestId;
 
   // 1. 如果是单词且在词典或免费模式下，后台自动检索英汉词典补充音标
   if (isSingleEnglishWord.value) {
@@ -182,20 +189,20 @@ async function triggerTranslationFlow() {
 
   // 2. 根据当前引擎模式执行翻译
   if (engine.value === 'compare') {
-    await doCompareTranslate(text);
+    await doCompareTranslate(text, reqId);
   } else if (engine.value === 'ai') {
-    await doAiOnlyTranslate(text);
+    await doAiOnlyTranslate(text, reqId);
   } else if (engine.value === 'dict') {
     // 词典模式下同步获取翻译
-    await doFreeTranslate(text);
+    await doFreeTranslate(text, reqId);
   } else {
     // 默认免费 MyMemory 引擎
-    await doFreeTranslate(text);
+    await doFreeTranslate(text, reqId);
   }
 }
 
 /** 执行免费 MyMemory 翻译 */
-async function doFreeTranslate(text: string) {
+async function doFreeTranslate(text: string, reqId?: number) {
   isTranslating.value = true;
   try {
     const translated = await invoke<string>('translate_text', {
@@ -203,40 +210,48 @@ async function doFreeTranslate(text: string) {
       from: effectiveSource.value,
       to: effectiveTarget.value,
     });
+    if (reqId && reqId !== currentRequestId) return;
     result.value = translated;
     saveToHistory(text, translated, 'MyMemory');
   } catch (e) {
+    if (reqId && reqId !== currentRequestId) return;
     logger.error('translator', 'MyMemory 翻译失败', e);
     result.value = t('translator.translateFailed', { error: String(e) });
   } finally {
-    isTranslating.value = false;
+    if (!reqId || reqId === currentRequestId) {
+      isTranslating.value = false;
+    }
   }
 }
 
 /** 执行纯 AI 翻译 */
-async function doAiOnlyTranslate(text: string) {
+async function doAiOnlyTranslate(text: string, reqId?: number) {
   if (!aiAvailable.value) {
     showAiConfigDialog.value = true;
     // 降级使用免费翻译作为兜底
-    await doFreeTranslate(text);
+    await doFreeTranslate(text, reqId);
     return;
   }
 
   isTranslating.value = true;
   try {
     const translated = await requestAiTranslation(text, aiStyle.value);
+    if (reqId && reqId !== currentRequestId) return;
     result.value = translated;
     saveToHistory(text, translated, `AI (${aiStyle.value})`);
   } catch (e) {
+    if (reqId && reqId !== currentRequestId) return;
     logger.error('translator', 'AI 翻译失败', e);
     result.value = t('translator.translateFailed', { error: String(e) });
   } finally {
-    isTranslating.value = false;
+    if (!reqId || reqId === currentRequestId) {
+      isTranslating.value = false;
+    }
   }
 }
 
 /** 执行多源对照翻译 (MyMemory 与 AI 同时请求) */
-async function doCompareTranslate(text: string) {
+async function doCompareTranslate(text: string, reqId?: number) {
   isTranslating.value = true;
   try {
     const freePromise = invoke<string>('translate_text', {
@@ -250,6 +265,7 @@ async function doCompareTranslate(text: string) {
       : Promise.resolve('【AI 暂未配置 API Key，请在设置中配置】');
 
     const [freeRes, aiRes] = await Promise.allSettled([freePromise, aiPromise]);
+    if (reqId && reqId !== currentRequestId) return;
 
     compareFreeResult.value = freeRes.status === 'fulfilled' ? freeRes.value : '获取失败';
     compareAiResult.value = aiRes.status === 'fulfilled' ? aiRes.value : '获取失败';
@@ -257,7 +273,9 @@ async function doCompareTranslate(text: string) {
 
     saveToHistory(text, `${compareFreeResult.value} | ${compareAiResult.value}`, '多源对照');
   } finally {
-    isTranslating.value = false;
+    if (!reqId || reqId === currentRequestId) {
+      isTranslating.value = false;
+    }
   }
 }
 
@@ -507,11 +525,15 @@ function swapLangs() {
   const temp = input.value;
   input.value = result.value;
   result.value = temp;
-  if (sourceLang.value !== 'auto') {
-    const tmpLang = sourceLang.value;
-    sourceLang.value = targetLang.value;
-    targetLang.value = tmpLang;
-  }
+
+  const { newSource, newTarget } = swapLanguages(
+    sourceLang.value,
+    targetLang.value,
+    effectiveSource.value,
+    effectiveTarget.value,
+  );
+  sourceLang.value = newSource;
+  targetLang.value = newTarget;
 }
 
 function applyIncomingContent() {
@@ -556,19 +578,13 @@ onUnmounted(async () => {
     <header class="t-top-bar">
       <!-- 语言切换组 -->
       <div class="lang-selector-group">
-        <select v-model="sourceLang" class="lang-select">
-          <option v-for="l in languages" :key="l.code" :value="l.code">{{ l.label }}</option>
-        </select>
+        <AppSelect v-model="sourceLang" :options="sourceLangOptions" size="sm" />
 
         <button class="icon-action-btn swap-btn" @click="swapLangs" :title="$t('translator.swap')">
           <ArrowLeftRight :size="13" />
         </button>
 
-        <select v-model="targetLang" class="lang-select">
-          <option v-for="l in languages.filter((l) => l.code !== 'auto')" :key="l.code" :value="l.code">
-            {{ l.label }}
-          </option>
-        </select>
+        <AppSelect v-model="targetLang" :options="targetLangOptions" size="sm" />
       </div>
 
       <!-- 引擎分段选项卡 -->
