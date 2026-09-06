@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, watch, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty, type AiStreamChunk } from '@/services/fasty-api';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import MarkdownIt from 'markdown-it';
@@ -760,9 +761,12 @@ onUnmounted(() => {
             </div>
             <div class="header-actions">
               <div class="size-picker">
-                <select v-model="selectedSize" class="size-select" :title="$t('aiChat.draw.sizeLabel')">
-                  <option v-for="s in DRAW_SIZES" :key="s" :value="s">{{ s }}</option>
-                </select>
+                <AppSelect
+                  v-model="selectedSize"
+                  :options="DRAW_SIZES.map((s) => ({ value: s, label: s }))"
+                  size="sm"
+                  :title="$t('aiChat.draw.sizeLabel')"
+                />
               </div>
             </div>
           </header>

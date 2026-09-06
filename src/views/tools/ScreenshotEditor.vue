@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useRoute } from 'vue-router';
 import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -46,6 +47,9 @@ const currentTool = ref<Tool>('select');
 const currentColor = ref('#ff3b30');
 const currentLineWidth = ref(3);
 const currentFontSize = ref(16);
+
+/** 画笔粗细下拉选项 */
+const lineWidthOptions = [1, 2, 3, 5, 8].map((w) => ({ value: w, label: `${w}px` }));
 const shapes = ref<DrawShape[]>([]);
 const undoStack = ref<DrawShape[][]>([]);
 const redoStack = ref<DrawShape[][]>([]);
@@ -736,9 +740,12 @@ onUnmounted(() => {
 
       <div class="sep" />
 
-      <select v-model.number="currentLineWidth" class="lw-sel" :title="$t('screenshotEditor.lineWidth')">
-        <option :value="1">1px</option><option :value="2">2px</option><option :value="3">3px</option><option :value="5">5px</option><option :value="8">8px</option>
-      </select>
+      <AppSelect
+        v-model="currentLineWidth"
+        :options="lineWidthOptions"
+        size="sm"
+        :title="$t('screenshotEditor.lineWidth')"
+      />
 
       <div class="sep" />
 

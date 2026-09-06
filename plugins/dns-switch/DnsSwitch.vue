@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty } from '@/services/fasty-api';
 import { RefreshCw, Plus, Trash2, Check, Loader2 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
@@ -219,9 +220,12 @@ onMounted(async () => {
     <div class="top-bar">
       <div class="service-row">
         <label class="label">{{ $t('dns.networkService') }}</label>
-        <select v-model="selectedService" class="service-sel" @change="onServiceChange">
-          <option v-for="s in services" :key="s" :value="s">{{ s }}</option>
-        </select>
+        <AppSelect
+          v-model="selectedService"
+          :options="services.map((s) => ({ value: s, label: s }))"
+          size="sm"
+          @change="onServiceChange"
+        />
         <button class="refresh-btn" :title="$t('common.refresh')" :disabled="loading || switching" @click="refresh">
           <Loader2 v-if="loading" :size="13" class="spin" />
           <RefreshCw v-else :size="13" />

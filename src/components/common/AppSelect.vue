@@ -1,0 +1,382 @@
+<!-- @author ixxxxoooo -->
+<!-- 通用下拉选择器 — 遵循 Fasty design tokens，替代原生 select；Teleport 浮层避免被父容器裁剪 -->
+<script setup lang="ts">
+import { ref, computed, watch, onUnmounted, nextTick } from 'vue';
+import { ChevronDown, Check } from 'lucide-vue-next';
+
+export interface AppSelectOption {
+  value: string | number;
+  label: string;
+  disabled?: boolean;
+}
+
+const props = withDefaults(
+  defineProps<{
+    modelValue: string | number | null;
+    options: AppSelectOption[];
+    placeholder?: string;
+    disabled?: boolean;
+    size?: 'sm' | 'md';
+  }>(),
+  {
+    placeholder: '',
+    disabled: false,
+    size: 'md',
+  },
+);
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string | number): void;
+  (e: 'change', value: string | number): void;
+}>();
+
+/** 唯一实例 ID（避免多个 AppSelect 共用同一 id） */
+const uid = `app-select-menu-${Math.random().toString(36).slice(2, 9)}`;
+
+/** 触发按钮引用 */
+const triggerRef = ref<HTMLButtonElement | null>(null);
+/** 浮层引用（用于点击外部判断） */
+const menuRef = ref<HTMLDivElement | null>(null);
+/** 是否展开 */
+const open = ref(false);
+/** 当前高亮选项下标 */
+const activeIndex = ref(-1);
+
+/** 当前选中项（按字符串比较兼容数字/字符串值） */
+const selected = computed(() =>
+  props.options.find((o) => String(o.value) === String(props.modelValue)),
+);
+/** 显示文本 */
+const display = computed(() => selected.value?.label || props.placeholder || '');
+
+/** 浮层坐标（带 px 单位的样式对象） */
+const menuStyle = computed(() => ({
+  position: 'fixed' as const,
+  zIndex: 9999,
+  top: `${menuPos.value.top}px`,
+  left: `${menuPos.value.left}px`,
+  width: `${menuPos.value.width}px`,
+}));
+
+/** 浮层原始坐标 */
+const menuPos = ref({ top: 0, left: 0, width: 0 });
+
+/** 是否为紧凑尺寸 */
+const isSm = computed(() => props.size === 'sm');
+
+/** 菜单开启时全局监听 */
+let outsideHandler: ((e: PointerEvent) => void) | null = null;
+let posHandler: (() => void) | null = null;
+
+/** 计算浮层定位（固定定位相对视口；底部放不下则向上弹出） */
+function positionMenu() {
+  const el = triggerRef.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const estHeight = Math.min(props.options.length * 30 + 10, 240);
+  let top = rect.bottom + 4;
+  if (top + estHeight > window.innerHeight - 8 && rect.top > estHeight + 8) {
+    top = rect.top - 4 - estHeight;
+  }
+  let left = Math.max(8, rect.left);
+  if (left + rect.width > window.innerWidth - 8) {
+    left = window.innerWidth - rect.width - 8;
+  }
+  menuPos.value = { top, left, width: rect.width };
+}
+
+/** 打开/关闭菜单 */
+async function toggleMenu() {
+  if (props.disabled) return;
+  open.value = !open.value;
+  if (open.value) {
+    positionMenu();
+    const idx = props.options.findIndex((o) => String(o.value) === String(props.modelValue));
+    activeIndex.value = idx >= 0 ? idx : 0;
+    await nextTick();
+  }
+}
+
+/** 选择某项 */
+function selectOption(option: AppSelectOption) {
+  if (option.disabled) return;
+  emit('update:modelValue', option.value);
+  emit('change', option.value);
+  open.value = false;
+}
+
+/** 键盘导航 */
+function handleKeydown(event: KeyboardEvent) {
+  if (props.disabled) return;
+  if (open.value) {
+    if (event.key === 'Escape') {
+      open.value = false;
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveActive(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveActive(-1);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const opt = props.options[activeIndex.value];
+      if (opt) selectOption(opt);
+    }
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === ' ' || event.key === 'Enter') {
+    event.preventDefault();
+    void toggleMenu();
+  }
+}
+
+/** 在可选项中移动高亮 */
+function moveActive(delta: number) {
+  const len = props.options.length;
+  if (len === 0) return;
+  let i = activeIndex.value;
+  for (let step = 0; step < len; step += 1) {
+    i = (i + delta + len) % len;
+    if (!props.options[i].disabled) {
+      activeIndex.value = i;
+      break;
+    }
+  }
+}
+
+/** 组件卸载清理 */
+onUnmounted(() => {
+  cleanupListeners();
+});
+
+/** 清理全局事件监听 */
+function cleanupListeners() {
+  if (outsideHandler) {
+    document.removeEventListener('pointerdown', outsideHandler, true);
+    outsideHandler = null;
+  }
+  if (posHandler) {
+    window.removeEventListener('resize', posHandler);
+    document.removeEventListener('scroll', posHandler, true);
+    posHandler = null;
+  }
+}
+
+/** 选项变化时重新定位浮层 */
+watch(() => props.options, () => {
+  if (open.value) positionMenu();
+});
+
+/** 展开状态联动全局事件（点击外部关闭、滚动/缩放重定位） */
+watch(open, (val) => {
+  if (val) {
+    outsideHandler = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.value?.contains(target)) return;
+      if (menuRef.value?.contains(target)) return;
+      open.value = false;
+    };
+    posHandler = () => {
+      positionMenu();
+    };
+    document.addEventListener('pointerdown', outsideHandler, true);
+    window.addEventListener('resize', posHandler);
+    document.addEventListener('scroll', posHandler, true);
+    positionMenu();
+  } else {
+    cleanupListeners();
+  }
+});
+
+defineExpose({});
+</script>
+
+<template>
+  <div class="app-select" :class="[`app-select--${size}`, { 'app-select--open': open }]">
+    <button
+      ref="triggerRef"
+      type="button"
+      class="app-select__trigger"
+      :class="{ 'app-select__trigger--empty': !selected }"
+      :disabled="disabled"
+      :aria-expanded="open"
+      :aria-haspopup="'listbox'"
+      @click="toggleMenu"
+      @keydown="handleKeydown"
+    >
+      <span class="app-select__label">{{ display }}</span>
+      <ChevronDown :size="isSm ? 12 : 14" class="app-select__chevron" />
+    </button>
+
+    <!-- Teleport 浮层：使用 ref 而非 getElementById，样式使用全局（非 scoped） -->
+    <Teleport to="body">
+      <div
+        v-if="open"
+        ref="menuRef"
+        :id="uid"
+        class="app-select-dropdown"
+        role="listbox"
+        :style="menuStyle"
+      >
+        <button
+          v-for="(option, index) in options"
+          :key="String(option.value)"
+          type="button"
+          role="option"
+          :aria-selected="String(option.value) === String(modelValue)"
+          :disabled="option.disabled"
+          class="app-select-dropdown__option"
+          :class="{
+            'app-select-dropdown__option--active': String(option.value) === String(modelValue),
+            'app-select-dropdown__option--highlight': index === activeIndex,
+          }"
+          @click="selectOption(option)"
+          @mouseenter="activeIndex = index"
+        >
+          <span class="app-select-dropdown__option-label">{{ option.label }}</span>
+          <Check
+            v-if="String(option.value) === String(modelValue)"
+            :size="isSm ? 12 : 14"
+            class="app-select-dropdown__option-check"
+          />
+        </button>
+        <div v-if="options.length === 0" class="app-select-dropdown__empty">
+          <slot name="empty">{{ placeholder }}</slot>
+        </div>
+      </div>
+    </Teleport>
+  </div>
+</template>
+
+<!-- 触发按钮样式：scoped 限定在组件 DOM 内 -->
+<style scoped>
+.app-select {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.app-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.app-select__trigger:hover:not(:disabled),
+.app-select--open .app-select__trigger {
+  border-color: var(--color-accent);
+}
+
+.app-select__trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.app-select--md .app-select__trigger {
+  padding: 6px 10px;
+  min-width: 120px;
+  font-size: 13px;
+}
+
+.app-select--sm .app-select__trigger {
+  padding: 4px 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.app-select__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-select__trigger--empty .app-select__label {
+  color: var(--color-text-tertiary);
+}
+
+.app-select__chevron {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+  transition: transform 0.15s ease;
+}
+
+.app-select--open .app-select__chevron {
+  transform: rotate(180deg);
+}
+</style>
+
+<!-- 浮层样式：非 scoped，因为 Teleport 到 body 下脱离组件 DOM -->
+<!-- 使用 app-select-dropdown 前缀避免全局样式污染 -->
+<style>
+.app-select-dropdown {
+  padding: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  animation: app-select-fade-in 0.1s ease;
+}
+
+@keyframes app-select-fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.app-select-dropdown__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.08s ease;
+}
+
+.app-select-dropdown__option:hover:not(:disabled),
+.app-select-dropdown__option--highlight {
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+}
+
+.app-select-dropdown__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.app-select-dropdown__option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-select-dropdown__option--active .app-select-dropdown__option-label {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.app-select-dropdown__option-check {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.app-select-dropdown__empty {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+</style>

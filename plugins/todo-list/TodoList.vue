@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { Plus, Trash2, Check, Circle, Star, ChevronDown, ChevronUp, GripVertical, Bell, BellOff } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { listen } from '@tauri-apps/api/event';
@@ -42,6 +43,12 @@ const groups = computed(() => {
 function groupLabel(group: string): string {
   return group === DEFAULT_GROUP ? t('todoList.defaultGroup') : group;
 }
+
+/** 分组下拉选项（含“新建分组”占位项） */
+const groupOptions = computed(() => [
+  ...groups.value.map((g) => ({ value: g, label: groupLabel(g) })),
+  { value: '__new__', label: t('todoList.newGroup') },
+]);
 
 const filtered = computed(() => {
   let list = [...items.value];
@@ -211,10 +218,7 @@ onUnmounted(() => {
         :placeholder="$t('todoList.addPlaceholder')"
         @keydown.enter="addItem"
       />
-      <select v-model="newGroup" class="group-sel">
-        <option v-for="g in groups" :key="g" :value="g">{{ groupLabel(g) }}</option>
-        <option value="__new__">{{ $t('todoList.newGroup') }}</option>
-      </select>
+      <AppSelect v-model="newGroup" :options="groupOptions" size="sm" />
       <button class="add-btn" @click="addItem" :disabled="!newText.trim()"><Plus :size="14" /></button>
     </div>
 

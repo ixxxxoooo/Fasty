@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty } from '@/services/fasty-api';
 import { Copy, Trash2, Check, ArrowLeftRight, RefreshCw } from 'lucide-vue-next';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
@@ -341,11 +342,7 @@ onUnmounted(() => {
     <!-- 工具栏 -->
     <div class="toolbar">
       <div class="toolbar-left">
-        <select v-model="language" class="lang-select">
-          <option v-for="lang in languages" :key="lang.value" :value="lang.value">
-            {{ lang.label }}
-          </option>
-        </select>
+        <AppSelect v-model="language" :options="languages" size="sm" />
         <button class="tool-btn" :title="$t('textDiff.swap')" @click="swapTexts">
           <ArrowLeftRight :size="14" />
         </button>

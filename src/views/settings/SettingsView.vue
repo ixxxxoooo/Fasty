@@ -40,6 +40,8 @@ import {
   Layers,
   RotateCcw,
   Check,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
@@ -53,6 +55,7 @@ import {
 } from '@/services/tauri';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import ShortcutRecorder from '@/components/settings/ShortcutRecorder.vue';
+import AppSelect, { type AppSelectOption } from '@/components/common/AppSelect.vue';
 import type { PluginInfo } from '@/types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
@@ -62,6 +65,21 @@ const router = useRouter();
 const route = useRoute();
 const settingsStore = useSettingsStore();
 const pluginsStore = usePluginsStore();
+
+/** 界面语言下拉选项 */
+const languageOptions: AppSelectOption[] = [
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en-US', label: 'English' },
+];
+
+/** AI 供应商下拉选项 */
+const aiProviderOptions: AppSelectOption[] = [
+  { value: 'openai', label: t('settings.ai.providers.openai') },
+  { value: 'anthropic', label: t('settings.ai.providers.anthropic') },
+  { value: 'deepseek', label: t('settings.ai.providers.deepseek') },
+  { value: 'ollama', label: t('settings.ai.providers.ollama') },
+  { value: 'custom', label: t('settings.ai.providers.custom') },
+];
 
 /** 当前选中的设置分类（支持通过 ?tab=super-panel 直达） */
 const activeSection = ref(
@@ -597,6 +615,80 @@ async function toggleSuperPanelShowClipboard(enabled: boolean) {
   await settingsStore.updateSetting('super_panel_show_clipboard', String(enabled));
 }
 
+// ── 超级面板常用工具管理 ──
+const selectedToolToAdd = ref('');
+const resetQuickToolsSuccess = ref(false);
+
+/** 获取当前配置的常用工具完整列表（含插件信息） */
+const activeQuickTools = computed(() => {
+  return settingsStore.superPanelQuickTools.map((id) => {
+    const plugin = pluginsStore.plugins.find((p) => p.id === id);
+    return {
+      id,
+      name: plugin?.name || id,
+      icon: plugin?.icon || 'puzzle',
+    };
+  });
+});
+
+/** 可供添加到常用的候选插件列表（排除已添加项） */
+const availableToolsToAdd = computed(() => {
+  const currentSet = new Set(settingsStore.superPanelQuickTools);
+  return pluginsStore.plugins.filter((p) => !currentSet.has(p.id));
+});
+
+/** 上移常用工具 */
+async function moveQuickToolUp(index: number) {
+  if (index <= 0) return;
+  const list = [...settingsStore.superPanelQuickTools];
+  const [item] = list.splice(index, 1);
+  list.splice(index - 1, 0, item);
+  await settingsStore.updateSetting('super_panel_quick_tools', JSON.stringify(list));
+}
+
+/** 下移常用工具 */
+async function moveQuickToolDown(index: number) {
+  if (index >= settingsStore.superPanelQuickTools.length - 1) return;
+  const list = [...settingsStore.superPanelQuickTools];
+  const [item] = list.splice(index, 1);
+  list.splice(index + 1, 0, item);
+  await settingsStore.updateSetting('super_panel_quick_tools', JSON.stringify(list));
+}
+
+/** 移除常用工具 */
+async function removeQuickTool(id: string) {
+  if (settingsStore.superPanelQuickTools.length <= 1) return;
+  const list = settingsStore.superPanelQuickTools.filter((t) => t !== id);
+  await settingsStore.updateSetting('super_panel_quick_tools', JSON.stringify(list));
+}
+
+/** 添加常用工具 */
+async function addQuickTool() {
+  if (!selectedToolToAdd.value) return;
+  const list = [...settingsStore.superPanelQuickTools, selectedToolToAdd.value];
+  await settingsStore.updateSetting('super_panel_quick_tools', JSON.stringify(list));
+  selectedToolToAdd.value = '';
+}
+
+/** 恢复默认常用工具 */
+async function resetDefaultQuickTools() {
+  const defaults = [
+    'screenshot',
+    'clipboard-history',
+    'translator',
+    'ai-chat',
+    'memo',
+    'calc-pad',
+    'system-info',
+    'json-formatter',
+  ];
+  await settingsStore.updateSetting('super_panel_quick_tools', JSON.stringify(defaults));
+  resetQuickToolsSuccess.value = true;
+  setTimeout(() => {
+    resetQuickToolsSuccess.value = false;
+  }, 2500);
+}
+
 /** 更新全局唤起快捷键 */
 async function handleSetLauncherShortcut(shortcut: string) {
   shortcutError.value = null;
@@ -690,14 +782,11 @@ onUnmounted(() => {
                   <span class="setting-desc">{{ $t('settings.general.languageDesc') }}</span>
                 </div>
               </div>
-              <select
-                :value="settingsStore.language"
-                class="setting-select"
-                @change="updateLanguage(($event.target as HTMLSelectElement).value)"
-              >
-                <option value="zh-CN">简体中文</option>
-                <option value="en-US">English</option>
-              </select>
+              <AppSelect
+                :model-value="settingsStore.language"
+                :options="languageOptions"
+                @change="updateLanguage(String($event))"
+              />
             </div>
 
             <div class="setting-row">
@@ -1116,19 +1205,83 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 4. 快捷工具栏概览 -->
+          <!-- 4. 常用工具自定义与排序 -->
           <div class="setting-group">
-            <h3 class="group-title">{{ $t('settings.superPanel.groupQuickTools') }}</h3>
-            <p class="setting-desc" style="margin-bottom: 12px;">{{ $t('settings.superPanel.quickToolsDesc') }}</p>
-            <div class="sp-dock-preview-grid">
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">1</span> 📸 截屏</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">2</span> 📋 剪贴板</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">3</span> 🌐 翻译</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">4</span> 🤖 AI 对话</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">5</span> 📝 便签</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">6</span> 🔢 计算器</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">7</span> 💻 系统信息</div>
-              <div class="sp-dock-preview-item"><span class="sp-dock-badge">8</span> ⚙️ JSON 工具</div>
+            <div class="group-header-with-action">
+              <div>
+                <h3 class="group-title">{{ $t('settings.superPanel.customQuickTools') }}</h3>
+                <p class="setting-desc">{{ $t('settings.superPanel.customQuickToolsDesc') }}</p>
+              </div>
+              <button class="permission-btn-secondary" @click="resetDefaultQuickTools">
+                <Check :size="12" v-if="resetQuickToolsSuccess" />
+                <RotateCcw :size="12" v-else />
+                <span>{{ resetQuickToolsSuccess ? $t('settings.superPanel.resetDefaultToolsSuccess') : $t('settings.superPanel.resetDefaultTools') }}</span>
+              </button>
+            </div>
+
+            <!-- 当前已配置的常用工具列表 -->
+            <div class="sp-tool-sort-list">
+              <div
+                v-for="(tool, idx) in activeQuickTools"
+                :key="tool.id"
+                class="sp-tool-sort-item"
+              >
+                <div class="sp-tool-sort-left">
+                  <span class="sp-tool-sort-index">{{ idx + 1 }}</span>
+                  <div class="sp-tool-sort-icon">
+                    <component :is="getPluginIcon(tool.icon)" :size="15" />
+                  </div>
+                  <span class="sp-tool-sort-name">{{ tool.name }}</span>
+                  <span class="sp-tool-sort-id">{{ tool.id }}</span>
+                </div>
+                <div class="sp-tool-sort-actions">
+                  <button
+                    class="sp-sort-btn"
+                    :disabled="idx === 0"
+                    :title="$t('settings.superPanel.moveUp')"
+                    @click="moveQuickToolUp(idx)"
+                  >
+                    <ArrowUp :size="13" />
+                  </button>
+                  <button
+                    class="sp-sort-btn"
+                    :disabled="idx === activeQuickTools.length - 1"
+                    :title="$t('settings.superPanel.moveDown')"
+                    @click="moveQuickToolDown(idx)"
+                  >
+                    <ArrowDown :size="13" />
+                  </button>
+                  <button
+                    class="sp-sort-btn danger"
+                    :disabled="activeQuickTools.length <= 1"
+                    :title="$t('settings.superPanel.removeTool')"
+                    @click="removeQuickTool(tool.id)"
+                  >
+                    <X :size="13" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 添加新工具行 -->
+            <div class="sp-add-tool-row" v-if="availableToolsToAdd.length > 0">
+              <AppSelect
+                v-model="selectedToolToAdd"
+                :options="availableToolsToAdd.map((p) => ({ value: p.id, label: `${p.name} (${p.id})` }))"
+                :placeholder="$t('settings.superPanel.selectToolToAdd')"
+                style="flex: 1; min-width: 0"
+              />
+              <button
+                class="sp-add-tool-btn"
+                :disabled="!selectedToolToAdd"
+                @click="addQuickTool"
+              >
+                <Plus :size="13" />
+                <span>{{ $t('settings.superPanel.addTool') }}</span>
+              </button>
+            </div>
+            <div class="sp-all-added-hint" v-else>
+              <span>{{ $t('settings.superPanel.allToolsAdded') }}</span>
             </div>
           </div>
         </section>
@@ -1172,17 +1325,11 @@ onUnmounted(() => {
                   <span class="setting-desc">{{ $t('settings.ai.providerDesc') }}</span>
                 </div>
               </div>
-              <select
-                :value="settingsStore.aiProvider"
-                class="setting-select"
-                @change="settingsStore.updateSetting('ai_provider', ($event.target as HTMLSelectElement).value)"
-              >
-                <option value="openai">{{ $t('settings.ai.providers.openai') }}</option>
-                <option value="anthropic">{{ $t('settings.ai.providers.anthropic') }}</option>
-                <option value="deepseek">{{ $t('settings.ai.providers.deepseek') }}</option>
-                <option value="ollama">{{ $t('settings.ai.providers.ollama') }}</option>
-                <option value="custom">{{ $t('settings.ai.providers.custom') }}</option>
-              </select>
+              <AppSelect
+                :model-value="settingsStore.aiProvider"
+                :options="aiProviderOptions"
+                @change="settingsStore.updateSetting('ai_provider', String($event))"
+              />
             </div>
 
             <!-- API Key -->
@@ -1561,15 +1708,11 @@ onUnmounted(() => {
             <div class="about-info">
               <h3 class="about-name">Fasty</h3>
               <p class="about-version">{{ $t('common.version') }} 0.1.0</p>
-              <p class="about-desc">{{ $t('settings.about.builtWith') }}</p>
+              <p class="about-desc">{{ $t('settings.about.intro') }}</p>
             </div>
           </div>
 
           <div class="setting-group">
-            <div class="about-row">
-              <span class="detail-label">{{ $t('settings.about.framework') }}</span>
-              <span class="detail-value">Tauri 2 + Vue 3 + TypeScript + Rust</span>
-            </div>
             <div class="about-row">
               <span class="detail-label">{{ $t('common.author') }}</span>
               <span class="detail-value">ixxxxoooo</span>
@@ -2721,33 +2864,170 @@ onUnmounted(() => {
   color: var(--color-text-secondary);
   line-height: 1.5;
 }
-.sp-dock-preview-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+
+.group-header-with-action {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
 }
-.sp-dock-preview-item {
+
+.sp-tool-sort-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sp-tool-sort-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
+  justify-content: space-between;
+  padding: 8px 12px;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  font-size: 12px;
-  color: var(--color-text-primary);
+  transition: all 0.1s;
 }
-.sp-dock-badge {
+
+.sp-tool-sort-item:hover {
+  border-color: var(--color-accent);
+}
+
+.sp-tool-sort-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-tool-sort-index {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   background: var(--color-bg-secondary);
-  border-radius: 4px;
-  font-size: 10px;
+  border-radius: 50%;
+  font-size: 11px;
   font-family: var(--font-mono);
   font-weight: 600;
   color: var(--color-text-secondary);
+}
+
+.sp-tool-sort-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--color-bg-secondary);
+  color: var(--color-accent);
+}
+
+.sp-tool-sort-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.sp-tool-sort-id {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-secondary);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.sp-tool-sort-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.1s;
+}
+
+.sp-sort-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-bg-primary);
+}
+
+.sp-sort-btn.danger:hover:not(:disabled) {
+  border-color: var(--color-danger, #ef4444);
+  color: var(--color-danger, #ef4444);
+}
+
+.sp-sort-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.sp-add-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.sp-tool-select {
+  flex: 1;
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.sp-tool-select:focus {
+  border-color: var(--color-accent);
+}
+
+.sp-add-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: opacity 0.1s;
+}
+
+.sp-add-tool-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.sp-add-tool-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sp-all-added-hint {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  padding: 6px 0;
+  font-style: italic;
 }
 </style>
