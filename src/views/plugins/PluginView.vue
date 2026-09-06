@@ -417,7 +417,6 @@ onMounted(async () => {
 
   // 先注册子输入框监听，再挂载插件组件（防止组件提前 emit 导致事件丢失）
   await setupSubInputListeners();
-  viewReady.value = true;
 
   try {
     const win = getCurrentWebviewWindow();
@@ -445,6 +444,9 @@ onMounted(async () => {
     // 非分离窗口：从 DB 加载持久化数据
     await loadPluginData(pluginId.value, pluginData);
   }
+
+  // 数据就绪后再挂载插件组件，避免插件在 pluginData 为空时以默认值初始化并回写
+  viewReady.value = true;
 
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     await pluginsStore.loadPlugins();
@@ -487,6 +489,9 @@ watch(pluginId, async (newId, oldId) => {
   subInputValue.value = '';
   subInputPlaceholder.value = t('pluginView.subInputPlaceholder');
 
+  // 切换期间挂起插件渲染，防止组件以空 pluginData 初始化后回写默认值
+  viewReady.value = false;
+
   // 旧插件退出 + 清除旧权限缓存
   if (oldId) {
     void emit('plugin-out', { pluginId: oldId });
@@ -499,6 +504,9 @@ watch(pluginId, async (newId, oldId) => {
   // 清空 pluginData 并加载新插件数据
   Object.keys(pluginData).forEach(key => delete pluginData[key]);
   await loadPluginData(newId, pluginData);
+
+  // 数据就绪后再挂载新插件组件
+  viewReady.value = true;
 
   // 清理旧桥接器 + 重置外部插件 URL
   if (bridgeCleanup) {
