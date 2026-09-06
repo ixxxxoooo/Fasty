@@ -31,6 +31,8 @@ import {
   toggleClipboardFavorite,
   writeToClipboard,
   writeImageFileToClipboard,
+  hideWindow,
+  simulatePaste,
 } from '@/services/tauri';
 import { fasty } from '@/services/fasty-api';
 import { convertFileSrc } from '@tauri-apps/api/core';
@@ -146,6 +148,30 @@ async function copyEntry(entry: ClipboardEntry) {
     logger.debug('clipboard', `已复制: ${entry.content.slice(0, 30)}...`);
   } catch (e) {
     logger.error('clipboard', '复制失败', e);
+  }
+}
+
+/**
+ * 双击填充：将条目写入剪贴板、隐藏窗口并立即自动模拟粘贴填充到光标/鼠标所在宿主应用
+ *
+ * 完整流程：
+ * 1. 写入系统剪贴板（文本/图片/文件）
+ * 2. 隐藏当前 Launcher 窗口
+ * 3. 通过 simulatePaste 让 Fasty 应用失焦 → macOS 激活前一个应用 → 延时后模拟 Cmd+V
+ *
+ * @param entry 选中的剪贴板条目
+ */
+async function pasteAndFill(entry: ClipboardEntry) {
+  try {
+    // 1. 复制条目内容（文本/图片/文件）到系统剪贴板
+    await copyEntry(entry);
+    // 2. 隐藏当前窗口
+    await hideWindow();
+    // 3. 让 Fasty 失焦并延时 120ms 后模拟 Cmd+V 自动粘贴到目标应用
+    await simulatePaste(120);
+    logger.info('clipboard', `已双击自动填充: ${entry.content.slice(0, 30)}...`);
+  } catch (e) {
+    logger.error('clipboard', '双击填充失败', e);
   }
 }
 
@@ -372,6 +398,10 @@ useKeyboard([
     },
   },
   {
+    key: 'Enter', meta: true, fireInInput: true,
+    handler: () => { if (selectedEntry.value) void pasteAndFill(selectedEntry.value); },
+  },
+  {
     key: 'Enter', fireInInput: true,
     handler: () => { if (selectedEntry.value) void copyEntry(selectedEntry.value); },
   },
@@ -589,6 +619,7 @@ onUnmounted(() => {
           selected: index === selectedIndex,
         }]"
         @click="copyEntry(entry)"
+        @dblclick="pasteAndFill(entry)"
         @mousedown.prevent
       >
         <!-- 内容区 -->
@@ -648,6 +679,7 @@ onUnmounted(() => {
       <span class="status-hint">
         <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }}
         <kbd>↵</kbd> {{ $t('clipboard.statusCopy') }}
+        <kbd>{{ $t('clipboard.statusDblClick') }} / ⌘↵</kbd> {{ $t('clipboard.statusPaste') }}
         <kbd>⌘F</kbd> {{ $t('clipboard.statusFavorite') }}
         <kbd>⌫</kbd> {{ $t('clipboard.statusDelete') }}
       </span>

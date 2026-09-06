@@ -5,7 +5,7 @@ use crate::models::ActiveWindowInfo;
 use std::process::Command;
 
 #[cfg(target_os = "macos")]
-fn simulate_key_with_command(virtual_key: u16) {
+pub fn simulate_key_with_command(virtual_key: u16) {
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
         fn CGEventCreateKeyboardEvent(
@@ -38,7 +38,113 @@ fn simulate_key_with_command(virtual_key: u16) {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn simulate_key_with_command(_virtual_key: u16) {}
+pub fn simulate_key_with_command(_virtual_key: u16) {}
+
+/// 模拟系统粘贴操作（macOS 下模拟 Cmd+V）
+pub fn simulate_paste() {
+    simulate_key_with_command(0x09);
+}
+
+/// 让 Fasty 应用失去焦点，macOS 自动激活上一个前台应用
+///
+/// 通过 dispatch_async 将 `[NSApp hide:nil]` 派发到主线程执行，
+/// 确保 AppKit 调用在主线程上安全运行。
+/// 调用后 macOS 会将前台焦点切换至之前活跃的应用。
+///
+/// 注意：`dispatch_get_main_queue()` 在 C 中是宏，展开为 `&_dispatch_main_q`，
+/// 因此必须直接引用 `_dispatch_main_q` 静态符号。
+#[cfg(target_os = "macos")]
+pub fn deactivate_app() {
+    extern "C" {
+        // dispatch_get_main_queue() 是 C 宏，展开为 &_dispatch_main_q
+        static _dispatch_main_q: std::ffi::c_void;
+        fn dispatch_async_f(
+            queue: *const std::ffi::c_void,
+            context: *mut std::ffi::c_void,
+            work: extern "C" fn(*mut std::ffi::c_void),
+        );
+    }
+
+    extern "C" fn hide_app_on_main(_ctx: *mut std::ffi::c_void) {
+        #[link(name = "objc")]
+        extern "C" {
+            fn objc_getClass(name: *const u8) -> *mut std::ffi::c_void;
+            fn sel_registerName(name: *const u8) -> *mut std::ffi::c_void;
+        }
+        #[allow(improper_ctypes)]
+        #[link(name = "objc")]
+        extern "C" {
+            fn objc_msgSend(
+                obj: *mut std::ffi::c_void,
+                sel: *mut std::ffi::c_void,
+                ...
+            ) -> *mut std::ffi::c_void;
+        }
+        unsafe {
+            let cls = objc_getClass(b"NSApplication\0".as_ptr());
+            let shared = sel_registerName(b"sharedApplication\0".as_ptr());
+            let app = objc_msgSend(cls, shared);
+            let hide = sel_registerName(b"hide:\0".as_ptr());
+            objc_msgSend(app, hide, std::ptr::null::<std::ffi::c_void>());
+        }
+    }
+
+    unsafe {
+        let main_queue = &_dispatch_main_q as *const std::ffi::c_void;
+        dispatch_async_f(main_queue, std::ptr::null_mut(), hide_app_on_main);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn deactivate_app() {}
+
+/// 恢复被 `deactivate_app` 隐藏的辅助窗口（如桌面便签），但不抢夺焦点
+///
+/// 调用 `[NSApp unhideWithoutActivation]`，仅恢复在 hide 时可见的窗口，
+/// 已经通过 `hideWindow()` 隐藏的 Launcher 不会被恢复。
+#[cfg(target_os = "macos")]
+pub fn restore_app_windows() {
+    extern "C" {
+        static _dispatch_main_q: std::ffi::c_void;
+        fn dispatch_async_f(
+            queue: *const std::ffi::c_void,
+            context: *mut std::ffi::c_void,
+            work: extern "C" fn(*mut std::ffi::c_void),
+        );
+    }
+
+    extern "C" fn unhide_on_main(_ctx: *mut std::ffi::c_void) {
+        #[link(name = "objc")]
+        extern "C" {
+            fn objc_getClass(name: *const u8) -> *mut std::ffi::c_void;
+            fn sel_registerName(name: *const u8) -> *mut std::ffi::c_void;
+        }
+        #[allow(improper_ctypes)]
+        #[link(name = "objc")]
+        extern "C" {
+            fn objc_msgSend(
+                obj: *mut std::ffi::c_void,
+                sel: *mut std::ffi::c_void,
+                ...
+            ) -> *mut std::ffi::c_void;
+        }
+        unsafe {
+            let cls = objc_getClass(b"NSApplication\0".as_ptr());
+            let shared = sel_registerName(b"sharedApplication\0".as_ptr());
+            let app = objc_msgSend(cls, shared);
+            let unhide = sel_registerName(b"unhideWithoutActivation\0".as_ptr());
+            objc_msgSend(app, unhide);
+        }
+    }
+
+    unsafe {
+        let main_queue = &_dispatch_main_q as *const std::ffi::c_void;
+        dispatch_async_f(main_queue, std::ptr::null_mut(), unhide_on_main);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn restore_app_windows() {}
 
 /// 获取当前活动窗口信息（macOS）
 ///
@@ -167,16 +273,26 @@ pub fn get_finder_selection() -> Result<Vec<String>, String> {
 
 /// 将文本写入剪贴板并模拟 Cmd+V 粘贴替换当前选中文本
 ///
+/// 完整流程：写入剪贴板 → 让 Fasty 失焦 → 等待焦点切换 → 模拟 Cmd+V → 恢复辅助窗口
+///
 /// @param text 要回填替换的文本内容
 pub fn paste_and_replace_text(text: &str) -> Result<(), String> {
     let mut clipboard = arboard::Clipboard::new().map_err(|e| format!("初始化剪贴板失败: {e}"))?;
     clipboard.set_text(text.to_string()).map_err(|e| format!("写入剪贴板失败: {e}"))?;
 
-    // 等待窗口切换并聚焦到原目标应用
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    // 让 Fasty 应用失焦，macOS 自动激活前一个前台应用
+    deactivate_app();
+
+    // 等待焦点切换完成
+    std::thread::sleep(std::time::Duration::from_millis(120));
 
     // 模拟 Cmd+V（ANSI 'V' 虚拟键位 0x09，CoreGraphics 原生极速模拟）
     simulate_key_with_command(0x09);
+
+    // 短暂延时后恢复被隐藏的辅助窗口（如桌面便签），但不抢夺焦点
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    restore_app_windows();
+
     Ok(())
 }
 

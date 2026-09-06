@@ -402,6 +402,11 @@ export async function pasteAndReplaceText(text: string): Promise<void> {
   return invoke('paste_and_replace_text', { text });
 }
 
+/** 让 Fasty 失焦并延时模拟 Cmd+V 粘贴到目标应用（默认 120ms） */
+export async function simulatePaste(delayMs?: number): Promise<void> {
+  return invoke('simulate_paste', { delay_ms: delayMs });
+}
+
 /** 获取 Finder 中选中的文件列表 */
 export async function getFinderSelection(): Promise<string[]> {
   return invoke('get_finder_selection');

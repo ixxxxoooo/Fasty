@@ -160,6 +160,32 @@ pub fn paste_and_replace_text(text: String) -> Result<(), String> {
     crate::services::window_detector::paste_and_replace_text(&text)
 }
 
+/// 让 Fasty 应用失去焦点并延时模拟 Cmd+V 粘贴到目标应用
+///
+/// 完整流程：
+/// 1. 通过 `[NSApp hide:nil]` 让 Fasty 应用失焦，macOS 自动激活上一个前台应用
+/// 2. 等待指定延时（默认 120ms），确保焦点切换完成
+/// 3. 通过 CoreGraphics 模拟 Cmd+V 粘贴到当前前台应用
+/// 4. 短暂延时后恢复被隐藏的辅助窗口（如桌面便签），但不抢夺焦点
+///
+/// @param delay_ms 延迟毫秒数，默认 120ms
+#[tauri::command]
+pub fn simulate_paste(delay_ms: Option<u64>) -> Result<(), String> {
+    let delay = delay_ms.unwrap_or(120);
+    std::thread::spawn(move || {
+        // 1. 让 Fasty 应用失去焦点，macOS 自动激活前一个前台应用
+        crate::services::window_detector::deactivate_app();
+        // 2. 等待焦点切换完成
+        std::thread::sleep(std::time::Duration::from_millis(delay));
+        // 3. 模拟 Cmd+V 粘贴到当前前台应用
+        crate::services::window_detector::simulate_paste();
+        // 4. 短暂延时后恢复被隐藏的辅助窗口（如桌面便签），但不抢夺焦点
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        crate::services::window_detector::restore_app_windows();
+    });
+    Ok(())
+}
+
 /// 获取当前在 Finder 中选中的文件列表
 #[tauri::command]
 pub fn get_finder_selection() -> Result<Vec<String>, String> {
