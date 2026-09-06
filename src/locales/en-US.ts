@@ -37,6 +37,15 @@ export default {
     files: 'Files',
     navigate: 'Navigate',
     select: 'Select',
+    bold: 'Bold',
+    italic: 'Italic',
+    strike: 'Strikethrough',
+    bulletList: 'Bullet list',
+    orderedList: 'Ordered list',
+    blockquote: 'Blockquote',
+    code: 'Inline code',
+    undo: 'Undo',
+    redo: 'Redo',
   },
 
   // ─── Super Panel ───
@@ -129,6 +138,10 @@ export default {
       ocrExtract: 'OCR Text Recognize',
       ocrRunning: 'Recognizing text...',
       ocrResult: 'OCR Result',
+      goToAiConfig: 'Configure AI',
+      aiNotConfiguredDesc: 'AI provider or API key is not configured. Please set it up in settings.',
+      copyClipboard: 'Copy',
+      copiedClipboard: 'Clipboard content copied',
     },
     tools: {
       screenshot: 'Screenshot',
@@ -324,7 +337,18 @@ export default {
       clearRecentsBtn: 'Clear Now',
       clearRecentsSuccess: 'History cleared',
       // Quick tools
-      quickToolsDesc: 'Built-in 8 productivity tools, accessible with numeric keys 1-8',
+      quickToolsDesc: 'Built-in productivity tools, customizable with ordering and quick access via keys 1-8',
+      customQuickTools: 'Customize & Order Quick Tools',
+      customQuickToolsDesc: 'Customize frequently used tools on Super Panel dock with ordering and selection',
+      addTool: 'Add Quick Tool',
+      selectToolToAdd: 'Select a plugin tool to add...',
+      moveUp: 'Move Up',
+      moveDown: 'Move Down',
+      removeTool: 'Remove',
+      resetDefaultTools: 'Restore Defaults',
+      resetDefaultToolsSuccess: 'Quick tools restored to defaults',
+      minOneToolHint: 'At least one quick tool must be kept',
+      allToolsAdded: 'All available tools added',
     },
 
     // AI
@@ -362,9 +386,8 @@ export default {
     about: {
       title: 'About Fasty',
       desc: 'macOS Productivity Platform',
-      framework: 'Framework',
+      intro: 'Fasty is a lightweight macOS productivity toolkit that puts frequently used tools within easy reach.',
       license: 'License',
-      builtWith: 'Built with Tauri 2 + Vue 3 + TypeScript + Rust',
     },
   },
 
@@ -390,6 +413,7 @@ export default {
     searchPlaceholder: 'Search clipboard...',
     settings: 'Clipboard Settings',
     noHistory: 'No clipboard history',
+    noFavorites: 'No favorites yet — tap the star on an item to favorite it',
     noMatch: 'No matching records',
     copySuccess: 'Copied to clipboard',
     deleteConfirm: 'Delete this record?',
@@ -417,6 +441,9 @@ export default {
     hoursAgo: '{n} hr ago',
     statusNavigate: 'Navigate',
     statusCopy: 'Copy',
+    statusPaste: 'Paste',
+    statusDblClick: 'Double-Click',
+    cmdEnterPaste: 'Cmd+Enter to Paste',
     statusFavorite: 'Favorite',
     statusDelete: 'Delete',
     settingsPanel: {
@@ -777,6 +804,7 @@ export default {
     selectOrCreate: 'Select or create a memo',
     titlePlaceholder: 'Title',
     contentPlaceholder: 'Start typing...',
+    markdownSource: 'Markdown source',
     deleteConfirm: 'Delete this memo?',
     untitled: 'Untitled',
     lastEdited: 'Last edited',
@@ -1153,11 +1181,36 @@ export default {
   },
 
   // ─── Pin Window (pinned image/text) ───
+  // ─── OCR Plugin ───
+  ocr: {
+    captureOcr: 'Screenshot OCR',
+    pasteOcr: 'Paste Image',
+    fileOcr: 'Open File',
+    clear: 'Clear',
+    recognizing: 'Recognizing…',
+    noTextFound: 'No text recognized',
+    noClipboardImage: 'No image in clipboard',
+    selectImage: 'Select Image',
+    resultTitle: 'Result',
+    resultPlaceholder: 'OCR result will appear here…',
+    resultEmpty: 'Select an input method above to start OCR',
+    copied: 'Copied',
+    translate: 'Translate',
+    blockCount: '{n} blocks',
+    charCount: '{n} chars',
+    selectedBlocks: '{n} selected',
+    clickBlockHint: 'Click blocks on the image to select; double-click to copy',
+    statusHint: 'Capture screenshot, paste image, or open a file to start',
+    emptyTitle: 'OCR Text Recognition',
+    emptyHint: 'Capture screenshot, paste from clipboard, or pick a file',
+  },
+
   pinView: {
     ocrRecognize: 'OCR Text',
     ocrRecognizing: 'Recognizing…',
     ocrResult: 'OCR Result',
     ocrNoText: 'No text found',
+    reEditImage: 'Re-edit',
     closeHint: 'Close (Esc)',
   },
 } as const;

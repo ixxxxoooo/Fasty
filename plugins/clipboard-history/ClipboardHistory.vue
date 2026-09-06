@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, inject, Teleport } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AppSelect, { type AppSelectOption } from '@/components/common/AppSelect.vue';
 import {
   Copy,
   Trash2,
@@ -47,6 +48,15 @@ const { t, locale } = useI18n();
 
 /** 设置 store */
 const settingsStore = useSettingsStore();
+
+/** 历史条数下拉选项 */
+const historyLimitOptions: AppSelectOption[] = [
+  { value: 25, label: t('clipboard.settingsPanel.limitItems', { n: 25 }) },
+  { value: 50, label: t('clipboard.settingsPanel.limitItems', { n: 50 }) },
+  { value: 100, label: t('clipboard.settingsPanel.limitItems', { n: 100 }) },
+  { value: 200, label: t('clipboard.settingsPanel.limitItems', { n: 200 }) },
+  { value: 500, label: t('clipboard.settingsPanel.limitItems', { n: 500 }) },
+];
 
 /** 插件数据共享 */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -202,8 +212,13 @@ async function clearAll() {
 async function toggleFavorite(id: number) {
   try {
     await toggleClipboardFavorite(id);
-    const entry = entries.value.find((e) => e.id === id);
-    if (entry) entry.is_favorited = !entry.is_favorited;
+    if (activeCategory.value === 'favorites') {
+      // 收藏分类下：取消收藏立即从列表移除
+      entries.value = entries.value.filter((e) => e.id !== id);
+    } else {
+      const entry = entries.value.find((e) => e.id === id);
+      if (entry) entry.is_favorited = !entry.is_favorited;
+    }
   } catch (e) {
     logger.error('clipboard', '切换收藏失败', e);
   }
@@ -422,6 +437,9 @@ useKeyboard([
 /** 定时刷新列表 */
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
+/** 初始命令（launcher / 快捷键 / 超级面板直达时传入，如 features.code） */
+const initialCommand = inject<import('vue').ComputedRef<string>>('initialCommand');
+
 onMounted(async () => {
   if (pluginData.content) searchQuery.value = pluginData.content;
 
@@ -437,6 +455,13 @@ onMounted(async () => {
 
   if (pluginData.content) {
     await fasty.setSubInputValue(pluginData.content);
+  }
+
+  // 指令直达：搜「剪贴板收藏 / 收藏」进入时自动切到收藏分类
+  if (initialCommand?.value === 'favorites') {
+    activeCategory.value = 'favorites';
+    searchQuery.value = '';
+    void fasty.setSubInputValue('');
   }
 
   await loadEntries();
@@ -538,17 +563,11 @@ onUnmounted(() => {
                   <span class="setting-desc">{{ $t('clipboard.settingsPanel.historyCountDesc') }}</span>
                 </div>
               </div>
-              <select
-                :value="settingsStore.clipboardLimit"
-                class="setting-select"
-                @change="settingsStore.updateSetting('clipboard_limit', ($event.target as HTMLSelectElement).value)"
-              >
-                <option :value="25">{{ $t('clipboard.settingsPanel.limitItems', { n: 25 }) }}</option>
-                <option :value="50">{{ $t('clipboard.settingsPanel.limitItems', { n: 50 }) }}</option>
-                <option :value="100">{{ $t('clipboard.settingsPanel.limitItems', { n: 100 }) }}</option>
-                <option :value="200">{{ $t('clipboard.settingsPanel.limitItems', { n: 200 }) }}</option>
-                <option :value="500">{{ $t('clipboard.settingsPanel.limitItems', { n: 500 }) }}</option>
-              </select>
+              <AppSelect
+                :model-value="settingsStore.clipboardLimit"
+                :options="historyLimitOptions"
+                @change="settingsStore.updateSetting('clipboard_limit', String($event))"
+              />
             </div>
 
             <div v-else class="setting-row">
@@ -602,7 +621,8 @@ onUnmounted(() => {
     <!-- 空状态 -->
     <div v-else-if="displayEntries.length === 0" class="empty-state">
       <div class="empty-content">
-        <p>{{ searchQuery ? $t('clipboard.noMatch') : $t('clipboard.noHistory') }}</p>
+        <p v-if="activeCategory === 'favorites' && !searchQuery">{{ $t('clipboard.noFavorites') }}</p>
+        <p v-else>{{ searchQuery ? $t('clipboard.noMatch') : $t('clipboard.noHistory') }}</p>
         <p v-if="!searchQuery" class="empty-hint">{{ $t('clipboard.emptyHint') }}</p>
       </div>
     </div>

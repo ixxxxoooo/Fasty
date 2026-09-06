@@ -5,8 +5,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { convertFileSrc } from '@tauri-apps/api/core';
-import { X, ScanText, Copy, Check } from 'lucide-vue-next';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { X, ScanText, Copy, Check, Edit3 } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import type { OcrBlock } from '@/types';
@@ -56,6 +56,12 @@ const isFile = computed(() => {
   return c.startsWith('/') && !c.includes('\n') && c.length < 500;
 });
 
+/** 是否可「重新编辑」：仅支持本地可落盘的图片（data URL 或本地路径），http 在线图不支持 */
+const canReEdit = computed(() => {
+  const c = content.value.trim();
+  return c.startsWith('data:image/') || c.startsWith('/');
+});
+
 async function closePin() {
   try { await getCurrentWebviewWindow().destroy(); } catch { window.close(); }
 }
@@ -64,6 +70,42 @@ async function closePin() {
 function readImageSize() {
   const el = pinImgRef.value;
   if (el) imgNatural.value = { w: el.naturalWidth || 1, h: el.naturalHeight || 1 };
+}
+
+// ═══════════ 重新编辑（返回截图编辑器） ═══════════
+
+/** 重新编辑进行中 */
+const isReEditBusy = ref(false);
+
+/**
+ * 回到截图编辑器重新编辑当前钉住图片
+ * data URL → 先写入系统临时目录生成 PNG → 用截图编辑器打开；本地路径直接打开
+ */
+async function reEditImage() {
+  if (!canReEdit.value || isReEditBusy.value) return;
+  isReEditBusy.value = true;
+  try {
+    const c = content.value.trim();
+    let filePath: string;
+    if (c.startsWith('data:image/')) {
+      const tempDir = await invoke<string>('get_path', { name: 'temp' });
+      filePath = `${tempDir.replace(/\/$/, '')}/fasty-pin-${Date.now()}.png`;
+      await invoke('save_base64_image', { data: c, path: filePath });
+    } else {
+      filePath = c;
+    }
+    await invoke('open_screenshot_editor', {
+      path: filePath,
+      width: imgNatural.value.w,
+      height: imgNatural.value.h,
+    });
+    // 打开编辑器后关闭当前钉住浮窗（进入编辑态，原图不再悬停）
+    await closePin();
+  } catch (e) {
+    logger.error('pin', '重新编辑图片失败', e);
+  } finally {
+    isReEditBusy.value = false;
+  }
 }
 
 // ═══════════ OCR 文字识别 ═══════════
@@ -241,6 +283,9 @@ onUnmounted(() => {
       </div>
       <transition name="fade">
         <div v-show="hovered" class="hover-actions">
+          <button v-if="canReEdit" class="ha-btn edit-ha" @click.stop="reEditImage" :title="t('pinView.reEditImage')">
+            <Edit3 :size="12" />
+          </button>
           <button class="ha-btn ocr-ha" @click.stop="runOcr" :title="t('pinView.ocrRecognize')">
             <ScanText :size="12" />
           </button>
@@ -320,6 +365,7 @@ onUnmounted(() => {
 }
 .close-ha:hover { background: rgba(255,59,48,0.85); color: #fff; }
 .ocr-ha:hover { background: rgba(0,122,255,0.9); color: #fff; }
+.edit-ha:hover { background: rgba(52,199,89,0.9); color: #fff; }
 
 /* OCR 文字块高亮 */
 .pin-ocr-overlay { position: absolute; inset: 0; z-index: 9; pointer-events: none; }

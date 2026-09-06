@@ -4,6 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty } from '@/services/fasty-api';
 import { Copy, Trash2, AlignLeft, Minimize2, Check } from 'lucide-vue-next';
 import { formatJson, minifyJson } from '@/services/tauri';
@@ -151,16 +152,16 @@ useKeyboard([
   },
 ]);
 
-/** 加载初始内容：优先从 pluginData 恢复 */
+/** 加载初始内容：优先从 pluginData 恢复，有外部传入内容时自动格式化 */
 onMounted(() => {
-  if (pluginData.content) {
-    content.value = pluginData.content;
-  } else {
-    const initial = route.query.initialContent;
-    if (typeof initial === 'string' && initial) {
-      content.value = initial;
-      void handleFormat();
-    }
+  const fromQuery =
+    (typeof route.query.initialContent === 'string' ? route.query.initialContent : '') ||
+    (typeof route.query.text === 'string' ? route.query.text : '');
+  const init = (pluginData.content || fromQuery) as string;
+  if (init) {
+    content.value = init;
+    // 外部传入（超级面板 / 内容识别直达）时直接格式化选中文本
+    void handleFormat();
   }
   // 监听主题变化
   themeObserver = new MutationObserver(() => {
@@ -213,10 +214,15 @@ watch(indent, () => {
       <div class="toolbar-right">
         <label class="indent-label">
           {{ $t('jsonFormatter.indent') }}
-          <select v-model.number="indent" class="indent-select">
-            <option :value="2">{{ $t('jsonFormatter.indentSpaces', { n: 2 }) }}</option>
-            <option :value="4">{{ $t('jsonFormatter.indentSpaces', { n: 4 }) }}</option>
-          </select>
+          <AppSelect
+            :model-value="indent"
+            :options="[
+              { value: 2, label: $t('jsonFormatter.indentSpaces', { n: 2 }) },
+              { value: 4, label: $t('jsonFormatter.indentSpaces', { n: 4 }) },
+            ]"
+            size="sm"
+            @change="indent = Number($event)"
+          />
         </label>
       </div>
     </div>

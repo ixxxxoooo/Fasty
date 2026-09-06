@@ -7,7 +7,7 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { fasty } from '@/services/fasty-api';
 import { emit } from '@tauri-apps/api/event';
 import {
-  Plus, Trash2, Search, RefreshCw, Loader2, Settings2,
+  Plus, Trash2, RefreshCw, Settings2,
   TrendingUp, Maximize2, Bell,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
@@ -90,7 +90,6 @@ const quotes = reactive<Record<string, StockQuote>>({});
 /** 搜索相关 */
 const searchQuery = ref('');
 const searchResults = ref<SuggestItem[]>([]);
-const isSearching = ref(false);
 
 /** 设置 */
 const refreshInterval = ref(5); // 秒
@@ -107,6 +106,8 @@ const countdown = ref(0);
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 let countdownTimer: ReturnType<typeof setInterval> | null = null;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+/** 子输入框取消监听函数 */
+let subInputUnlisten: (() => void) | null = null;
 
 /** 是否已完成首次数据初始化（防止 pluginData 为空时覆盖默认值） */
 const initialized = ref(false);
@@ -274,7 +275,6 @@ function setAlertThreshold(idx: number, threshold: number | undefined) {
 async function searchStock() {
   const q = searchQuery.value.trim();
   if (!q) { searchResults.value = []; return; }
-  isSearching.value = true;
   try {
     const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(q)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=8`;
     const resp = await fasty.httpRequest({ url, method: 'GET', timeout: 8000 });
@@ -297,8 +297,6 @@ async function searchStock() {
     }
   } catch (e) {
     logger.error('stock-ticker', '搜索股票失败', e);
-  } finally {
-    isSearching.value = false;
   }
 }
 
@@ -316,6 +314,7 @@ function addStock(item: SuggestItem) {
   stocks.value.push({ code: item.code, market: item.market, name: item.name });
   searchQuery.value = '';
   searchResults.value = [];
+  void fasty.setSubInputValue('');
   void fetchQuotes();
 }
 
@@ -416,6 +415,18 @@ onMounted(async () => {
 
   restoreFromPluginData();
 
+  // 主窗口管理模式：使用子输入框承载股票搜索（迷你小窗无搜索需求）
+  if (!isStandalone.value) {
+    subInputUnlisten = await fasty.setSubInput(
+      ({ text }) => {
+        searchQuery.value = text;
+        onSearchInput();
+      },
+      t('stock.searchPlaceholder'),
+      true,
+    );
+  }
+
   if (stocks.value.length > 0) {
     startAutoRefresh();
   }
@@ -424,6 +435,8 @@ onMounted(async () => {
 onUnmounted(() => {
   stopAutoRefresh();
   if (searchTimer) clearTimeout(searchTimer);
+  if (subInputUnlisten) subInputUnlisten();
+  void fasty.removeSubInput();
 });
 </script>
 
@@ -488,21 +501,9 @@ onUnmounted(() => {
 
   <!-- ============ 管理模式（主窗口） ============ -->
   <div v-else class="manage-root">
-    <!-- 搜索添加 -->
-    <div class="search-section">
-      <div class="search-bar">
-        <Search :size="14" class="search-icon" />
-        <input
-          v-model="searchQuery"
-          class="search-input"
-          :placeholder="$t('stock.searchPlaceholder')"
-          @input="onSearchInput"
-        />
-        <Loader2 v-if="isSearching" :size="14" class="spin" />
-      </div>
-
-      <!-- 搜索结果 -->
-      <div v-if="searchResults.length > 0" class="search-results">
+    <!-- 搜索建议浮层：搜索输入在标题栏子输入框，此处仅展示候选结果供点选添加 -->
+    <div v-if="searchResults.length > 0" class="search-section">
+      <div class="search-results">
         <div
           v-for="item in searchResults"
           :key="`${item.market}.${item.code}`"
@@ -769,6 +770,7 @@ onUnmounted(() => {
 
 /* ─────────────── 管理模式 ─────────────── */
 .manage-root {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -777,36 +779,22 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-/* 搜索 */
-.search-section { position: relative; flex-shrink: 0; }
-.search-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-.search-icon { color: var(--color-text-tertiary); flex-shrink: 0; }
-.search-input {
-  flex: 1;
-  border: none; outline: none; background: transparent;
-  font-size: 13px;
-  color: var(--color-text-primary);
+/* 搜索建议浮层（输入在标题栏子输入框，浮层盖在内容区顶部） */
+.search-section {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: 0 12px;
 }
 .search-results {
-  position: absolute;
-  top: 100%;
-  left: 0; right: 0;
-  margin-top: 4px;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
   max-height: 240px;
   overflow-y: auto;
-  z-index: 100;
 }
 .search-item {
   display: flex;

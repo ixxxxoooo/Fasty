@@ -1,9 +1,18 @@
 <!-- @author ixxxxoooo -->
 <!-- 备忘录 — 左侧列表 + 右侧编辑，支持置顶、搜索 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, inject, watch, nextTick, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Plus, Trash2, Pin, Search, FileText, Volume2, VolumeX } from 'lucide-vue-next';
+import {
+  Plus, Trash2, Pin, Search, FileText, Volume2, VolumeX,
+  Bold, Italic, Strikethrough, Heading1, Heading2, Heading3,
+  List, ListOrdered, Quote, Code2, Undo2, Redo2, FileCode2,
+} from 'lucide-vue-next';
+import MarkdownIt from 'markdown-it';
+import { useEditor, EditorContent } from '@tiptap/vue-3';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
+import Turndown from 'turndown';
 import { fasty } from '@/services/fasty-api';
 
 const { t, locale } = useI18n();
@@ -21,6 +30,65 @@ const pluginData = inject<Ref<Record<string, any>>>('pluginData');
 const notes = ref<MemoNote[]>([]);
 const activeId = ref<string | null>(null);
 const searchQuery = ref('');
+
+/** Markdown 渲染实例（markdown → HTML 填入 WYSIWYG 编辑器） */
+const md = new MarkdownIt({ html: true, linkify: true, typographer: true, breaks: true });
+
+/** HTML → Markdown（WYSIWYG 编辑结果存回 markdown，兼容旧数据） */
+const turndown = new Turndown({ headingStyle: 'atx', bulletListMarker: '-', codeBlockStyle: 'fenced' });
+
+/** 编辑模式：wysiwyg 所见即所得 / markdown 源码 */
+const editMode = ref<'wysiwyg' | 'markdown'>('wysiwyg');
+
+/** 防止 setContent 触发 onUpdate 回写内容 */
+let applyingExternal = false;
+
+/** 渲染 markdown 为 HTML（供编辑器初始/切换展示） */
+function renderMd(content: string): string {
+  return content ? md.render(content) : '';
+}
+
+/** WYSIWYG 编辑器（Tiptap） */
+const editor = useEditor({
+  content: '',
+  extensions: [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+    }),
+    Placeholder.configure({ placeholder: t('memo.contentPlaceholder') }),
+  ],
+  onUpdate: ({ editor: ed }) => syncFromEditor(ed),
+});
+
+/** 将当前选中笔记内容推入编辑器（切换笔记 / 切回 WYSIWYG 时） */
+function applyNoteToEditor(note: MemoNote | null) {
+  if (!note || !editor.value) return;
+  applyingExternal = true;
+  editor.value.commands.setContent(renderMd(note.content));
+  applyingExternal = false;
+}
+
+/** 编辑器内容同步回当前笔记（存为 Markdown） */
+function syncFromEditor(ed: { getHTML: () => string }) {
+  if (applyingExternal) return;
+  const note = activeNote.value;
+  if (!note) return;
+  note.content = turndown.turndown(ed.getHTML() || '');
+  touchNote(note);
+}
+
+/** 切换 WYSIWYG / Markdown 源码模式 */
+function toggleEditMode() {
+  if (editMode.value === 'wysiwyg') {
+    editMode.value = 'markdown';
+  } else {
+    editMode.value = 'wysiwyg';
+    nextTick(() => applyNoteToEditor(activeNote.value));
+  }
+}
+
+/** 选中笔记切换时同步编辑器内容 */
+watch(activeId, () => applyNoteToEditor(activeNote.value));
 
 /** 加载持久化数据 */
 function loadData() {
@@ -67,10 +135,33 @@ function formatTime(ts: number): string {
   return d.toLocaleDateString(dateLocale, { month: '2-digit', day: '2-digit' });
 }
 
-/** 从正文提取默认标题 */
+/** 剥离常见 Markdown 标记，得到可读纯文本（供标题派生 / 列表预览） */
+function stripMarkdown(text: string): string {
+  let s = text;
+  s = s.replace(/^#{1,6}\s+/gm, '');          // ATX 标题
+  s = s.replace(/^>\s?/gm, '');               // 引用
+  s = s.replace(/^[-*+]\s+/gm, '');           // 无序列表项
+  s = s.replace(/^\d+\.\s+/gm, '');           // 有序列表项
+  s = s.replace(/\*\*(.+?)\*\*/g, '$1');      // 粗体
+  s = s.replace(/\*(.+?)\*/g, '$1');          // 斜体
+  s = s.replace(/`(.+?)`/g, '$1');            // 行内代码
+  s = s.replace(/\[(.+?)\]\(.*?\)/g, '$1');   // 链接
+  s = s.replace(/!\[.*?\]\(.*?\)/g, '');      // 图片
+  s = s.replace(/[#*`_~|>]/g, '').trim();     // 兜底剥残留符号
+  return s;
+}
+
+/** 从正文提取默认标题（自动剥离 Markdown 符号） */
 function deriveTitle(content: string): string {
   const line = content.split('\n').find(l => l.trim());
-  return line?.trim().slice(0, 40) || t('memo.untitled');
+  const s = line ? stripMarkdown(line) : '';
+  return s.slice(0, 40) || t('memo.untitled');
+}
+
+/** 列表项预览（剥离 Markdown 后显示，避免符号干扰） */
+function plainPreview(content: string): string {
+  const s = stripMarkdown(content);
+  return s || t('memo.noContent');
 }
 
 /** 新增备忘录 */
@@ -120,7 +211,7 @@ function selectNote(id: string) {
 /** TTS 朗读状态 */
 const isSpeaking = ref(false);
 
-/** 朗读当前备忘录内容 */
+/** 朗读当前备忘录内容（剥离 Markdown 标记后朗读纯文本） */
 async function speakNote() {
   const note = activeNote.value;
   if (!note || !note.content.trim()) return;
@@ -131,7 +222,7 @@ async function speakNote() {
   }
   try {
     isSpeaking.value = true;
-    await fasty.tts.speak(note.content);
+    await fasty.tts.speak(stripMarkdown(note.content));
   } catch {
     // 忽略
   } finally {
@@ -183,7 +274,7 @@ onUnmounted(async () => {
             <span class="note-title">{{ note.title || $t('memo.untitled') }}</span>
             <Pin v-if="note.pinned" :size="10" class="pin-icon" />
           </div>
-          <span class="note-preview">{{ note.content || $t('memo.noContent') }}</span>
+          <span class="note-preview">{{ plainPreview(note.content) }}</span>
           <span class="note-time">{{ formatTime(note.updatedAt) }}</span>
         </button>
         <div v-if="!filteredNotes.length" class="empty-list">
@@ -224,7 +315,67 @@ onUnmounted(async () => {
             </button>
           </div>
         </div>
+
+        <!-- WYSIWYG 工具栏：所见即所得格式按钮 -->
+        <div v-if="editMode === 'wysiwyg'" class="fmt-toolbar">
+          <button class="fmt-btn" :class="{ active: editor?.isActive('bold') }" :title="$t('common.bold')" @mousedown.prevent="editor?.chain().focus().toggleBold().run()">
+            <Bold :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('italic') }" :title="$t('common.italic')" @mousedown.prevent="editor?.chain().focus().toggleItalic().run()">
+            <Italic :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('strike') }" :title="$t('common.strike')" @mousedown.prevent="editor?.chain().focus().toggleStrike().run()">
+            <Strikethrough :size="13" />
+          </button>
+          <span class="fmt-sep" />
+          <button class="fmt-btn" :class="{ active: editor?.isActive('heading', { level: 1 }) }" :title="'H1'" @mousedown.prevent="editor?.chain().focus().toggleHeading({ level: 1 }).run()">
+            <Heading1 :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('heading', { level: 2 }) }" :title="'H2'" @mousedown.prevent="editor?.chain().focus().toggleHeading({ level: 2 }).run()">
+            <Heading2 :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('heading', { level: 3 }) }" :title="'H3'" @mousedown.prevent="editor?.chain().focus().toggleHeading({ level: 3 }).run()">
+            <Heading3 :size="13" />
+          </button>
+          <span class="fmt-sep" />
+          <button class="fmt-btn" :class="{ active: editor?.isActive('bulletList') }" :title="$t('common.bulletList')" @mousedown.prevent="editor?.chain().focus().toggleBulletList().run()">
+            <List :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('orderedList') }" :title="$t('common.orderedList')" @mousedown.prevent="editor?.chain().focus().toggleOrderedList().run()">
+            <ListOrdered :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('blockquote') }" :title="$t('common.blockquote')" @mousedown.prevent="editor?.chain().focus().toggleBlockquote().run()">
+            <Quote :size="13" />
+          </button>
+          <button class="fmt-btn" :class="{ active: editor?.isActive('code') }" :title="$t('common.code')" @mousedown.prevent="editor?.chain().focus().toggleCode().run()">
+            <Code2 :size="13" />
+          </button>
+          <span class="fmt-sep" />
+          <button class="fmt-btn" :title="$t('common.undo')" @mousedown.prevent="editor?.chain().focus().undo().run()">
+            <Undo2 :size="13" />
+          </button>
+          <button class="fmt-btn" :title="$t('common.redo')" @mousedown.prevent="editor?.chain().focus().redo().run()">
+            <Redo2 :size="13" />
+          </button>
+          <span class="fmt-spacer" />
+          <button class="fmt-btn" :title="$t('memo.markdownSource')" @click="toggleEditMode">
+            <FileCode2 :size="13" />
+          </button>
+        </div>
+        <div v-else class="src-toolbar">
+          <span class="src-hint">Markdown</span>
+          <span class="fmt-spacer" />
+          <button class="fmt-btn active" :title="$t('memo.markdownSource')" @click="toggleEditMode">
+            <FileCode2 :size="13" />
+          </button>
+        </div>
+
+        <!-- 正文：WYSIWYG 所见即所得编辑 / Markdown 源码 -->
+        <div v-if="editMode === 'wysiwyg'" class="wysiwyg-body">
+          <EditorContent :editor="editor" class="wysiwyg-content" />
+        </div>
         <textarea
+          v-else
           v-model="activeNote.content"
           class="content-area"
           :placeholder="$t('memo.contentPlaceholder')"
@@ -451,12 +602,93 @@ onUnmounted(async () => {
 .speaking { color:var(--color-accent); animation:pulse 1s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
 
+/* ── WYSIWYG 工具栏 ── */
+.fmt-toolbar,
+.src-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.fmt-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 24px;
+  border: none; background: transparent; color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.fmt-btn:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+.fmt-btn.active { background: var(--color-accent); color: #fff; }
+.fmt-sep { width: 1px; height: 16px; background: var(--color-border); margin: 0 4px; }
+.fmt-spacer { flex: 1; }
+.src-hint { font-size: 10px; color: var(--color-text-tertiary); letter-spacing: 0.5px; padding: 0 6px; }
+
+/* ── WYSIWYG 正文 ── */
+.wysiwyg-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-bg-primary);
+}
+.wysiwyg-content {
+  flex: 1;
+  overflow-y: auto;
+}
+.wysiwyg-content :deep(.ProseMirror) {
+  min-height: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-text-primary);
+  outline: none;
+  word-break: break-word;
+}
+.wysiwyg-content :deep(.ProseMirror > *:first-child) { margin-top: 0; }
+.wysiwyg-content :deep(.ProseMirror > *:last-child) { margin-bottom: 0; }
+.wysiwyg-content :deep(.ProseMirror p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+/* ProseMirror 内容排版 */
+.wysiwyg-content :deep(.ProseMirror h1) { font-size: 1.5em; font-weight: 700; margin: 14px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--color-border-light); }
+.wysiwyg-content :deep(.ProseMirror h2) { font-size: 1.25em; font-weight: 600; margin: 12px 0 6px; }
+.wysiwyg-content :deep(.ProseMirror h3) { font-size: 1.1em; font-weight: 600; margin: 10px 0 4px; }
+.wysiwyg-content :deep(.ProseMirror p) { margin: 6px 0; }
+.wysiwyg-content :deep(.ProseMirror ul),
+.wysiwyg-content :deep(.ProseMirror ol) { padding-left: 22px; margin: 6px 0; }
+.wysiwyg-content :deep(.ProseMirror li) { margin: 3px 0; }
+.wysiwyg-content :deep(.ProseMirror blockquote) { border-left: 3px solid var(--color-accent); padding: 4px 12px; margin: 8px 0; color: var(--color-text-secondary); background: var(--color-bg-secondary); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.wysiwyg-content :deep(.ProseMirror code) { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 4px; background: var(--color-bg-tertiary); border-radius: var(--radius-sm); }
+.wysiwyg-content :deep(.ProseMirror pre) { padding: 12px; border-radius: var(--radius-md); background: var(--color-bg-tertiary); overflow-x: auto; margin: 8px 0; }
+.wysiwyg-content :deep(.ProseMirror pre code) { background: transparent; padding: 0; }
+.wysiwyg-content :deep(.ProseMirror hr) { border: none; border-top: 1px solid var(--color-border-light); margin: 12px 0; }
+.wysiwyg-content :deep(.ProseMirror a) { color: var(--color-accent); text-decoration: none; }
+.wysiwyg-content :deep(.ProseMirror a:hover) { text-decoration: underline; }
+.wysiwyg-content :deep(.ProseMirror img) { max-width: 100%; border-radius: var(--radius-md); }
+.wysiwyg-content :deep(.ProseMirror strong) { font-weight: 600; }
+.wysiwyg-content :deep(.ProseMirror del) { color: var(--color-text-tertiary); }
+.wysiwyg-content :deep(.ProseMirror li > p) { margin: 0; }
+
 .content-area {
   flex: 1;
+  min-height: 0;
   padding: 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   font-size: 13px;
+  font-family: var(--font-mono);
   line-height: 1.6;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);

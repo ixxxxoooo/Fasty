@@ -1,12 +1,12 @@
 <!-- @author ixxxxoooo -->
 <!-- 端口查询器 — 查询端口占用、扫描端口范围、显示监听端口 -->
 <script setup lang="ts">
-import { ref, onMounted, inject, watch, computed } from 'vue';
+import { ref, onMounted, onUnmounted, inject, watch, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Search, Network, RefreshCw, Loader2, Copy, Check, AlertTriangle,
+  Search, Network, Loader2, Copy, Check, AlertTriangle,
   Activity, Server,
 } from 'lucide-vue-next';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -32,6 +32,8 @@ const isLoadingAll = ref(false);
 const activeTab = ref<'query' | 'listening'>('query');
 const copiedField = ref('');
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
+/** 子输入框取消监听函数 */
+let subInputUnlisten: (() => void) | null = null;
 
 watch(queryInput, (v) => { pluginData.content = v; });
 
@@ -98,31 +100,29 @@ useKeyboard([
 
 onMounted(async () => {
   if (pluginData.content) queryInput.value = pluginData.content;
+
+  // 使用子输入框：标题栏承载输入，回车触发查询
+  subInputUnlisten = await fasty.setSubInput(
+    ({ text }) => { queryInput.value = text; },
+    t('portScanner.inputPlaceholder'),
+    true,
+  );
+
+  if (pluginData.content) {
+    await fasty.setSubInputValue(pluginData.content);
+  }
+
   await loadListening();
+});
+
+onUnmounted(() => {
+  if (subInputUnlisten) subInputUnlisten();
+  void fasty.removeSubInput();
 });
 </script>
 
 <template>
   <div class="port-scanner">
-    <!-- 搜索栏 -->
-    <div class="query-bar">
-      <div class="query-input-wrap">
-        <Search :size="14" class="query-icon" />
-        <input
-          v-model="queryInput"
-          type="text"
-          class="query-input"
-          :placeholder="$t('portScanner.inputPlaceholder')"
-          @keydown.enter="queryPort"
-        />
-      </div>
-      <button class="query-btn" :disabled="!queryInput.trim() || isQuerying" @click="queryPort">
-        <Loader2 v-if="isQuerying" :size="14" class="spin" />
-        <Search v-else :size="14" />
-        {{ $t('portScanner.query') }}
-      </button>
-    </div>
-
     <!-- 标签栏 -->
     <div class="tab-bar">
       <button :class="['tab-btn', { active: activeTab === 'query' }]" @click="activeTab = 'query'">
@@ -134,9 +134,6 @@ onMounted(async () => {
         <span v-if="listeningPorts.length" class="tab-count">{{ listeningPorts.length }}</span>
       </button>
       <div class="tab-spacer" />
-      <button class="refresh-btn" @click="activeTab === 'listening' ? loadListening() : queryPort()" :title="$t('common.refresh')">
-        <RefreshCw :size="13" />
-      </button>
     </div>
 
     <!-- 查询结果 -->
@@ -205,21 +202,12 @@ onMounted(async () => {
 <style scoped>
 .port-scanner { display:flex; flex-direction:column; height:100%; }
 
-.query-bar { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--color-border-light); flex-shrink:0; }
-.query-input-wrap { flex:1; display:flex; align-items:center; gap:6px; padding:5px 10px; background:var(--color-bg-secondary); border-radius:var(--radius-md); }
-.query-icon { color:var(--color-text-tertiary); flex-shrink:0; }
-.query-input { flex:1; border:none; outline:none; background:transparent; font-size:13px; color:var(--color-text-primary); }
-.query-btn { display:flex; align-items:center; gap:4px; padding:5px 12px; border:none; background:var(--color-accent); color:#fff; border-radius:var(--radius-md); cursor:pointer; font-size:12px; }
-.query-btn:disabled { opacity:0.5; cursor:not-allowed; }
-
 .tab-bar { display:flex; gap:2px; padding:4px 10px; border-bottom:1px solid var(--color-border-light); background:var(--color-bg-secondary); flex-shrink:0; }
 .tab-btn { display:flex; align-items:center; gap:4px; padding:4px 10px; border:none; background:transparent; color:var(--color-text-tertiary); font-size:12px; border-radius:var(--radius-sm); cursor:pointer; }
 .tab-btn:hover { color:var(--color-text-primary); background:var(--color-bg-tertiary); }
 .tab-btn.active { color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 10%, transparent); font-weight:600; }
 .tab-count { font-size:10px; padding:0 5px; background:var(--color-bg-tertiary); border-radius:8px; }
 .tab-spacer { flex:1; }
-.refresh-btn { display:flex; align-items:center; justify-content:center; width:28px; height:28px; border:none; background:transparent; color:var(--color-text-tertiary); border-radius:var(--radius-sm); cursor:pointer; }
-.refresh-btn:hover { background:var(--color-bg-tertiary); }
 
 .result-area { flex:1; overflow:auto; }
 

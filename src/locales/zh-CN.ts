@@ -37,6 +37,15 @@ export default {
     files: '文件',
     navigate: '导航',
     select: '选择',
+    bold: '加粗',
+    italic: '斜体',
+    strike: '删除线',
+    bulletList: '无序列表',
+    orderedList: '有序列表',
+    blockquote: '引用',
+    code: '行内代码',
+    undo: '撤销',
+    redo: '重做',
   },
 
   // ─── 超级面板 ───
@@ -129,6 +138,10 @@ export default {
       ocrExtract: 'OCR 文字识别',
       ocrRunning: '正在识别文字...',
       ocrResult: 'OCR 识别结果',
+      goToAiConfig: '前往配置 AI',
+      aiNotConfiguredDesc: '尚未配置 AI 服务提供商或 API Key，请先完成配置',
+      copyClipboard: '复制',
+      copiedClipboard: '已复制剪贴板内容',
     },
     tools: {
       screenshot: '屏幕截图',
@@ -324,7 +337,18 @@ export default {
       clearRecentsBtn: '立即清空',
       clearRecentsSuccess: '已成功清空最近使用记录',
       // 快捷工具
-      quickToolsDesc: '超级面板内置 8 款高频效率工具，支持键盘数字键 1~8 极速直达',
+      quickToolsDesc: '超级面板内置效率工具，支持自由调整展示与排序，支持键盘数字键 1~8 极速直达',
+      customQuickTools: '常用工具自定义与排序',
+      customQuickToolsDesc: '自定义超级面板工作台展示的高频工具，支持自由调整排序与增删',
+      addTool: '添加常用工具',
+      selectToolToAdd: '选择要添加的插件工具...',
+      moveUp: '上移',
+      moveDown: '下移',
+      removeTool: '移除',
+      resetDefaultTools: '恢复默认工具',
+      resetDefaultToolsSuccess: '已恢复默认常用工具',
+      minOneToolHint: '至少保留一个常用工具',
+      allToolsAdded: '已添加所有可用工具',
     },
 
     // AI
@@ -362,9 +386,8 @@ export default {
     about: {
       title: '关于 Fasty',
       desc: 'macOS 效率工具平台',
-      framework: '框架',
+      intro: 'Fasty 是一款轻量级的 macOS 效率工具箱，让你随手即可使用常用工具。',
       license: '许可',
-      builtWith: '基于 Tauri 2 + Vue 3 + TypeScript + Rust 构建的 macOS 效率工具平台',
     },
   },
 
@@ -390,6 +413,7 @@ export default {
     searchPlaceholder: '搜索剪贴板...',
     settings: '剪贴板设置',
     noHistory: '暂无剪贴板记录',
+    noFavorites: '暂无收藏，点条目上的星标即可收藏',
     noMatch: '没有匹配的记录',
     copySuccess: '已复制到剪贴板',
     deleteConfirm: '确定删除该条记录？',
@@ -417,6 +441,9 @@ export default {
     hoursAgo: '{n} 小时前',
     statusNavigate: '导航',
     statusCopy: '复制',
+    statusPaste: '填充',
+    statusDblClick: '双击',
+    cmdEnterPaste: 'Cmd+Enter 填充',
     statusFavorite: '收藏',
     statusDelete: '删除',
     settingsPanel: {
@@ -808,6 +835,7 @@ console.log(hello);
     selectOrCreate: '选择或新建一条备忘录',
     titlePlaceholder: '标题',
     contentPlaceholder: '开始输入...',
+    markdownSource: 'Markdown 源码',
     deleteConfirm: '确定删除该备忘录？',
     untitled: '无标题',
     lastEdited: '最近编辑',
@@ -1184,11 +1212,36 @@ console.log(hello);
   },
 
   // ─── 钉住浮窗（图片/文本） ───
+  // ─── OCR 插件 ───
+  ocr: {
+    captureOcr: '截图识别',
+    pasteOcr: '粘贴图片',
+    fileOcr: '选择文件',
+    clear: '清除',
+    recognizing: '正在识别…',
+    noTextFound: '未识别到文字',
+    noClipboardImage: '剪贴板中没有图片',
+    selectImage: '选择图片',
+    resultTitle: '识别结果',
+    resultPlaceholder: 'OCR 识别结果将在此处显示…',
+    resultEmpty: '选择上方的输入方式开始文字识别',
+    copied: '已复制',
+    translate: '翻译',
+    blockCount: '{n} 个文字块',
+    charCount: '{n} 个字符',
+    selectedBlocks: '已选 {n} 个',
+    clickBlockHint: '点击图片上的文字块可选中；双击可复制',
+    statusHint: '截图、粘贴图片或选择文件开始识别',
+    emptyTitle: 'OCR 文字识别',
+    emptyHint: '截图识别 · 粘贴图片 · 选择文件',
+  },
+
   pinView: {
     ocrRecognize: 'OCR 识别',
     ocrRecognizing: '正在识别…',
     ocrResult: 'OCR 识别结果',
     ocrNoText: '未识别到文字',
+    reEditImage: '重新编辑',
     closeHint: '关闭 (ESC)',
   },
 } as const;

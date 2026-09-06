@@ -8,7 +8,9 @@
   "description": "自动记录剪贴板历史，支持搜索、收藏、分类查看",
   "category": "utility",
   "permissions": [
-    "clipboard.read"
+    "clipboard.read",
+    "clipboard.write",
+    "input.simulate"
   ],
   "pluginSetting": {
     "height": 544

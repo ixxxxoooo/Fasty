@@ -1,12 +1,12 @@
 <!-- @author ixxxxoooo -->
 <!-- IP 查询助手 — 查询本机/公网 IP、任意 IP/域名地理位置信息 -->
 <script setup lang="ts">
-import { ref, onMounted, inject, watch, computed } from 'vue';
+import { ref, onMounted, onUnmounted, inject, watch, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Globe, MapPin, Wifi, Copy, Check, Search, RefreshCw, Loader2,
+  Globe, MapPin, Wifi, Copy, Check, Loader2,
   Building2, Clock, Navigation,
 } from 'lucide-vue-next';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -37,6 +37,8 @@ const isLoadingPublic = ref(false);
 const isLoadingQuery = ref(false);
 const copiedField = ref('');
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
+/** 子输入框取消监听函数 */
+let subInputUnlisten: (() => void) | null = null;
 
 watch(queryInput, (v) => { pluginData.content = v; });
 
@@ -89,13 +91,6 @@ function copyText(text: string, field: string) {
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
 }
 
-/** 刷新全部 */
-function refresh() {
-  queryResult.value = null;
-  void loadLocalIps();
-  void loadPublicIp();
-}
-
 /** 格式化坐标 */
 function formatCoord(lat: number, lon: number): string {
   return `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E`;
@@ -107,37 +102,29 @@ useKeyboard([
 
 onMounted(async () => {
   if (pluginData.content) queryInput.value = pluginData.content;
+
+  // 使用子输入框：标题栏承载输入，回车触发查询
+  subInputUnlisten = await fasty.setSubInput(
+    ({ text }) => { queryInput.value = text; },
+    t('ipQuery.inputPlaceholder'),
+    true,
+  );
+
+  if (pluginData.content) {
+    await fasty.setSubInputValue(pluginData.content);
+  }
+
   await Promise.all([loadLocalIps(), loadPublicIp()]);
+});
+
+onUnmounted(() => {
+  if (subInputUnlisten) subInputUnlisten();
+  void fasty.removeSubInput();
 });
 </script>
 
 <template>
   <div class="ip-query">
-    <!-- 搜索栏 -->
-    <div class="query-bar">
-      <div class="query-input-wrap">
-        <Search :size="14" class="query-icon" />
-        <input
-          v-model="queryInput"
-          type="text"
-          class="query-input"
-          :placeholder="$t('ipQuery.inputPlaceholder')"
-          @keydown.enter="queryIp"
-        />
-        <button v-if="queryInput" class="query-clear" @click="queryInput = ''; queryResult = null">
-          ×
-        </button>
-      </div>
-      <button class="query-btn" :disabled="!queryInput.trim() || isLoadingQuery" @click="queryIp">
-        <Loader2 v-if="isLoadingQuery" :size="14" class="spin" />
-        <Search v-else :size="14" />
-        {{ $t('ipQuery.query') }}
-      </button>
-      <button class="refresh-btn" :title="$t('common.refresh')" @click="refresh">
-        <RefreshCw :size="14" />
-      </button>
-    </div>
-
     <!-- 本机 IP 概览 -->
     <div class="ip-cards">
       <div class="ip-card local">
@@ -230,18 +217,6 @@ onMounted(async () => {
 
 <style scoped>
 .ip-query { display:flex; flex-direction:column; height:100%; gap:12px; padding:12px; overflow-y:auto; }
-
-.query-bar { display:flex; gap:6px; flex-shrink:0; }
-.query-input-wrap { flex:1; display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--color-bg-secondary); border:1px solid var(--color-border); border-radius:var(--radius-md); }
-.query-icon { color:var(--color-text-tertiary); flex-shrink:0; }
-.query-input { flex:1; border:none; outline:none; background:transparent; font-size:13px; color:var(--color-text-primary); }
-.query-clear { width:18px; height:18px; border:none; background:var(--color-text-tertiary); color:var(--color-bg-primary); border-radius:50%; cursor:pointer; font-size:12px; opacity:0.5; display:flex; align-items:center; justify-content:center; }
-.query-clear:hover { opacity:1; }
-.query-btn { display:flex; align-items:center; gap:4px; padding:6px 12px; border:none; background:var(--color-accent); color:#fff; border-radius:var(--radius-md); cursor:pointer; font-size:12px; white-space:nowrap; }
-.query-btn:hover:not(:disabled) { opacity:0.9; }
-.query-btn:disabled { opacity:0.5; cursor:not-allowed; }
-.refresh-btn { display:flex; align-items:center; justify-content:center; width:32px; border:1px solid var(--color-border); background:var(--color-bg-primary); color:var(--color-text-secondary); border-radius:var(--radius-md); cursor:pointer; }
-.refresh-btn:hover { background:var(--color-bg-secondary); }
 
 .ip-cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; flex-shrink:0; }
 .ip-card { padding:10px 12px; border-radius:var(--radius-md); border:1px solid var(--color-border-light); background:var(--color-bg-primary); }
