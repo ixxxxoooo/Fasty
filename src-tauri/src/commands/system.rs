@@ -20,6 +20,25 @@ pub async fn shell_open_path(path: String, plugin_id: Option<String>) -> Result<
     .map_err(|e| format!("打开文件任务失败: {e}"))?
 }
 
+/// 在 Terminal.app 中打开指定目录
+///
+/// 使用 `open -a Terminal <path>` 唤起系统终端并 cd 到目标目录
+#[tauri::command]
+pub async fn shell_open_in_terminal(path: String, plugin_id: Option<String>) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "shell.execute")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Command::new("open")
+            .arg("-a")
+            .arg("Terminal")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("在终端中打开失败: {e}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("在终端中打开任务失败: {e}"))?
+}
+
 /// 在 Finder 中显示文件
 #[tauri::command]
 pub async fn shell_show_in_folder(path: String, plugin_id: Option<String>) -> Result<(), String> {

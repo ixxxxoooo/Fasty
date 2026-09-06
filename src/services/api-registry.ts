@@ -258,6 +258,11 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
     invoke: 'type_string',
     mapArgs: (text: string) => ({ text }),
   },
+  'simulatePaste': {
+    invoke: 'simulate_paste',
+    permission: 'input.simulate',
+    mapArgs: (delayMs?: number) => ({ delay_ms: delayMs }),
+  },
 
   // ─── 屏幕 API ───
 
@@ -788,6 +793,7 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   { method: 'pasteText',           path: 'pasteText',              params: ['text'] },
   { method: 'pasteFile',           path: 'pasteFile',              params: ['path'] },
   { method: 'typeString',          path: 'typeString',             params: ['text'] },
+  { method: 'simulatePaste',       path: 'simulatePaste',          params: ['delayMs'] },
   // 屏幕
   { method: 'getPrimaryDisplay',   path: 'getPrimaryDisplay',      params: [] },
   { method: 'getAllDisplays',      path: 'getAllDisplays',          params: [] },

@@ -267,6 +267,8 @@
     pasteText: function (text) { return callApi('pasteText', [text]); },
     pasteFile: function (path) { return callApi('pasteFile', [path]); },
     typeString: function (text) { return callApi('typeString', [text]); },
+    // ─── 其他 ───
+    simulatePaste: function (delayMs) { return callApi('simulatePaste', [delayMs]); },
     // ─── 屏幕 ───
     getPrimaryDisplay: function () { return callApi('getPrimaryDisplay', []); },
     getAllDisplays: function () { return callApi('getAllDisplays', []); },

@@ -27,6 +27,16 @@ export const useSettingsStore = defineStore('settings', () => {
   const superPanelBlur = ref(28);
   const superPanelShowRecents = ref(true);
   const superPanelShowClipboard = ref(true);
+  const superPanelQuickTools = ref<string[]>([
+    'screenshot',
+    'clipboard-history',
+    'translator',
+    'ai-chat',
+    'memo',
+    'calc-pad',
+    'system-info',
+    'json-formatter',
+  ]);
   // ── AI 配置 ──
   const aiEnabled = ref(false);
   const aiProvider = ref('openai');
@@ -116,6 +126,16 @@ export const useSettingsStore = defineStore('settings', () => {
       case 'super_panel_show_clipboard':
         superPanelShowClipboard.value = value !== 'false';
         break;
+      case 'super_panel_quick_tools':
+        try {
+          const parsed = JSON.parse(value);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            superPanelQuickTools.value = parsed.map(String);
+          }
+        } catch {
+          // 保持默认
+        }
+        break;
       // ── AI 配置 ──
       case 'ai_enabled':
         aiEnabled.value = value === 'true';
@@ -193,6 +213,7 @@ export const useSettingsStore = defineStore('settings', () => {
     superPanelBlur,
     superPanelShowRecents,
     superPanelShowClipboard,
+    superPanelQuickTools,
     updateSuperPanelShortcut,
     // AI 配置
     aiEnabled,

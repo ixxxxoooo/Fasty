@@ -33,4 +33,9 @@ describe('fasty-api 权限上下文', () => {
     expect(err.message).toContain('hosts-switch');
     expect(err.message).toContain('shell.execute');
   });
+
+  it('fasty 对象应包含 simulatePaste API', async () => {
+    const { fasty } = await import('../fasty-api');
+    expect(typeof fasty.simulatePaste).toBe('function');
+  });
 });

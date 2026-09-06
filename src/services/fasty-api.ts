@@ -520,6 +520,7 @@ export const fasty = {
   pasteText:              api('pasteText'),
   pasteFile:              api('pasteFile'),
   typeString:             api('typeString'),
+  simulatePaste:          api('simulatePaste'),
 
   // 数据存储（嵌套对象）
   db: {

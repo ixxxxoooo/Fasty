@@ -40,12 +40,12 @@ use commands::shortcuts::{
     register_plugin_global_shortcut, request_accessibility_permission, set_launcher_shortcut,
     set_plugin_shortcut, set_shortcuts_suspended, set_super_panel_middle_click_enabled,
     set_super_panel_mouse_enabled, set_super_panel_mouse_threshold, set_super_panel_shortcut,
-    smart_preview_detect, trigger_super_panel, unregister_plugin_global_shortcut,
+    simulate_paste, smart_preview_detect, trigger_super_panel, unregister_plugin_global_shortcut,
 };
 use commands::system::{
     get_app_version, get_battery_info, get_disk_info, get_file_icon, get_path, get_platform,
-    read_current_browser_url, read_current_folder_path, shell_beep, shell_open_path,
-    shell_open_url, shell_show_in_folder, shell_trash_item, show_notification,
+    read_current_browser_url, read_current_folder_path, shell_beep, shell_open_in_terminal,
+    shell_open_path, shell_open_url, shell_show_in_folder, shell_trash_item, show_notification,
     show_notification_with_id,
 };
 use commands::tools::{
@@ -423,6 +423,7 @@ pub fn run() {
             get_super_panel_middle_click_enabled,
             set_super_panel_middle_click_enabled,
             paste_and_replace_text,
+            simulate_paste,
             get_finder_selection,
             trigger_super_panel,
             check_accessibility_permission,
@@ -456,8 +457,9 @@ pub fn run() {
             commands::web_quick::list_web_quick_features,
             commands::web_quick::sync_web_quick_features,
             commands::web_quick::web_quick_run,
-            // ═══ Shell / 系统 (12) ═══
+            // ═══ Shell / 系统 (13) ═══
             shell_open_path,
+            shell_open_in_terminal,
             shell_show_in_folder,
             shell_open_url,
             shell_trash_item,

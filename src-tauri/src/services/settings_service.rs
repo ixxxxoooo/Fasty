@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("super_panel_blur", "28"),
     ("super_panel_show_recents", "true"),
     ("super_panel_show_clipboard", "true"),
+    ("super_panel_quick_tools", "[\"screenshot\",\"clipboard-history\",\"translator\",\"ai-chat\",\"memo\",\"calc-pad\",\"system-info\",\"json-formatter\"]"),
     // ── AI 配置 ──
     ("ai_enabled", "false"),
     ("ai_provider", "openai"),
