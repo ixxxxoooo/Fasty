@@ -4,6 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
 
@@ -149,7 +150,7 @@ function addToHistory(expression: string, result: string) {
  */
 async function copyResult(result: string, index: number) {
   try {
-    await navigator.clipboard.writeText(result);
+    await fasty.clipboard.write(result);
   } catch {
     return;
   }

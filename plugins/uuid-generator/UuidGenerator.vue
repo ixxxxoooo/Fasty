@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, onMounted, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { Copy, Check, RefreshCw, Trash2 } from 'lucide-vue-next';
 
 const { t } = useI18n();
@@ -35,7 +36,7 @@ function generate() {
 }
 
 function copyText(text: string, field: string) {
-  navigator.clipboard.writeText(text);
+  fasty.clipboard.write(text);
   copiedField.value = field;
   if (copyTimer) clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);

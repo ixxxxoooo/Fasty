@@ -1,9 +1,11 @@
 <!-- @author ygw -->
 <!-- ToDo 待办 — 轻量待办清单，分组、优先级、快速添加 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, nextTick, type Ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Plus, Trash2, Check, Circle, Star, ChevronDown, ChevronUp, GripVertical } from 'lucide-vue-next';
+import { Plus, Trash2, Check, Circle, Star, ChevronDown, ChevronUp, GripVertical, Bell, BellOff } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
+import { listen } from '@tauri-apps/api/event';
 
 const { t } = useI18n();
 const DEFAULT_GROUP = '默认';
@@ -15,6 +17,10 @@ interface TodoItem {
   priority: 0 | 1 | 2;
   group: string;
   createdAt: number;
+  /** 到期/提醒时间（可选） */
+  dueAt?: number;
+  /** 是否已发送过提醒 */
+  reminded?: boolean;
 }
 
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
@@ -121,7 +127,77 @@ function saveEdit(item: TodoItem) {
 const priorityLabels = ['', '⭐', '🔥'];
 const priorityColors = ['var(--color-text-tertiary)', '#f59e0b', '#ef4444'];
 
-onMounted(() => { loadData(); nextTick(() => inputRef.value?.focus()); });
+/** 提醒检查定时器 */
+let reminderTimer: ReturnType<typeof setInterval> | null = null;
+/** 通知点击监听取消函数 */
+let notifyUnlisten: (() => void) | null = null;
+
+/** 检查到期项并发送通知 */
+async function checkReminders() {
+  const now = Date.now();
+  for (const item of items.value) {
+    if (item.done || !item.dueAt || item.reminded) continue;
+    if (now >= item.dueAt) {
+      try {
+        await fasty.showNotificationWithId(
+          t('todoList.reminderTitle') ?? '待办提醒',
+          item.text,
+          `todo-${item.id}`,
+        );
+        item.reminded = true;
+        saveData();
+      } catch (e) {
+        // 忽略通知错误
+      }
+    }
+  }
+}
+
+/** 设置到期时间（分钟数） */
+function setDueMinutes(item: TodoItem, minutes: number) {
+  item.dueAt = Date.now() + minutes * 60 * 1000;
+  item.reminded = false;
+  saveData();
+}
+
+/** 清除到期时间 */
+function clearDue(item: TodoItem) {
+  item.dueAt = undefined;
+  item.reminded = false;
+  saveData();
+}
+
+/** 格式化到期时间 */
+function formatDue(ts: number): string {
+  const d = new Date(ts);
+  return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+}
+
+onMounted(async () => {
+  loadData();
+  nextTick(() => inputRef.value?.focus());
+
+  // 每 30 秒检查一次到期项
+  reminderTimer = setInterval(checkReminders, 30_000);
+
+  // 监听通知点击事件 — 标记对应待办为已完成
+  notifyUnlisten = await listen<{ notificationId: string }>('notification-click', (event) => {
+    const nid = event.payload.notificationId;
+    if (nid.startsWith('todo-')) {
+      const todoId = nid.replace('todo-', '');
+      const item = items.value.find(i => i.id === todoId);
+      if (item && !item.done) {
+        item.done = true;
+        saveData();
+      }
+    }
+  });
+});
+
+onUnmounted(() => {
+  if (reminderTimer) clearInterval(reminderTimer);
+  if (notifyUnlisten) notifyUnlisten();
+});
 </script>
 
 <template>
@@ -173,6 +249,12 @@ onMounted(() => { loadData(); nextTick(() => inputRef.value?.focus()); });
           <button class="icon-btn" @click="cyclePriority(item)" :title="$t('todoList.priority')">
             <Star :size="11" :style="{ color: priorityColors[item.priority] }" />
           </button>
+          <button v-if="!item.dueAt" class="icon-btn" @click="setDueMinutes(item, 30)" :title="$t('todoList.remindIn30') ?? '30分钟后提醒'">
+            <Bell :size="11" />
+          </button>
+          <button v-else class="icon-btn due-active" @click="clearDue(item)" :title="formatDue(item.dueAt)">
+            <BellOff :size="11" />
+          </button>
           <button class="icon-btn del" @click="removeItem(item.id)" :title="$t('common.delete')"><Trash2 :size="11" /></button>
         </div>
       </template>
@@ -212,5 +294,6 @@ onMounted(() => { loadData(); nextTick(() => inputRef.value?.focus()); });
 .item:hover .icon-btn { opacity: 1; }
 .icon-btn:hover { background: var(--color-bg-tertiary); }
 .icon-btn.del:hover { background: var(--color-error); color: #fff; }
+.icon-btn.due-active { color: var(--color-accent); opacity: 1; }
 .empty { text-align: center; padding: 30px; font-size: 12px; color: var(--color-text-tertiary); }
 </style>

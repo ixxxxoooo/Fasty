@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import MarkdownIt from 'markdown-it';
 import { Copy, Check, Eye, Edit3 } from 'lucide-vue-next';
 
@@ -27,7 +28,7 @@ const rendered = computed(() => md.render(input.value));
 watch(input, (v) => { pluginData.content = v; });
 
 function copyText(text: string, field: string) {
-  navigator.clipboard.writeText(text);
+  fasty.clipboard.write(text);
   copiedField.value = field;
   if (copyTimer) clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);

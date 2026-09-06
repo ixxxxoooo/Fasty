@@ -17,7 +17,7 @@ const searchPattern = ref('');
 const replaceWith = ref('');
 const useRegex = ref(false);
 const caseSensitive = ref(false);
-const selectedDir = ref('');
+const selectedDir = ref('');       
 
 const renameMode = ref<'replace' | 'prefix' | 'suffix' | 'case' | 'number'>('replace');
 const caseType = ref<'upper' | 'lower' | 'capitalize'>('lower');
@@ -50,8 +50,8 @@ async function loadFiles() {
   try {
     const entries = await fasty.fs.readDir(selectedDir.value);
     files.value = entries
-      .filter(e => !e.is_dir && !e.name.startsWith('.'))
-      .map(e => ({ name: e.name, path: e.path, newName: e.name, changed: false }));
+      .filter((e: any) => !e.is_dir && !e.name.startsWith('.'))
+      .map((e: any) => ({ name: e.name, path: e.path, newName: e.name, changed: false }));
     updatePreview();
   } catch (e) {
     logger.error('batch-rename', '读取目录失败', e);
@@ -113,19 +113,40 @@ function updatePreview() {
   });
 }
 
-/** 执行重命名 */
+/** 是否启用重命名前备份 */
+const enableBackup = ref(false);
+/** 重命名进度状态 */
+const renameProgress = ref({ current: 0, total: 0, running: false });
+
+/** 执行重命名 — 使用 fs.rename 跨平台原子操作，可选备份 */
 async function executeRename() {
   const changed = files.value.filter(f => f.changed);
   if (changed.length === 0) return;
+
+  renameProgress.value = { current: 0, total: changed.length, running: true };
   let success = 0;
+  const errors: string[] = [];
+
   for (const f of changed) {
     try {
       const newPath = f.path.replace(/[^/]+$/, f.newName);
-      await fasty.execCommand('mv', [f.path, newPath]);
+      // 可选：重命名前备份原文件
+      if (enableBackup.value) {
+        await fasty.fs.copy(f.path, f.path + '.bak');
+      }
+      // 使用 fs.rename 替代 execCommand('mv')，跨平台且更安全
+      await fasty.fs.rename(f.path, newPath);
       success++;
     } catch (e) {
+      errors.push(`${f.name}: ${String(e)}`);
       logger.error('batch-rename', `重命名失败: ${f.name}`, e);
     }
+    renameProgress.value.current++;
+  }
+
+  renameProgress.value.running = false;
+  if (errors.length > 0) {
+    logger.warn('batch-rename', `${errors.length} 个文件重命名失败`);
   }
   logger.info('batch-rename', `成功重命名 ${success}/${changed.length} 个文件`);
   await loadFiles();
@@ -211,8 +232,10 @@ const changedCount = computed(() => files.value.filter(f => f.changed).length);
     </div>
 
     <div v-if="files.length > 0" class="bottom-bar">
+      <label class="backup-opt"><input type="checkbox" v-model="enableBackup" /> {{ $t('batchRename.backupBeforeRename') ?? '重命名前备份' }}</label>
       <span class="change-count">{{ $t('batchRename.willRename', { n: changedCount }) }}</span>
-      <button class="exec-btn" @click="executeRename" :disabled="changedCount === 0">
+      <div v-if="renameProgress.running" class="progress-hint">{{ renameProgress.current }}/{{ renameProgress.total }}</div>
+      <button class="exec-btn" @click="executeRename" :disabled="changedCount === 0 || renameProgress.running">
         <Play :size="14" /> {{ $t('batchRename.executeRename') }}
       </button>
     </div>
@@ -257,4 +280,7 @@ const changedCount = computed(() => files.value.filter(f => f.changed).length);
 .exec-btn { display:flex; align-items:center; gap:6px; padding:6px 16px; border:none; background:var(--color-accent); color:#fff; font-size:12px; font-weight:500; border-radius:var(--radius-md); cursor:pointer; }
 .exec-btn:disabled { opacity:0.4; cursor:not-allowed; }
 .exec-btn:hover:not(:disabled) { opacity:0.9; }
+.backup-opt { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--color-text-secondary); cursor:pointer; }
+.backup-opt input { accent-color:var(--color-accent); }
+.progress-hint { font-size:11px; color:var(--color-accent); font-variant-numeric:tabular-nums; }
 </style>

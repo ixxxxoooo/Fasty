@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { invoke } from '@tauri-apps/api/core';
 import { Copy, Check, Hash, Loader2 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
@@ -53,7 +54,7 @@ async function computeAll() {
 }
 
 function copyText(text: string, field: string) {
-  navigator.clipboard.writeText(text);
+  fasty.clipboard.write(text);
   copiedField.value = field;
   if (copyTimer) clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);

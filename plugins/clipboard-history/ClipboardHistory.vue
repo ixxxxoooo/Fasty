@@ -19,6 +19,8 @@ import {
   ClipboardList,
   Settings,
   X,
+  ScanText,
+  ImagePlus,
 } from 'lucide-vue-next';
 import {
   getClipboardHistory,
@@ -300,6 +302,56 @@ function contentTypeLabel(type: string): string {
   return key ? t(key) : type;
 }
 
+/** OCR 正在识别的条目 ID */
+const ocrLoadingId = ref<number | null>(null);
+/** 读取剪贴板图片 loading */
+const isReadingImage = ref(false);
+
+/**
+ * OCR 识别图片中的文字
+ * @param entry 图片条目
+ */
+async function ocrRecognize(entry: ClipboardEntry) {
+  if (!isImageContent(entry)) return;
+  ocrLoadingId.value = entry.id;
+  try {
+    const imagePath = entry.content.trim();
+    // 落盘路径直接用，base64 需要先识别
+    const result = await fasty.ocr.recognize(imagePath, ['zh-Hans', 'en']);
+    if (result && result.text) {
+      await writeToClipboard(result.text);
+      copiedId.value = entry.id;
+      if (copyTimer) clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copiedId.value = null), 2000);
+      logger.info('clipboard', `OCR 识别成功: ${result.text.slice(0, 50)}...`);
+    }
+  } catch (e) {
+    logger.error('clipboard', 'OCR 识别失败', e);
+  } finally {
+    ocrLoadingId.value = null;
+  }
+}
+
+/**
+ * 从剪贴板读取当前图片并添加到历史
+ */
+async function readClipboardImage() {
+  isReadingImage.value = true;
+  try {
+    const base64 = await fasty.clipboard.readImage();
+    if (base64) {
+      logger.info('clipboard', '成功读取剪贴板图片');
+      await loadEntries();
+    } else {
+      logger.info('clipboard', '剪贴板中无图片');
+    }
+  } catch (e) {
+    logger.error('clipboard', '读取剪贴板图片失败', e);
+  } finally {
+    isReadingImage.value = false;
+  }
+}
+
 /** 截断长文本 */
 function truncate(text: string, maxLen = 120): string {
   return text.length <= maxLen ? text : text.slice(0, maxLen) + '...';
@@ -511,6 +563,14 @@ onUnmounted(() => {
       >
         <Eraser :size="13" />
       </button>
+      <button
+        class="clear-btn"
+        :disabled="isReadingImage"
+        :title="$t('clipboard.readImage') ?? '读取剪贴板图片'"
+        @click="readClipboardImage"
+      >
+        <ImagePlus :size="13" />
+      </button>
     </div>
 
     <!-- 加载中 -->
@@ -571,6 +631,9 @@ onUnmounted(() => {
 
         <!-- 操作按钮 -->
         <div class="entry-actions">
+          <button v-if="isImageContent(entry)" class="action-btn" :title="$t('clipboard.ocrRecognize') ?? 'OCR 识别文字'" @click.stop="ocrRecognize(entry)" :disabled="ocrLoadingId === entry.id">
+            <ScanText :size="14" :class="{ 'ocr-loading': ocrLoadingId === entry.id }" />
+          </button>
           <button class="action-btn" :title="entry.is_favorited ? $t('common.unfavorite') : $t('common.favorite')" @click.stop="toggleFavorite(entry.id)">
             <StarOff v-if="entry.is_favorited" :size="14" class="fav-icon" />
             <Star v-else :size="14" />
@@ -856,6 +919,8 @@ onUnmounted(() => {
 }
 .fav-icon { color: var(--color-warning); }
 .copied-icon { color: var(--color-success); }
+.ocr-loading { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ─── 底部状态栏 ─── */
 .status-bar {

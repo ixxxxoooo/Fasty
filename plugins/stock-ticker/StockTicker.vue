@@ -8,7 +8,7 @@ import { fasty } from '@/services/fasty-api';
 import { emit } from '@tauri-apps/api/event';
 import {
   Plus, Trash2, Search, RefreshCw, Loader2, Settings2,
-  TrendingUp, Maximize2,
+  TrendingUp, Maximize2, Bell,
 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
@@ -24,6 +24,10 @@ interface StockItem {
   name: string;
   /** 是否为内置指数（默认不可删除，但用户可选择删除） */
   builtin?: boolean;
+  /** 涨跌幅告警阈值（百分比，正值表示涨幅超此值告警） */
+  alertThreshold?: number;
+  /** 是否已触发过告警（防止重复通知） */
+  alerted?: boolean;
 }
 
 /** 股票实时行情 */
@@ -214,6 +218,8 @@ async function fetchQuotes() {
       }
     }
     lastRefreshTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    // 检查价格告警
+    await checkPriceAlerts();
   } catch (e) {
     logger.error('stock-ticker', '获取行情失败', e);
   } finally {
@@ -227,6 +233,35 @@ function formatVolume(vol: number | null): string {
   if (vol >= 10000_0000) return (vol / 10000_0000).toFixed(2) + t('stock.volumeYi');
   if (vol >= 10000) return (vol / 10000).toFixed(1) + t('stock.volumeWan');
   return String(vol);
+}
+
+/** 检查价格告警并发送通知 */
+async function checkPriceAlerts() {
+  for (const stock of stocks.value) {
+    if (!stock.alertThreshold || stock.alerted) continue;
+    const q = quotes[stock.code];
+    if (!q?.loaded) continue;
+    const absPct = Math.abs(q.changePercent);
+    if (absPct >= stock.alertThreshold) {
+      try {
+        const direction = q.changePercent > 0 ? '📈 涨' : '📉 跌';
+        await fasty.showNotificationWithId(
+          `${q.name} ${direction}幅告警`,
+          `${q.name}(${stock.code}) 涨跌幅 ${formatChange(q.changePercent)}，当前价 ${formatPrice(q.price)}`,
+          `stock-alert-${stock.code}`,
+        );
+        stock.alerted = true;
+      } catch {
+        // 忽略通知错误
+      }
+    }
+  }
+}
+
+/** 设置股票告警阈值 */
+function setAlertThreshold(idx: number, threshold: number | undefined) {
+  stocks.value[idx].alertThreshold = threshold;
+  stocks.value[idx].alerted = false;
 }
 
 /** 搜索股票（东方财富搜索 API） */
@@ -566,6 +601,14 @@ onUnmounted(() => {
         <button class="sr-del" :title="$t('stock.delete')" @click="removeStock(idx)">
           <Trash2 :size="12" />
         </button>
+        <button
+          class="sr-alert"
+          :class="{ active: stock.alertThreshold }"
+          :title="stock.alertThreshold ? `告警阈值: ${stock.alertThreshold}%（点击清除）` : '设置涨跌幅告警(5%)'"
+          @click="setAlertThreshold(idx, stock.alertThreshold ? undefined : 5)"
+        >
+          <Bell :size="12" />
+        </button>
       </div>
 
       <div v-if="stocks.length === 0" class="empty-state">
@@ -901,6 +944,10 @@ onUnmounted(() => {
 }
 .stock-row:hover .sr-del { opacity: 1; }
 .sr-del:hover { background: rgba(238,59,59,0.1); color: #ee3b3b; }
+.sr-alert { width: 24px; height: 24px; border: none; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); opacity: 0; }
+.stock-row:hover .sr-alert { opacity: 1; }
+.sr-alert.active { opacity: 1; color: #f59e0b; }
+.sr-alert:hover { background: rgba(245,158,11,0.1); color: #f59e0b; }
 
 /* 空状态 */
 .empty-state {

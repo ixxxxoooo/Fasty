@@ -5,8 +5,9 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Cpu, MemoryStick, HardDrive, Network, Monitor, RefreshCw, Loader2, Clock,
+  Cpu, MemoryStick, HardDrive, Network, Monitor, RefreshCw, Loader2, Clock, Battery,
 } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
@@ -23,6 +24,10 @@ const isLoading = ref(false);
 const activeTab = ref<'overview' | 'cpu' | 'disk' | 'network'>('overview');
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
+/** 电池信息 */
+interface BatteryData { percentage: number; is_charging: boolean; time_remaining: string; power_source: string; }
+const batteryInfo = ref<BatteryData | null>(null);
+
 const tabs = computed(() => [
   { key: 'overview' as const, label: t('systemInfo.overview'), icon: Monitor },
   { key: 'cpu' as const, label: t('systemInfo.cpu'), icon: Cpu },
@@ -33,6 +38,12 @@ const tabs = computed(() => [
 async function loadInfo() {
   try {
     sysInfo.value = await invoke<FullSystemInfo>('get_system_info');
+    // 获取电池信息
+    try {
+      batteryInfo.value = await fasty.getBatteryInfo();
+    } catch {
+      batteryInfo.value = null; // 台式机无电池
+    }
   } catch (e) {
     logger.error('system-info', '获取系统信息失败', e);
   }
@@ -149,6 +160,20 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+          <!-- Battery（笔记本才显示） -->
+          <div v-if="batteryInfo" class="info-card">
+            <div class="card-icon battery-icon"><Battery :size="18" /></div>
+            <div class="card-content">
+              <span class="card-label">{{ $t('systemInfo.battery') ?? '电池' }}</span>
+              <span class="card-value">{{ batteryInfo.percentage }}% {{ batteryInfo.is_charging ? '⚡ 充电中' : '' }}</span>
+              <span class="card-sub">{{ batteryInfo.power_source }} · {{ batteryInfo.time_remaining }}</span>
+            </div>
+            <div class="card-gauge">
+              <div class="gauge-ring" :style="{ '--pct': batteryInfo.percentage, '--clr': batteryInfo.percentage <= 20 ? 'var(--color-error)' : batteryInfo.percentage <= 50 ? 'var(--color-warning)' : 'var(--color-success)' }">
+                <span class="gauge-text">{{ batteryInfo.percentage }}%</span>
+              </div>
+            </div>
+          </div>
         </div>
       </template>
 
@@ -233,6 +258,7 @@ onUnmounted(() => {
 .overview-grid { display:flex; flex-direction:column; gap:8px; }
 .info-card { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--color-border-light); border-radius:var(--radius-md); background:var(--color-bg-primary); }
 .card-icon { width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:var(--radius-md); background:color-mix(in srgb, var(--color-accent) 10%, transparent); color:var(--color-accent); flex-shrink:0; }
+.battery-icon { background:color-mix(in srgb, var(--color-success) 10%, transparent); color:var(--color-success); }
 .card-content { flex:1; display:flex; flex-direction:column; gap:2px; min-width:0; }
 .card-label { font-size:11px; color:var(--color-text-tertiary); }
 .card-value { font-size:13px; font-weight:600; color:var(--color-text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

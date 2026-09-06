@@ -4,6 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { Copy, Trash2, ArrowRightLeft, Check, Binary } from 'lucide-vue-next';
 import { base64Encode, base64Decode } from '@/services/tauri';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -84,7 +85,7 @@ async function handleTransform() {
 async function handleCopy() {
   if (!content.value) return;
   try {
-    await navigator.clipboard.writeText(content.value);
+    await fasty.clipboard.write(content.value);
     copied.value = true;
     if (copyTimer) clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copied.value = false), 1500);

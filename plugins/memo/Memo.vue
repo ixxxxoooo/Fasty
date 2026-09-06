@@ -1,9 +1,10 @@
 <!-- @author ygw -->
 <!-- 备忘录 — 左侧列表 + 右侧编辑，支持置顶、搜索 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, watch, type Ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Plus, Trash2, Pin, Search, FileText } from 'lucide-vue-next';
+import { Plus, Trash2, Pin, Search, FileText, Volume2, VolumeX } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 
 const { t, locale } = useI18n();
 
@@ -116,6 +117,28 @@ function selectNote(id: string) {
   activeId.value = id;
 }
 
+/** TTS 朗读状态 */
+const isSpeaking = ref(false);
+
+/** 朗读当前备忘录内容 */
+async function speakNote() {
+  const note = activeNote.value;
+  if (!note || !note.content.trim()) return;
+  if (isSpeaking.value) {
+    await fasty.tts.stop();
+    isSpeaking.value = false;
+    return;
+  }
+  try {
+    isSpeaking.value = true;
+    await fasty.tts.speak(note.content);
+  } catch {
+    // 忽略
+  } finally {
+    isSpeaking.value = false;
+  }
+}
+
 onMounted(() => {
   loadData();
   if (notes.value.length && !activeId.value) {
@@ -127,6 +150,12 @@ onMounted(() => {
 watch(filteredNotes, (list) => {
   if (activeId.value && !list.some(n => n.id === activeId.value)) {
     activeId.value = list[0]?.id ?? null;
+  }
+});
+
+onUnmounted(async () => {
+  if (isSpeaking.value) {
+    await fasty.tts.stop().catch(() => {});
   }
 });
 </script>
@@ -174,6 +203,15 @@ watch(filteredNotes, (list) => {
             @input="touchNote(activeNote)"
           />
           <div class="editor-actions">
+            <button
+              class="icon-btn speak"
+              :title="isSpeaking ? ($t('memo.stopSpeak') ?? '停止朗读') : ($t('memo.speak') ?? '朗读')"
+              @click="speakNote"
+              :disabled="!activeNote?.content.trim()"
+            >
+              <VolumeX v-if="isSpeaking" :size="13" class="speaking" />
+              <Volume2 v-else :size="13" />
+            </button>
             <button
               :class="['icon-btn', { pinned: activeNote.pinned }]"
               :title="$t('common.pin')"
@@ -408,6 +446,10 @@ watch(filteredNotes, (list) => {
   background: var(--color-error);
   color: #fff;
 }
+
+.icon-btn.speak:disabled { opacity:0.3; cursor:not-allowed; }
+.speaking { color:var(--color-accent); animation:pulse 1s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
 
 .content-area {
   flex: 1;

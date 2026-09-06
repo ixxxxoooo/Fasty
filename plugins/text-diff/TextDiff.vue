@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { Copy, Trash2, Check, ArrowLeftRight, RefreshCw } from 'lucide-vue-next';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
@@ -291,7 +292,7 @@ async function copyDiffResult() {
     });
   }
   try {
-    await navigator.clipboard.writeText(lines.join('\n'));
+    await fasty.clipboard.write(lines.join('\n'));
     copied.value = true;
     if (copyTimer) clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copied.value = false), 1500);

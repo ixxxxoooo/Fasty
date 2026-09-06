@@ -4,6 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { Copy, Trash2, AlignLeft, Minimize2, Check } from 'lucide-vue-next';
 import { formatJson, minifyJson } from '@/services/tauri';
 import { useKeyboard } from '@/composables/useKeyboard';
@@ -114,7 +115,7 @@ async function handleMinify() {
 async function handleCopy() {
   if (!content.value) return;
   try {
-    await navigator.clipboard.writeText(content.value);
+    await fasty.clipboard.write(content.value);
   } catch {
     return;
   }

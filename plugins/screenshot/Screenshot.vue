@@ -6,8 +6,9 @@ import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Camera, Monitor, AppWindow, Scan, Loader2,
-  Trash2, Settings, Pencil, Pin,
+  Trash2, Settings, Pencil, Pin, ScanText, Download, RotateCw, ImageIcon,
 } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
@@ -167,6 +168,64 @@ async function pinRecord(record: ScreenshotRecord) {
   }
 }
 
+// ═══════════ OCR 文字识别 ═══════════
+
+const ocrResult = ref('');
+const isOcrLoading = ref(false);
+const showOcrPanel = ref(false);
+
+/** 对当前预览截图执行 OCR 文字识别 */
+async function ocrFromPreview(record: ScreenshotRecord) {
+  isOcrLoading.value = true;
+  showOcrPanel.value = true;
+  ocrResult.value = '';
+  try {
+    const result = await fasty.ocr.recognize(record.path, ['zh-Hans', 'en']);
+    ocrResult.value = result?.text || t('screenshot.ocrNoText') || '未识别到文字';
+  } catch (e) {
+    ocrResult.value = String(e);
+    logger.error('screenshot', 'OCR 识别失败', e);
+  } finally {
+    isOcrLoading.value = false;
+  }
+}
+
+/** 复制 OCR 结果到剪贴板 */
+async function copyOcrResult() {
+  if (!ocrResult.value) return;
+  try {
+    await fasty.clipboard.write(ocrResult.value);
+  } catch (e) {
+    logger.error('screenshot', '复制 OCR 结果失败', e);
+  }
+}
+
+// ═══════════ 图片处理 ═══════════
+
+/** 获取截图图片信息 */
+async function getImageInfo(record: ScreenshotRecord) {
+  try {
+    const info = await fasty.image.getInfo(record.path);
+    return info;
+  } catch (e) {
+    logger.error('screenshot', '获取图片信息失败', e);
+    return null;
+  }
+}
+
+/** 图片格式转换 — 另存为指定格式 */
+async function convertScreenshot(record: ScreenshotRecord, format: string) {
+  try {
+    const ext = format.toLowerCase();
+    const outPath = record.path.replace(/\.[^.]+$/, `.${ext}`);
+    await fasty.image.convert(record.path, outPath);
+    logger.info('screenshot', `格式转换完成: ${outPath}`);
+    await loadHistory();
+  } catch (e) {
+    logger.error('screenshot', '格式转换失败', e);
+  }
+}
+
 // ═══════════ 键盘导航 ═══════════
 
 function onKeyDown(e: KeyboardEvent) {
@@ -284,9 +343,21 @@ onUnmounted(() => {
           <div class="preview-actions">
             <span class="preview-meta">{{ previewRecord.width }}×{{ previewRecord.height }}</span>
             <div class="action-btns">
+              <button class="p-btn" @click="ocrFromPreview(previewRecord)" :title="$t('screenshot.ocr') ?? 'OCR 文字识别'" :disabled="isOcrLoading"><ScanText :size="13" /></button>
+              <button class="p-btn" @click="convertScreenshot(previewRecord, 'jpg')" :title="$t('screenshot.convertJpg') ?? '转为 JPG'"><ImageIcon :size="13" /></button>
               <button class="p-btn" @click="openInEditor(previewRecord)" :title="$t('screenshot.edit')"><Pencil :size="13" /></button>
               <button class="p-btn" @click="pinRecord(previewRecord)" :title="$t('screenshot.pinToDesktop')"><Pin :size="13" /></button>
             </div>
+          </div>
+          <!-- OCR 结果面板 -->
+          <div v-if="showOcrPanel" class="ocr-panel">
+            <div class="ocr-header">
+              <span class="ocr-title">{{ $t('screenshot.ocrResult') ?? 'OCR 识别结果' }}</span>
+              <button class="ocr-copy" @click="copyOcrResult" :disabled="!ocrResult || isOcrLoading">{{ $t('common.copy') ?? '复制' }}</button>
+              <button class="ocr-close" @click="showOcrPanel = false">✕</button>
+            </div>
+            <div v-if="isOcrLoading" class="ocr-loading"><Loader2 :size="14" class="spin" /> {{ $t('screenshot.ocrRecognizing') ?? '正在识别...' }}</div>
+            <textarea v-else class="ocr-text" readonly :value="ocrResult" />
           </div>
         </template>
         <div v-else class="preview-empty">
@@ -350,6 +421,16 @@ onUnmounted(() => {
 .action-btns { display: flex; gap: 4px; }
 .p-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-primary); color: var(--color-text-secondary); cursor: pointer; transition: all 0.12s; }
 .p-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+/* OCR 面板 */
+.ocr-panel { display:flex; flex-direction:column; border-top:1px solid var(--color-border-light); max-height:160px; flex-shrink:0; }
+.ocr-header { display:flex; align-items:center; gap:6px; padding:4px 10px; background:var(--color-bg-secondary); }
+.ocr-title { font-size:11px; font-weight:600; color:var(--color-text-secondary); flex:1; }
+.ocr-copy { padding:2px 8px; border:1px solid var(--color-border); border-radius:3px; font-size:10px; cursor:pointer; background:var(--color-bg-primary); color:var(--color-text-secondary); }
+.ocr-copy:hover { background:var(--color-accent); color:#fff; border-color:var(--color-accent); }
+.ocr-close { width:18px; height:18px; border:none; background:transparent; color:var(--color-text-tertiary); cursor:pointer; font-size:11px; }
+.ocr-loading { display:flex; align-items:center; gap:6px; padding:8px 10px; font-size:11px; color:var(--color-text-tertiary); }
+.ocr-text { flex:1; padding:6px 10px; border:none; background:var(--color-bg-primary); color:var(--color-text-primary); font-size:11px; line-height:1.5; resize:none; outline:none; }
 
 .preview-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-tertiary); }
 .preview-empty p { font-size: 11px; margin: 0; }

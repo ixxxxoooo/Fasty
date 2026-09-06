@@ -6,13 +6,18 @@ import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import {
   RefreshCw, Loader2, XCircle, ArrowUpDown,
-  Cpu, MemoryStick, Activity,
+  Cpu, MemoryStick, Activity, Bell,
 } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
+
+/** 高 CPU 告警阈值 */
+const cpuAlertThreshold = ref(80);
+/** 已告警的进程 PID（避免重复通知） */
+const alertedPids = new Set<number>();
 
 interface ProcessInfo {
   pid: number;
@@ -76,6 +81,8 @@ async function loadProcesses(isFirst = false) {
       sortBy: sortBy.value,
       limit: 120,
     });
+    // 检查高 CPU 进程告警
+    checkCpuAlerts();
   } catch (e) {
     logger.error('process-manager', '获取进程列表失败', e);
   } finally {
@@ -157,6 +164,25 @@ function tickRefresh() {
   void loadProcesses();
 }
 
+/** 检查高 CPU 进程并发送通知 */
+function checkCpuAlerts() {
+  for (const proc of processes.value) {
+    if (proc.cpu_usage >= cpuAlertThreshold.value && !alertedPids.has(proc.pid)) {
+      alertedPids.add(proc.pid);
+      fasty.showNotificationWithId(
+        t('processManager.cpuAlert') ?? '⚠️ 高 CPU 占用',
+        `${proc.name} (PID: ${proc.pid}) CPU ${proc.cpu_usage.toFixed(1)}%`,
+        `proc-alert-${proc.pid}`,
+      ).catch(() => {});
+    }
+  }
+  // 清理已结束的进程 PID
+  const currentPids = new Set(processes.value.map(p => p.pid));
+  for (const pid of alertedPids) {
+    if (!currentPids.has(pid)) alertedPids.delete(pid);
+  }
+}
+
 onMounted(async () => {
   if (pluginData.content) searchQuery.value = pluginData.content;
 
@@ -199,6 +225,11 @@ onUnmounted(() => {
       <label class="auto-refresh-toggle">
         <input type="checkbox" v-model="autoRefresh" />
         <span>{{ $t('processManager.autoRefresh') }}</span>
+      </label>
+      <label class="auto-refresh-toggle" :title="$t('processManager.cpuAlertThreshold') ?? 'CPU 告警阈值'">
+        <Bell :size="12" />
+        <input type="number" v-model.number="cpuAlertThreshold" min="50" max="100" class="threshold-input" />
+        <span>%</span>
       </label>
       <button class="refresh-btn" @click="loadProcesses()" :title="$t('processManager.refresh')">
         <RefreshCw :size="13" />
@@ -280,6 +311,7 @@ onUnmounted(() => {
 .sort-btn.active { color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 10%, transparent); }
 .auto-refresh-toggle { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--color-text-tertiary); cursor:pointer; white-space:nowrap; }
 .auto-refresh-toggle input { accent-color:var(--color-accent); }
+.threshold-input { width:36px; padding:1px 2px; border:1px solid var(--color-border); border-radius:3px; font-size:10px; text-align:center; background:var(--color-bg-primary); color:var(--color-text-primary); outline:none; }
 .refresh-btn { display:flex; align-items:center; justify-content:center; width:28px; height:28px; border:none; background:transparent; color:var(--color-text-tertiary); border-radius:var(--radius-sm); cursor:pointer; }
 .refresh-btn:hover { background:var(--color-bg-tertiary); }
 

@@ -4,6 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { Copy, Check, Clock, ArrowDownToLine } from 'lucide-vue-next';
 import { detectInputType, parseTimestampInput } from '@/utils/time';
 
@@ -145,7 +146,7 @@ const formatResults = computed(() => {
  */
 async function copyText(text: string, key: string) {
   try {
-    await navigator.clipboard.writeText(text);
+    await fasty.clipboard.write(text);
   } catch {
     return;
   }
