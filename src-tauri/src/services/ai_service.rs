@@ -641,3 +641,116 @@ fn builtin_models(provider: &str) -> Vec<AiModel> {
         })
         .collect()
 }
+
+// ───────────────────────── AI 绘画（图像生成） ─────────────────────────
+
+/// AI 绘画（图像生成）— 调用 OpenAI 兼容的 /images/generations 接口
+///
+/// 生成结果会保存为 PNG 文件到应用数据目录 ai-images/ 下，返回本地路径供前端展示。
+///
+/// # 参数
+/// - `app`: Tauri AppHandle（用于获取应用数据目录保存图片）
+/// - `prompt`: 图片描述文本
+/// - `size`: 图片尺寸（如 "1024x1024"），缺省 1024x1024
+///
+/// # 返回值
+/// JSON: `{ path, prompt, size }`
+pub async fn generate_image(
+    prompt: String,
+    size: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let config = load_ai_config();
+    if !config.enabled {
+        return Err("AI 功能未启用，请在设置中开启".into());
+    }
+    if config.api_key.is_empty() && config.provider != "ollama" {
+        return Err("未配置 AI API Key，请在设置中填写".into());
+    }
+
+    // 图像生成模型：优先取 ai_image_model 设置，缺省按 Provider 推断
+    let image_model = settings_service::get_setting("ai_image_model")
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            if config.provider == "openai" {
+                "dall-e-3".to_string()
+            } else {
+                config.model.clone()
+            }
+        });
+
+    let final_size = size.unwrap_or_else(|| "1024x1024".to_string());
+    let body = serde_json::json!({
+        "model": image_model,
+        "prompt": prompt,
+        "n": 1,
+        "size": final_size,
+    });
+    let headers = build_headers(&config);
+    let url = format!("{}/images/generations", config.base_url);
+
+    info!("AI 绘画请求: model={}, size={}", image_model, final_size);
+
+    let client = crate::commands::http::get_client();
+    let mut req = client.post(&url);
+    for (k, v) in &headers {
+        req = req.header(k, v);
+    }
+
+    let response = req
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("AI 绘画请求失败: {e}"))?;
+
+    let status = response.status();
+    let response_text = response
+        .text()
+        .await
+        .map_err(|e| format!("读取 AI 绘画响应失败: {e}"))?;
+
+    if !status.is_success() {
+        return Err(format!("AI 绘画请求失败 ({}): {}", status, response_text));
+    }
+
+    let parsed: serde_json::Value =
+        serde_json::from_str(&response_text).map_err(|e| format!("解析 AI 绘画响应失败: {e}"))?;
+    let data = parsed["data"]
+        .get(0)
+        .ok_or("AI 绘画响应中没有 data")?;
+
+    // 保存图片到 ~/.fasty/ai-images/（与截图 ~/.fasty/screenshots 同一规范）
+    let dir = dirs::home_dir()
+        .ok_or("无法获取用户主目录")?
+        .join(".fasty/ai-images");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建图片目录失败: {e}"))?;
+    let file_path = dir.join(format!("{}.png", uuid::Uuid::new_v4()));
+
+    // 优先 base64 数据，其次下载 URL
+    if let Some(b64) = data["b64_json"].as_str() {
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .map_err(|e| format!("解码图片数据失败: {e}"))?;
+        std::fs::write(&file_path, &bytes).map_err(|e| format!("保存图片失败: {e}"))?;
+    } else if let Some(url) = data["url"].as_str() {
+        let bytes = client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("下载图片失败: {e}"))?
+            .bytes()
+            .await
+            .map_err(|e| format!("读取图片失败: {e}"))?;
+        std::fs::write(&file_path, &bytes).map_err(|e| format!("保存图片失败: {e}"))?;
+    } else {
+        return Err("AI 绘画响应中没有图片数据".into());
+    }
+
+    info!("AI 绘画完成: {}", file_path.to_string_lossy());
+
+    Ok(serde_json::json!({
+        "path": file_path.to_string_lossy().to_string(),
+        "prompt": prompt,
+        "size": final_size,
+    }))
+}

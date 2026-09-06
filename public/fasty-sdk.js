@@ -236,6 +236,7 @@
       getModels: function () { return callApi('ai.getModels', []); },
       getConfig: function () { return callApi('ai.getConfig', []); },
       abort: function (requestId) { return callApi('ai.abort', [requestId]); },
+      imageGenerate: function (prompt, size) { return callApi('ai.imageGenerate', [prompt, size]); },
     },
 
     // ─── Shell / 系统 ───

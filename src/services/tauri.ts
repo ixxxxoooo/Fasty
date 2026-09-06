@@ -263,6 +263,79 @@ export async function getSelectedText(): Promise<string> {
   return invoke('get_selected_text');
 }
 
+// ─────── 超级面板增强 API ───────
+
+/** 智能预览检测结果 */
+export interface SmartPreview {
+  type: 'Timestamp' | 'Url' | 'Color' | 'IpAddress' | 'Json' | 'MathExpr' | 'Email' | 'Translation' | 'PlainText';
+  // Timestamp
+  original?: string;
+  formatted?: string;
+  relative?: string;
+  // Url
+  url?: string;
+  domain?: string;
+  protocol?: string;
+  // Color
+  value?: string;
+  hex?: string;
+  rgb?: string;
+  // IpAddress
+  ip?: string;
+  version?: string;
+  // Json
+  // formatted 已在上方
+  line_count?: number;
+  // MathExpr
+  expr?: string;
+  result?: string;
+  // Email
+  email?: string;
+  // domain 已在上方
+  // Translation
+  source?: string;
+  detected_lang?: string;
+  // PlainText
+  summary?: string;
+  char_count?: number;
+  word_count?: number;
+}
+
+/** 智能预览检测 */
+export async function smartPreviewDetect(text: string): Promise<SmartPreview[]> {
+  return invoke('smart_preview_detect', { text });
+}
+
+/** 检查辅助功能权限 */
+export async function checkAccessibilityPermission(): Promise<boolean> {
+  return invoke('check_accessibility_permission');
+}
+
+/** 请求辅助功能权限 */
+export async function requestAccessibilityPermission(): Promise<boolean> {
+  return invoke('request_accessibility_permission');
+}
+
+/** 获取超级面板鼠标触发状态 */
+export async function getSuperPanelMouseEnabled(): Promise<boolean> {
+  return invoke('get_super_panel_mouse_enabled');
+}
+
+/** 设置超级面板鼠标触发开关 */
+export async function setSuperPanelMouseEnabled(enabled: boolean): Promise<void> {
+  return invoke('set_super_panel_mouse_enabled', { enabled });
+}
+
+/** 获取超级面板鼠标长按阈值（毫秒） */
+export async function getSuperPanelMouseThreshold(): Promise<number> {
+  return invoke('get_super_panel_mouse_threshold');
+}
+
+/** 设置超级面板鼠标长按阈值（毫秒） */
+export async function setSuperPanelMouseThreshold(threshold: number): Promise<void> {
+  return invoke('set_super_panel_mouse_threshold', { threshold });
+}
+
 // ─────── 后台任务 API（P2） ───────
 
 /** 注册后台任务 */

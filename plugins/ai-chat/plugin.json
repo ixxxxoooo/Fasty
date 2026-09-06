@@ -5,10 +5,11 @@
   "logo": "logo.png",
   "version": "1.0.0",
   "author": "ixxxxoooo",
-  "description": "AI 对话助手，支持流式输出、多模型切换、对话历史",
+  "description": "AI 对话助手，支持流式输出、多模型切换、对话历史、AI 绘画",
   "category": "utility",
   "permissions": [
-    "ai"
+    "ai",
+    "fs.write"
   ],
   "pluginSetting": {
     "height": 560
@@ -17,7 +18,7 @@
     {
       "code": "ai-chat",
       "explain": "与 AI 进行对话",
-      "icon": "bot",
+      "icon": "sparkles",
       "cmds": [
         "AI 助手",
         "AI 对话",

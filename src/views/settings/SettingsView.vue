@@ -32,11 +32,19 @@ import {
   Cpu,
   Thermometer,
   Hash,
+  Mouse,
+  Shield,
+  Timer,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
-import { pickPluginDirectory, getPluginShortcuts, setPluginShortcut } from '@/services/tauri';
+import {
+  pickPluginDirectory, getPluginShortcuts, setPluginShortcut,
+  checkAccessibilityPermission, requestAccessibilityPermission,
+  getSuperPanelMouseEnabled, setSuperPanelMouseEnabled,
+  getSuperPanelMouseThreshold, setSuperPanelMouseThreshold,
+} from '@/services/tauri';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import ShortcutRecorder from '@/components/settings/ShortcutRecorder.vue';
 import type { PluginInfo } from '@/types';
@@ -469,6 +477,61 @@ async function loadPluginShortcuts() {
   }
 }
 
+// ─── 超级面板配置状态 ───
+const superPanelMouseEnabled = ref(true);
+const superPanelMouseThreshold = ref(500);
+const accessibilityGranted = ref(true);
+
+/** 加载超级面板配置 */
+async function loadSuperPanelConfig() {
+  try {
+    superPanelMouseEnabled.value = await getSuperPanelMouseEnabled();
+    superPanelMouseThreshold.value = await getSuperPanelMouseThreshold();
+    accessibilityGranted.value = await checkAccessibilityPermission();
+  } catch (e) {
+    console.error('加载超级面板配置失败:', e);
+  }
+}
+
+/** 切换鼠标长按触发开关 */
+async function toggleSuperPanelMouse(enabled: boolean) {
+  superPanelMouseEnabled.value = enabled;
+  try {
+    await setSuperPanelMouseEnabled(enabled);
+  } catch (e) {
+    console.error('设置超级面板鼠标触发失败:', e);
+  }
+}
+
+/** 更新鼠标长按阈值 */
+async function updateMouseThreshold(value: number) {
+  superPanelMouseThreshold.value = value;
+  try {
+    await setSuperPanelMouseThreshold(value);
+  } catch (e) {
+    console.error('设置超级面板阈值失败:', e);
+  }
+}
+
+/** 请求辅助功能权限 */
+async function handleRequestAccessibility() {
+  try {
+    const granted = await requestAccessibilityPermission();
+    accessibilityGranted.value = granted;
+  } catch (e) {
+    console.error('请求辅助功能权限失败:', e);
+  }
+}
+
+/** 刷新权限状态 */
+async function refreshAccessibilityStatus() {
+  try {
+    accessibilityGranted.value = await checkAccessibilityPermission();
+  } catch (e) {
+    console.error('检查权限失败:', e);
+  }
+}
+
 /** 更新全局唤起快捷键 */
 async function handleSetLauncherShortcut(shortcut: string) {
   shortcutError.value = null;
@@ -491,6 +554,7 @@ onMounted(async () => {
   pluginsStore.loadPlugins();
   void loadPluginShortcuts();
   void loadWebQuickCommands();
+  void loadSuperPanelConfig();
 
   try {
     const win = getCurrentWebviewWindow();
@@ -757,6 +821,89 @@ onUnmounted(() => {
                 </div>
               </div>
             </details>
+          </div>
+
+          <!-- 超级面板配置 -->
+          <div class="setting-group">
+            <h3 class="group-title">{{ $t('settings.superPanel.title') }}</h3>
+
+            <!-- 超级面板快捷键 -->
+            <div class="hk-table">
+              <div class="hk-row">
+                <span class="hk-name">{{ $t('settings.superPanel.shortcut') }}</span>
+                <ShortcutRecorder
+                  compact
+                  :model-value="settingsStore.superPanelShortcut || 'Option+C'"
+                  @update:model-value="(val: string) => settingsStore.updateSuperPanelShortcut(val)"
+                />
+              </div>
+            </div>
+
+            <!-- 鼠标长按触发开关 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Mouse :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.mouseEnabled') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.mouseEnabledDesc') }}</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="superPanelMouseEnabled"
+                  @change="toggleSuperPanelMouse(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
+            <!-- 长按阈值 -->
+            <div class="setting-row" v-if="superPanelMouseEnabled">
+              <div class="setting-info">
+                <Timer :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.mouseThreshold') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.mouseThresholdDesc') }}</span>
+                </div>
+              </div>
+              <div class="temp-control">
+                <input
+                  type="range"
+                  class="temp-slider"
+                  :value="superPanelMouseThreshold"
+                  min="300"
+                  max="1500"
+                  step="50"
+                  @input="updateMouseThreshold(parseInt(($event.target as HTMLInputElement).value))"
+                />
+                <span class="temp-value">{{ superPanelMouseThreshold }}ms</span>
+              </div>
+            </div>
+
+            <!-- 辅助功能权限状态 -->
+            <div class="setting-row" v-if="superPanelMouseEnabled">
+              <div class="setting-info">
+                <Shield :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.accessibilityPermission') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.accessibilityDesc') }}</span>
+                </div>
+              </div>
+              <div class="permission-status">
+                <span v-if="accessibilityGranted" class="permission-granted">
+                  <CheckCircle2 :size="14" /> {{ $t('settings.superPanel.granted') }}
+                </span>
+                <div v-else class="permission-actions">
+                  <button class="permission-btn" @click="handleRequestAccessibility">
+                    {{ $t('settings.superPanel.requestPermission') }}
+                  </button>
+                  <button class="permission-btn-secondary" @click="refreshAccessibilityStatus">
+                    {{ $t('settings.superPanel.checkPermission') }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -2252,6 +2399,50 @@ onUnmounted(() => {
   border-radius: 6px;
   background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);
+}
+
+/* ─── 超级面板权限状态 ─── */
+.permission-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.permission-granted {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-success, #22c55e);
+  font-weight: 500;
+}
+.permission-actions {
+  display: flex;
+  gap: 6px;
+}
+.permission-btn {
+  padding: 5px 12px;
+  border: none;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: opacity 0.1s;
+}
+.permission-btn:hover { opacity: 0.9; }
+.permission-btn-secondary {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.1s;
+}
+.permission-btn-secondary:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 /* ─── AI 配置 ─── */

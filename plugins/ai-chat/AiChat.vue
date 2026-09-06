@@ -1,67 +1,111 @@
 <!-- @author ixxxxoooo -->
-<!-- AI 助手 — 流式对话、多模型切换、对话历史 -->
+<!-- AI 助手 — 流式对话（Markdown 实时渲染 + 思考过程自动滚动）、会话历史、AI 绘画 -->
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, watch, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty, type AiStreamChunk } from '@/services/fasty-api';
+import { convertFileSrc } from '@tauri-apps/api/core';
+import MarkdownIt from 'markdown-it';
 import {
-  Bot, Send, Trash2, RefreshCw, Copy, Check, ChevronDown,
-  StopCircle, Settings2, Loader2, User, Sparkles,
+  ArrowDown, Bot, Check, ChevronDown, Copy, FolderOpen, Image as ImageIcon,
+  Loader2, MessageSquare, Palette, Plus, RefreshCw, Send, Settings2,
+  Sparkles, StopCircle, Trash2, User, X,
 } from 'lucide-vue-next';
+import {
+  type AiChatData, type AiChatMessage, type AiChatSession, type AiDrawRecord,
+  createEmptyData, generateId, getActiveSession, newSession, switchSession,
+  deleteSession, appendMessage, popLastAssistant, addDrawRecord, removeDrawRecord,
+  sortedSessions, formatRelativeTime, truncateText,
+} from './aiChatStore';
 
 const { t } = useI18n();
+const pluginData = inject<Record<string, any>>('pluginData', {});
+
+// ─── Markdown 渲染 ───
+
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  typographer: true,
+  breaks: true,
+});
+
+/** 渲染 Markdown 文本 */
+function renderMarkdown(text: string): string {
+  return text ? md.render(text) : '';
+}
 
 // ─── 状态 ───
 
-interface Message {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-  reasoning_content?: string;
-  timestamp: number;
-}
+/** 当前页签：chat 对话 / draw 绘画 */
+const activeTab = ref<'chat' | 'draw'>('chat');
 
-const messages = ref<Message[]>([]);
+/** 持久化数据（会话 + 绘画记录），通过 pluginData 自动落盘 */
+const data = ref<AiChatData>(createEmptyData());
+
 const inputText = ref('');
 const isStreaming = ref(false);
 const currentStreamContent = ref('');
 const currentReasoningContent = ref('');
 const showModelPicker = ref(false);
 const copiedIdx = ref<number | null>(null);
-const showSettings = ref(false);
+const configHintVisible = ref(true);
 
-/** 可用模型列表 */
+/** 模型列表 */
 const models = ref<Array<{ id: string; name: string; provider: string }>>([]);
 const selectedModel = ref('');
 
 /** AI 配置状态 */
-const aiConfig = ref<{
-  enabled: boolean;
-  provider: string;
-  model: string;
-  has_api_key: boolean;
-} | null>(null);
+const aiConfig = ref<{ enabled: boolean; provider: string; model: string; has_api_key: boolean } | null>(null);
 
-/** 滚动容器引用 */
+/** 滚动容器 */
 const chatContainer = ref<HTMLDivElement | null>(null);
+/** 是否跟随流式输出自动滚动 */
+const followScroll = ref(true);
 
-/** 当前活跃的 abort 函数 */
+/** 活跃的 abort 函数 */
 let currentAbort: (() => void) | null = null;
 
-/** 历史存储 key */
-const HISTORY_KEY = 'ai_chat_history';
+// ─── 绘画状态 ───
+
+const drawInput = ref('');
+const isGenerating = ref(false);
+const drawError = ref('');
+const selectedSize = ref('1024x1024');
+const selectedImageId = ref<string | null>(null);
+const copiedPromptId = ref<string | null>(null);
+
+/** 绘画尺寸选项 */
+const DRAW_SIZES = ['1024x1024', '1024x1792', '1792x1024'] as const;
 
 // ─── 计算属性 ───
 
-/** 当前显示的模型名 */
+/** 当前活跃会话 */
+const activeSession = computed(() => getActiveSession(data.value));
+
+/** 当前会话消息 */
+const messages = computed<AiChatMessage[]>(() => activeSession.value?.messages ?? []);
+
+/** 会话列表（按活跃时间倒序） */
+const sessions = computed(() => sortedSessions(data.value));
+
+/** 当前会话标题 */
+const sessionTitle = computed(() => {
+  const s = activeSession.value;
+  if (s) return s.title;
+  return t('aiChat.appName');
+});
+
+/** 模型名称 */
 const currentModelName = computed(() => {
   if (selectedModel.value) {
-    const m = models.value.find(m => m.id === selectedModel.value);
+    const m = models.value.find((m) => m.id === selectedModel.value);
     return m?.name || selectedModel.value;
   }
   return aiConfig.value?.model || 'Default';
 });
 
-/** 是否可以发送 */
+/** 是否可发送 */
 const canSend = computed(() => {
   return inputText.value.trim().length > 0 && !isStreaming.value && aiConfig.value?.enabled;
 });
@@ -73,16 +117,62 @@ const configHint = computed(() => {
   return '';
 });
 
-// ─── 方法 ───
+/** 绘画记录 */
+const drawRecords = computed<AiDrawRecord[]>(() => data.value.drawRecords);
 
-/** 滚动到底部 */
-function scrollToBottom() {
+/** 当前选中的绘画图片 */
+const selectedImage = computed<AiDrawRecord | null>(() => {
+  if (!selectedImageId.value) return null;
+  return drawRecords.value.find((r) => r.id === selectedImageId.value) ?? null;
+});
+
+/** 本地文件转 asset URL（供 <img> 展示） */
+function assetUrl(path: string): string {
+  return convertFileSrc(path);
+}
+
+/** 消息 Markdown（仅 assistant 渲染） */
+function messageHtml(content: string): string {
+  return renderMarkdown(content);
+}
+
+/** 思考过程 Markdown */
+function reasoningHtml(content: string): string {
+  return renderMarkdown(content);
+}
+
+// ─── 滚动 ───
+
+/** 判断滚动容器是否接近底部 */
+function isNearBottom(): boolean {
+  const el = chatContainer.value;
+  if (!el) return true;
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+}
+
+/** 滚动到底部（force=true 无视跟随标记） */
+function scrollToBottom(force = false) {
+  if (!force && !followScroll.value) return;
   nextTick(() => {
-    if (chatContainer.value) {
-      chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
-    }
+    const el = chatContainer.value;
+    if (el) el.scrollTop = el.scrollHeight;
   });
 }
+
+/** 流式滚动过程中用户手动上翻 → 暂停跟随 */
+function handleScroll() {
+  if (isStreaming.value) {
+    followScroll.value = isNearBottom();
+  }
+}
+
+/** 点击“回到底部”按钮 */
+function jumpToBottom() {
+  followScroll.value = true;
+  scrollToBottom(true);
+}
+
+// ─── 数据加载 / 持久化 ───
 
 /** 加载 AI 配置 */
 async function loadConfig() {
@@ -98,78 +188,57 @@ async function loadConfig() {
 async function loadModels() {
   try {
     const list = await fasty.ai.getModels();
-    models.value = list as any[] || [];
+    models.value = (list as any[]) || [];
   } catch (e) {
     console.error('加载模型列表失败:', e);
   }
 }
 
-/** 加载历史记录 */
-async function loadHistory() {
-  try {
-    const data = await fasty.db.get(HISTORY_KEY);
-    if (data && typeof data === 'object' && (data as any).value) {
-      messages.value = JSON.parse((data as any).value);
-    }
-  } catch {
-    // 无历史记录
+/** 从 pluginData 恢复持久化数据 */
+function restoreData() {
+  const saved = pluginData?.data;
+  if (saved && typeof saved === 'object' && Array.isArray(saved.sessions)) {
+    data.value = saved as AiChatData;
+  } else {
+    data.value = createEmptyData();
   }
 }
 
-/** 保存历史记录 */
-async function saveHistory() {
-  try {
-    // 只保留最近 50 条消息
-    const toSave = messages.value.slice(-50);
-    await fasty.db.put(HISTORY_KEY, JSON.stringify(toSave));
-  } catch (e) {
-    console.error('保存对话历史失败:', e);
-  }
-}
+// ─── 对话 ───
 
 /** 发送消息 */
 async function sendMessage() {
   const text = inputText.value.trim();
-  if (!text || isStreaming.value) return;
+  if (!text || isStreaming.value || !aiConfig.value?.enabled) return;
 
-  // 添加用户消息
-  messages.value.push({
-    role: 'user',
-    content: text,
-    timestamp: Date.now(),
-  });
+  // 无会话时自动新建
+  let session = getActiveSession(data.value);
+  if (!session) {
+    session = newSession(data.value);
+  }
+  const sessionId = session.id;
+
+  appendMessage(data.value, sessionId, { role: 'user', content: text, timestamp: Date.now() });
   inputText.value = '';
-  scrollToBottom();
-
-  // 开始流式生成
+  followScroll.value = true;
   isStreaming.value = true;
   currentStreamContent.value = '';
   currentReasoningContent.value = '';
 
   try {
-    // 构建消息（包含历史上下文）
-    const chatMessages = messages.value.map(m => ({
-      role: m.role,
-      content: m.content,
-    }));
+    // 快照当前会话上下文
+    const chatMessages = (getSession(data.value, sessionId)?.messages ?? [])
+      .map((m) => ({ role: m.role, content: m.content }));
 
     const abortable = fasty.ai.chatStream(
-      {
-        messages: chatMessages,
-        model: selectedModel.value || undefined,
-      },
+      { messages: chatMessages, model: selectedModel.value || undefined },
       (chunk: AiStreamChunk) => {
         if (chunk.type === 'delta') {
-          if (chunk.content) {
-            currentStreamContent.value += chunk.content;
-          }
-          if (chunk.reasoning_content) {
-            currentReasoningContent.value += chunk.reasoning_content;
-          }
+          if (chunk.content) currentStreamContent.value += chunk.content;
+          if (chunk.reasoning_content) currentReasoningContent.value += chunk.reasoning_content;
           scrollToBottom();
         } else if (chunk.type === 'done') {
-          // 完成：将流式内容添加为消息
-          messages.value.push({
+          appendMessage(data.value, sessionId, {
             role: 'assistant',
             content: currentStreamContent.value,
             reasoning_content: currentReasoningContent.value || undefined,
@@ -179,41 +248,35 @@ async function sendMessage() {
           currentReasoningContent.value = '';
           isStreaming.value = false;
           currentAbort = null;
-          void saveHistory();
-          scrollToBottom();
+          scrollToBottom(true);
         } else if (chunk.type === 'error') {
-          if (currentStreamContent.value) {
-            messages.value.push({
-              role: 'assistant',
-              content: currentStreamContent.value + `\n\n⚠️ ${chunk.error}`,
-              timestamp: Date.now(),
-            });
-          } else {
-            messages.value.push({
-              role: 'assistant',
-              content: `⚠️ ${chunk.error || t('aiChat.streamError')}`,
-              timestamp: Date.now(),
-            });
-          }
+          const errContent = currentStreamContent.value
+            ? `${currentStreamContent.value}\n\n⚠️ ${chunk.error}`
+            : `⚠️ ${chunk.error || t('aiChat.streamError')}`;
+          appendMessage(data.value, sessionId, {
+            role: 'assistant',
+            content: errContent,
+            reasoning_content: currentReasoningContent.value || undefined,
+            timestamp: Date.now(),
+          });
           currentStreamContent.value = '';
           currentReasoningContent.value = '';
           isStreaming.value = false;
           currentAbort = null;
-          scrollToBottom();
+          scrollToBottom(true);
         }
       },
     );
-
     currentAbort = abortable.abort.bind(abortable);
   } catch (e) {
-    messages.value.push({
+    appendMessage(data.value, sessionId, {
       role: 'assistant',
       content: `⚠️ ${e instanceof Error ? e.message : String(e)}`,
       timestamp: Date.now(),
     });
     isStreaming.value = false;
     currentAbort = null;
-    scrollToBottom();
+    scrollToBottom(true);
   }
 }
 
@@ -225,31 +288,15 @@ function stopGeneration() {
   }
 }
 
-/** 清空对话 */
-async function clearChat() {
-  messages.value = [];
-  currentStreamContent.value = '';
-  currentReasoningContent.value = '';
-  if (currentAbort) {
-    currentAbort();
-    currentAbort = null;
-  }
-  isStreaming.value = false;
-  await fasty.db.remove(HISTORY_KEY);
-}
-
-/** 重新生成 */
+/** 重新生成最后一条回复 */
 function regenerate() {
-  if (messages.value.length === 0) return;
-  // 移除最后一条 assistant 消息
-  if (messages.value[messages.value.length - 1].role === 'assistant') {
-    messages.value.pop();
-  }
-  // 用最后一条 user 消息重新发送
-  if (messages.value.length > 0 && messages.value[messages.value.length - 1].role === 'user') {
-    const lastMsg = messages.value[messages.value.length - 1].content;
-    messages.value.pop();
-    inputText.value = lastMsg;
+  const session = getActiveSession(data.value);
+  if (!session || isStreaming.value || session.messages.length === 0) return;
+  popLastAssistant(data.value, session.id);
+  const last = session.messages[session.messages.length - 1];
+  if (last && last.role === 'user') {
+    session.messages.pop();
+    inputText.value = last.content;
     void sendMessage();
   }
 }
@@ -261,7 +308,7 @@ async function copyMessage(idx: number) {
   try {
     await fasty.clipboard.write(msg.content);
     copiedIdx.value = idx;
-    setTimeout(() => { copiedIdx.value = null; }, 2000);
+    setTimeout(() => { copiedIdx.value = null; }, 1500);
   } catch {
     // 忽略
   }
@@ -273,6 +320,29 @@ function selectModel(modelId: string) {
   showModelPicker.value = false;
 }
 
+/** 新建对话 */
+function handleNewChat() {
+  if (isStreaming.value) return;
+  newSession(data.value);
+  followScroll.value = true;
+}
+
+/** 切换会话 */
+function handleSwitchSession(id: string) {
+  if (isStreaming.value) return;
+  switchSession(data.value, id);
+  followScroll.value = true;
+  nextTick(() => scrollToBottom(true));
+}
+
+/** 删除会话 */
+function handleDeleteSession(id: string, e: Event) {
+  e.stopPropagation();
+  if (isStreaming.value) return;
+  if (!window.confirm(t('aiChat.confirmDelete'))) return;
+  deleteSession(data.value, id);
+}
+
 /** Enter 发送，Shift+Enter 换行 */
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey) {
@@ -281,17 +351,98 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+/** 输入框自动增高 */
+function autoResize(e: Event) {
+  const el = e.target as HTMLTextAreaElement;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+}
+
+/** 绘画输入 Enter 生成 */
+function handleDrawKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    void generateImage();
+  }
+}
+
+// ─── 绘画 ───
+
+/** 生成图片 */
+async function generateImage() {
+  const prompt = drawInput.value.trim();
+  if (!prompt || isGenerating.value || !aiConfig.value?.enabled) return;
+  isGenerating.value = true;
+  drawError.value = '';
+  try {
+    const res = await fasty.ai.imageGenerate(prompt, selectedSize.value);
+    const record: AiDrawRecord = {
+      id: generateId(),
+      prompt,
+      path: res.path,
+      size: res.size || selectedSize.value,
+      createdAt: Date.now(),
+    };
+    addDrawRecord(data.value, record);
+    selectedImageId.value = record.id;
+    drawInput.value = '';
+  } catch (e) {
+    drawError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    isGenerating.value = false;
+  }
+}
+
+/** 删除绘画记录 */
+async function deleteImage(record: AiDrawRecord, e?: Event) {
+  e?.stopPropagation();
+  removeDrawRecord(data.value, record.id);
+  if (selectedImageId.value === record.id) {
+    selectedImageId.value = drawRecords.value[0]?.id ?? null;
+  }
+  try {
+    await fasty.fs.delete(record.path);
+  } catch {
+    // 文件可能已不存在，忽略
+  }
+}
+
+/** 复制绘画提示词 */
+async function copyPrompt(record: AiDrawRecord) {
+  try {
+    await fasty.clipboard.write(record.prompt);
+    copiedPromptId.value = record.id;
+    setTimeout(() => { copiedPromptId.value = null; }, 1500);
+  } catch {
+    // 忽略
+  }
+}
+
+/** 在 Finder 中显示图片 */
+async function openInFolder(record: AiDrawRecord) {
+  try {
+    await fasty.shellShowInFolder(record.path);
+  } catch (e) {
+    console.error('打开所在文件夹失败:', e);
+  }
+}
+
 // ─── 生命周期 ───
 
 onMounted(async () => {
   await loadConfig();
-  await loadHistory();
-  scrollToBottom();
-  // 延迟加载模型列表
+  restoreData();
+  await nextTick();
+  scrollToBottom(true);
   if (aiConfig.value?.enabled) {
     void loadModels();
   }
 });
+
+/** 数据变化 → 写回 pluginData（由 PluginView 自动防抖持久化到 SQLite） */
+watch(data, (v) => {
+  if (pluginData) pluginData.data = v;
+}, { deep: true });
 
 onUnmounted(() => {
   if (currentAbort) {
@@ -302,186 +453,671 @@ onUnmounted(() => {
 
 <template>
   <div class="ai-chat">
-    <!-- 顶栏 -->
-    <header class="chat-header">
-      <div class="header-left">
-        <Bot :size="18" class="header-icon" />
-        <span class="header-title">{{ $t('aiChat.title') }}</span>
-      </div>
-      <div class="header-right">
-        <!-- 模型选择 -->
-        <div class="model-picker-wrap">
-          <button
-            class="model-btn"
-            @click="showModelPicker = !showModelPicker"
-            :title="$t('aiChat.switchModel')"
-          >
-            <Sparkles :size="13" />
-            <span class="model-name">{{ currentModelName }}</span>
-            <ChevronDown :size="12" />
-          </button>
-          <div v-if="showModelPicker" class="model-dropdown">
-            <div
-              v-for="m in models"
-              :key="m.id"
-              :class="['model-option', { active: selectedModel === m.id }]"
-              @click="selectModel(m.id)"
-            >
-              <span class="model-option-name">{{ m.name }}</span>
-              <span class="model-option-provider">{{ m.provider }}</span>
-            </div>
-            <div
-              :class="['model-option', { active: !selectedModel }]"
-              @click="selectModel('')"
-            >
-              <span class="model-option-name">{{ $t('aiChat.defaultModel') }}</span>
-              <span class="model-option-provider">{{ $t('aiChat.fromSettings') }}</span>
-            </div>
+    <div class="ai-chat-layout">
+      <!-- ═══ 侧边栏：会话历史 + 绘画画廊 ═══ -->
+      <aside class="ai-sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-logo">
+            <Sparkles :size="16" />
           </div>
+          <span class="brand-name">{{ $t('aiChat.appName') }}</span>
         </div>
-        <button class="icon-btn" @click="clearChat" :title="$t('aiChat.clearChat')">
-          <Trash2 :size="14" />
+
+        <button class="new-chat-btn" @click="handleNewChat" :disabled="isStreaming">
+          <Plus :size="14" />
+          <span>{{ $t('aiChat.newChat') }}</span>
         </button>
-      </div>
-    </header>
 
-    <!-- 配置提示 -->
-    <div v-if="configHint" class="config-hint">
-      <Settings2 :size="14" />
-      <span>{{ configHint }}</span>
-    </div>
-
-    <!-- 消息列表 -->
-    <div ref="chatContainer" class="chat-messages">
-      <div v-if="messages.length === 0 && !isStreaming" class="empty-state">
-        <Bot :size="40" class="empty-icon" />
-        <p class="empty-text">{{ $t('aiChat.emptyHint') }}</p>
-        <p class="empty-sub">{{ $t('aiChat.emptySubHint') }}</p>
-      </div>
-
-      <div
-        v-for="(msg, idx) in messages"
-        :key="idx"
-        :class="['message', msg.role]"
-      >
-        <div class="message-avatar">
-          <User v-if="msg.role === 'user'" :size="14" />
-          <Bot v-else :size="14" />
+        <div class="sidebar-tabs">
+          <button
+            :class="['tab-btn', { active: activeTab === 'chat' }]"
+            @click="activeTab = 'chat'"
+          >
+            <MessageSquare :size="13" />
+            <span>{{ $t('aiChat.chatTab') }}</span>
+          </button>
+          <button
+            :class="['tab-btn', { active: activeTab === 'draw' }]"
+            @click="activeTab = 'draw'"
+          >
+            <Palette :size="13" />
+            <span>{{ $t('aiChat.drawTab') }}</span>
+          </button>
         </div>
-        <div class="message-body">
-          <!-- 思维链 -->
-          <details v-if="msg.reasoning_content" class="reasoning-block">
-            <summary class="reasoning-summary">{{ $t('aiChat.thinking') }}</summary>
-            <div class="reasoning-content">{{ msg.reasoning_content }}</div>
-          </details>
-          <!-- 正文 -->
-          <div class="message-content" v-text="msg.content" />
-          <!-- 操作按钮 -->
-          <div class="message-actions">
+
+        <!-- 会话列表 -->
+        <div v-if="activeTab === 'chat'" class="sidebar-list">
+          <div v-if="sessions.length === 0" class="sidebar-empty">
+            <MessageSquare :size="22" class="sidebar-empty-icon" />
+            <p>{{ $t('aiChat.noHistory') }}</p>
+          </div>
+          <button
+            v-for="s in sessions"
+            :key="s.id"
+            :class="['session-item', { active: s.id === activeSession?.id }]"
+            @click="handleSwitchSession(s.id)"
+            :disabled="isStreaming"
+          >
+            <MessageSquare :size="13" class="session-icon" />
+            <span class="session-title">{{ truncateText(s.title, 12) }}</span>
+            <span class="session-time">{{ formatRelativeTime(s.updatedAt) }}</span>
             <button
-              v-if="msg.role === 'assistant'"
-              class="msg-action-btn"
-              @click="copyMessage(idx)"
-              :title="$t('common.copy')"
+              class="session-delete"
+              @click="handleDeleteSession(s.id, $event)"
+              :title="$t('aiChat.deleteSession')"
             >
-              <Check v-if="copiedIdx === idx" :size="12" class="copied-icon" />
-              <Copy v-else :size="12" />
+              <Trash2 :size="11" />
+            </button>
+          </button>
+        </div>
+
+        <!-- 绘画画廊（缩略图） -->
+        <div v-else class="sidebar-list">
+          <div v-if="drawRecords.length === 0" class="sidebar-empty">
+            <ImageIcon :size="22" class="sidebar-empty-icon" />
+            <p>{{ $t('aiChat.draw.emptyHint') }}</p>
+          </div>
+          <div
+            v-for="r in drawRecords"
+            :key="r.id"
+            :class="['draw-item', { active: r.id === selectedImageId }]"
+            @click="selectedImageId = r.id"
+          >
+            <img :src="assetUrl(r.path)" class="draw-thumb" loading="lazy" alt="" />
+            <div class="draw-item-meta">
+              <span class="draw-item-title">{{ truncateText(r.prompt, 16) }}</span>
+              <span class="draw-item-time">{{ formatRelativeTime(r.createdAt) }}</span>
+            </div>
+            <button class="draw-item-delete" @click="deleteImage(r, $event)" :title="$t('aiChat.draw.delete')">
+              <Trash2 :size="11" />
             </button>
           </div>
         </div>
-      </div>
+      </aside>
 
-      <!-- 流式输出中 -->
-      <div v-if="isStreaming" class="message assistant streaming">
-        <div class="message-avatar">
-          <Bot :size="14" />
+      <!-- ═══ 主区域 ═══ -->
+      <main class="ai-main">
+        <!-- 配置提示 -->
+        <div v-if="configHint && configHintVisible" class="config-hint">
+          <Settings2 :size="13" />
+          <span>{{ configHint }}</span>
+          <button class="config-hint-close" @click="configHintVisible = false">
+            <X :size="11" />
+          </button>
         </div>
-        <div class="message-body">
-          <details v-if="currentReasoningContent" class="reasoning-block" open>
-            <summary class="reasoning-summary">{{ $t('aiChat.thinking') }}</summary>
-            <div class="reasoning-content">{{ currentReasoningContent }}</div>
-          </details>
-          <div class="message-content">
-            {{ currentStreamContent }}<span class="cursor-blink">▊</span>
+
+        <!-- ─── 对话页签 ─── -->
+        <template v-if="activeTab === 'chat'">
+          <header class="main-header">
+            <div class="header-title-wrap">
+              <Bot :size="15" class="header-title-icon" />
+              <span class="header-title">{{ sessionTitle }}</span>
+            </div>
+            <div class="header-actions">
+              <!-- 模型选择 -->
+              <div class="model-picker-wrap">
+                <button class="model-btn" @click="showModelPicker = !showModelPicker" :title="$t('aiChat.switchModel')">
+                  <Sparkles :size="12" />
+                  <span class="model-name">{{ currentModelName }}</span>
+                  <ChevronDown :size="11" />
+                </button>
+                <div v-if="showModelPicker" class="model-dropdown">
+                  <button
+                    v-for="m in models"
+                    :key="m.id"
+                    :class="['model-option', { active: selectedModel === m.id }]"
+                    @click="selectModel(m.id)"
+                  >
+                    <span class="model-option-name">{{ m.name }}</span>
+                    <span class="model-option-provider">{{ m.provider }}</span>
+                  </button>
+                  <button
+                    :class="['model-option', { active: !selectedModel }]"
+                    @click="selectModel('')"
+                  >
+                    <span class="model-option-name">{{ $t('aiChat.defaultModel') }}</span>
+                    <span class="model-option-provider">{{ $t('aiChat.fromSettings') }}</span>
+                  </button>
+                </div>
+              </div>
+              <button class="icon-btn" @click="handleNewChat" :disabled="isStreaming" :title="$t('aiChat.newChat')">
+                <Plus :size="14" />
+              </button>
+            </div>
+          </header>
+
+          <!-- 消息列表 -->
+          <div ref="chatContainer" class="chat-messages" @scroll="handleScroll">
+            <div v-if="messages.length === 0 && !isStreaming" class="empty-state">
+              <div class="empty-logo">
+                <Sparkles :size="28" />
+              </div>
+              <p class="empty-text">{{ $t('aiChat.emptyHint') }}</p>
+              <p class="empty-sub">{{ $t('aiChat.emptySubHint') }}</p>
+            </div>
+
+            <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
+              <div class="message-avatar" v-if="msg.role === 'assistant'">
+                <Sparkles :size="13" />
+              </div>
+              <div class="message-body" :class="{ 'user-body': msg.role === 'user' }">
+                <!-- 思考过程（折叠块） -->
+                <details v-if="msg.role === 'assistant' && msg.reasoning_content" class="reasoning-block">
+                  <summary class="reasoning-summary">
+                    <Loader2 :size="11" class="reasoning-spin" />
+                    <span>{{ $t('aiChat.thinkingDone') }}</span>
+                    <ChevronDown :size="11" class="reasoning-caret" />
+                  </summary>
+                  <div class="reasoning-content" v-html="reasoningHtml(msg.reasoning_content)" />
+                </details>
+                <!-- 正文 -->
+                <div v-if="msg.role === 'assistant'" class="message-content markdown-body" v-html="messageHtml(msg.content)" />
+                <div v-else class="message-content user-text" v-text="msg.content" />
+                <!-- 操作 -->
+                <div class="message-actions" v-if="msg.role === 'assistant'">
+                  <button class="msg-action-btn" @click="copyMessage(idx)" :title="$t('common.copy')">
+                    <Check v-if="copiedIdx === idx" :size="12" class="copied-icon" />
+                    <Copy v-else :size="12" />
+                  </button>
+                </div>
+              </div>
+              <div class="message-avatar user-avatar" v-if="msg.role === 'user'">
+                <User :size="13" />
+              </div>
+            </div>
+
+            <!-- 流式输出中 -->
+            <div v-if="isStreaming" class="message assistant">
+              <div class="message-avatar">
+                <Sparkles :size="13" />
+              </div>
+              <div class="message-body">
+                <details v-if="currentReasoningContent" class="reasoning-block" open>
+                  <summary class="reasoning-summary">
+                    <Loader2 :size="11" class="reasoning-spin" />
+                    <span>{{ $t('aiChat.thinking') }}</span>
+                    <ChevronDown :size="11" class="reasoning-caret" />
+                  </summary>
+                  <div class="reasoning-content" v-html="reasoningHtml(currentReasoningContent)" />
+                </details>
+                <div v-if="currentStreamContent" class="message-content markdown-body">
+                  <span v-html="messageHtml(currentStreamContent)" /><span class="cursor-blink">▊</span>
+                </div>
+                <div v-else-if="!currentReasoningContent" class="message-content streaming-placeholder">
+                  <Loader2 :size="13" class="reasoning-spin" />
+                  <span>{{ $t('aiChat.thinking') }}…</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- 输入区 -->
-    <div class="chat-input-area">
-      <div class="input-wrap">
-        <textarea
-          v-model="inputText"
-          class="chat-input"
-          :placeholder="$t('aiChat.inputPlaceholder')"
-          rows="1"
-          @keydown="handleKeydown"
-          :disabled="!aiConfig?.enabled"
-        />
-        <div class="input-actions">
+          <!-- 回到底部 -->
           <button
-            v-if="isStreaming"
-            class="stop-btn"
-            @click="stopGeneration"
-            :title="$t('aiChat.stop')"
+            v-if="isStreaming && !followScroll"
+            class="scroll-bottom-btn"
+            @click="jumpToBottom"
+            :title="$t('aiChat.scrollBottom')"
           >
-            <StopCircle :size="16" />
+            <ArrowDown :size="14" />
           </button>
-          <button
-            v-else
-            class="send-btn"
-            :disabled="!canSend"
-            @click="sendMessage"
-            :title="$t('aiChat.send')"
-          >
-            <Send :size="16" />
-          </button>
-        </div>
-      </div>
-      <div class="input-hint">
-        <span v-if="messages.length > 0 && !isStreaming">
-          <button class="regen-btn" @click="regenerate">
-            <RefreshCw :size="11" /> {{ $t('aiChat.regenerate') }}
-          </button>
-        </span>
-        <span class="shortcut-hint">{{ $t('aiChat.shortcutHint') }}</span>
-      </div>
+
+          <!-- 输入区 -->
+          <div class="chat-input-area">
+            <div class="input-wrap">
+              <textarea
+                v-model="inputText"
+                class="chat-input"
+                :placeholder="$t('aiChat.inputPlaceholder')"
+                rows="1"
+                @keydown="handleKeydown"
+                @input="autoResize($event)"
+                :disabled="!aiConfig?.enabled"
+              />
+              <div class="input-actions">
+                <button
+                  v-if="isStreaming"
+                  class="stop-btn"
+                  @click="stopGeneration"
+                  :title="$t('aiChat.stop')"
+                >
+                  <StopCircle :size="16" />
+                </button>
+                <button
+                  v-else
+                  class="send-btn"
+                  :disabled="!canSend"
+                  @click="sendMessage"
+                  :title="$t('aiChat.send')"
+                >
+                  <Send :size="15" />
+                </button>
+              </div>
+            </div>
+            <div class="input-hint">
+              <span v-if="activeSession && !isStreaming">
+                <button class="regen-btn" @click="regenerate">
+                  <RefreshCw :size="11" /> {{ $t('aiChat.regenerate') }}
+                </button>
+              </span>
+              <span class="shortcut-hint">{{ $t('aiChat.shortcutHint') }}</span>
+            </div>
+          </div>
+        </template>
+
+        <!-- ─── 绘画页签 ─── -->
+        <template v-else>
+          <header class="main-header">
+            <div class="header-title-wrap">
+              <Palette :size="15" class="header-title-icon" />
+              <span class="header-title">{{ $t('aiChat.draw.title') }}</span>
+            </div>
+            <div class="header-actions">
+              <div class="size-picker">
+                <select v-model="selectedSize" class="size-select" :title="$t('aiChat.draw.sizeLabel')">
+                  <option v-for="s in DRAW_SIZES" :key="s" :value="s">{{ s }}</option>
+                </select>
+              </div>
+            </div>
+          </header>
+
+          <!-- 绘画舞台 -->
+          <div class="draw-stage">
+            <div v-if="selectedImage" class="draw-preview">
+              <div class="draw-preview-img-wrap">
+                <img :src="assetUrl(selectedImage.path)" class="draw-preview-img" alt="" />
+              </div>
+              <div class="draw-preview-meta">
+                <span class="draw-preview-prompt">{{ selectedImage.prompt }}</span>
+                <div class="draw-preview-actions">
+                  <button class="msg-action-btn" @click="copyPrompt(selectedImage)">
+                    <Check v-if="copiedPromptId === selectedImage.id" :size="12" class="copied-icon" />
+                    <Copy v-else :size="12" />
+                  </button>
+                  <button class="msg-action-btn" @click="openInFolder(selectedImage)" :title="$t('aiChat.draw.openInFolder')">
+                    <FolderOpen :size="12" />
+                  </button>
+                  <button class="msg-action-btn danger" @click="deleteImage(selectedImage)" :title="$t('aiChat.draw.delete')">
+                    <Trash2 :size="12" />
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div v-else-if="isGenerating" class="draw-empty">
+              <Loader2 :size="26" class="draw-loading-spin" />
+              <p class="empty-text">{{ $t('aiChat.draw.generating') }}</p>
+            </div>
+            <div v-else class="draw-empty">
+              <ImageIcon :size="30" class="empty-icon" />
+              <p class="empty-text">{{ $t('aiChat.draw.emptyHint') }}</p>
+              <p class="empty-sub">{{ $t('aiChat.draw.emptySubHint') }}</p>
+            </div>
+            <div v-if="drawError" class="draw-error">
+              <span>⚠️ {{ drawError }}</span>
+            </div>
+          </div>
+
+          <!-- 绘画输入区 -->
+          <div class="chat-input-area">
+            <div class="input-wrap">
+              <textarea
+                v-model="drawInput"
+                class="chat-input"
+                :placeholder="$t('aiChat.draw.placeholder')"
+                rows="1"
+                @keydown="handleDrawKeydown"
+                @input="autoResize($event)"
+                :disabled="!aiConfig?.enabled"
+              />
+              <div class="input-actions">
+                <button
+                  class="send-btn"
+                  :disabled="!drawInput.trim() || isGenerating || !aiConfig?.enabled"
+                  @click="generateImage"
+                  :title="$t('aiChat.draw.generate')"
+                >
+                  <Loader2 v-if="isGenerating" :size="15" class="reasoning-spin" />
+                  <Sparkles v-else :size="15" />
+                </button>
+              </div>
+            </div>
+            <div class="input-hint">
+              <span class="shortcut-hint">{{ $t('aiChat.draw.sizeLabel') }}: {{ selectedSize }}</span>
+            </div>
+          </div>
+        </template>
+      </main>
     </div>
   </div>
 </template>
 
+<script lang="ts">
+// 组件内的非模板辅助函数（避免重复 inline 逻辑）
+export default {
+  methods: {
+    /** 输入框自动增高 */
+    autoResize(e: Event) {
+      const el = e.target as HTMLTextAreaElement;
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    },
+    /** 绘画输入 Enter 生成 */
+    handleDrawKeydown(e: KeyboardEvent) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        void (this as any).generateImage();
+      }
+    },
+  },
+};
+</script>
+
 <style scoped>
 .ai-chat {
-  display: flex;
-  flex-direction: column;
   height: 100%;
+  overflow: hidden;
   background: var(--color-bg-primary);
 }
 
-/* ─── 顶栏 ─── */
-.chat-header {
+.ai-chat-layout {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--color-border-light);
-  flex-shrink: 0;
+  height: 100%;
 }
-.header-left {
+
+/* ═══ 侧边栏 ═══ */
+.ai-sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-secondary);
+  border-right: 1px solid var(--color-border-light);
+  overflow: hidden;
+}
+
+.sidebar-brand {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 12px 14px 8px;
 }
-.header-icon { color: var(--color-accent); }
+
+.brand-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-accent), #7b61ff);
+  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.new-chat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 4px 12px 8px;
+  padding: 7px 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.12s, opacity 0.12s;
+}
+.new-chat-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.new-chat-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sidebar-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px 8px;
+}
+
+.tab-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.tab-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.tab-btn.active {
+  background: var(--color-bg-primary);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 8px;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  text-align: center;
+}
+.sidebar-empty-icon {
+  opacity: 0.4;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: background 0.12s;
+}
+.session-item:hover:not(:disabled) {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.session-item.active {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+}
+.session-item:disabled {
+  cursor: not-allowed;
+}
+.session-icon {
+  flex-shrink: 0;
+}
+.session-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.session-time {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+.session-delete,
+.draw-item-delete {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.session-delete:hover,
+.draw-item-delete:hover {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+.session-item:hover .session-delete,
+.draw-item:hover .draw-item-delete {
+  display: flex;
+}
+
+/* 绘画缩略图 */
+.draw-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.12s;
+  position: relative;
+}
+.draw-item:hover {
+  background: var(--color-bg-tertiary);
+}
+.draw-item.active {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+.draw-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--color-bg-tertiary);
+}
+.draw-item-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.draw-item-title {
+  font-size: 11px;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-item-time {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+
+/* ═══ 主区域 ═══ */
+.ai-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--color-bg-primary);
+}
+
+.config-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-bg-primary));
+  color: var(--color-warning);
+  font-size: 12px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+.config-hint-close {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: transparent;
+  color: var(--color-warning);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.config-hint-close:hover {
+  background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+}
+
+/* 顶栏 */
+.main-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--color-border-light);
+  flex-shrink: 0;
+  min-height: 42px;
+}
+.header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.header-title-icon {
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
 .header-title {
   font-size: 14px;
   font-weight: 600;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.header-right {
+.header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 .icon-btn {
   display: flex;
@@ -492,37 +1128,41 @@ onUnmounted(() => {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
-.icon-btn:hover {
+.icon-btn:hover:not(:disabled) {
   background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
 }
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
-/* ─── 模型选择 ─── */
+/* 模型选择 */
 .model-picker-wrap {
   position: relative;
 }
 .model-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: 5px;
+  padding: 5px 9px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.1s;
+  transition: border-color 0.12s, color 0.12s;
 }
 .model-btn:hover {
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
 .model-name {
-  max-width: 120px;
+  max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -538,53 +1178,61 @@ onUnmounted(() => {
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  box-shadow: var(--shadow-md);
   z-index: 100;
+  padding: 4px;
 }
 .model-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
   cursor: pointer;
-  transition: background 0.1s;
+  border-radius: var(--radius-sm);
+  text-align: left;
 }
 .model-option:hover {
   background: var(--color-bg-tertiary);
 }
 .model-option.active {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
 }
 .model-option-name {
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-text-primary);
 }
 .model-option-provider {
   font-size: 10px;
   color: var(--color-text-tertiary);
 }
 
-/* ─── 配置提示 ─── */
-.config-hint {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-bg-primary));
-  color: var(--color-warning);
-  font-size: 12px;
-  border-bottom: 1px solid var(--color-border-light);
+/* 尺寸选择 */
+.size-select {
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
 }
 
-/* ─── 消息列表 ─── */
+/* 消息列表 */
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overscroll-behavior: contain;
 }
 
 .empty-state {
@@ -595,14 +1243,23 @@ onUnmounted(() => {
   flex: 1;
   gap: 8px;
   padding: 40px 20px;
-}
-.empty-icon {
   color: var(--color-text-tertiary);
-  opacity: 0.4;
+}
+.empty-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-accent), #7b61ff);
+  box-shadow: 0 6px 16px rgba(0, 122, 255, 0.28);
+  margin-bottom: 6px;
 }
 .empty-text {
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 .empty-sub {
@@ -610,89 +1267,121 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
 }
 
-/* ─── 消息气泡 ─── */
 .message {
   display: flex;
   gap: 10px;
   max-width: 100%;
 }
 .message.user {
-  flex-direction: row-reverse;
+  justify-content: flex-end;
 }
 .message-avatar {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-.message.user .message-avatar {
-  background: var(--color-accent);
-  color: #fff;
+  margin-top: 2px;
 }
 .message.assistant .message-avatar {
+  background: linear-gradient(135deg, var(--color-accent), #7b61ff);
+  color: #fff;
+}
+.user-avatar {
   background: var(--color-bg-tertiary);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
 }
 .message-body {
-  max-width: 80%;
+  max-width: 82%;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .message-content {
-  padding: 10px 14px;
-  border-radius: 12px;
   font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
+  line-height: 1.65;
   word-break: break-word;
 }
-.message.user .message-content {
-  background: var(--color-accent);
-  color: #fff;
-  border-bottom-right-radius: 4px;
-}
 .message.assistant .message-content {
+  padding: 10px 14px;
+  border-radius: 4px 14px 14px 14px;
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
-  border-bottom-left-radius: 4px;
+  border: 1px solid var(--color-border-light);
+}
+.message.user .message-content {
+  padding: 9px 14px;
+  border-radius: 14px 4px 14px 14px;
+  background: var(--color-accent);
+  color: #fff;
+  white-space: pre-wrap;
+}
+.streaming-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-tertiary);
 }
 
-/* ─── 思维链 ─── */
+/* 思考块 */
 .reasoning-block {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md);
   overflow: hidden;
+  background: var(--color-bg-primary);
 }
 .reasoning-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 10px;
   font-size: 11px;
   color: var(--color-text-tertiary);
   cursor: pointer;
   user-select: none;
-  background: var(--color-bg-tertiary);
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-bg-primary));
+  list-style: none;
+}
+.reasoning-summary::-webkit-details-marker {
+  display: none;
+}
+.reasoning-caret {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.reasoning-block[open] .reasoning-caret {
+  transform: rotate(180deg);
+}
+.reasoning-spin {
+  animation: spin 1.2s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 .reasoning-content {
-  padding: 8px 10px;
+  padding: 8px 12px 10px;
   font-size: 12px;
   color: var(--color-text-secondary);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  max-height: 200px;
+  line-height: 1.6;
+  max-height: 260px;
   overflow-y: auto;
+  border-top: 1px solid var(--color-border-light);
 }
 
-/* ─── 操作按钮 ─── */
+/* 操作按钮 */
 .message-actions {
   display: flex;
   gap: 4px;
-  margin-top: 4px;
+  margin-top: 6px;
+  padding-left: 4px;
   opacity: 0;
   transition: opacity 0.15s;
 }
-.message:hover .message-actions {
+.message:hover .message-actions,
+.draw-preview:hover .draw-preview-actions {
   opacity: 1;
 }
 .msg-action-btn {
@@ -710,11 +1399,15 @@ onUnmounted(() => {
 .msg-action-btn:hover {
   color: var(--color-accent);
 }
+.msg-action-btn.danger:hover {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
 .copied-icon {
   color: var(--color-success);
 }
 
-/* ─── 流式光标 ─── */
+/* 流式光标 */
 .cursor-blink {
   animation: blink 0.8s step-end infinite;
   color: var(--color-accent);
@@ -723,9 +1416,32 @@ onUnmounted(() => {
   50% { opacity: 0; }
 }
 
-/* ─── 输入区 ─── */
+/* 回到底部按钮 */
+.scroll-bottom-btn {
+  position: absolute;
+  bottom: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+.scroll-bottom-btn:hover {
+  color: var(--color-accent);
+}
+
+/* 输入区 */
 .chat-input-area {
-  padding: 10px 12px;
+  padding: 8px 12px 10px;
   border-top: 1px solid var(--color-border-light);
   flex-shrink: 0;
 }
@@ -733,14 +1449,15 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 10px 8px 14px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--color-bg-secondary);
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input-wrap:focus-within {
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 .chat-input {
   flex: 1;
@@ -752,7 +1469,7 @@ onUnmounted(() => {
   line-height: 1.5;
   resize: none;
   max-height: 120px;
-  min-height: 20px;
+  min-height: 22px;
   font-family: inherit;
 }
 .chat-input::placeholder {
@@ -776,28 +1493,29 @@ onUnmounted(() => {
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: all 0.1s;
+  transition: filter 0.12s, opacity 0.12s;
 }
 .send-btn {
   background: var(--color-accent);
   color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.3);
 }
 .send-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+  box-shadow: none;
 }
 .send-btn:not(:disabled):hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
 }
 .stop-btn {
-  background: var(--color-error, #ef4444);
+  background: var(--color-error);
   color: #fff;
 }
 .stop-btn:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
 }
 
-/* ─── 输入提示 ─── */
 .input-hint {
   display: flex;
   align-items: center;
@@ -823,5 +1541,188 @@ onUnmounted(() => {
 .regen-btn:hover {
   color: var(--color-accent);
   background: var(--color-bg-tertiary);
+}
+
+/* 绘画舞台 */
+.draw-stage {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 0;
+}
+.draw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 20px;
+  text-align: center;
+}
+.empty-icon {
+  color: var(--color-text-tertiary);
+  opacity: 0.4;
+}
+.draw-loading-spin {
+  animation: spin 1.2s linear infinite;
+  color: var(--color-accent);
+}
+.draw-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  align-items: center;
+}
+.draw-preview-img-wrap {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-bg-secondary);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--color-border-light);
+}
+.draw-preview-img {
+  width: 100%;
+  display: block;
+}
+.draw-preview-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+}
+.draw-preview-prompt {
+  flex: 1;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.draw-preview-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.draw-error {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-error) 12%, var(--color-bg-primary));
+  color: var(--color-error);
+  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-error) 25%, transparent);
+}
+
+/* ═══ Markdown 内容样式 ═══ */
+.markdown-body :deep(h1) {
+  font-size: 1.35em;
+  font-weight: 700;
+  margin: 12px 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+.markdown-body :deep(h2) {
+  font-size: 1.2em;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+.markdown-body :deep(h3) {
+  font-size: 1.08em;
+  font-weight: 600;
+  margin: 10px 0 4px;
+}
+.markdown-body :deep(h4),
+.markdown-body :deep(h5),
+.markdown-body :deep(h6) {
+  font-weight: 600;
+  margin: 8px 0 4px;
+}
+.markdown-body :deep(p) {
+  margin: 6px 0;
+}
+.markdown-body :deep(ul),
+.markdown-body :deep(ol) {
+  padding-left: 22px;
+  margin: 6px 0;
+}
+.markdown-body :deep(li) {
+  margin: 3px 0;
+}
+.markdown-body :deep(blockquote) {
+  border-left: 3px solid var(--color-accent);
+  padding: 4px 12px;
+  margin: 8px 0;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-secondary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.markdown-body :deep(code) {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 1px 4px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+}
+.markdown-body :deep(pre) {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-tertiary);
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.markdown-body :deep(pre code) {
+  background: transparent;
+  padding: 0;
+}
+.markdown-body :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.markdown-body :deep(th),
+.markdown-body :deep(td) {
+  border: 1px solid var(--color-border);
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.markdown-body :deep(th) {
+  background: var(--color-bg-secondary);
+  font-weight: 600;
+}
+.markdown-body :deep(hr) {
+  border: none;
+  border-top: 1px solid var(--color-border-light);
+  margin: 10px 0;
+}
+.markdown-body :deep(a) {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.markdown-body :deep(a:hover) {
+  text-decoration: underline;
+}
+.markdown-body :deep(img) {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+}
+.markdown-body :deep(input[type="checkbox"]) {
+  margin-right: 6px;
 }
 </style>

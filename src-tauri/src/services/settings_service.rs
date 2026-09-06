@@ -16,6 +16,9 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("clipboard_retention", "count"),
     ("file_search_enabled", "false"),
     ("show_recent_usage", "false"),
+    // ── 超级面板 ──
+    ("super_panel_mouse_enabled", "true"),
+    ("super_panel_mouse_threshold", "500"),
     // ── AI 配置 ──
     ("ai_enabled", "false"),
     ("ai_provider", "openai"),
@@ -24,6 +27,7 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("ai_model", ""),
     ("ai_max_tokens", "2048"),
     ("ai_temperature", "0.7"),
+    ("ai_image_model", ""),
 ];
 
 /// 获取指定设置值

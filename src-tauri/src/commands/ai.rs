@@ -108,3 +108,21 @@ pub async fn ai_abort(
 
     crate::services::ai_service::abort_request(&request_id)
 }
+
+/// AI 绘画（图像生成）
+///
+/// @param plugin_id 调用方插件 ID（用于权限校验）
+/// @param prompt 图片描述文本
+/// @param size 图片尺寸（如 "1024x1024"，可选）
+/// @returns 生成结果：{ path, prompt, size }
+#[tauri::command]
+pub async fn ai_image_generate(
+    plugin_id: Option<String>,
+    prompt: String,
+    size: Option<String>,
+) -> Result<serde_json::Value, String> {
+    require_permission(plugin_id.as_deref(), "ai")?;
+    info!("[ai_image_generate] plugin={:?}, size={:?}", plugin_id, size);
+
+    crate::services::ai_service::generate_image(prompt, size).await
+}

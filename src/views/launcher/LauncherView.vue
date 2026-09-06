@@ -41,11 +41,7 @@ const matchPayloadType = ref<'text' | 'files' | 'img'>('text');
 const isDragOver = ref(false);
 
 /** 超级面板状态 */
-const showSuperPanel = ref(false);
-const superPanelText = ref('');
-const superPanelMatches = ref<ContentMatchResult[]>([]);
-const superPanelWindowInfo = ref<{ app_name: string; window_title: string } | null>(null);
-const superPanelIndex = ref(0);
+// 超级面板已迁移到独立窗口（SuperPanelView.vue），此处仅监听导航事件
 
 /** 文件搜索防抖定时器 */
 let fileSearchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -375,28 +371,7 @@ function closeMatchPanel() {
   contentMatchResults.value = [];
 }
 
-/**
- * 超级面板：选择匹配项并跳转
- * @param result 选中的匹配结果
- */
-function selectSuperPanelMatch(result: ContentMatchResult) {
-  showSuperPanel.value = false;
-  const query: Record<string, string> = {
-    command: result.feature_code,
-    matchType: result.match_type,
-    from: 'super-panel',
-  };
-  if (superPanelText.value) {
-    query.initialContent = superPanelText.value;
-  }
-  router.push({ path: `/plugin/${result.plugin_id}`, query });
-}
-
-/** 关闭超级面板 */
-async function closeSuperPanel() {
-  showSuperPanel.value = false;
-  superPanelMatches.value = [];
-}
+// selectSuperPanelMatch / closeSuperPanel 已迁移到 SuperPanelView.vue
 
 /** 隐藏窗口 */
 async function handleHideWindow() {
@@ -544,22 +519,21 @@ onMounted(async () => {
     // 非 Tauri 环境忽略
   }
 
-  // 监听超级面板事件
+  // 监听超级面板导航事件（从独立超级面板窗口跳转到插件）
   try {
-    const unSuperPanel = await listen<{
-      selectedText: string;
-      windowInfo: { app_name: string; window_title: string } | null;
-      matches: ContentMatchResult[];
-    }>('super-panel-show', (event) => {
-      const data = event.payload;
-      superPanelText.value = data.selectedText || '';
-      superPanelWindowInfo.value = data.windowInfo || null;
-      superPanelMatches.value = data.matches || [];
-      superPanelIndex.value = 0;
-      showSuperPanel.value = true;
-      logger.info('launcher', `超级面板触发: ${superPanelMatches.value.length} 个匹配`);
+    const unSuperPanelNav = await listen<{
+      pluginId: string;
+      query: Record<string, string>;
+    }>('super-panel-navigate', (event) => {
+      const { pluginId, query } = event.payload;
+      logger.info('launcher', `超级面板导航到插件: ${pluginId}`);
+      router.push({ path: `/plugin/${pluginId}`, query });
+      // 显示 launcher 窗口
+      import('@tauri-apps/api/core').then(({ invoke }) => {
+        invoke('show_main_window').catch(() => {});
+      });
     });
-    dragUnlisteners.push(unSuperPanel);
+    dragUnlisteners.push(unSuperPanelNav);
   } catch {
     // 非 Tauri 环境忽略
   }
@@ -624,44 +598,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 超级面板 — 选中文本后弹出匹配命令 -->
-    <div v-if="showSuperPanel" class="super-panel-overlay" @click="closeSuperPanel">
-      <div class="super-panel" @click.stop>
-        <div class="super-panel-header" v-if="superPanelText || superPanelWindowInfo">
-          <div v-if="superPanelText" class="sp-selected-text">
-            <span class="sp-label">选中文本：</span>
-            <span class="sp-content">{{ superPanelText.length > 50 ? superPanelText.slice(0, 50) + '...' : superPanelText }}</span>
-          </div>
-          <div v-if="superPanelWindowInfo" class="sp-window-info">
-            <span class="sp-app">{{ superPanelWindowInfo.app_name }}</span>
-            <span v-if="superPanelWindowInfo.window_title" class="sp-title">— {{ superPanelWindowInfo.window_title }}</span>
-          </div>
-        </div>
-        <div class="super-panel-list" v-if="superPanelMatches.length > 0">
-          <button
-            v-for="(m, idx) in superPanelMatches"
-            :key="`sp-${m.plugin_id}:${m.feature_code}:${idx}`"
-            :class="['sp-item', { active: idx === superPanelIndex }]"
-            @click="selectSuperPanelMatch(m)"
-            @mouseenter="superPanelIndex = idx"
-          >
-            <div class="sp-item-left">
-              <span class="sp-item-label">{{ m.label }}</span>
-              <span class="sp-item-type">{{ m.match_type }}</span>
-            </div>
-            <span class="sp-item-plugin">{{ m.plugin_name }}</span>
-          </button>
-        </div>
-        <div class="super-panel-empty" v-else>
-          <span>{{ t('launcher.noMatch', '没有匹配的功能') }}</span>
-        </div>
-        <div class="super-panel-footer">
-          <span class="sp-hint">↑↓ {{ t('common.navigate', '导航') }}</span>
-          <span class="sp-hint">↵ {{ t('common.select', '选择') }}</span>
-          <span class="sp-hint">Esc {{ t('common.close', '关闭') }}</span>
-        </div>
-      </div>
-    </div>
+    <!-- 超级面板已迁移到独立窗口 SuperPanelView.vue -->
 
     <ActionPanel
       :actions="actions"
@@ -799,146 +736,5 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* ── 超级面板 ── */
-.super-panel-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 10px;
-  z-index: 300;
-  border-radius: 16px;
-}
-
-.super-panel {
-  width: 100%;
-  max-height: 480px;
-  background: var(--color-bg-secondary);
-  border-radius: 12px;
-  border: 1px solid var(--color-border-light);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  margin: 0 8px;
-}
-
-.super-panel-header {
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--color-border-light);
-  background: var(--color-bg-tertiary);
-}
-
-.sp-selected-text {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.sp-label {
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-}
-
-.sp-content {
-  color: var(--color-text-primary);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sp-window-info {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  display: flex;
-  gap: 4px;
-}
-
-.sp-app {
-  color: var(--color-accent);
-  font-weight: 500;
-}
-
-.sp-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.super-panel-list {
-  overflow-y: auto;
-  padding: 4px;
-  flex: 1;
-}
-
-.sp-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 8px 12px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.1s;
-}
-
-.sp-item:hover,
-.sp-item.active {
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-}
-
-.sp-item-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.sp-item-label {
-  font-size: 13px;
-  color: var(--color-text-primary);
-  font-weight: 500;
-}
-
-.sp-item-type {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  background: var(--color-bg-tertiary);
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-
-.sp-item-plugin {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-}
-
-.super-panel-empty {
-  padding: 24px;
-  text-align: center;
-  color: var(--color-text-tertiary);
-  font-size: 13px;
-}
-
-.super-panel-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--color-border-light);
-  background: var(--color-bg-tertiary);
-}
-
-.sp-hint {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
+/* 超级面板样式已迁移到 SuperPanelView.vue */
 </style>

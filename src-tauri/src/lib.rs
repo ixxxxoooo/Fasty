@@ -33,9 +33,11 @@ use commands::speedtest::{speed_test_download, speed_test_upload};
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
-    get_launcher_shortcut, get_plugin_shortcuts, get_super_panel_shortcut,
-    register_plugin_global_shortcut, set_launcher_shortcut,
+    check_accessibility_permission, get_launcher_shortcut, get_plugin_shortcuts,
+    get_super_panel_mouse_enabled, get_super_panel_mouse_threshold, get_super_panel_shortcut,
+    register_plugin_global_shortcut, request_accessibility_permission, set_launcher_shortcut,
     set_plugin_shortcut, set_shortcuts_suspended, is_shortcuts_suspended, set_super_panel_shortcut,
+    set_super_panel_mouse_enabled, set_super_panel_mouse_threshold, smart_preview_detect,
     unregister_plugin_global_shortcut,
 };
 use commands::system::{
@@ -267,6 +269,14 @@ pub fn run() {
                 services::clipboard_service::start_monitor();
             }
 
+            // 启动全局鼠标监听（超级面板长按右键触发，由设置控制）
+            if services::settings_service::get_setting("super_panel_mouse_enabled")
+                .map(|v| v == "true")
+                .unwrap_or(true)
+            {
+                services::mouse_listener::start_mouse_listener(app.handle().clone());
+            }
+
             // 初始化系统托盘
             setup_tray(app)?;
 
@@ -368,6 +378,13 @@ pub fn run() {
             is_shortcuts_suspended,
             get_super_panel_shortcut,
             set_super_panel_shortcut,
+            get_super_panel_mouse_enabled,
+            set_super_panel_mouse_enabled,
+            get_super_panel_mouse_threshold,
+            set_super_panel_mouse_threshold,
+            check_accessibility_permission,
+            request_accessibility_permission,
+            smart_preview_detect,
             // ═══ 插件管理 (20) ═══
             get_plugins,
             enable_plugin,
@@ -510,12 +527,13 @@ pub fn run() {
             commands::ubrowser::ubrowser_hide,
             commands::ubrowser::ubrowser_list,
             commands::ubrowser::ubrowser_set_always_on_top,
-            // ═══ AI (5) ═══
+            // ═══ AI (6) ═══
             commands::ai::ai_chat,
             commands::ai::ai_chat_stream,
             commands::ai::ai_get_models,
             commands::ai::ai_get_config,
             commands::ai::ai_abort,
+            commands::ai::ai_image_generate,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

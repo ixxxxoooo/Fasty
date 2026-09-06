@@ -44,6 +44,7 @@
             "$HOME/.fasty/clipboard/**",
             "$HOME/.fasty/screenshots/**",
             "$HOME/.fasty/plugins/**",
+            "$HOME/.fasty/ai-images/**",
             "**/plugins/**"
           ]
         }

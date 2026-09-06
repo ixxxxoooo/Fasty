@@ -35,6 +35,27 @@ export default {
     import: 'Import',
     file: 'File',
     files: 'Files',
+    navigate: 'Navigate',
+    select: 'Select',
+  },
+
+  // ─── Super Panel ───
+  superPanel: {
+    selectedText: 'Selected Text',
+    noMatch: 'No matching features',
+    quickSelect: 'Quick',
+    preview: {
+      timestamp: 'Timestamp',
+      url: 'URL',
+      color: 'Color',
+      ip: 'IP Address',
+      math: 'Calculate',
+      email: 'Email',
+      translation: 'Translation',
+      text: 'Text',
+      lines: 'lines',
+      translating: 'Translating...',
+    },
   },
 
   // ─── Launcher ───
@@ -177,6 +198,21 @@ export default {
       installing: 'Installing...',
       success: '✅ Plugin {id} installed',
       failed: '❌ {error}',
+    },
+
+    // Super Panel
+    superPanel: {
+      title: 'Super Panel',
+      shortcut: 'Super Panel Shortcut',
+      mouseEnabled: 'Long-press Right Click',
+      mouseEnabledDesc: 'Hold right mouse button to trigger super panel',
+      mouseThreshold: 'Hold Duration',
+      mouseThresholdDesc: 'How long to hold before triggering (ms)',
+      accessibilityPermission: 'Accessibility Permission',
+      accessibilityDesc: 'Required for global mouse event detection',
+      granted: 'Granted',
+      requestPermission: 'Request Permission',
+      checkPermission: 'Check Status',
     },
 
     // AI
@@ -936,9 +972,13 @@ export default {
   // ─── AI Chat ───
   aiChat: {
     title: 'AI Assistant',
+    appName: 'AI Assistant',
     inputPlaceholder: 'Ask anything...',
     send: 'Send',
     stop: 'Stop',
+    newChat: 'New Chat',
+    chatTab: 'Chat',
+    drawTab: 'Draw',
     clearChat: 'Clear Chat',
     regenerate: 'Regenerate',
     switchModel: 'Switch Model',
@@ -946,11 +986,31 @@ export default {
     fromSettings: 'From Settings',
     emptyHint: 'Start a conversation with AI',
     emptySubHint: 'Enter sends, Shift+Enter for new line',
+    noHistory: 'No conversations yet',
+    deleteSession: 'Delete conversation',
+    confirmDelete: 'Delete this conversation?',
+    thinking: 'Thinking',
+    thinkingDone: 'Thought process',
+    scrollBottom: 'Scroll to bottom',
     notEnabled: 'AI not enabled. Please enable in Settings → AI.',
     noApiKey: 'No API Key configured. Please set in Settings → AI.',
-    thinking: '💭 Thinking...',
     streamError: 'Stream error',
     shortcutHint: 'Enter to send · Shift+Enter new line',
+    copyPrompt: 'Copy prompt',
+    draw: {
+      title: 'AI Drawing',
+      placeholder: 'Describe the image you want to generate...',
+      generate: 'Generate',
+      generating: 'Generating...',
+      emptyHint: 'No images yet',
+      emptySubHint: 'Describe an image to generate your first artwork',
+      sizeLabel: 'Size',
+      delete: 'Delete',
+      openInFolder: 'Reveal in Finder',
+      promptLabel: 'Prompt',
+      copied: 'Copied',
+      failed: 'Generation failed',
+    },
   },
 
   // ─── Pin Window (pinned image/text) ───

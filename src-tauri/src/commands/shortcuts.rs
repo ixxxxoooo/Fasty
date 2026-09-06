@@ -81,6 +81,99 @@ pub fn set_super_panel_shortcut(app: AppHandle, shortcut: String) -> Result<Stri
     shortcut_service::set_super_panel_shortcut(&app, &shortcut)
 }
 
+// ─────────────────────── 超级面板配置 ───────────────────────
+
+/// 获取超级面板鼠标触发是否启用
+#[tauri::command]
+pub fn get_super_panel_mouse_enabled() -> bool {
+    crate::services::settings_service::get_setting("super_panel_mouse_enabled")
+        .map(|v| v == "true")
+        .unwrap_or(true)
+}
+
+/// 设置超级面板鼠标触发开关
+///
+/// @param app Tauri 应用句柄
+/// @param enabled 是否启用
+#[tauri::command]
+pub fn set_super_panel_mouse_enabled(app: AppHandle, enabled: bool) {
+    crate::services::settings_service::set_setting(
+        "super_panel_mouse_enabled",
+        if enabled { "true" } else { "false" },
+    );
+    // 动态启停鼠标监听
+    if enabled {
+        crate::services::mouse_listener::start_mouse_listener(app);
+    } else {
+        crate::services::mouse_listener::stop_mouse_listener();
+    }
+}
+
+/// 获取超级面板鼠标长按阈值（毫秒）
+#[tauri::command]
+pub fn get_super_panel_mouse_threshold() -> u64 {
+    crate::services::settings_service::get_setting("super_panel_mouse_threshold")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(500)
+}
+
+/// 设置超级面板鼠标长按阈值（毫秒）
+///
+/// @param threshold 阈值，范围 300~1500
+#[tauri::command]
+pub fn set_super_panel_mouse_threshold(threshold: u64) -> Result<(), String> {
+    if !(300..=1500).contains(&threshold) {
+        return Err("阈值范围: 300~1500 毫秒".to_string());
+    }
+    crate::services::settings_service::set_setting(
+        "super_panel_mouse_threshold",
+        &threshold.to_string(),
+    );
+    Ok(())
+}
+
+/// 智能预览检测
+///
+/// @param text 待检测的文本
+/// @returns 检测到的预览类型列表
+#[tauri::command]
+pub fn smart_preview_detect(text: String) -> Vec<crate::services::smart_preview::SmartPreview> {
+    crate::services::smart_preview::detect(&text)
+}
+
+// ─────────────────────── 辅助功能权限 ───────────────────────
+
+/// 检查 macOS 辅助功能权限
+///
+/// 全局鼠标事件监听需要辅助功能权限。
+/// 返回 true 表示已授权。
+#[tauri::command]
+pub fn check_accessibility_permission() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos_accessibility_client::accessibility::application_is_trusted()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true // 非 macOS 默认放行
+    }
+}
+
+/// 请求 macOS 辅助功能权限（弹出系统授权引导）
+///
+/// 调用后会打开系统偏好设置中的辅助功能页面
+#[tauri::command]
+pub fn request_accessibility_permission() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos_accessibility_client::accessibility::application_is_trusted_with_prompt()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
+
 // ─────────────────────── 插件级全局快捷键（运行时注册） ───────────────────────
 
 /// 注册插件级全局快捷键

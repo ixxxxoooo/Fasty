@@ -36,6 +36,8 @@ import {
   StickyNote,
   PawPrint,
   Gauge,
+  Sparkles,
+  Bot,
 } from 'lucide-vue-next';
 
 /**
@@ -78,6 +80,9 @@ export const pluginIconMap: Record<string, Component> = {
   'sticky-note': StickyNote,
   'paw-print': PawPrint,
   gauge: Gauge,
+  // AI 相关图标
+  sparkles: Sparkles,
+  bot: Bot,
 };
 
 /**

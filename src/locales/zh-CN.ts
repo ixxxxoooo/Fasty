@@ -35,6 +35,27 @@ export default {
     import: '导入',
     file: '文件',
     files: '文件',
+    navigate: '导航',
+    select: '选择',
+  },
+
+  // ─── 超级面板 ───
+  superPanel: {
+    selectedText: '选中文本',
+    noMatch: '没有匹配的功能',
+    quickSelect: '快选',
+    preview: {
+      timestamp: '时间戳',
+      url: 'URL',
+      color: '颜色',
+      ip: 'IP 地址',
+      math: '计算',
+      email: '邮箱',
+      translation: '翻译',
+      text: '文本',
+      lines: '行',
+      translating: '翻译中...',
+    },
   },
 
   // ─── Launcher ───
@@ -177,6 +198,21 @@ export default {
       installing: '安装中...',
       success: '✅ 插件 {id} 安装成功',
       failed: '❌ {error}',
+    },
+
+    // 超级面板
+    superPanel: {
+      title: '超级面板',
+      shortcut: '超级面板快捷键',
+      mouseEnabled: '长按鼠标右键触发',
+      mouseEnabledDesc: '长按鼠标右键弹出超级面板',
+      mouseThreshold: '长按时长',
+      mouseThresholdDesc: '长按多久后触发（毫秒）',
+      accessibilityPermission: '辅助功能权限',
+      accessibilityDesc: '全局鼠标事件检测需要辅助功能权限',
+      granted: '已授权',
+      requestPermission: '请求权限',
+      checkPermission: '检查状态',
     },
 
     // AI
@@ -967,9 +1003,13 @@ console.log(hello);
   // ─── AI 助手 ───
   aiChat: {
     title: 'AI 助手',
+    appName: 'AI 助手',
     inputPlaceholder: '问我任何事...',
     send: '发送',
     stop: '停止',
+    newChat: '新对话',
+    chatTab: '对话',
+    drawTab: '绘画',
     clearChat: '清空对话',
     regenerate: '重新生成',
     switchModel: '切换模型',
@@ -977,11 +1017,31 @@ console.log(hello);
     fromSettings: '来自设置',
     emptyHint: '开始与 AI 对话',
     emptySubHint: 'Enter 发送 · Shift+Enter 换行',
+    noHistory: '暂无对话记录',
+    deleteSession: '删除对话',
+    confirmDelete: '确定删除这段对话？',
+    thinking: '思考中',
+    thinkingDone: '思考过程',
+    scrollBottom: '滚动到底部',
     notEnabled: 'AI 未启用，请前往 设置 → AI 开启',
     noApiKey: '未配置 API Key，请前往 设置 → AI 填写',
-    thinking: '💭 思考中...',
     streamError: '流式输出错误',
     shortcutHint: 'Enter 发送 · Shift+Enter 换行',
+    copyPrompt: '复制提示词',
+    draw: {
+      title: 'AI 绘画',
+      placeholder: '描述你想生成的图片...',
+      generate: '生成',
+      generating: '生成中...',
+      emptyHint: '暂无图片',
+      emptySubHint: '描述一个画面，生成你的第一幅作品',
+      sizeLabel: '尺寸',
+      delete: '删除',
+      openInFolder: '在 Finder 中显示',
+      promptLabel: '提示词',
+      copied: '已复制',
+      failed: '生成失败',
+    },
   },
 
   // ─── 钉住浮窗（图片/文本） ───

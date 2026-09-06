@@ -705,6 +705,8 @@ export const fasty = {
     getConfig:  api('ai.getConfig'),
     /** 中止流式请求 */
     abort:      api('ai.abort'),
+    /** AI 绘画（图像生成） */
+    imageGenerate: api('ai.imageGenerate'),
   },
   registerTool,
 

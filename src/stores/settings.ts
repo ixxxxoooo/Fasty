@@ -2,6 +2,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setSetting, setLauncherShortcut } from '@/services/tauri';
+import { invoke } from '@tauri-apps/api/core';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -20,6 +21,8 @@ export const useSettingsStore = defineStore('settings', () => {
   /** 空搜索时是否显示「最近使用」前 5 条 */
   const showRecentUsage = ref(false);
   const globalShortcut = ref('Option+Space');
+  // ── 超级面板 ──
+  const superPanelShortcut = ref('Option+C');
   // ── AI 配置 ──
   const aiEnabled = ref(false);
   const aiProvider = ref('openai');
@@ -88,6 +91,11 @@ export const useSettingsStore = defineStore('settings', () => {
           globalShortcut.value = value;
         }
         break;
+      case 'super_panel_shortcut':
+        if (value) {
+          superPanelShortcut.value = value;
+        }
+        break;
       // ── AI 配置 ──
       case 'ai_enabled':
         aiEnabled.value = value === 'true';
@@ -127,7 +135,6 @@ export const useSettingsStore = defineStore('settings', () => {
     applySetting(key, value);
     // 剪贴板开关立即生效
     if (key === 'clipboard_enabled') {
-      const { invoke } = await import('@tauri-apps/api/core');
       await invoke('set_clipboard_monitor', { enabled: value === 'true' });
     }
   }
@@ -141,6 +148,15 @@ export const useSettingsStore = defineStore('settings', () => {
     globalShortcut.value = canonical;
   }
 
+  /**
+   * 更新超级面板快捷键（后端注册 + 持久化）
+   * @param shortcut 新快捷键，空字符串表示禁用
+   */
+  async function updateSuperPanelShortcut(shortcut: string) {
+    const canonical = await invoke<string>('set_super_panel_shortcut', { shortcut });
+    superPanelShortcut.value = canonical;
+  }
+
   return {
     theme,
     language,
@@ -151,6 +167,9 @@ export const useSettingsStore = defineStore('settings', () => {
     fileSearchEnabled,
     showRecentUsage,
     globalShortcut,
+    // 超级面板
+    superPanelShortcut,
+    updateSuperPanelShortcut,
     // AI 配置
     aiEnabled,
     aiProvider,

@@ -730,6 +730,12 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
     injectPluginId: true,
     mapArgs: (requestId: string) => ({ requestId }),
   },
+  'ai.imageGenerate': {
+    invoke: 'ai_image_generate',
+    permission: 'ai',
+    injectPluginId: true,
+    mapArgs: (prompt: string, size?: string) => ({ prompt, size }),
+  },
 };
 
 // ─────────────────────── SDK 元数据（用于 gen-sdk 脚本） ───────────────────────
@@ -887,4 +893,5 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   { method: 'ai.getModels',  path: 'ai.getModels',  params: [] },
   { method: 'ai.getConfig',  path: 'ai.getConfig',  params: [] },
   { method: 'ai.abort',      path: 'ai.abort',      params: ['requestId'] },
+  { method: 'ai.imageGenerate', path: 'ai.imageGenerate', params: ['prompt', 'size'] },
 ];
