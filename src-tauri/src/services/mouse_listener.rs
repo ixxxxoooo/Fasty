@@ -136,6 +136,7 @@ pub fn stop_mouse_listener() {
 }
 
 /// 检查鼠标监听是否正在运行
+#[allow(dead_code)]
 pub fn is_listener_running() -> bool {
     LISTENER_RUNNING.load(Ordering::SeqCst)
 }

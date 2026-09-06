@@ -12,10 +12,10 @@ import {
   Sparkles, StopCircle, Trash2, User, X,
 } from 'lucide-vue-next';
 import {
-  type AiChatData, type AiChatMessage, type AiChatSession, type AiDrawRecord,
-  createEmptyData, generateId, getActiveSession, newSession, switchSession,
-  deleteSession, appendMessage, popLastAssistant, addDrawRecord, removeDrawRecord,
-  sortedSessions, formatRelativeTime, truncateText,
+  type AiChatData, type AiChatMessage, type AiDrawRecord,
+  createEmptyData, generateId, getActiveSession, getSession, newSession,
+  switchSession, deleteSession, appendMessage, popLastAssistant,
+  addDrawRecord, removeDrawRecord, sortedSessions, formatRelativeTime, truncateText,
 } from './aiChatStore';
 
 const { t } = useI18n();
@@ -789,27 +789,6 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
-
-<script lang="ts">
-// 组件内的非模板辅助函数（避免重复 inline 逻辑）
-export default {
-  methods: {
-    /** 输入框自动增高 */
-    autoResize(e: Event) {
-      const el = e.target as HTMLTextAreaElement;
-      el.style.height = 'auto';
-      el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-    },
-    /** 绘画输入 Enter 生成 */
-    handleDrawKeydown(e: KeyboardEvent) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        void (this as any).generateImage();
-      }
-    },
-  },
-};
-</script>
 
 <style scoped>
 .ai-chat {

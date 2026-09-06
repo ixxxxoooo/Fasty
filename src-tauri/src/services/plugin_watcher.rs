@@ -9,7 +9,6 @@ use crate::services::search_engine::get_search_engine;
 use log::{error, info, warn};
 use notify::{Event, EventKind, RecursiveMode, Watcher};
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};

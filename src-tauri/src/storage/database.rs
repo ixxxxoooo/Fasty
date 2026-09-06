@@ -355,6 +355,7 @@ where
 // ───────────────── 兼容 API（旧代码渐进迁移） ─────────────────
 
 /// 使用写连接执行查询（需要在写事务上下文中读取时使用）
+#[allow(dead_code)]
 pub fn query_with_write<T, F>(sql: &str, params: &[&dyn rusqlite::ToSql], map_row: F) -> SqliteResult<Vec<T>>
 where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,
@@ -367,6 +368,7 @@ where
 }
 
 /// 使用写连接查询单个值
+#[allow(dead_code)]
 pub fn query_single_with_write<T, F>(sql: &str, params: &[&dyn rusqlite::ToSql], mut map_row: F) -> SqliteResult<Option<T>>
 where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,

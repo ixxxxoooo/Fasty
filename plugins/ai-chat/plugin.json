@@ -9,7 +9,8 @@
   "category": "utility",
   "permissions": [
     "ai",
-    "fs.write"
+    "fs.write",
+    "shell.execute"
   ],
   "pluginSetting": {
     "height": 560
