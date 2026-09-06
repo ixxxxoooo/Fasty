@@ -553,8 +553,8 @@ const ocrPanelOpen = ref(false);
 const ocrText = ref('');
 /** 识别出的文字块（含像素坐标，用于图上高亮） */
 const ocrBlocks = ref<OcrBlock[]>([]);
-/** 当前高亮选中的文字块索引 */
-const ocrSelected = ref<number | null>(null);
+/** 当前高亮选中的文字块索引列表（支持多选） */
+const ocrSelected = ref<number[]>([]);
 
 /** OCR 结果面板宽度（默认值 + 拖拽调整范围） */
 const ocrPanelWidth = ref(280);
@@ -597,7 +597,7 @@ async function runOcr() {
   ocrPanelOpen.value = true;
   ocrText.value = '';
   ocrBlocks.value = [];
-  ocrSelected.value = null;
+  ocrSelected.value = [];
   try {
     const result = await fasty.ocr.recognize(editFilePath.value, ['zh-Hans', 'en']);
     ocrText.value = result?.text || '';
@@ -620,6 +620,33 @@ async function copyOcrText(text: string) {
   } catch (e) {
     logger.error('screenshot-editor', '复制 OCR 文本失败', e);
   }
+}
+
+/**
+ * 选中/取消选中 OCR 文字块并复制选中文本
+ * 无修饰键：单选；Shift/Cmd/Ctrl：多选（再次点击取消该块）
+ * @param i 文字块索引
+ * @param event 鼠标事件（用于读取修饰键）
+ */
+function toggleOcrSelect(i: number, event?: MouseEvent) {
+  const multi = event?.shiftKey || event?.metaKey || event?.ctrlKey || false;
+  if (multi) {
+    ocrSelected.value = ocrSelected.value.includes(i)
+      ? ocrSelected.value.filter((x) => x !== i)
+      : [...ocrSelected.value, i];
+  } else {
+    ocrSelected.value = [i];
+  }
+  copySelectedOcr();
+}
+
+/** 复制所有选中文字块的文本（按块顺序拼接） */
+function copySelectedOcr() {
+  const text = ocrSelected.value
+    .map((idx) => ocrBlocks.value[idx]?.text)
+    .filter(Boolean)
+    .join('\n');
+  if (text) void copyOcrText(text);
 }
 
 // ═══════════ 键盘 ═══════════
@@ -751,12 +778,12 @@ onUnmounted(() => {
           @mouseup="onMouseUp"
           @mouseleave="onMouseUp"
         />
-        <!-- OCR 文字块高亮：点击复制该块文本（定位基于原图像素坐标 → 百分比） -->
+        <!-- OCR 文字块高亮：点击复制该块/选中块文本（Shift/Cmd 多选） -->
         <div v-if="ocrBlocks.length && ocrPanelOpen" class="ocr-overlay" :class="{ 'dimmed': isOcrBusy }">
           <div
             v-for="(block, i) in ocrBlocks" :key="i"
             class="ocr-block"
-            :class="{ active: ocrSelected === i }"
+            :class="{ active: ocrSelected.includes(i) }"
             :style="{
               left: (block.x / imgW * 100) + '%',
               top: (block.y / imgH * 100) + '%',
@@ -765,7 +792,7 @@ onUnmounted(() => {
             }"
             :title="block.text"
             @mousedown.stop
-            @click="ocrSelected = i; copyOcrText(block.text)"
+            @click="toggleOcrSelect(i, $event)"
           />
         </div>
         <input
