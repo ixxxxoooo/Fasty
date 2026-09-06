@@ -766,8 +766,8 @@ async function adjustWindowHeight() {
   const root = document.querySelector('.super-panel-root');
   if (root) {
     const targetHeight = Math.min(Math.max(Math.ceil(root.scrollHeight), 120), 560);
-    // 仅当高度实际发生显著变化（>3px）时才调用 OS 级 resize，彻底杜绝无谓的窗口抖动
-    if (Math.abs(targetHeight - lastAppliedHeight) > 3) {
+    // 当高度发生变化时平滑调用 OS 级 resize，保持窗口与面板边界严丝合缝
+    if (targetHeight !== lastAppliedHeight) {
       lastAppliedHeight = targetHeight;
       try {
         await getCurrentWindow().setSize(new LogicalSize(390, targetHeight));
@@ -1279,9 +1279,12 @@ watch([actionList, inlineAction, showQrCodeCard, activeTab], () => {
   -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
   border: 0.5px solid rgba(0, 0, 0, 0.09);
   border-radius: 16px;
+  /* 严格使用 clip-path 和 mask-image 约束 WebKit 滤镜与图层边缘，防止背景模糊泄漏至四角方形区域 */
+  clip-path: inset(0 round 16px);
+  -webkit-clip-path: inset(0 round 16px);
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.16), 0 2px 10px rgba(0, 0, 0, 0.06);
   animation: sp-fade-in 0.1s ease-out;
   user-select: none;
 }
@@ -2034,7 +2037,6 @@ watch([actionList, inlineAction, showQrCodeCard, activeTab], () => {
   -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
   border-color: rgba(255, 255, 255, 0.12);
   color: #f5f5f7;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 :root.dark .sp-header,
 :root.dark .sp-dock-header,

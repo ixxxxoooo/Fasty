@@ -631,7 +631,7 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) {
         let _ = win.set_focus();
     } else {
         // 首次创建超级面板窗口
-        match WebviewWindowBuilder::new(
+        let mut builder = WebviewWindowBuilder::new(
             app,
             "super-panel",
             WebviewUrl::App("/#/super-panel".into()),
@@ -645,9 +645,19 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) {
         .skip_taskbar(true)
         .shadow(true)
         .visible(true)
-        .focused(true)
-        .build()
+        .focused(true);
+
+        #[cfg(target_os = "macos")]
         {
+            builder = builder.effects(tauri::utils::config::WindowEffectsConfig {
+                effects: vec![tauri::window::Effect::HudWindow],
+                state: Some(tauri::window::EffectState::Active),
+                radius: Some(16.0),
+                color: None,
+            });
+        }
+
+        match builder.build() {
             Ok(win) => {
                 attach_super_panel_focus_handler(&win);
             }
@@ -673,7 +683,7 @@ pub fn prewarm_super_panel_window(app: &AppHandle) {
     let panel_width = 390.0_f64;
     let panel_height = 360.0_f64;
 
-    match WebviewWindowBuilder::new(
+    let mut builder = WebviewWindowBuilder::new(
         app,
         "super-panel",
         WebviewUrl::App("/#/super-panel".into()),
@@ -685,9 +695,19 @@ pub fn prewarm_super_panel_window(app: &AppHandle) {
     .always_on_top(true)
     .skip_taskbar(true)
     .shadow(true)
-    .visible(false)
-    .build()
+    .visible(false);
+
+    #[cfg(target_os = "macos")]
     {
+        builder = builder.effects(tauri::utils::config::WindowEffectsConfig {
+            effects: vec![tauri::window::Effect::HudWindow],
+            state: Some(tauri::window::EffectState::Active),
+            radius: Some(16.0),
+            color: None,
+        });
+    }
+
+    match builder.build() {
         Ok(win) => {
             attach_super_panel_focus_handler(&win);
             log::info!("超级面板窗口预热创建就绪");
