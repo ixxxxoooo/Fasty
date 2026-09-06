@@ -191,7 +191,6 @@ impl AppScanner {
     ///
     /// # 返回值
     /// 已扫描的应用列表引用
-    #[allow(dead_code)]
     pub fn get_apps(&self) -> &[AppInfo] {
         &self.apps
     }

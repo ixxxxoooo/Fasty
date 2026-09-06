@@ -1,6 +1,8 @@
 // @author ixxxxoooo
 //! macOS 应用相关 Tauri 命令
 
+use crate::models::AppInfo;
+
 /// 打开 macOS 应用
 ///
 /// # 参数
@@ -37,4 +39,12 @@ pub fn get_app_icon(path: String) -> Option<String> {
 pub fn refresh_apps() {
     log::info!("刷新应用列表");
     crate::services::app_scanner::init_app_scanner();
+}
+
+/// 获取已扫描的应用列表
+#[tauri::command]
+pub fn list_apps() -> Vec<AppInfo> {
+    let scanner = crate::services::app_scanner::get_app_scanner();
+    let scanner = scanner.lock().expect("应用扫描器锁被污染");
+    scanner.get_apps().to_vec()
 }

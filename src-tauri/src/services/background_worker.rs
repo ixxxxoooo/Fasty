@@ -154,18 +154,20 @@ impl BackgroundWorkerManager {
     }
 
     /// 移除指定插件的所有后台任务
-    #[allow(dead_code)]
     pub fn remove_plugin_tasks(&mut self, plugin_id: &str) {
         self.stop_plugin_tasks(plugin_id);
         self.tasks.retain(|k, _| !k.starts_with(&format!("{}:", plugin_id)));
     }
 
-    /// 获取所有运行中的后台任务列表
-    #[allow(dead_code)]
-    pub fn list_tasks(&self) -> Vec<(String, String, bool)> {
+    /// 获取所有后台任务列表
+    pub fn list_tasks(&self) -> Vec<crate::models::BackgroundTaskInfo> {
         self.tasks
             .values()
-            .map(|t| (t.plugin_id.clone(), t.task_name.clone(), t.running))
+            .map(|t| crate::models::BackgroundTaskInfo {
+                plugin_id: t.plugin_id.clone(),
+                task_name: t.task_name.clone(),
+                running: t.running,
+            })
             .collect()
     }
 }

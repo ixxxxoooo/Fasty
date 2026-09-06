@@ -49,6 +49,38 @@ interface BridgeEvent {
 /** API 方法处理函数签名 */
 type ApiHandler = (pluginId: string, args: unknown[]) => Promise<unknown>;
 
+/** 桥接器权限检查缓存：pluginId:permission → boolean，避免重复 IPC */
+const _bridgePermissionCache = new Map<string, boolean>();
+
+/** postMessage 允许的来源（同源 iframe + Tauri webview） */
+const ALLOWED_MESSAGE_ORIGINS = new Set([
+  window.location.origin,
+  'null',
+  'tauri://localhost',
+]);
+
+/**
+ * 清除桥接器权限缓存
+ * @param pluginId 插件 ID，不传则清除全部
+ */
+export function clearBridgePermissionCache(pluginId?: string): void {
+  if (pluginId) {
+    for (const key of _bridgePermissionCache.keys()) {
+      if (key.startsWith(`${pluginId}:`)) _bridgePermissionCache.delete(key);
+    }
+  } else {
+    _bridgePermissionCache.clear();
+  }
+}
+
+/**
+ * 校验 postMessage 来源是否可信
+ * @param origin 消息来源 origin
+ */
+function isAllowedMessageOrigin(origin: string): boolean {
+  return ALLOWED_MESSAGE_ORIGINS.has(origin);
+}
+
 // ─────────────────────── 从注册表自动生成 API 处理器 ───────────────────────
 
 /**
@@ -62,14 +94,24 @@ type ApiHandler = (pluginId: string, args: unknown[]) => Promise<unknown>;
  */
 function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
   /**
-   * 权限检查辅助函数
+   * 权限检查辅助函数（带缓存，避免每次 IPC 重复校验）
    * @param permission 所需权限标识
    */
   async function checkPermission(permission: string): Promise<void> {
+    const cacheKey = `${pluginId}:${permission}`;
+    if (_bridgePermissionCache.has(cacheKey)) {
+      if (!_bridgePermissionCache.get(cacheKey)) {
+        throw new Error(`权限不足: 插件 "${pluginId}" 未声明权限 "${permission}"`);
+      }
+      return;
+    }
+
     const allowed = await invoke<boolean>('check_plugin_permission', {
       pluginId,
       permission,
     });
+    _bridgePermissionCache.set(cacheKey, allowed);
+
     if (!allowed) {
       throw new Error(`权限不足: 插件 "${pluginId}" 未声明权限 "${permission}"`);
     }
@@ -130,7 +172,7 @@ export function createPluginBridge(
    */
   function postToPlugin(message: BridgeResponse | BridgeEvent): void {
     if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage(message, '*');
+      iframe.contentWindow.postMessage(message, window.location.origin);
     }
   }
 
@@ -179,6 +221,9 @@ export function createPluginBridge(
     const data = event.data;
     if (!data || typeof data !== 'object') return;
 
+    // 校验消息来源 origin，拒绝不可信来源
+    if (!isAllowedMessageOrigin(event.origin)) return;
+
     // 只处理来自本 iframe 的消息
     if (event.source !== iframe.contentWindow) return;
 
@@ -224,6 +269,7 @@ export function createPluginBridge(
     window.removeEventListener('message', onMessage);
     eventUnlisteners.forEach((fn) => fn());
     eventUnlisteners.length = 0;
+    clearBridgePermissionCache(pluginId);
     logger.info('plugin-bridge', `插件桥接器已销毁: ${pluginId}`);
   };
 }

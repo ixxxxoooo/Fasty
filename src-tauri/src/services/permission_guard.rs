@@ -32,6 +32,16 @@ pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::plugin_manager::get_plugin_manager;
+    use crate::storage::database::ensure_test_db;
+
+    /// 初始化测试用插件管理器（加载真实 plugin.json）
+    fn init_test_plugin_manager() {
+        ensure_test_db();
+        let pm = get_plugin_manager();
+        let mut pm = pm.lock().expect("插件管理器锁被污染");
+        pm.init();
+    }
 
     #[test]
     fn test_system_caller_allowed() {
@@ -39,5 +49,56 @@ mod tests {
         assert!(require_permission(Some("system"), "network").is_ok());
         assert!(require_permission(Some(""), "fs.read").is_ok());
         assert!(require_permission(Some("  "), "fs.write").is_ok());
+    }
+
+    #[test]
+    fn test_unknown_plugin_denied() {
+        // 不存在的插件 ID 应被拒绝
+        assert!(require_permission(Some("nonexistent-plugin-xyz"), "shell.execute").is_err());
+    }
+
+    #[test]
+    fn test_whitespace_treated_as_system() {
+        // 仅含空白字符的 plugin_id 视为系统调用，放行
+        assert!(require_permission(Some("   "), "anything").is_ok());
+        assert!(require_permission(Some("\t"), "anything").is_ok());
+    }
+
+    #[test]
+    fn test_plugin_with_declared_permission_allowed() {
+        init_test_plugin_manager();
+        // process-manager 声明了 "shell"，应匹配 shell.execute
+        assert!(require_permission(Some("process-manager"), "shell.execute").is_ok());
+    }
+
+    #[test]
+    fn test_plugin_without_permission_denied() {
+        init_test_plugin_manager();
+        // json-formatter 未声明任何权限
+        assert!(require_permission(Some("json-formatter"), "shell.execute").is_err());
+    }
+
+    #[test]
+    fn test_plugin_exact_permission_match() {
+        init_test_plugin_manager();
+        // clipboard-history 声明了 clipboard.read
+        assert!(require_permission(Some("clipboard-history"), "clipboard.read").is_ok());
+        assert!(require_permission(Some("clipboard-history"), "network").is_err());
+    }
+
+    #[test]
+    fn test_plugin_filesystem_permission_mapping() {
+        init_test_plugin_manager();
+        // batch-rename 声明 filesystem，应映射到 fs.read / fs.write
+        assert!(require_permission(Some("batch-rename"), "fs.read").is_ok());
+        assert!(require_permission(Some("batch-rename"), "fs.write").is_ok());
+    }
+
+    #[test]
+    fn test_plugin_network_permission() {
+        init_test_plugin_manager();
+        // speed-test 声明 network
+        assert!(require_permission(Some("speed-test"), "network").is_ok());
+        assert!(require_permission(Some("speed-test"), "shell.execute").is_err());
     }
 }

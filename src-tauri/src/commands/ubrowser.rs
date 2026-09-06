@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 内置浏览器窗口 API — 对标 uTools ubrowser
 
+use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -38,15 +39,18 @@ static UBROWSER_WINDOWS: std::sync::LazyLock<Mutex<HashMap<String, String>>> =
 
 /// 打开内置浏览器窗口
 ///
+/// @param plugin_id 调用方插件 ID
 /// @param url 要打开的 URL
 /// @param options 窗口配置选项
 /// @returns 窗口 ID
 #[tauri::command]
 pub async fn ubrowser_open(
+    plugin_id: Option<String>,
     url: String,
     options: Option<UbrowserOptions>,
     app: tauri::AppHandle,
 ) -> Result<String, String> {
+    require_permission(plugin_id.as_deref(), "browser.execute")?;
     let opts = options.unwrap_or(UbrowserOptions {
         width: None,
         height: None,
@@ -134,10 +138,12 @@ pub fn ubrowser_set_size(
 /// 在浏览器窗口中执行 JavaScript
 #[tauri::command]
 pub async fn ubrowser_eval(
+    plugin_id: Option<String>,
     id: String,
     script: String,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "browser.execute")?;
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;

@@ -26,7 +26,6 @@ pub fn set_shortcuts_suspended(suspended: bool) {
 }
 
 /// 当前是否处于挂起状态
-#[allow(dead_code)]
 pub fn is_shortcuts_suspended() -> bool {
     SHORTCUTS_SUSPENDED.load(Ordering::SeqCst)
 }
@@ -139,9 +138,9 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         let app_clone = app.clone();
         std::thread::spawn(move || {
             let result = match cmd.as_str() {
-                "area" => crate::commands::screenshot::capture_area(),
-                "fullscreen" => crate::commands::screenshot::capture_fullscreen(),
-                "window" => crate::commands::screenshot::capture_window(),
+                "area" => crate::commands::screenshot::capture_area(None),
+                "fullscreen" => crate::commands::screenshot::capture_fullscreen(None),
+                "window" => crate::commands::screenshot::capture_window(None),
                 _ => return,
             };
             if let Ok(res) = result {

@@ -4,6 +4,21 @@
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// 全局 HTTP 客户端单例（连接池复用，避免每次请求重建）
+static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+/// 获取复用的 reqwest 客户端
+fn get_client() -> &'static reqwest::Client {
+    HTTP_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .pool_max_idle_per_host(5)
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .expect("初始化 HTTP 客户端失败")
+    })
+}
 
 /// HTTP 请求选项
 #[derive(Debug, Deserialize)]
@@ -43,7 +58,7 @@ pub async fn http_request(
 ) -> Result<HttpResponse, String> {
     require_permission(plugin_id.as_deref(), "network")?;
 
-    let client = reqwest::Client::new();
+    let client = get_client();
     let method_str = options.method.unwrap_or_else(|| "GET".to_string());
     let method: reqwest::Method = method_str
         .parse()

@@ -1,4 +1,4 @@
-// @author ixxxxoooo
+// @author ygw
 //! 插件管理服务 — 内置插件扫描、状态持久化与内容匹配
 
 use crate::models::{CmdMatcher, ContentMatchResult, Feature, FeatureCmd, MatchField, PluginInfo, PluginManifest};
@@ -12,7 +12,7 @@ use std::sync::{Mutex, OnceLock};
 
 /// 插件管理器实例
 pub struct PluginManager {
-    plugins: Vec<PluginInfo>,
+    pub(crate) plugins: Vec<PluginInfo>,
 }
 
 static PLUGIN_MANAGER: OnceLock<Mutex<PluginManager>> = OnceLock::new();
@@ -29,7 +29,7 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 开发环境读取项目根目录的 `plugins/`，生产环境读取 app bundle Resources
-    pub fn builtin_plugins_dir() -> PathBuf {
+    pub(crate) fn builtin_plugins_dir() -> PathBuf {
         // 开发环境：CARGO_MANIFEST_DIR 指向 src-tauri/，上一层就是项目根目录
         let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -175,7 +175,7 @@ impl PluginManager {
                 main: "JsonFormatter.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ixxxxoooo".into(),
+                author: "ygw".into(),
                 description: "格式化和压缩 JSON".into(),
                 icon: "braces".into(),
                 category: Some("development".into()),
@@ -211,7 +211,7 @@ impl PluginManager {
                 main: "TimestampConverter.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ixxxxoooo".into(),
+                author: "ygw".into(),
                 description: "时间戳与日期互转".into(),
                 icon: "clock".into(),
                 category: Some("development".into()),
@@ -247,7 +247,7 @@ impl PluginManager {
                 main: "Calculator.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ixxxxoooo".into(),
+                author: "ygw".into(),
                 description: "数学计算稿纸".into(),
                 icon: "calculator".into(),
                 category: Some("utility".into()),
@@ -283,7 +283,7 @@ impl PluginManager {
                 main: "ClipboardHistory.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ixxxxoooo".into(),
+                author: "ygw".into(),
                 description: "剪贴板历史记录".into(),
                 icon: "clipboard-list".into(),
                 category: Some("utility".into()),
@@ -294,9 +294,9 @@ impl PluginManager {
                     code: "history".into(),
                     explain: "查看和搜索剪贴板记录".into(),
                     icon: "clipboard-list".into(),
-                    main_hide: None,
+                    main_hide: None, 
                     cmds: vec![
-                        FeatureCmd::Keyword("剪贴板历史".into()),
+                        FeatureCmd::Keyword("剪贴板历史".into()),   
                         FeatureCmd::Keyword("clipboard".into()),
                         FeatureCmd::Keyword("剪贴板".into()),
                         FeatureCmd::Keyword("粘贴板".into()),
@@ -511,6 +511,11 @@ impl PluginManager {
         let mut engine = engine.write().map_err(|e| e.to_string())?;
         engine.unregister_plugin(id);
 
+        let mgr = crate::services::background_worker::get_worker_manager();
+        if let Ok(mut mgr) = mgr.lock() {
+            mgr.remove_plugin_tasks(id);
+        }
+
         Ok(())
     }
 
@@ -620,87 +625,9 @@ impl PluginManager {
         None
     }
 
-    /// 判断文本是否匹配指定规则（支持 regex/over/img/files 类型）
+    /// 判断文本是否匹配指定规则 — 委托给统一 content_matcher 模块
     fn matches_content(text: &str, matcher: &CmdMatcher) -> bool {
-        match matcher.match_type.as_str() {
-            "regex" => {
-                let pattern = matcher.match_pattern.as_pattern();
-                if pattern.is_empty() {
-                    return false;
-                }
-                if let Some(min) = matcher.min_length {
-                    if text.len() < min {
-                        return false;
-                    }
-                }
-                if let Some(max) = matcher.max_length {
-                    if text.len() > max {
-                        return false;
-                    }
-                }
-                match Regex::new(pattern) {
-                    Ok(re) => re.is_match(text),
-                    Err(_) => false,
-                }
-            }
-            "over" => {
-                if let Some(min) = matcher.min_length {
-                    if text.len() < min {
-                        return false;
-                    }
-                }
-                if let Some(max) = matcher.max_length {
-                    if text.len() > max {
-                        return false;
-                    }
-                }
-                if let Some(ref exclude) = matcher.exclude {
-                    if let Ok(re) = Regex::new(exclude) {
-                        return !re.is_match(text);
-                    }
-                }
-                true
-            }
-            "img" => {
-                text.starts_with("data:image/")
-                    || text.ends_with(".png")
-                    || text.ends_with(".jpg")
-                    || text.ends_with(".jpeg")
-                    || text.ends_with(".gif")
-                    || text.ends_with(".webp")
-                    || text.ends_with(".svg")
-            }
-            "files" => {
-                let path = std::path::Path::new(text);
-                if !path.exists() {
-                    return false;
-                }
-                if let Some(ref ft) = matcher.file_type {
-                    match ft.as_str() {
-                        "file" => {
-                            if !path.is_file() {
-                                return false;
-                            }
-                        }
-                        "directory" => {
-                            if !path.is_dir() {
-                                return false;
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                if let Some(ref exts) = matcher.extensions {
-                    if let Some(ext) = path.extension() {
-                        let ext_str = ext.to_string_lossy().to_lowercase();
-                        return exts.iter().any(|e| e.to_lowercase() == ext_str);
-                    }
-                    return false;
-                }
-                true
-            }
-            _ => false,
-        }
+        crate::services::content_matcher::matches_content(text, matcher)
     }
 
     /// 匹配所有符合条件的内容匹配结果（返回全部匹配，用于超级面板/文件拖入等）
@@ -1219,7 +1146,7 @@ mod tests {
             main: "Test.vue".into(),
             logo: None,
             version: "1.0.0".into(),
-            author: "ixxxxoooo".into(),
+            author: "ygw".into(),
             description: "test".into(),
             icon: String::new(),
             category: None,

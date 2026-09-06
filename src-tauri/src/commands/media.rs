@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 媒体能力 API — TTS 朗读 + OCR 文字识别
 
+use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 use std::sync::Mutex;
@@ -26,10 +27,12 @@ static TTS_PROCESS: Mutex<Option<u32>> = Mutex::new(None);
 /// @param voice 语音名称（如 "Ting-Ting"）
 #[tauri::command]
 pub async fn tts_speak(
+    plugin_id: Option<String>,
     text: String,
     rate: Option<u32>,
     voice: Option<String>,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "media.tts")?;
     // 先停止当前朗读
     tts_stop_internal();
 
@@ -244,9 +247,11 @@ pub fn warmup_ocr_binary() {
 
 #[tauri::command]
 pub async fn ocr_recognize(
+    plugin_id: Option<String>,
     image_path: String,
     languages: Option<Vec<String>>,
 ) -> Result<OcrResult, String> {
+    require_permission(plugin_id.as_deref(), "media.ocr")?;
     tauri::async_runtime::spawn_blocking(move || {
         // 并发控制：Vision 进程较重，串行执行
         let _guard = OCR_LOCK.lock().map_err(|e| e.to_string())?;

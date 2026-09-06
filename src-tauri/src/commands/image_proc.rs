@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 图片处理 API — 缩放/裁剪/旋转/转格式/水印/信息查询（对标 Sharp）
 
+use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 
@@ -21,7 +22,8 @@ pub struct ImageInfo {
 
 /// 获取图片信息
 #[tauri::command]
-pub async fn image_get_info(path: String) -> Result<ImageInfo, String> {
+pub async fn image_get_info(plugin_id: Option<String>, path: String) -> Result<ImageInfo, String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let metadata = std::fs::metadata(&path).map_err(|e| format!("读取文件元数据失败: {e}"))?;
         let reader = image::ImageReader::open(&path)
@@ -57,12 +59,14 @@ pub async fn image_get_info(path: String) -> Result<ImageInfo, String> {
 /// @param maintain_aspect 是否保持宽高比（默认 true）
 #[tauri::command]
 pub async fn image_resize(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     width: u32,
     height: u32,
     maintain_aspect: Option<bool>,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let resized = if maintain_aspect.unwrap_or(true) {
@@ -88,6 +92,7 @@ pub async fn image_resize(
 /// @param height 裁剪高度
 #[tauri::command]
 pub async fn image_crop(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     x: u32,
@@ -95,6 +100,7 @@ pub async fn image_crop(
     width: u32,
     height: u32,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let cropped = img.crop(x, y, width, height);
@@ -113,10 +119,12 @@ pub async fn image_crop(
 /// @param degrees 旋转角度（90 / 180 / 270）
 #[tauri::command]
 pub async fn image_rotate(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     degrees: u32,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let rotated = match degrees {
@@ -140,10 +148,12 @@ pub async fn image_rotate(
 /// @param horizontal 水平翻转（true）还是垂直翻转（false）
 #[tauri::command]
 pub async fn image_flip(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     horizontal: bool,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let flipped = if horizontal {
@@ -166,10 +176,12 @@ pub async fn image_flip(
 /// @param quality JPEG 质量 0-100（仅 JPEG 有效，默认 85）
 #[tauri::command]
 pub async fn image_convert(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     quality: Option<u8>,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
 
@@ -209,12 +221,14 @@ pub async fn image_convert(
 /// @param opacity 透明度 0.0-1.0（默认 0.5）
 #[tauri::command]
 pub async fn image_watermark(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     text: String,
     position: Option<String>,
     opacity: Option<f64>,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let pos = position.unwrap_or_else(|| "bottom-right".into());
         let alpha = opacity.unwrap_or(0.5);
@@ -287,11 +301,13 @@ except ImportError:
 /// @param contrast 对比度调整 -100 到 100（0 不变）
 #[tauri::command]
 pub async fn image_adjust(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     brightness: Option<i32>,
     contrast: Option<f32>,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let mut result = img;
@@ -322,10 +338,12 @@ pub async fn image_adjust(
 /// @param sigma 模糊半径
 #[tauri::command]
 pub async fn image_blur(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
     sigma: f32,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let blurred = img.blur(sigma);
@@ -340,9 +358,11 @@ pub async fn image_blur(
 /// 灰度化图片
 #[tauri::command]
 pub async fn image_grayscale(
+    plugin_id: Option<String>,
     input_path: String,
     output_path: String,
 ) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let gray = img.grayscale();

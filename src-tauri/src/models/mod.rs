@@ -349,6 +349,17 @@ pub struct AppInfo {
     pub icon_base64: Option<String>,
 }
 
+/// 后台任务信息
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackgroundTaskInfo {
+    /// 插件 ID
+    pub plugin_id: String,
+    /// 任务名称
+    pub task_name: String,
+    /// 是否正在运行
+    pub running: bool,
+}
+
 /// 文件搜索结果
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileResult {

@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
+use crate::services::permission_guard::require_permission;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -126,6 +127,7 @@ fn save_history_record(path: &str) -> Result<(u32, u32), String> {
     let value =
         serde_json::to_string(&record).map_err(|e| format!("序列化历史记录失败: {e}"))?;
     db_put(
+        None, // 内部系统调用
         PLUGIN_ID.to_string(),
         format!("{HISTORY_PREFIX}{id}"),
         value,
@@ -160,27 +162,33 @@ fn run_screencapture(args: &[&str], output_path: &Path) -> Result<CaptureResult,
 
 /// 区域截图（用户框选）— 使用 macOS screencapture -i
 ///
+/// @param plugin_id 调用方插件 ID
 /// @returns 截图结果（文件路径及尺寸）
 #[tauri::command]
-pub fn capture_area() -> Result<CaptureResult, String> {
+pub fn capture_area(plugin_id: Option<String>) -> Result<CaptureResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
     let path = new_screenshot_path()?;
     run_screencapture(&["-i", "-x"], &path)
 }
 
 /// 全屏截图 — 使用 macOS screencapture（无交互）
 ///
+/// @param plugin_id 调用方插件 ID
 /// @returns 截图结果（文件路径及尺寸）
 #[tauri::command]
-pub fn capture_fullscreen() -> Result<CaptureResult, String> {
+pub fn capture_fullscreen(plugin_id: Option<String>) -> Result<CaptureResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
     let path = new_screenshot_path()?;
     run_screencapture(&["-x"], &path)
 }
 
 /// 窗口截图 — 使用 macOS screencapture -w（用户点击选择窗口）
 ///
+/// @param plugin_id 调用方插件 ID
 /// @returns 截图结果（文件路径及尺寸）
 #[tauri::command]
-pub fn capture_window() -> Result<CaptureResult, String> {
+pub fn capture_window(plugin_id: Option<String>) -> Result<CaptureResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
     let path = new_screenshot_path()?;
     run_screencapture(&["-w", "-x"], &path)
 }
@@ -246,9 +254,10 @@ pub fn copy_image_to_clipboard(data: String) -> Result<(), String> {
 pub fn get_screenshot_history(limit: Option<usize>) -> Vec<ScreenshotRecord> {
     let max = limit.unwrap_or(50);
     let items = db_list(
+        None, // 内部系统调用
         PLUGIN_ID.to_string(),
         Some(HISTORY_PREFIX.to_string()),
-    );
+    ).unwrap_or_default();
 
     let mut records: Vec<ScreenshotRecord> = items
         .into_iter()
@@ -267,9 +276,10 @@ pub fn get_screenshot_history(limit: Option<usize>) -> Vec<ScreenshotRecord> {
 pub fn delete_screenshot(id: String) -> Result<(), String> {
     let key = format!("{HISTORY_PREFIX}{id}");
     let items = db_list(
+        None, // 内部系统调用
         PLUGIN_ID.to_string(),
         Some(HISTORY_PREFIX.to_string()),
-    );
+    ).unwrap_or_default();
 
     if let Some(item) = items.into_iter().find(|i| i.key == key) {
         if let Ok(record) = serde_json::from_str::<ScreenshotRecord>(&item.value) {
@@ -279,7 +289,7 @@ pub fn delete_screenshot(id: String) -> Result<(), String> {
         }
     }
 
-    db_remove(PLUGIN_ID.to_string(), key)
+    db_remove(None, PLUGIN_ID.to_string(), key)
 }
 
 /// 打开截图编辑器窗口（唯一权威路径，供 mainHide 与插件 UI 共用）

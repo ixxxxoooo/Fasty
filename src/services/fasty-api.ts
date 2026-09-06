@@ -132,8 +132,8 @@ function createApiCaller(methodName: string): (...args: any[]) => Promise<any> {
     if (def.injectPluginId) {
       params.pluginId = callerPluginId();
     }
-    // 日志
-    logger.info('fasty-api', `${methodName}: ${JSON.stringify(args).slice(0, 120)}`);
+    // 日志（debug 级别，避免生产环境日志噪声）
+    logger.debug('fasty-api', `${methodName}: ${JSON.stringify(args).slice(0, 120)}`);
     // 执行
     if (def.invoke) {
       return invoke(def.invoke, params);
@@ -397,6 +397,14 @@ export const fasty = {
   registerBackgroundTask: api('registerBackgroundTask'),
   startBackgroundTasks:   api('startBackgroundTasks'),
   stopBackgroundTasks:    api('stopBackgroundTasks'),
+
+  // 工具 API
+  tools: {
+    formatJson:   api('tools.formatJson'),
+    base64Encode: api('tools.base64Encode'),
+    base64Decode: api('tools.base64Decode'),
+    computeHash:  api('tools.computeHash'),
+  },
 
   // ─── v11 新增底层能力 ───
 

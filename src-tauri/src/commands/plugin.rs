@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 //! 插件管理相关 Tauri 命令
 
-use crate::models::{ActiveWindowInfo, ContentMatchResult, PluginInfo};
+use crate::models::{ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo};
 use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
 
 /// 获取所有插件列表
@@ -314,6 +314,14 @@ pub fn stop_background_tasks(plugin_id: String) -> Result<(), String> {
     let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
     mgr.stop_plugin_tasks(&plugin_id);
     Ok(())
+}
+
+/// 获取所有后台任务列表
+#[tauri::command]
+pub fn list_background_tasks() -> Vec<BackgroundTaskInfo> {
+    let mgr = crate::services::background_worker::get_worker_manager();
+    let mgr = mgr.lock().expect("后台任务管理器锁被污染");
+    mgr.list_tasks()
 }
 
 /// 递归复制目录

@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 屏幕操作 API — 显示器信息、鼠标位置、截图、取色
 
+use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -97,10 +98,12 @@ pub fn get_cursor_position() -> Result<CursorPosition, String> {
 
 /// 屏幕截图（macOS screencapture 命令）
 ///
+/// @param plugin_id 调用方插件 ID
 /// @param save_path 可选保存路径，不传则返回临时文件路径
 /// @returns 截图文件路径
 #[tauri::command]
-pub fn screen_capture(save_path: Option<String>) -> Result<String, String> {
+pub fn screen_capture(plugin_id: Option<String>, save_path: Option<String>) -> Result<String, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
     let path = save_path.unwrap_or_else(|| {
         let tmp = std::env::temp_dir().join(format!("fasty_capture_{}.png", chrono::Utc::now().timestamp_millis()));
         tmp.to_string_lossy().to_string()
@@ -123,7 +126,8 @@ pub fn screen_capture(save_path: Option<String>) -> Result<String, String> {
 
 /// 屏幕取色器 — macOS 使用 NSColorSampler (通过 osascript 调用)
 #[tauri::command]
-pub async fn screen_color_pick() -> Result<crate::models::ColorPickResult, String> {
+pub async fn screen_color_pick(plugin_id: Option<String>) -> Result<crate::models::ColorPickResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
     let script = r#"
         use framework "AppKit"
         set colorSampler to current application's NSColorSampler's alloc()'s init()

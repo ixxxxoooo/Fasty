@@ -57,6 +57,12 @@ pub fn set_shortcuts_suspended(suspended: bool) {
     shortcut_service::set_shortcuts_suspended(suspended);
 }
 
+/// 查询全局快捷键是否处于挂起状态（录制快捷键时使用）
+#[tauri::command]
+pub fn is_shortcuts_suspended() -> bool {
+    shortcut_service::is_shortcuts_suspended()
+}
+
 /// 获取超级面板的全局快捷键
 #[tauri::command]
 pub fn get_super_panel_shortcut() -> String {

@@ -7,7 +7,7 @@ mod models;
 mod services;
 mod storage;
 
-use commands::app::{get_app_icon, open_app, refresh_apps};
+use commands::app::{get_app_icon, list_apps, open_app, refresh_apps};
 use commands::clipboard::{
     add_clipboard_entry, clear_clipboard_history, clipboard_read_image,
     delete_clipboard_entry, get_clipboard_favorites,
@@ -22,7 +22,7 @@ use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
     check_plugin_permission, disable_plugin, enable_plugin, execute_main_hide_command,
     get_active_window_info, get_plugin_base_path, get_plugins, get_selected_text,
-    install_third_party_plugin, match_active_window, match_content, match_content_all,
+    install_third_party_plugin, list_background_tasks, match_active_window, match_content, match_content_all,
     match_files, match_image, pick_plugin_directory, register_background_task, reinstall_plugin,
     start_background_tasks, stop_background_tasks, uninstall_plugin,
 };
@@ -35,7 +35,7 @@ use commands::settings::{get_all_settings, get_setting, reset_setting, set_setti
 use commands::shortcuts::{
     get_launcher_shortcut, get_plugin_shortcuts, get_super_panel_shortcut,
     register_plugin_global_shortcut, set_launcher_shortcut,
-    set_plugin_shortcut, set_shortcuts_suspended, set_super_panel_shortcut,
+    set_plugin_shortcut, set_shortcuts_suspended, is_shortcuts_suspended, set_super_panel_shortcut,
     unregister_plugin_global_shortcut,
 };
 use commands::system::{
@@ -112,34 +112,36 @@ fn restore_and_show(window: &tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
-/// 保存窗口当前位置与尺寸到数据库（单事务批量写入）
+/// 窗口 geometry 防抖保存：收集位置/尺寸后异步写入数据库
+/// 避免频繁失焦/隐藏时同步阻塞 UI 线程
 fn save_window_geometry(window: &tauri::WebviewWindow) {
     let pos = window.outer_position().ok();
     let size = window.outer_size().ok();
-    let sql = "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)";
 
-    let mut ops: Vec<(String, String)> = Vec::with_capacity(4);
-    if let Some(p) = pos {
-        ops.push(("window_x".into(), p.x.to_string()));
-        ops.push(("window_y".into(), p.y.to_string()));
-    }
-    if let Some(s) = size {
-        ops.push(("window_width".into(), s.width.to_string()));
-        ops.push(("window_height".into(), s.height.to_string()));
-    }
-
-    if !ops.is_empty() {
-        // 构建批量操作引用
-        let batch: Vec<(&str, Vec<&dyn rusqlite::ToSql>)> = ops
-            .iter()
-            .map(|(k, v)| (sql, vec![k as &dyn rusqlite::ToSql, v as &dyn rusqlite::ToSql]))
-            .collect();
-        let batch_refs: Vec<(&str, &[&dyn rusqlite::ToSql])> = batch
-            .iter()
-            .map(|(s, p)| (*s, p.as_slice()))
-            .collect();
-        let _ = database::execute_batch_ops(&batch_refs);
-    }
+    // 异步写入，不阻塞当前线程
+    std::thread::spawn(move || {
+        let sql = "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)";
+        let mut ops: Vec<(String, String)> = Vec::with_capacity(4);
+        if let Some(p) = pos {
+            ops.push(("window_x".into(), p.x.to_string()));
+            ops.push(("window_y".into(), p.y.to_string()));
+        }
+        if let Some(s) = size {
+            ops.push(("window_width".into(), s.width.to_string()));
+            ops.push(("window_height".into(), s.height.to_string()));
+        }
+        if !ops.is_empty() {
+            let batch: Vec<(&str, Vec<&dyn rusqlite::ToSql>)> = ops
+                .iter()
+                .map(|(k, v)| (sql, vec![k as &dyn rusqlite::ToSql, v as &dyn rusqlite::ToSql]))
+                .collect();
+            let batch_refs: Vec<(&str, &[&dyn rusqlite::ToSql])> = batch
+                .iter()
+                .map(|(s, p)| (*s, p.as_slice()))
+                .collect();
+            let _ = database::execute_batch_ops(&batch_refs);
+        }
+    });
 }
 
 // ───────────────────────────── 系统托盘 ──────────────────────────────
@@ -237,19 +239,21 @@ pub fn run() {
             // 初始化插件管理器并注册搜索索引
             init_plugin_manager();
 
-            // 初始化后台任务管理器
-            services::background_worker::init_background_workers(app.handle().clone());
-
-            // 同步网页快开条目到搜索索引
-            services::web_quick::sync_search_index();
-
-            // 初始化全局快捷键（唤起 Launcher + 自定义插件快捷键）
-            shortcut_service::init_global_shortcuts(app.handle());
+            // 后台初始化：Worker / 网页快开索引 / 全局快捷键（异步，不阻塞 setup）
+            let app_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                services::background_worker::init_background_workers(app_handle.clone());
+                services::web_quick::sync_search_index();
+                shortcut_service::init_global_shortcuts(&app_handle);
+            });
 
             // 初始化应用扫描器（后台线程，避免阻塞启动）
             std::thread::spawn(|| {
                 services::app_scanner::init_app_scanner();
             });
+
+            // 启动插件热插拔 Watcher（监听 ~/.fasty/plugins/ 目录变化）
+            services::plugin_watcher::start_plugin_watcher(app.handle().clone());
 
             // 预热 OCR 工具（后台预编译 Swift 二进制，避免首次点击时等待编译）
             commands::media::warmup_ocr_binary();
@@ -308,19 +312,20 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            // 搜索
+            // ═══ 搜索 (2) ═══
             search,
             search_files,
-            // 应用
+            // ═══ 应用管理 (3) ═══
             open_app,
             get_app_icon,
             refresh_apps,
-            // 设置
+            list_apps,
+            // ═══ 设置 (4) ═══
             get_setting,
             set_setting,
             get_all_settings,
             reset_setting,
-            // 剪贴板
+            // ═══ 剪贴板 (13) ═══
             get_clipboard_history,
             get_clipboard_favorites,
             search_clipboard,
@@ -334,7 +339,7 @@ pub fn run() {
             set_clipboard_monitor,
             is_clipboard_monitoring,
             clipboard_read_image,
-            // 工具
+            // ═══ 工具 (8) ═══
             format_json,
             minify_json,
             timestamp_to_date,
@@ -343,7 +348,7 @@ pub fn run() {
             calculate,
             base64_encode,
             base64_decode,
-            // 窗口管理
+            // ═══ 窗口管理 (10) ═══
             hide_window,
             show_main_window,
             set_window_size,
@@ -354,15 +359,16 @@ pub fn run() {
             is_dark_mode,
             start_drag,
             set_expend_height,
-            // 快捷键
+            // ═══ 快捷键 (7) ═══
             get_launcher_shortcut,
             set_launcher_shortcut,
             get_plugin_shortcuts,
             set_plugin_shortcut,
             set_shortcuts_suspended,
+            is_shortcuts_suspended,
             get_super_panel_shortcut,
             set_super_panel_shortcut,
-            // 插件管理
+            // ═══ 插件管理 (20) ═══
             get_plugins,
             enable_plugin,
             disable_plugin,
@@ -383,11 +389,12 @@ pub fn run() {
             register_background_task,
             start_background_tasks,
             stop_background_tasks,
-            // 网页快开
+            list_background_tasks,
+            // ═══ 网页快开 (3) ═══
             commands::web_quick::list_web_quick_features,
             commands::web_quick::sync_web_quick_features,
             commands::web_quick::web_quick_run,
-            // Shell / 系统 API
+            // ═══ Shell / 系统 (12) ═══
             shell_open_path,
             shell_show_in_folder,
             shell_open_url,
@@ -400,26 +407,26 @@ pub fn run() {
             get_app_version,
             read_current_folder_path,
             read_current_browser_url,
-            // 输入模拟
+            // ═══ 输入模拟 (3) ═══
             paste_text,
             paste_file,
             type_string,
-            // 插件数据库
+            // ═══ 插件数据库 (5) ═══
             db_put,
             db_get,
             db_remove,
             db_list,
             db_clear,
-            // 屏幕 API
+            // ═══ 屏幕 (5) ═══
             get_primary_display,
             get_all_displays,
             get_cursor_position,
             screen_capture,
             screen_color_pick,
-            // 测速
+            // ═══ 测速 (2) ═══
             speed_test_download,
             speed_test_upload,
-            // 文件系统 API
+            // ═══ 文件系统 (10) ═══
             read_file,
             write_file,
             read_dir,
@@ -430,14 +437,14 @@ pub fn run() {
             fs_delete,
             fs_mkdir,
             fs_write_binary,
-            // HTTP / 进程
+            // ═══ HTTP / 进程 (3) ═══
             http_request,
             exec_command,
             spawn_process,
-            // Hash / 翻译
+            // ═══ Hash / 翻译 (2) ═══
             compute_hash,
             translate_text,
-            // 系统监控
+            // ═══ 系统监控 (9) ═══
             commands::sysmon::get_system_info,
             commands::sysmon::get_processes,
             commands::sysmon::kill_process,
@@ -447,7 +454,7 @@ pub fn run() {
             commands::sysmon::get_local_ips,
             commands::sysmon::query_public_ip,
             commands::sysmon::query_ip,
-            // 截图工具
+            // ═══ 截图 (9) ═══
             commands::screenshot::capture_area,
             commands::screenshot::capture_fullscreen,
             commands::screenshot::capture_window,
@@ -458,19 +465,19 @@ pub fn run() {
             commands::screenshot::get_screenshot_history,
             commands::screenshot::delete_screenshot,
             commands::screenshot::open_screenshot_editor,
-            // Shell / 系统 API（增强）
+            // ═══ 系统增强 (3) ═══
             show_notification_with_id,
             get_disk_info,
             get_battery_info,
-            // 快捷键（增强）
+            // ═══ 快捷键增强 (2) ═══
             register_plugin_global_shortcut,
             unregister_plugin_global_shortcut,
-            // TTS / OCR
+            // ═══ TTS / OCR (4) ═══
             commands::media::tts_speak,
             commands::media::tts_stop,
             commands::media::tts_get_voices,
             commands::media::ocr_recognize,
-            // 流式通信
+            // ═══ 流式通信 / 下载 (11) ═══
             commands::stream::websocket_connect,
             commands::stream::websocket_send,
             commands::stream::websocket_close,
@@ -478,12 +485,11 @@ pub fn run() {
             commands::stream::sse_close,
             commands::stream::stream_command,
             commands::stream::stream_command_kill,
-            // 下载管理
             commands::stream::download_file,
             commands::stream::download_pause,
             commands::stream::download_resume,
             commands::stream::download_cancel,
-            // 图片处理
+            // ═══ 图片处理 (10) ═══
             commands::image_proc::image_get_info,
             commands::image_proc::image_resize,
             commands::image_proc::image_crop,
@@ -494,7 +500,7 @@ pub fn run() {
             commands::image_proc::image_adjust,
             commands::image_proc::image_blur,
             commands::image_proc::image_grayscale,
-            // 内置浏览器
+            // ═══ 内置浏览器 (9) ═══
             commands::ubrowser::ubrowser_open,
             commands::ubrowser::ubrowser_navigate,
             commands::ubrowser::ubrowser_close,

@@ -610,7 +610,7 @@ onUnmounted(() => {
 
     <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
       <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
-      <component :is="pluginComponent" v-if="pluginComponent && viewReady" />
+      <component :is="pluginComponent" :key="pluginId" v-if="pluginComponent && viewReady" />
 
       <!-- 第三方外部插件：通过 iframe 加载自包含 HTML -->
       <iframe

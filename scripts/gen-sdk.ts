@@ -90,22 +90,26 @@ function inferCategory(method: string): string {
 }
 
 /**
- * 生成事件监听方法列表
+ * 将 kebab-case 事件名转换为 on* 监听方法名
+ * 例：plugin-enter → onPluginEnter，clipboard-change → onClipboardChanged
+ * @param eventName 事件名（kebab-case）
+ */
+function eventToListenerName(eventName: string): string {
+  const camel = eventName
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+  return `on${camel}`;
+}
+
+/**
+ * 从 FORWARDED_EVENTS 自动生成事件监听方法列表
  */
 function generateEventListeners(): string {
-  const eventMethods: Array<{ name: string; event: string }> = [
-    { name: 'onPluginEnter',    event: 'plugin-enter' },
-    { name: 'onPluginOut',      event: 'plugin-out' },
-    { name: 'onPluginDetach',   event: 'plugin-detach' },
-    { name: 'onThemeChanged',   event: 'theme-changed' },
-    { name: 'onClipboardChange', event: 'clipboard-change' },
-    { name: 'onPluginRedirect', event: 'plugin-redirect' },
-    { name: 'onBackgroundTask', event: 'background-task-tick' },
-  ];
-
-  return eventMethods
-    .map(m => `    ${m.name}: function (callback) { return addEventListener('${m.event}', callback); },`)
-    .join('\n');
+  return FORWARDED_EVENTS.map(
+    (event) =>
+      `    ${eventToListenerName(event)}: function (callback) { return addEventListener('${event}', callback); },`,
+  ).join('\n');
 }
 
 /**

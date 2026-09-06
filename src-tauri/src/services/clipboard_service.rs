@@ -9,10 +9,12 @@
 use crate::models::ClipboardEntry;
 use crate::storage::database;
 use log::{debug, error, info, warn};
+use std::collections::hash_map::DefaultHasher;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     Mutex, OnceLock,
 };
 use std::thread;
@@ -22,8 +24,14 @@ use tauri::{AppHandle, Emitter};
 /// 后台监听器运行标志
 static MONITOR_RUNNING: AtomicBool = AtomicBool::new(false);
 
-/// 上一次内容指纹（文本全文 / 图片指纹）
+/// 上一次内容指纹（文本哈希 / 图片指纹）
 static LAST_FINGERPRINT: OnceLock<Mutex<String>> = OnceLock::new();
+
+/// 上一轮轮询时的文本哈希（用于跳过无变化的图片读取）
+static LAST_POLL_TEXT_HASH: OnceLock<Mutex<String>> = OnceLock::new();
+
+/// 内容变更序列号（每次检测到新内容时递增）
+static CHANGE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// 应用句柄（用于 emit clipboard-change）
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
@@ -35,6 +43,17 @@ const MAX_PNG_BYTES: usize = 25 * 1024 * 1024;
 
 fn last_fingerprint() -> &'static Mutex<String> {
     LAST_FINGERPRINT.get_or_init(|| Mutex::new(String::new()))
+}
+
+fn last_poll_text_hash() -> &'static Mutex<String> {
+    LAST_POLL_TEXT_HASH.get_or_init(|| Mutex::new(String::new()))
+}
+
+/// 计算文本哈希指纹，避免在内存中存储全文
+fn hash_fingerprint(text: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    format!("{:x}", hasher.finish())
 }
 
 /// 注册 AppHandle 供监听线程发事件
@@ -167,12 +186,33 @@ pub fn start_monitor() {
                 break;
             }
 
+            // 先读文本并计算哈希，无变化则跳过后续（含昂贵的图片读取）
+            let poll_hash = match board.get_text() {
+                Ok(text) => hash_fingerprint(text.trim()),
+                Err(arboard::Error::ContentNotAvailable) => hash_fingerprint(""),
+                Err(e) => {
+                    warn!("[clipboard] 读取文本失败: {e}");
+                    hash_fingerprint("")
+                }
+            };
+
+            {
+                let last = last_poll_text_hash().lock().unwrap();
+                if *last == poll_hash {
+                    thread::sleep(Duration::from_millis(300));
+                    continue;
+                }
+            }
+            *last_poll_text_hash().lock().unwrap() = poll_hash.clone();
+
             let mut handled = false;
             match board.get_text() {
                 Ok(text) => {
                     let trimmed = text.trim().to_string();
                     if !trimmed.is_empty() {
-                        if !is_duplicate_and_mark(&format!("text:{trimmed}")) {
+                        let fp = format!("text:{}", hash_fingerprint(&trimmed));
+                        if !is_duplicate_and_mark(&fp) {
+                            CHANGE_SEQUENCE.fetch_add(1, Ordering::SeqCst);
                             debug!(
                                 "[clipboard] 检测到新文本: {}...",
                                 &trimmed[..trimmed.len().min(40)]
@@ -190,28 +230,39 @@ pub fn start_monitor() {
                 }
             }
 
+            // 文本未命中时才尝试图片；落盘在独立线程执行，避免阻塞监听循环
             if !handled {
                 match board.get_image() {
                     Ok(img_data) => {
                         let fp = image_fingerprint(&img_data);
-                        // 无论保存成功与否，先标记指纹，避免每轮轮询刷屏
                         if is_duplicate_and_mark(&fp) {
                             // 同一张图，静默跳过
                         } else {
-                            match save_image_to_disk(&img_data) {
-                                Ok(path) => {
-                                    debug!(
-                                        "[clipboard] 检测到新图片 ({}x{}) -> {}",
-                                        img_data.width, img_data.height, path
-                                    );
-                                    if let Some(entry) = add_entry(&path, "image", None) {
-                                        emit_clipboard_change(&entry);
+                            CHANGE_SEQUENCE.fetch_add(1, Ordering::SeqCst);
+                            let width = img_data.width;
+                            let height = img_data.height;
+                            let bytes = img_data.bytes.to_vec();
+                            thread::spawn(move || {
+                                let img = arboard::ImageData {
+                                    width,
+                                    height,
+                                    bytes: std::borrow::Cow::Owned(bytes),
+                                };
+                                match save_image_to_disk(&img) {
+                                    Ok(path) => {
+                                        debug!(
+                                            "[clipboard] 检测到新图片 ({}x{}) -> {}",
+                                            width, height, path
+                                        );
+                                        if let Some(entry) = add_entry(&path, "image", None) {
+                                            emit_clipboard_change(&entry);
+                                        }
+                                    }
+                                    Err(e) => {
+                                        warn!("[clipboard] 保存图片失败: {e}");
                                     }
                                 }
-                                Err(e) => {
-                                    warn!("[clipboard] 保存图片失败: {e}");
-                                }
-                            }
+                            });
                         }
                     }
                     Err(arboard::Error::ContentNotAvailable) => {}
@@ -221,7 +272,7 @@ pub fn start_monitor() {
                 }
             }
 
-            thread::sleep(Duration::from_millis(800));
+            thread::sleep(Duration::from_millis(300));
         }
     });
 }
@@ -598,6 +649,14 @@ mod tests {
         let b = image_fingerprint(&img2);
         assert_eq!(a, b);
         assert!(a.starts_with("img:2x1:"));
+    }
+
+    #[test]
+    fn test_hash_fingerprint_stable() {
+        let a = hash_fingerprint("hello");
+        let b = hash_fingerprint("hello");
+        assert_eq!(a, b);
+        assert_ne!(hash_fingerprint("hello"), hash_fingerprint("world"));
     }
 
     #[test]

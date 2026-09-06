@@ -304,13 +304,21 @@
     },
 
     // ─── 事件监听 API（自动生成） ───
+    onThemeChanged: function (callback) { return addEventListener('theme-changed', callback); },
     onPluginEnter: function (callback) { return addEventListener('plugin-enter', callback); },
     onPluginOut: function (callback) { return addEventListener('plugin-out', callback); },
     onPluginDetach: function (callback) { return addEventListener('plugin-detach', callback); },
-    onThemeChanged: function (callback) { return addEventListener('theme-changed', callback); },
     onClipboardChange: function (callback) { return addEventListener('clipboard-change', callback); },
     onPluginRedirect: function (callback) { return addEventListener('plugin-redirect', callback); },
-    onBackgroundTask: function (callback) { return addEventListener('background-task-tick', callback); },
+    onSubInputChange: function (callback) { return addEventListener('sub-input-change', callback); },
+    onBackgroundTaskTick: function (callback) { return addEventListener('background-task-tick', callback); },
+    onNotificationClick: function (callback) { return addEventListener('notification-click', callback); },
+    onPluginShortcutTriggered: function (callback) { return addEventListener('plugin-shortcut-triggered', callback); },
+    onWsMessage: function (callback) { return addEventListener('ws-message', callback); },
+    onSseEvent: function (callback) { return addEventListener('sse-event', callback); },
+    onStreamCommand: function (callback) { return addEventListener('stream-command', callback); },
+    onDownloadProgress: function (callback) { return addEventListener('download-progress', callback); },
+    onSpeedTestProgress: function (callback) { return addEventListener('speed-test-progress', callback); },
   };
 
   // 挂载到全局

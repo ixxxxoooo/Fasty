@@ -4,9 +4,11 @@
 pub mod app_scanner;
 pub mod background_worker;
 pub mod clipboard_service;
+pub mod content_matcher;
 pub mod file_search;
 pub mod permission_guard;
 pub mod plugin_manager;
+pub mod plugin_watcher;
 pub mod search_engine;
 pub mod settings_service;
 pub mod shortcut_service;
