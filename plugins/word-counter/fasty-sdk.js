@@ -1,9 +1,11 @@
 /**
- * Fasty 插件 SDK v1.0.0
+ * Fasty 插件 SDK v2.1.0 — 自动生成，请勿手动编辑
  * @author ygw
+ * @generated 由 scripts/gen-sdk.ts 从 api-registry.ts 自动生成
  *
  * 第三方插件通过此 SDK 与 Fasty 宿主应用通信。
  * 所有 API 调用通过 postMessage 桥接到 Tauri 后端。
+ * 完整对齐内置 Vue 插件的 fasty-api.ts 能力。
  *
  * 使用方式：
  *   <script src="fasty-sdk.js"></script>
@@ -110,92 +112,51 @@
     }
   });
 
-  // ─────────────────────── 构建 fasty 对象 ───────────────────────
+  // ─────────────────────── 构建 fasty 对象（自动生成） ───────────────────────
 
   var fasty = {
     _initialized: true,
 
-    // ─── 数据存储 API（自动按插件 ID 隔离） ───
+    // ═══ 以下方法由 gen-sdk.ts 从 api-registry.ts 自动生成 ═══
+
+    // ─── db ───
     db: {
-      /** 存储键值对 */
       put: function (key, value) { return callApi('db.put', [key, value]); },
-      /** 读取值 */
       get: function (key) { return callApi('db.get', [key]); },
-      /** 删除键 */
       remove: function (key) { return callApi('db.remove', [key]); },
-      /** 列出所有键（可选前缀筛选） */
       list: function (prefix) { return callApi('db.list', [prefix]); },
-      /** 清空插件所有数据 */
       clear: function () { return callApi('db.clear', []); },
     },
 
-    // ─── 剪贴板 API ───
+    // ─── clipboard ───
     clipboard: {
-      /** 获取剪贴板历史 (需要 clipboard.read 权限) */
       getHistory: function (limit, contentType) { return callApi('clipboard.getHistory', [limit, contentType]); },
-      /** 写入系统剪贴板 (需要 clipboard.write 权限) */
+      getFavorites: function (limit) { return callApi('clipboard.getFavorites', [limit]); },
       write: function (content) { return callApi('clipboard.write', [content]); },
-      /** 搜索剪贴板历史 (需要 clipboard.read 权限) */
       search: function (query, limit) { return callApi('clipboard.search', [query, limit]); },
+      add: function (content, contentType) { return callApi('clipboard.add', [content, contentType]); },
+      remove: function (id) { return callApi('clipboard.remove', [id]); },
+      clear: function () { return callApi('clipboard.clear', []); },
+      togglePin: function (id) { return callApi('clipboard.togglePin', [id]); },
+      toggleFavorite: function (id) { return callApi('clipboard.toggleFavorite', [id]); },
+      readImage: function () { return callApi('clipboard.readImage', []); },
     },
 
-    // ─── Shell / 系统 API ───
-    /** 使用系统默认程序打开文件/文件夹 (需要 shell.execute 权限) */
-    shellOpenPath: function (path) { return callApi('shell.openPath', [path]); },
-    /** 用默认浏览器打开 URL (需要 shell.execute 权限) */
-    shellOpenUrl: function (url) { return callApi('shell.openUrl', [url]); },
-    /** 在 Finder 中显示文件 (需要 shell.execute 权限) */
-    shellShowInFolder: function (path) { return callApi('shell.showInFolder', [path]); },
-    /** 播放系统提示音 */
-    shellBeep: function () { return callApi('shellBeep', []); },
-    /** 弹出系统通知 */
-    showNotification: function (title, body) { return callApi('showNotification', [title, body]); },
-
-    // ─── 窗口 API ───
-    /** 隐藏主窗口 */
-    hideMainWindow: function () { return callApi('hideMainWindow', []); },
-    /** 获取当前是否深色主题 */
-    isDarkMode: function () { return callApi('isDarkMode', []); },
-    /** 获取 Fasty 版本号 */
-    getAppVersion: function () { return callApi('getAppVersion', []); },
-    /** 获取系统平台信息 */
-    getPlatform: function () { return callApi('getPlatform', []); },
-    /** 获取特殊目录路径 */
-    getPath: function (name) { return callApi('getPath', [name]); },
-
-    // ─── 文件系统 API (需要 fs.read / fs.write 权限) ───
+    // ─── fs ───
     fs: {
       readFile: function (path) { return callApi('fs.readFile', [path]); },
       writeFile: function (path, content) { return callApi('fs.writeFile', [path, content]); },
       readDir: function (path) { return callApi('fs.readDir', [path]); },
       fileExists: function (path) { return callApi('fs.fileExists', [path]); },
+      fileMetadata: function (path) { return callApi('fs.fileMetadata', [path]); },
+      rename: function (from, to) { return callApi('fs.rename', [from, to]); },
+      copy: function (from, to) { return callApi('fs.copy', [from, to]); },
+      delete: function (path) { return callApi('fs.delete', [path]); },
+      mkdir: function (path, recursive) { return callApi('fs.mkdir', [path, recursive]); },
+      writeBinary: function (path, base64Data) { return callApi('fs.writeBinary', [path, base64Data]); },
     },
 
-    // ─── HTTP API (需要 network 权限) ───
-    /** 发送 HTTP 请求 */
-    httpRequest: function (options) { return callApi('httpRequest', [options]); },
-
-    // ─── 进程 API (需要 shell.execute 权限) ───
-    /** 执行系统命令 */
-    execCommand: function (cmd, args) { return callApi('execCommand', [cmd, args]); },
-
-    // ─── 输入 API ───
-    /** 复制文本到剪贴板并粘贴 (需要 clipboard.write 权限) */
-    pasteText: function (text) { return callApi('pasteText', [text]); },
-    /** 模拟键盘输入 */
-    typeString: function (text) { return callApi('typeString', [text]); },
-
-    // ─── 插件间通信 ───
-    /** 跳转到另一个插件 */
-    redirect: function (target, payload) { return callApi('redirect', [target, payload]); },
-
-    // ─── 屏幕 API (需要 screen 权限) ───
-    /** 屏幕截图 */
-    screenCapture: function (savePath) { return callApi('screenCapture', [savePath]); },
-    /** 屏幕取色 */
-    screenColorPick: function () { return callApi('screenColorPick', []); },
-
-    // ─── 工具 API ───
+    // ─── tools ───
     tools: {
       formatJson: function (input, indent) { return callApi('tools.formatJson', [input, indent]); },
       base64Encode: function (input) { return callApi('tools.base64Encode', [input]); },
@@ -203,15 +164,147 @@
       computeHash: function (input, algorithm) { return callApi('tools.computeHash', [input, algorithm]); },
     },
 
-    // ─── 事件 API ───
-    /** 监听插件进入事件 */
+    // ─── tts ───
+    tts: {
+      speak: function (text, rate, voice) { return callApi('tts.speak', [text, rate, voice]); },
+      stop: function () { return callApi('tts.stop', []); },
+      getVoices: function () { return callApi('tts.getVoices', []); },
+    },
+
+    // ─── ocr ───
+    ocr: {
+      recognize: function (imagePath, languages) { return callApi('ocr.recognize', [imagePath, languages]); },
+    },
+
+    // ─── ws ───
+    ws: {
+      connect: function (url) { return callApi('ws.connect', [url]); },
+      send: function (id, message) { return callApi('ws.send', [id, message]); },
+      close: function (id) { return callApi('ws.close', [id]); },
+    },
+
+    // ─── sse ───
+    sse: {
+      connect: function (url, headers) { return callApi('sse.connect', [url, headers]); },
+      close: function (id) { return callApi('sse.close', [id]); },
+    },
+
+    // ─── download ───
+    download: {
+      file: function (url, savePath, headers) { return callApi('download.file', [url, savePath, headers]); },
+      pause: function (id) { return callApi('download.pause', [id]); },
+      resume: function (id) { return callApi('download.resume', [id]); },
+      cancel: function (id) { return callApi('download.cancel', [id]); },
+    },
+
+    // ─── image ───
+    image: {
+      getInfo: function (path) { return callApi('image.getInfo', [path]); },
+      resize: function (inputPath, outputPath, width, height, maintainAspect) { return callApi('image.resize', [inputPath, outputPath, width, height, maintainAspect]); },
+      crop: function (inputPath, outputPath, x, y, width, height) { return callApi('image.crop', [inputPath, outputPath, x, y, width, height]); },
+      rotate: function (inputPath, outputPath, degrees) { return callApi('image.rotate', [inputPath, outputPath, degrees]); },
+      flip: function (inputPath, outputPath, horizontal) { return callApi('image.flip', [inputPath, outputPath, horizontal]); },
+      convert: function (inputPath, outputPath, quality) { return callApi('image.convert', [inputPath, outputPath, quality]); },
+      watermark: function (inputPath, outputPath, text, position, opacity) { return callApi('image.watermark', [inputPath, outputPath, text, position, opacity]); },
+      adjust: function (inputPath, outputPath, brightness, contrast) { return callApi('image.adjust', [inputPath, outputPath, brightness, contrast]); },
+      blur: function (inputPath, outputPath, sigma) { return callApi('image.blur', [inputPath, outputPath, sigma]); },
+      grayscale: function (inputPath, outputPath) { return callApi('image.grayscale', [inputPath, outputPath]); },
+    },
+
+    // ─── ubrowser ───
+    ubrowser: {
+      open: function (url, options) { return callApi('ubrowser.open', [url, options]); },
+      navigate: function (id, url) { return callApi('ubrowser.navigate', [id, url]); },
+      close: function (id) { return callApi('ubrowser.close', [id]); },
+      setSize: function (id, width, height) { return callApi('ubrowser.setSize', [id, width, height]); },
+      eval: function (id, script) { return callApi('ubrowser.eval', [id, script]); },
+      show: function (id) { return callApi('ubrowser.show', [id]); },
+      hide: function (id) { return callApi('ubrowser.hide', [id]); },
+      list: function () { return callApi('ubrowser.list', []); },
+      setAlwaysOnTop: function (id, flag) { return callApi('ubrowser.setAlwaysOnTop', [id, flag]); },
+    },
+
+    // ─── Shell / 系统 ───
+    shellOpenPath: function (path) { return callApi('shell.openPath', [path]); },
+    shellOpenUrl: function (url) { return callApi('shell.openUrl', [url]); },
+    shellShowInFolder: function (path) { return callApi('shell.showInFolder', [path]); },
+    shellTrashItem: function (path) { return callApi('shell.trashItem', [path]); },
+    shellBeep: function () { return callApi('shellBeep', []); },
+    showNotification: function (title, body) { return callApi('showNotification', [title, body]); },
+    getPath: function (name) { return callApi('getPath', [name]); },
+    getFileIcon: function (path) { return callApi('getFileIcon', [path]); },
+    getPlatform: function () { return callApi('getPlatform', []); },
+    getAppVersion: function () { return callApi('getAppVersion', []); },
+    // ─── 其他 ───
+    readCurrentFolderPath: function () { return callApi('readCurrentFolderPath', []); },
+    readCurrentBrowserUrl: function () { return callApi('readCurrentBrowserUrl', []); },
+    // ─── 窗口 ───
+    showMainWindow: function () { return callApi('showMainWindow', []); },
+    hideMainWindow: function () { return callApi('hideMainWindow', []); },
+    setWindowSize: function (width, height) { return callApi('setWindowSize', [width, height]); },
+    setWindowAlwaysOnTop: function (flag) { return callApi('setWindowAlwaysOnTop', [flag]); },
+    getWindowType: function () { return callApi('getWindowType', []); },
+    showOpenDialog: function (options) { return callApi('showOpenDialog', [options]); },
+    showSaveDialog: function (options) { return callApi('showSaveDialog', [options]); },
+    isDarkMode: function () { return callApi('isDarkMode', []); },
+    setExpendHeight: function (height) { return callApi('setExpendHeight', [height]); },
+    // ─── 输入 ───
+    pasteText: function (text) { return callApi('pasteText', [text]); },
+    pasteFile: function (path) { return callApi('pasteFile', [path]); },
+    typeString: function (text) { return callApi('typeString', [text]); },
+    // ─── 屏幕 ───
+    getPrimaryDisplay: function () { return callApi('getPrimaryDisplay', []); },
+    getAllDisplays: function () { return callApi('getAllDisplays', []); },
+    getCursorPosition: function () { return callApi('getCursorPosition', []); },
+    screenCapture: function (savePath) { return callApi('screenCapture', [savePath]); },
+    screenColorPick: function () { return callApi('screenColorPick', []); },
+    // ─── 拖拽 ───
+    startDrag: function (paths) { return callApi('startDrag', [paths]); },
+    // ─── HTTP / 进程 ───
+    httpRequest: function (options) { return callApi('httpRequest', [options]); },
+    execCommand: function (cmd, args) { return callApi('execCommand', [cmd, args]); },
+    spawnProcess: function (cmd, args) { return callApi('spawnProcess', [cmd, args]); },
+    killProcess: function (pid) { return callApi('killProcess', [pid]); },
+    // ─── 插件间通信 ───
+    redirect: function (target, payload) { return callApi('redirect', [target, payload]); },
+    setFeature: function (feature) { return callApi('setFeature', [feature]); },
+    removeFeature: function (code) { return callApi('removeFeature', [code]); },
+    // ─── 子输入框 ───
+    removeSubInput: function () { return callApi('removeSubInput', []); },
+    setSubInputValue: function (text) { return callApi('setSubInputValue', [text]); },
+    subInputFocus: function () { return callApi('subInputFocus', []); },
+    subInputBlur: function () { return callApi('subInputBlur', []); },
+    subInputSelect: function () { return callApi('subInputSelect', []); },
+    // ─── 后台任务 ───
+    registerBackgroundTask: function (taskName, intervalMs, command) { return callApi('registerBackgroundTask', [taskName, intervalMs, command]); },
+    startBackgroundTasks: function () { return callApi('startBackgroundTasks', []); },
+    stopBackgroundTasks: function () { return callApi('stopBackgroundTasks', []); },
+    // ─── 其他 ───
+    getDiskInfo: function () { return callApi('getDiskInfo', []); },
+    getBatteryInfo: function () { return callApi('getBatteryInfo', []); },
+    showNotificationWithId: function (title, body, notificationId) { return callApi('showNotificationWithId', [title, body, notificationId]); },
+    registerGlobalShortcut: function (shortcut, callbackId) { return callApi('registerGlobalShortcut', [shortcut, callbackId]); },
+    unregisterGlobalShortcut: function (shortcut) { return callApi('unregisterGlobalShortcut', [shortcut]); },
+    streamCommand: function (cmd, args) { return callApi('streamCommand', [cmd, args]); },
+    streamCommandKill: function (id) { return callApi('streamCommandKill', [id]); },
+
+    // ─── 子输入框特殊方法（setSubInput 需 callApi + addEventListener） ───
+    setSubInput: function (onChange, placeholder, isFocus) {
+      callApi('setSubInput', [placeholder, isFocus]);
+      if (typeof onChange === 'function') {
+        return addEventListener('sub-input-change', onChange);
+      }
+      return function () {};
+    },
+
+    // ─── 事件监听 API（自动生成） ───
     onPluginEnter: function (callback) { return addEventListener('plugin-enter', callback); },
-    /** 监听插件退出事件 */
     onPluginOut: function (callback) { return addEventListener('plugin-out', callback); },
-    /** 监听主题变化事件 */
+    onPluginDetach: function (callback) { return addEventListener('plugin-detach', callback); },
     onThemeChanged: function (callback) { return addEventListener('theme-changed', callback); },
-    /** 监听剪贴板变化事件 */
     onClipboardChange: function (callback) { return addEventListener('clipboard-change', callback); },
+    onPluginRedirect: function (callback) { return addEventListener('plugin-redirect', callback); },
+    onBackgroundTask: function (callback) { return addEventListener('background-task-tick', callback); },
   };
 
   // 挂载到全局

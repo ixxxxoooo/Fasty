@@ -106,3 +106,31 @@ pub fn set_clipboard_monitor(enabled: bool) {
 pub fn is_clipboard_monitoring() -> bool {
     clipboard_service::is_monitoring()
 }
+
+/// 读取剪贴板中的图片（返回 base64 编码的 PNG）
+///
+/// @requires clipboard.read
+#[tauri::command]
+pub fn clipboard_read_image() -> Result<Option<String>, String> {
+    let mut board = arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;
+    match board.get_image() {
+        Ok(img_data) => {
+            // 将 arboard ImageData 转为 PNG base64
+            let rgba = image::RgbaImage::from_raw(
+                img_data.width as u32,
+                img_data.height as u32,
+                img_data.bytes.into_owned(),
+            )
+            .ok_or_else(|| "图片数据转换失败".to_string())?;
+
+            let mut png_buf = std::io::Cursor::new(Vec::new());
+            rgba.write_to(&mut png_buf, image::ImageFormat::Png)
+                .map_err(|e| format!("PNG 编码失败: {e}"))?;
+
+            use base64::Engine;
+            let b64 = base64::engine::general_purpose::STANDARD.encode(png_buf.into_inner());
+            Ok(Some(b64))
+        }
+        Err(_) => Ok(None), // 剪贴板中没有图片
+    }
+}

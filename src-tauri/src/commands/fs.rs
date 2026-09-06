@@ -120,6 +120,100 @@ pub async fn file_metadata(
     .map_err(|e| format!("获取元数据任务失败: {e}"))?
 }
 
+/// 重命名/移动文件或目录
+///
+/// @requires fs.write
+#[tauri::command]
+pub async fn fs_rename(
+    from: String,
+    to: String,
+    plugin_id: Option<String>,
+) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "fs.write")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::rename(&from, &to).map_err(|e| format!("重命名失败: {e}"))
+    })
+    .await
+    .map_err(|e| format!("重命名任务失败: {e}"))?
+}
+
+/// 复制文件（不支持目录，目录请用 fs_copy_dir）
+///
+/// @requires fs.write
+#[tauri::command]
+pub async fn fs_copy(
+    from: String,
+    to: String,
+    plugin_id: Option<String>,
+) -> Result<u64, String> {
+    require_permission(plugin_id.as_deref(), "fs.write")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::copy(&from, &to).map_err(|e| format!("复制文件失败: {e}"))
+    })
+    .await
+    .map_err(|e| format!("复制任务失败: {e}"))?
+}
+
+/// 删除文件或空目录
+///
+/// @requires fs.write
+#[tauri::command]
+pub async fn fs_delete(path: String, plugin_id: Option<String>) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "fs.write")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = std::path::Path::new(&path);
+        if p.is_dir() {
+            std::fs::remove_dir_all(p).map_err(|e| format!("删除目录失败: {e}"))
+        } else {
+            std::fs::remove_file(p).map_err(|e| format!("删除文件失败: {e}"))
+        }
+    })
+    .await
+    .map_err(|e| format!("删除任务失败: {e}"))?
+}
+
+/// 创建目录（支持递归创建）
+///
+/// @requires fs.write
+#[tauri::command]
+pub async fn fs_mkdir(
+    path: String,
+    recursive: Option<bool>,
+    plugin_id: Option<String>,
+) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "fs.write")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        if recursive.unwrap_or(true) {
+            std::fs::create_dir_all(&path).map_err(|e| format!("创建目录失败: {e}"))
+        } else {
+            std::fs::create_dir(&path).map_err(|e| format!("创建目录失败: {e}"))
+        }
+    })
+    .await
+    .map_err(|e| format!("创建目录任务失败: {e}"))?
+}
+
+/// 写入二进制文件（base64 输入）
+///
+/// @requires fs.write
+#[tauri::command]
+pub async fn fs_write_binary(
+    path: String,
+    base64_data: String,
+    plugin_id: Option<String>,
+) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "fs.write")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(&base64_data)
+            .map_err(|e| format!("Base64 解码失败: {e}"))?;
+        std::fs::write(&path, bytes).map_err(|e| format!("写入二进制文件失败: {e}"))
+    })
+    .await
+    .map_err(|e| format!("写入二进制任务失败: {e}"))?
+}
+
 
 #[cfg(test)]
 mod tests {

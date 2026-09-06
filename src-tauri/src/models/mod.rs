@@ -163,9 +163,10 @@ pub struct CmdMatcher {
     /// 匹配指令名称（显示给用户）
     #[serde(default)]
     pub label: String,
-    /// 匹配正则/模式（对标 uTools 的 match 字段）
+    /// 匹配正则/模式（regex/over 类型使用字符串，window 类型使用 WindowMatch 对象）
+    /// 使用 untagged 支持字符串或对象两种格式
     #[serde(default, rename = "match")]
-    pub match_pattern: String,
+    pub match_pattern: MatchField,
     /// 排除正则（over 类型使用）
     #[serde(default)]
     pub exclude: Option<String>,
@@ -181,6 +182,113 @@ pub struct CmdMatcher {
     /// 文件扩展名过滤（files 类型使用）
     #[serde(default)]
     pub extensions: Option<Vec<String>>,
+}
+
+/// match 字段 — 支持字符串（regex/over）和对象（window）两种格式
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum MatchField {
+    /// 正则表达式字符串（regex/over 类型）
+    Pattern(String),
+    /// 窗口匹配规则对象（window 类型）
+    Window(WindowMatch),
+}
+
+impl Default for MatchField {
+    fn default() -> Self {
+        MatchField::Pattern(String::new())
+    }
+}
+
+impl MatchField {
+    /// 获取字符串模式（regex/over 类型用）
+    pub fn as_pattern(&self) -> &str {
+        match self {
+            MatchField::Pattern(s) => s,
+            MatchField::Window(_) => "",
+        }
+    }
+
+    /// 获取窗口匹配规则（window 类型用）
+    pub fn as_window_match(&self) -> Option<&WindowMatch> {
+        match self {
+            MatchField::Window(wm) => Some(wm),
+            MatchField::Pattern(_) => None,
+        }
+    }
+}
+
+/// 窗口匹配规则 — window 类型 cmds 的 match 字段（对标 uTools）
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WindowMatch {
+    /// 匹配的应用程序名/路径列表
+    #[serde(default)]
+    pub app: Vec<String>,
+    /// 匹配窗口标题（支持正则字符串，如 "/^GitHub/"）
+    #[serde(default)]
+    pub title: Option<String>,
+    /// 匹配窗口类名列表（Windows 专用，macOS 忽略）
+    #[serde(default)]
+    pub class: Vec<String>,
+}
+
+/// 活动窗口信息 — macOS 通过 Accessibility API 获取
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActiveWindowInfo {
+    /// 应用名称（如 "Google Chrome"）
+    pub app_name: String,
+    /// 应用 Bundle ID（如 "com.google.Chrome"）
+    pub bundle_id: Option<String>,
+    /// 应用可执行文件名（如 "Google Chrome.app"）
+    pub app_file: String,
+    /// 当前窗口标题
+    pub window_title: String,
+}
+
+/// 内容匹配结果 — 返回匹配的插件及功能详情（支持多结果）
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContentMatchResult {
+    /// 匹配的插件 ID
+    pub plugin_id: String,
+    /// 匹配的功能编码
+    pub feature_code: String,
+    /// 匹配类型: regex | over | img | files | window
+    pub match_type: String,
+    /// 匹配指令标签（显示给用户）
+    pub label: String,
+    /// 插件名称
+    pub plugin_name: String,
+    /// 插件图标
+    pub plugin_icon: String,
+}
+
+/// 后台任务配置 — 插件可选的后台执行能力
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackgroundConfig {
+    /// 是否随插件启用自动启动
+    #[serde(default, rename = "autoStart")]
+    pub auto_start: bool,
+    /// 后台服务列表
+    #[serde(default)]
+    pub services: Vec<BackgroundService>,
+}
+
+/// 后台服务定义
+/// @author ygw
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackgroundService {
+    /// 服务名称
+    pub name: String,
+    /// 执行间隔（毫秒），0 表示只运行一次
+    #[serde(default)]
+    pub interval: u64,
+    /// 关联的命令标识
+    pub command: String,
 }
 
 /// 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范
@@ -213,6 +321,9 @@ pub struct PluginManifest {
     pub plugin_setting: Option<PluginSetting>,
     /// 功能列表（对标 uTools features，合并原 commands + contentMatch）
     pub features: Vec<Feature>,
+    /// 后台任务配置（可选，P2 能力）
+    #[serde(default)]
+    pub background: Option<BackgroundConfig>,
 }
 
 /// 插件信息（运行时状态）

@@ -255,3 +255,170 @@ mod tests {
         assert!(result.unwrap_err().contains("未知目录名称"));
     }
 }
+
+// ─────────────────────── 磁盘/电池/系统硬件信息 ───────────────────────
+
+/// 磁盘信息
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DiskInfo {
+    /// 磁盘名称
+    pub name: String,
+    /// 挂载点
+    pub mount_point: String,
+    /// 总空间（字节）
+    pub total_space: u64,
+    /// 可用空间（字节）
+    pub available_space: u64,
+    /// 已用空间（字节）
+    pub used_space: u64,
+    /// 使用百分比
+    pub usage_percent: f64,
+    /// 文件系统类型
+    pub file_system: String,
+}
+
+/// 获取所有磁盘信息
+#[tauri::command]
+pub fn get_disk_info() -> Vec<DiskInfo> {
+    use sysinfo::Disks;
+    let disks = Disks::new_with_refreshed_list();
+    disks
+        .iter()
+        .map(|d| {
+            let total = d.total_space();
+            let available = d.available_space();
+            let used = total.saturating_sub(available);
+            let usage = if total > 0 {
+                (used as f64 / total as f64) * 100.0
+            } else {
+                0.0
+            };
+            DiskInfo {
+                name: d.name().to_string_lossy().to_string(),
+                mount_point: d.mount_point().to_string_lossy().to_string(),
+                total_space: total,
+                available_space: available,
+                used_space: used,
+                usage_percent: (usage * 100.0).round() / 100.0,
+                file_system: d.file_system().to_string_lossy().to_string(),
+            }
+        })
+        .collect()
+}
+
+/// 电池信息
+#[derive(Debug, Serialize, Deserialize)]
+pub struct BatteryInfo {
+    /// 是否有电池
+    pub has_battery: bool,
+    /// 电量百分比 0-100
+    pub level: f64,
+    /// 是否正在充电
+    pub is_charging: bool,
+    /// 是否已充满
+    pub is_full: bool,
+    /// 电源类型: battery / ac / unknown
+    pub power_source: String,
+    /// 预计剩余时间（分钟），-1 表示未知
+    pub time_remaining: i64,
+}
+
+/// 获取电池信息（macOS pmset 命令）
+#[tauri::command]
+pub async fn get_battery_info() -> Result<BatteryInfo, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let output = Command::new("pmset")
+            .arg("-g")
+            .arg("batt")
+            .output()
+            .map_err(|e| format!("获取电池信息失败: {e}"))?;
+
+        let text = String::from_utf8_lossy(&output.stdout).to_string();
+
+        // 解析 pmset 输出
+        // 格式示例: "Now drawing from 'AC Power'\n -InternalBattery-0 (id=...)	85%; charging; 0:30 remaining"
+        let is_charging = text.contains("charging") && !text.contains("discharging");
+        let is_full = text.contains("charged");
+        let power_source = if text.contains("AC Power") {
+            "ac"
+        } else if text.contains("Battery Power") {
+            "battery"
+        } else {
+            "unknown"
+        };
+
+        // 提取百分比
+        let level = regex::Regex::new(r"(\d+)%")
+            .ok()
+            .and_then(|re| re.captures(&text))
+            .and_then(|cap| cap.get(1))
+            .and_then(|m| m.as_str().parse::<f64>().ok())
+            .unwrap_or(0.0);
+
+        // 提取剩余时间
+        let time_remaining = regex::Regex::new(r"(\d+):(\d+) remaining")
+            .ok()
+            .and_then(|re| re.captures(&text))
+            .map(|cap| {
+                let hours: i64 = cap.get(1).unwrap().as_str().parse().unwrap_or(0);
+                let mins: i64 = cap.get(2).unwrap().as_str().parse().unwrap_or(0);
+                hours * 60 + mins
+            })
+            .unwrap_or(-1);
+
+        let has_battery = text.contains("InternalBattery");
+
+        Ok(BatteryInfo {
+            has_battery,
+            level,
+            is_charging,
+            is_full,
+            power_source: power_source.to_string(),
+            time_remaining,
+        })
+    })
+    .await
+    .map_err(|e| format!("电池信息任务失败: {e}"))?
+}
+
+/// 发送带 ID 的系统通知（用于点击回调）
+///
+/// 通知被点击时，通过 Tauri 事件 `notification-click` 推送通知 ID 到前端
+#[tauri::command]
+pub fn show_notification_with_id(
+    title: String,
+    body: String,
+    notification_id: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    use tauri::Emitter;
+    let nid = notification_id.clone();
+    let app2 = app.clone();
+
+    // macOS 通知（notify-rust 支持回调有限，使用 osascript 的方案或简化处理）
+    // 简化方案：发送通知并立即设置一个超时检测
+    notify_rust::Notification::new()
+        .summary(&title)
+        .body(&body)
+        .appname("Fasty")
+        .action("click", "打开")
+        .show()
+        .map_err(|e| format!("发送通知失败: {e}"))
+        .map(|handle| {
+            // 在单独线程等待通知交互
+            std::thread::spawn(move || {
+                handle.wait_for_action(|action| {
+                    match action {
+                        "click" | "__closed" | "default" => {
+                            let _ = app2.emit("notification-click", serde_json::json!({
+                                "id": nid,
+                                "action": action,
+                            }));
+                        }
+                        _ => {}
+                    }
+                });
+            });
+        })?;
+    Ok(())
+}

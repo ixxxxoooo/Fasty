@@ -38,6 +38,8 @@ enum ShortcutOwner {
     LauncherToggle,
     /// 唤起窗口并打开插件
     OpenPlugin { plugin_id: String, command: String },
+    /// 超级面板（选中文本后弹出匹配命令）
+    SuperPanel,
 }
 
 /// 全局快捷键注册表
@@ -270,6 +272,9 @@ fn register_shortcut(
                 ShortcutOwner::OpenPlugin { plugin_id, command } => {
                     open_plugin(app, plugin_id, command)
                 }
+                ShortcutOwner::SuperPanel => {
+                    trigger_super_panel(app);
+                }
             }
         })
         .map_err(|e| format!("注册全局快捷键失败：{e}"))?;
@@ -295,6 +300,15 @@ pub fn init_global_shortcuts(app: &AppHandle) {
     match register_shortcut(app, &launcher, ShortcutOwner::LauncherToggle) {
         Ok(canonical) => log::info!("已注册唤起快捷键: {canonical}"),
         Err(e) => log::error!("注册唤起快捷键失败 {launcher}: {e}"),
+    }
+
+    // 注册超级面板快捷键
+    let super_panel = get_super_panel_shortcut();
+    if !super_panel.is_empty() {
+        match register_shortcut(app, &super_panel, ShortcutOwner::SuperPanel) {
+            Ok(canonical) => log::info!("已注册超级面板快捷键: {canonical}"),
+            Err(e) => log::error!("注册超级面板快捷键失败 {super_panel}: {e}"),
+        }
     }
 
     for item in get_plugin_shortcuts() {
@@ -397,6 +411,85 @@ pub fn set_plugin_shortcut(
 
     save_plugin_shortcut(plugin_id, command_name, &canonical);
     Ok(canonical)
+}
+
+/// 获取超级面板的全局快捷键
+pub fn get_super_panel_shortcut() -> String {
+    settings_service::get_setting("super_panel_shortcut").unwrap_or_else(|| "Option+C".into())
+}
+
+/// 更新超级面板的全局快捷键
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+/// - `shortcut`: 新快捷键，空字符串表示禁用
+///
+/// # 返回值
+/// 规范化后的快捷键
+pub fn set_super_panel_shortcut(app: &AppHandle, shortcut: &str) -> Result<String, String> {
+    // 卸载旧快捷键
+    let old = get_super_panel_shortcut();
+    if !old.is_empty() {
+        unregister_shortcut(app, &old);
+    }
+
+    if shortcut.trim().is_empty() {
+        settings_service::set_setting("super_panel_shortcut", "");
+        return Ok(String::new());
+    }
+
+    let canonical = register_shortcut(app, shortcut, ShortcutOwner::SuperPanel)?;
+    settings_service::set_setting("super_panel_shortcut", &canonical);
+    Ok(canonical)
+}
+
+/// 触发超级面板 — 获取选中文本并弹出匹配命令浮窗
+///
+/// # 参数
+/// - `app`: Tauri 应用句柄
+fn trigger_super_panel(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // 获取当前活动窗口信息（在模拟 Cmd+C 前获取，因为 Fasty 窗口弹出后会改变焦点）
+        let window_info = crate::services::window_detector::get_active_window().ok();
+
+        // 获取选中文本
+        let selected = match crate::services::window_detector::get_selected_text() {
+            Ok(text) => text,
+            Err(e) => {
+                log::warn!("获取选中文本失败: {e}");
+                String::new()
+            }
+        };
+
+        // 收集匹配结果
+        let pm = crate::services::plugin_manager::get_plugin_manager();
+        let pm = pm.lock().expect("插件管理器锁被污染");
+
+        let mut results = Vec::new();
+
+        // 文本匹配
+        if !selected.is_empty() {
+            results.extend(pm.match_content_all(&selected));
+        }
+
+        // 窗口匹配
+        if let Some(ref info) = window_info {
+            results.extend(pm.match_window(info));
+        }
+
+        drop(pm);
+
+        // 发送超级面板事件到前端
+        let _ = app.emit("super-panel-show", serde_json::json!({
+            "selectedText": selected,
+            "windowInfo": window_info,
+            "matches": results,
+        }));
+
+        // 显示窗口
+        crate::show_window(&app);
+    });
 }
 
 #[cfg(test)]

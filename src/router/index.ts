@@ -29,6 +29,11 @@ const router = createRouter({
       name: 'pin',
       component: () => import('@/views/pin/PinView.vue'),
     },
+    {
+      path: '/super-panel',
+      name: 'super-panel',
+      component: () => import('@/views/super-panel/SuperPanelView.vue'),
+    },
   ],
 });
 

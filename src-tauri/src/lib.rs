@@ -9,19 +9,22 @@ mod storage;
 
 use commands::app::{get_app_icon, open_app, refresh_apps};
 use commands::clipboard::{
-    add_clipboard_entry, clear_clipboard_history, delete_clipboard_entry, get_clipboard_favorites,
+    add_clipboard_entry, clear_clipboard_history, clipboard_read_image,
+    delete_clipboard_entry, get_clipboard_favorites,
     get_clipboard_history, is_clipboard_monitoring, search_clipboard, set_clipboard_monitor,
     toggle_clipboard_favorite, toggle_clipboard_pin, write_image_file_to_clipboard,
     write_to_clipboard,
 };
 use commands::db::{db_clear, db_get, db_list, db_put, db_remove};
-use commands::fs::{file_exists, file_metadata, read_dir, read_file, write_file};
+use commands::fs::{file_exists, file_metadata, fs_copy, fs_delete, fs_mkdir, fs_rename, fs_write_binary, read_dir, read_file, write_file};
 use commands::http::{exec_command, http_request, spawn_process};
 use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
     check_plugin_permission, disable_plugin, enable_plugin, execute_main_hide_command,
-    get_plugin_base_path, get_plugins, install_third_party_plugin, match_content,
-    pick_plugin_directory, reinstall_plugin, uninstall_plugin,
+    get_active_window_info, get_plugin_base_path, get_plugins, get_selected_text,
+    install_third_party_plugin, match_active_window, match_content, match_content_all,
+    match_files, match_image, pick_plugin_directory, register_background_task, reinstall_plugin,
+    start_background_tasks, stop_background_tasks, uninstall_plugin,
 };
 use commands::screen::{
     get_all_displays, get_cursor_position, get_primary_display, screen_capture, screen_color_pick,
@@ -29,13 +32,16 @@ use commands::screen::{
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
-    get_launcher_shortcut, get_plugin_shortcuts, set_launcher_shortcut, set_plugin_shortcut,
-    set_shortcuts_suspended,
+    get_launcher_shortcut, get_plugin_shortcuts, get_super_panel_shortcut,
+    register_plugin_global_shortcut, set_launcher_shortcut,
+    set_plugin_shortcut, set_shortcuts_suspended, set_super_panel_shortcut,
+    unregister_plugin_global_shortcut,
 };
 use commands::system::{
-    get_app_version, get_file_icon, get_path, get_platform, read_current_browser_url,
-    read_current_folder_path, shell_beep, shell_open_path, shell_open_url, shell_show_in_folder,
-    shell_trash_item, show_notification,
+    get_app_version, get_battery_info, get_disk_info, get_file_icon, get_path, get_platform,
+    read_current_browser_url, read_current_folder_path, shell_beep, shell_open_path,
+    shell_open_url, shell_show_in_folder, shell_trash_item, show_notification,
+    show_notification_with_id,
 };
 use commands::tools::{
     base64_decode, base64_encode, calculate, compute_hash, date_to_timestamp, format_json,
@@ -230,6 +236,9 @@ pub fn run() {
             // 初始化插件管理器并注册搜索索引
             init_plugin_manager();
 
+            // 初始化后台任务管理器
+            services::background_worker::init_background_workers(app.handle().clone());
+
             // 同步网页快开条目到搜索索引
             services::web_quick::sync_search_index();
 
@@ -320,6 +329,7 @@ pub fn run() {
             write_image_file_to_clipboard,
             set_clipboard_monitor,
             is_clipboard_monitoring,
+            clipboard_read_image,
             // 工具
             format_json,
             minify_json,
@@ -346,6 +356,8 @@ pub fn run() {
             get_plugin_shortcuts,
             set_plugin_shortcut,
             set_shortcuts_suspended,
+            get_super_panel_shortcut,
+            set_super_panel_shortcut,
             // 插件管理
             get_plugins,
             enable_plugin,
@@ -358,6 +370,15 @@ pub fn run() {
             execute_main_hide_command,
             check_plugin_permission,
             get_plugin_base_path,
+            match_content_all,
+            match_files,
+            match_image,
+            match_active_window,
+            get_active_window_info,
+            get_selected_text,
+            register_background_task,
+            start_background_tasks,
+            stop_background_tasks,
             // 网页快开
             commands::web_quick::list_web_quick_features,
             commands::web_quick::sync_web_quick_features,
@@ -397,6 +418,11 @@ pub fn run() {
             read_dir,
             file_exists,
             file_metadata,
+            fs_rename,
+            fs_copy,
+            fs_delete,
+            fs_mkdir,
+            fs_write_binary,
             // HTTP / 进程
             http_request,
             exec_command,
@@ -425,6 +451,52 @@ pub fn run() {
             commands::screenshot::get_screenshot_history,
             commands::screenshot::delete_screenshot,
             commands::screenshot::open_screenshot_editor,
+            // Shell / 系统 API（增强）
+            show_notification_with_id,
+            get_disk_info,
+            get_battery_info,
+            // 快捷键（增强）
+            register_plugin_global_shortcut,
+            unregister_plugin_global_shortcut,
+            // TTS / OCR
+            commands::media::tts_speak,
+            commands::media::tts_stop,
+            commands::media::tts_get_voices,
+            commands::media::ocr_recognize,
+            // 流式通信
+            commands::stream::websocket_connect,
+            commands::stream::websocket_send,
+            commands::stream::websocket_close,
+            commands::stream::sse_connect,
+            commands::stream::sse_close,
+            commands::stream::stream_command,
+            commands::stream::stream_command_kill,
+            // 下载管理
+            commands::stream::download_file,
+            commands::stream::download_pause,
+            commands::stream::download_resume,
+            commands::stream::download_cancel,
+            // 图片处理
+            commands::image_proc::image_get_info,
+            commands::image_proc::image_resize,
+            commands::image_proc::image_crop,
+            commands::image_proc::image_rotate,
+            commands::image_proc::image_flip,
+            commands::image_proc::image_convert,
+            commands::image_proc::image_watermark,
+            commands::image_proc::image_adjust,
+            commands::image_proc::image_blur,
+            commands::image_proc::image_grayscale,
+            // 内置浏览器
+            commands::ubrowser::ubrowser_open,
+            commands::ubrowser::ubrowser_navigate,
+            commands::ubrowser::ubrowser_close,
+            commands::ubrowser::ubrowser_set_size,
+            commands::ubrowser::ubrowser_eval,
+            commands::ubrowser::ubrowser_show,
+            commands::ubrowser::ubrowser_hide,
+            commands::ubrowser::ubrowser_list,
+            commands::ubrowser::ubrowser_set_always_on_top,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

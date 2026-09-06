@@ -9,12 +9,13 @@ import { useSettingsStore } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
-import { hideWindow, matchContent, openApp, searchFiles } from '@/services/tauri';
+import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
-import type { FileResult, SearchItem, ActionItem } from '@/types';
+import type { ContentMatchResult, FileResult, SearchItem, ActionItem } from '@/types';
+import { listen } from '@tauri-apps/api/event';
 
 /** 主窗标准高度 */
 const STANDARD_HEIGHT = 560;
@@ -28,6 +29,22 @@ const recentStore = useRecentStore();
 const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
 const showActionPanel = ref(false);
 const fileResults = ref<FileResult[]>([]);
+
+/** 文件/图片/内容匹配结果面板 */
+const contentMatchResults = ref<ContentMatchResult[]>([]);
+const showMatchPanel = ref(false);
+const matchPayload = ref<string | string[]>('');
+const matchPayloadType = ref<'text' | 'files' | 'img'>('text');
+
+/** 拖拽状态 */
+const isDragOver = ref(false);
+
+/** 超级面板状态 */
+const showSuperPanel = ref(false);
+const superPanelText = ref('');
+const superPanelMatches = ref<ContentMatchResult[]>([]);
+const superPanelWindowInfo = ref<{ app_name: string; window_title: string } | null>(null);
+const superPanelIndex = ref(0);
 
 /** 文件搜索防抖定时器 */
 let fileSearchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -211,24 +228,147 @@ async function activateFile(file: FileResult) {
 
 /**
  * 处理粘贴事件 — 检测内容是否匹配插件
+ * 支持文本粘贴和图片粘贴
  * @param event 剪贴板事件
  */
 async function handlePaste(event: ClipboardEvent) {
+  // 优先检测图片粘贴（img 类型匹配）
+  const items = event.clipboardData?.items;
+  if (items) {
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        event.preventDefault();
+        try {
+          const results = await matchImage();
+          if (results.length > 0) {
+            if (results.length === 1) {
+              // 只有一个匹配，直接进入
+              router.push({
+                path: `/plugin/${results[0].plugin_id}`,
+                query: { command: results[0].feature_code, matchType: 'img' },
+              });
+            } else {
+              // 多个匹配，显示选择面板
+              contentMatchResults.value = results;
+              matchPayload.value = '';
+              matchPayloadType.value = 'img';
+              showMatchPanel.value = true;
+            }
+          }
+        } catch (e) {
+          logger.error('launcher', '图片匹配失败', e);
+        }
+        return;
+      }
+    }
+  }
+
+  // 文本粘贴匹配
   const text = event.clipboardData?.getData('text/plain')?.trim();
   if (!text) return;
 
   try {
-    const pluginId = await matchContent(text);
-    if (pluginId) {
+    // 使用新的 matchContentAll 获取所有匹配结果
+    const results = await matchContentAll(text);
+    if (results.length > 0) {
       event.preventDefault();
-      router.push({
-        path: `/plugin/${pluginId}`,
-        query: { initialContent: text },
-      });
+      if (results.length === 1) {
+        router.push({
+          path: `/plugin/${results[0].plugin_id}`,
+          query: { command: results[0].feature_code, initialContent: text, matchType: results[0].match_type },
+        });
+      } else {
+        contentMatchResults.value = results;
+        matchPayload.value = text;
+        matchPayloadType.value = 'text';
+        showMatchPanel.value = true;
+      }
     }
   } catch (e) {
     logger.error('launcher', '内容匹配失败', e);
   }
+}
+
+/**
+ * 处理文件拖入事件（通过 Tauri drag-drop 协议）
+ * @param paths 拖入的文件路径列表
+ */
+async function handleFileDrop(paths: string[]) {
+  if (paths.length === 0) return;
+  logger.info('launcher', `文件拖入: ${paths.length} 个文件`);
+  isDragOver.value = false;
+
+  try {
+    const results = await matchFiles(paths);
+    if (results.length > 0) {
+      if (results.length === 1) {
+        router.push({
+          path: `/plugin/${results[0].plugin_id}`,
+          query: {
+            command: results[0].feature_code,
+            matchType: 'files',
+            files: JSON.stringify(paths),
+          },
+        });
+      } else {
+        contentMatchResults.value = results;
+        matchPayload.value = paths;
+        matchPayloadType.value = 'files';
+        showMatchPanel.value = true;
+      }
+    } else {
+      logger.info('launcher', '没有插件匹配拖入的文件');
+    }
+  } catch (e) {
+    logger.error('launcher', '文件匹配失败', e);
+  }
+}
+
+/**
+ * 选择匹配面板中的某个匹配项
+ * @param result 选中的匹配结果
+ */
+function selectMatchResult(result: ContentMatchResult) {
+  showMatchPanel.value = false;
+  const query: Record<string, string> = {
+    command: result.feature_code,
+    matchType: result.match_type,
+  };
+  if (matchPayloadType.value === 'text' && typeof matchPayload.value === 'string') {
+    query.initialContent = matchPayload.value;
+  } else if (matchPayloadType.value === 'files' && Array.isArray(matchPayload.value)) {
+    query.files = JSON.stringify(matchPayload.value);
+  }
+  router.push({ path: `/plugin/${result.plugin_id}`, query });
+}
+
+/** 关闭匹配面板 */
+function closeMatchPanel() {
+  showMatchPanel.value = false;
+  contentMatchResults.value = [];
+}
+
+/**
+ * 超级面板：选择匹配项并跳转
+ * @param result 选中的匹配结果
+ */
+function selectSuperPanelMatch(result: ContentMatchResult) {
+  showSuperPanel.value = false;
+  const query: Record<string, string> = {
+    command: result.feature_code,
+    matchType: result.match_type,
+    from: 'super-panel',
+  };
+  if (superPanelText.value) {
+    query.initialContent = superPanelText.value;
+  }
+  router.push({ path: `/plugin/${result.plugin_id}`, query });
+}
+
+/** 关闭超级面板 */
+async function closeSuperPanel() {
+  showSuperPanel.value = false;
+  superPanelMatches.value = [];
 }
 
 /** 隐藏窗口 */
@@ -356,15 +496,59 @@ onMounted(async () => {
   } catch {
     // 非 Tauri 忽略
   }
+
+  // 监听 Tauri 文件拖入事件
+  try {
+    const unlisten = await listen<{ paths: string[] }>('tauri://drag-drop', (event) => {
+      const paths = event.payload?.paths;
+      if (paths && paths.length > 0) {
+        void handleFileDrop(paths);
+      }
+    });
+    const unlistenHover = await listen('tauri://drag-enter', () => {
+      isDragOver.value = true;
+    });
+    const unlistenLeave = await listen('tauri://drag-leave', () => {
+      isDragOver.value = false;
+    });
+    // 在 onUnmounted 中会一并清理（因为组件会被完全卸载）
+    dragUnlisteners.push(unlisten, unlistenHover, unlistenLeave);
+  } catch {
+    // 非 Tauri 环境忽略
+  }
+
+  // 监听超级面板事件
+  try {
+    const unSuperPanel = await listen<{
+      selectedText: string;
+      windowInfo: { app_name: string; window_title: string } | null;
+      matches: ContentMatchResult[];
+    }>('super-panel-show', (event) => {
+      const data = event.payload;
+      superPanelText.value = data.selectedText || '';
+      superPanelWindowInfo.value = data.windowInfo || null;
+      superPanelMatches.value = data.matches || [];
+      superPanelIndex.value = 0;
+      showSuperPanel.value = true;
+      logger.info('launcher', `超级面板触发: ${superPanelMatches.value.length} 个匹配`);
+    });
+    dragUnlisteners.push(unSuperPanel);
+  } catch {
+    // 非 Tauri 环境忽略
+  }
 });
+
+/** 拖拽事件监听清理列表 */
+const dragUnlisteners: (() => void)[] = [];
 
 onUnmounted(() => {
   if (fileSearchTimer) clearTimeout(fileSearchTimer);
+  dragUnlisteners.forEach(fn => fn());
 });
 </script>
 
 <template>
-  <div class="launcher">
+  <div class="launcher" :class="{ 'drag-over': isDragOver }">
     <SearchInput
       ref="searchInputRef"
       v-model="searchStore.query"
@@ -383,6 +567,74 @@ onUnmounted(() => {
       @activate-file="activateFile"
     />
 
+    <!-- 内容/文件/图片匹配结果面板 -->
+    <div v-if="showMatchPanel" class="match-panel-overlay" @click="closeMatchPanel">
+      <div class="match-panel" @click.stop>
+        <div class="match-panel-header">
+          <span class="match-panel-title">{{ t('launcher.selectPlugin', '选择要使用的功能') }}</span>
+          <button class="match-panel-close" @click="closeMatchPanel">&times;</button>
+        </div>
+        <div class="match-panel-list">
+          <button
+            v-for="(result, idx) in contentMatchResults"
+            :key="`${result.plugin_id}:${result.feature_code}:${idx}`"
+            class="match-panel-item"
+            @click="selectMatchResult(result)"
+          >
+            <span class="match-item-label">{{ result.label }}</span>
+            <span class="match-item-plugin">{{ result.plugin_name }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 拖拽悬浮提示 -->
+    <div v-if="isDragOver" class="drag-overlay">
+      <div class="drag-hint">
+        <span class="drag-icon">📂</span>
+        <span>{{ t('launcher.dropFiles', '松开以匹配文件') }}</span>
+      </div>
+    </div>
+
+    <!-- 超级面板 — 选中文本后弹出匹配命令 -->
+    <div v-if="showSuperPanel" class="super-panel-overlay" @click="closeSuperPanel">
+      <div class="super-panel" @click.stop>
+        <div class="super-panel-header" v-if="superPanelText || superPanelWindowInfo">
+          <div v-if="superPanelText" class="sp-selected-text">
+            <span class="sp-label">选中文本：</span>
+            <span class="sp-content">{{ superPanelText.length > 50 ? superPanelText.slice(0, 50) + '...' : superPanelText }}</span>
+          </div>
+          <div v-if="superPanelWindowInfo" class="sp-window-info">
+            <span class="sp-app">{{ superPanelWindowInfo.app_name }}</span>
+            <span v-if="superPanelWindowInfo.window_title" class="sp-title">— {{ superPanelWindowInfo.window_title }}</span>
+          </div>
+        </div>
+        <div class="super-panel-list" v-if="superPanelMatches.length > 0">
+          <button
+            v-for="(m, idx) in superPanelMatches"
+            :key="`sp-${m.plugin_id}:${m.feature_code}:${idx}`"
+            :class="['sp-item', { active: idx === superPanelIndex }]"
+            @click="selectSuperPanelMatch(m)"
+            @mouseenter="superPanelIndex = idx"
+          >
+            <div class="sp-item-left">
+              <span class="sp-item-label">{{ m.label }}</span>
+              <span class="sp-item-type">{{ m.match_type }}</span>
+            </div>
+            <span class="sp-item-plugin">{{ m.plugin_name }}</span>
+          </button>
+        </div>
+        <div class="super-panel-empty" v-else>
+          <span>{{ t('launcher.noMatch', '没有匹配的功能') }}</span>
+        </div>
+        <div class="super-panel-footer">
+          <span class="sp-hint">↑↓ {{ t('common.navigate', '导航') }}</span>
+          <span class="sp-hint">↵ {{ t('common.select', '选择') }}</span>
+          <span class="sp-hint">Esc {{ t('common.close', '关闭') }}</span>
+        </div>
+      </div>
+    </div>
+
     <ActionPanel
       :actions="actions"
       :visible="showActionPanel"
@@ -396,5 +648,269 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  position: relative;
+}
+
+/* ── 拖拽悬浮提示 ── */
+.launcher.drag-over {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+
+.drag-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-bg-primary) 85%, transparent);
+  border-radius: 16px;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.drag-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-accent);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.drag-icon {
+  font-size: 32px;
+}
+
+/* ── 内容匹配面板 ── */
+.match-panel-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-bg-primary) 70%, transparent);
+  z-index: 200;
+  border-radius: 16px;
+}
+
+.match-panel {
+  width: 340px;
+  max-height: 400px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-lg, 12px);
+  border: 1px solid var(--color-border-light);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.match-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.match-panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.match-panel-close {
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.match-panel-close:hover {
+  color: var(--color-text-primary);
+}
+
+.match-panel-list {
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.match-panel-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md, 6px);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.match-panel-item:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.match-item-label {
+  font-size: 13px;
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.match-item-plugin {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+/* ── 超级面板 ── */
+.super-panel-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10px;
+  z-index: 300;
+  border-radius: 16px;
+}
+
+.super-panel {
+  width: 100%;
+  max-height: 480px;
+  background: var(--color-bg-secondary);
+  border-radius: 12px;
+  border: 1px solid var(--color-border-light);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: 0 8px;
+}
+
+.super-panel-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-bg-tertiary);
+}
+
+.sp-selected-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.sp-label {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.sp-content {
+  color: var(--color-text-primary);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-window-info {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  display: flex;
+  gap: 4px;
+}
+
+.sp-app {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.sp-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.super-panel-list {
+  overflow-y: auto;
+  padding: 4px;
+  flex: 1;
+}
+
+.sp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.sp-item:hover,
+.sp-item.active {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.sp-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sp-item-label {
+  font-size: 13px;
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.sp-item-type {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.sp-item-plugin {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.super-panel-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
+
+.super-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-tertiary);
+}
+
+.sp-hint {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 </style>

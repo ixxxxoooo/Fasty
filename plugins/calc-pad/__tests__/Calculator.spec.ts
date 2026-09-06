@@ -1,7 +1,8 @@
 // @author ygw
 // 计算稿纸组件测试
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
+import { mountWithI18n } from '@/utils/testUtils';
 import Calculator from '../Calculator.vue';
 
 /** Mock Tauri calculate 接口 */
@@ -31,7 +32,7 @@ describe('Calculator (CalcPad)', () => {
 
   /** 测试多行输入 */
   it('应能输入多行表达式', async () => {
-    const wrapper = mount(Calculator);
+    const wrapper = mountWithI18n(Calculator);
 
     const textarea = wrapper.find('.calc-textarea');
     await textarea.setValue('2 + 3 * 4');
@@ -42,7 +43,7 @@ describe('Calculator (CalcPad)', () => {
   /** 测试输入后自动计算 */
   it('输入表达式后应自动显示结果', async () => {
     const { calculate } = await import('@/services/tauri');
-    const wrapper = mount(Calculator);
+    const wrapper = mountWithI18n(Calculator);
 
     await wrapper.find('.calc-textarea').setValue('2 + 3 * 4');
     await vi.advanceTimersByTimeAsync(300);
@@ -54,7 +55,7 @@ describe('Calculator (CalcPad)', () => {
 
   /** 测试清空按钮 */
   it('点击清空应清除输入', async () => {
-    const wrapper = mount(Calculator);
+    const wrapper = mountWithI18n(Calculator);
 
     await wrapper.find('.calc-textarea').setValue('1 + 1');
     await wrapper.find('.clear-btn').trigger('click');

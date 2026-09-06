@@ -122,8 +122,8 @@ export interface CmdMatcher {
   type: string;
   /** 匹配指令名称（显示给用户） */
   label?: string;
-  /** 匹配正则/模式（对标 uTools 的 match 字段） */
-  match?: string;
+  /** 匹配正则/模式（对标 uTools 的 match 字段，支持字符串或 WindowMatch 对象） */
+  match?: string | WindowMatch;
   /** 排除正则（over 类型） */
   exclude?: string;
   /** 最少字符/文件数 */
@@ -134,6 +134,62 @@ export interface CmdMatcher {
   fileType?: string;
   /** 文件扩展名（files 类型） */
   extensions?: string[];
+}
+
+/** 窗口匹配规则 — window 类型 cmds 的 match 字段（对标 uTools） @author ygw */
+export interface WindowMatch {
+  /** 匹配的应用程序名/路径列表 */
+  app?: string[];
+  /** 匹配窗口标题（支持正则字符串） */
+  title?: string;
+  /** 匹配窗口类名列表（Windows 专用） */
+  class?: string[];
+}
+
+/** 活动窗口信息 — macOS 通过 Accessibility API 获取 @author ygw */
+export interface ActiveWindowInfo {
+  /** 应用名称 */
+  app_name: string;
+  /** 应用 Bundle ID */
+  bundle_id: string | null;
+  /** 应用可执行文件名 */
+  app_file: string;
+  /** 当前窗口标题 */
+  window_title: string;
+}
+
+/** 内容匹配结果 — 返回匹配的插件及功能详情 @author ygw */
+export interface ContentMatchResult {
+  /** 匹配的插件 ID */
+  plugin_id: string;
+  /** 匹配的功能编码 */
+  feature_code: string;
+  /** 匹配类型: regex | over | img | files | window */
+  match_type: string;
+  /** 匹配指令标签 */
+  label: string;
+  /** 插件名称 */
+  plugin_name: string;
+  /** 插件图标 */
+  plugin_icon: string;
+}
+
+/** 后台任务配置 — 插件可选的后台执行能力 @author ygw */
+export interface BackgroundConfig {
+  /** 是否随插件启用自动启动 */
+  autoStart?: boolean;
+  /** 后台服务列表 */
+  services?: BackgroundService[];
+}
+
+/** 后台服务定义 @author ygw */
+export interface BackgroundService {
+  /** 服务名称 */
+  name: string;
+  /** 执行间隔（毫秒），0 表示只运行一次 */
+  interval?: number;
+  /** 关联的命令标识 */
+  command: string;
 }
 
 /** 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范 @author ygw */
@@ -156,6 +212,8 @@ export interface PluginManifest {
   pluginSetting?: PluginSetting;
   /** 功能列表（对标 uTools features，合并原 commands + contentMatch） */
   features: Feature[];
+  /** 后台任务配置（可选，P2 能力） */
+  background?: BackgroundConfig;
 }
 
 /** 插件信息（运行时状态） @author ygw */
@@ -309,4 +367,98 @@ export interface MainPushResult {
 /** 子输入框变化回调参数 */
 export interface SubInputChangeDetail {
   text: string;
+}
+
+// ─────── 新增底层能力类型（v11） ───────
+
+/** 磁盘信息 */
+export interface DiskInfo {
+  name: string;
+  mount_point: string;
+  total_space: number;
+  available_space: number;
+  used_space: number;
+  usage_percent: number;
+  file_system: string;
+}
+
+/** 电池信息 */
+export interface BatteryInfo {
+  has_battery: boolean;
+  level: number;
+  is_charging: boolean;
+  is_full: boolean;
+  power_source: 'battery' | 'ac' | 'unknown';
+  time_remaining: number;
+}
+
+/** TTS 语音信息 */
+export interface TtsVoice {
+  name: string;
+  language: string;
+}
+
+/** OCR 识别结果 */
+export interface OcrResult {
+  text: string;
+  blocks: OcrBlock[];
+}
+
+/** OCR 文本块 */
+export interface OcrBlock {
+  text: string;
+  confidence: number;
+}
+
+/** 图片信息 */
+export interface ImageInfo {
+  width: number;
+  height: number;
+  format: string;
+  size: number;
+  color_type: string;
+}
+
+/** WebSocket 消息事件 */
+export interface WsMessage {
+  id: string;
+  event: 'message' | 'open' | 'close' | 'error';
+  data?: string;
+}
+
+/** SSE 事件 */
+export interface SseEvent {
+  id: string;
+  event: 'message' | 'open' | 'close' | 'error';
+  event_type?: string;
+  data?: string;
+}
+
+/** 流式命令输出事件 */
+export interface StreamCommandEvent {
+  id: string;
+  event: 'stdout' | 'stderr' | 'exit' | 'error';
+  data?: string;
+  exit_code?: number;
+}
+
+/** 下载进度事件 */
+export interface DownloadProgress {
+  id: string;
+  event: 'progress' | 'complete' | 'error' | 'paused' | 'resumed' | 'cancelled';
+  downloaded: number;
+  total: number;
+  save_path?: string;
+  error?: string;
+}
+
+/** 内置浏览器窗口配置 */
+export interface UbrowserOptions {
+  width?: number;
+  height?: number;
+  title?: string;
+  visible?: boolean;
+  always_on_top?: boolean;
+  resizable?: boolean;
+  user_agent?: string;
 }

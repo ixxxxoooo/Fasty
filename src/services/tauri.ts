@@ -228,3 +228,59 @@ export async function setPluginShortcut(
   logger.info('tauri', `setPluginShortcut: ${pluginId}:${commandName}=${shortcut}`);
   return invoke('set_plugin_shortcut', { pluginId, commandName, shortcut });
 }
+
+// ─────── 扩展匹配 API（P0: files/img/window + 超级面板） ───────
+
+import type { ContentMatchResult, ActiveWindowInfo } from '@/types';
+
+/** 匹配所有符合条件的内容（返回全部匹配 — 用于超级面板） */
+export async function matchContentAll(text: string): Promise<ContentMatchResult[]> {
+  return invoke('match_content_all', { text });
+}
+
+/** 匹配文件列表（files 类型 — 拖入文件触发） */
+export async function matchFiles(paths: string[]): Promise<ContentMatchResult[]> {
+  return invoke('match_files', { paths });
+}
+
+/** 匹配图片（img 类型 — 剪贴板图片粘贴触发） */
+export async function matchImage(): Promise<ContentMatchResult[]> {
+  return invoke('match_image');
+}
+
+/** 匹配当前活动窗口 */
+export async function matchActiveWindow(): Promise<ContentMatchResult[]> {
+  return invoke('match_active_window');
+}
+
+/** 获取当前活动窗口信息 */
+export async function getActiveWindowInfo(): Promise<ActiveWindowInfo> {
+  return invoke('get_active_window_info');
+}
+
+/** 获取选中文本（通过模拟 Cmd+C） */
+export async function getSelectedText(): Promise<string> {
+  return invoke('get_selected_text');
+}
+
+// ─────── 后台任务 API（P2） ───────
+
+/** 注册后台任务 */
+export async function registerBackgroundTask(
+  pluginId: string,
+  taskName: string,
+  intervalMs: number,
+  command: string,
+): Promise<void> {
+  return invoke('register_background_task', { pluginId, taskName, intervalMs, command });
+}
+
+/** 启动指定插件的后台任务 */
+export async function startBackgroundTasks(pluginId: string): Promise<void> {
+  return invoke('start_background_tasks', { pluginId });
+}
+
+/** 停止指定插件的后台任务 */
+export async function stopBackgroundTasks(pluginId: string): Promise<void> {
+  return invoke('stop_background_tasks', { pluginId });
+}

@@ -1,0 +1,252 @@
+// @author ygw
+//! 媒体能力 API — TTS 朗读 + OCR 文字识别
+
+use serde::{Deserialize, Serialize};
+use std::process::Command;
+use std::sync::Mutex;
+
+// ─────────────────────── TTS 朗读 ───────────────────────
+
+/// TTS 语音信息
+#[derive(Debug, Serialize, Deserialize)]
+pub struct TtsVoice {
+    /// 语音名称
+    pub name: String,
+    /// 语言代码（如 zh-CN, en-US）
+    pub language: String,
+}
+
+/// 当前正在朗读的进程（用于停止）
+static TTS_PROCESS: Mutex<Option<u32>> = Mutex::new(None);
+
+/// TTS 朗读文本（macOS say 命令）
+///
+/// @param text 要朗读的文本
+/// @param rate 语速（词/分钟，默认 200）
+/// @param voice 语音名称（如 "Ting-Ting"）
+#[tauri::command]
+pub async fn tts_speak(
+    text: String,
+    rate: Option<u32>,
+    voice: Option<String>,
+) -> Result<(), String> {
+    // 先停止当前朗读
+    tts_stop_internal();
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new("say");
+        if let Some(v) = voice {
+            cmd.arg("-v").arg(v);
+        }
+        if let Some(r) = rate {
+            cmd.arg("-r").arg(r.to_string());
+        }
+        cmd.arg(&text);
+
+        let child = cmd.spawn().map_err(|e| format!("TTS 启动失败: {e}"))?;
+        let pid = child.id();
+
+        if let Ok(mut lock) = TTS_PROCESS.lock() {
+            *lock = Some(pid);
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("TTS 任务失败: {e}"))?
+}
+
+/// 停止当前 TTS 朗读
+#[tauri::command]
+pub fn tts_stop() {
+    tts_stop_internal();
+}
+
+/// 内部停止函数
+fn tts_stop_internal() {
+    if let Ok(mut lock) = TTS_PROCESS.lock() {
+        if let Some(pid) = lock.take() {
+            let _ = Command::new("kill").arg(pid.to_string()).spawn();
+        }
+    }
+}
+
+/// 获取可用的 TTS 语音列表
+#[tauri::command]
+pub async fn tts_get_voices() -> Result<Vec<TtsVoice>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let output = Command::new("say")
+            .arg("-v")
+            .arg("?")
+            .output()
+            .map_err(|e| format!("获取语音列表失败: {e}"))?;
+
+        let text = String::from_utf8_lossy(&output.stdout);
+        let mut voices = Vec::new();
+
+        for line in text.lines() {
+            // 格式: "Name    lang_code  # description"
+            let parts: Vec<&str> = line.splitn(2, char::is_whitespace).collect();
+            if parts.len() >= 2 {
+                let name = parts[0].trim().to_string();
+                let rest = parts[1].trim();
+                let lang = rest
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("unknown")
+                    .to_string();
+                voices.push(TtsVoice {
+                    name,
+                    language: lang,
+                });
+            }
+        }
+        Ok(voices)
+    })
+    .await
+    .map_err(|e| format!("获取语音任务失败: {e}"))?
+}
+
+// ─────────────────────── OCR 文字识别 ───────────────────────
+
+/// OCR 识别结果
+#[derive(Debug, Serialize, Deserialize)]
+pub struct OcrResult {
+    /// 识别出的全部文本
+    pub text: String,
+    /// 识别的文本块列表（含坐标）
+    pub blocks: Vec<OcrBlock>,
+}
+
+/// OCR 文本块
+#[derive(Debug, Serialize, Deserialize)]
+pub struct OcrBlock {
+    /// 文本内容
+    pub text: String,
+    /// 置信度 0-1
+    pub confidence: f64,
+}
+
+/// OCR 识别图片文字（macOS Vision 框架）
+///
+/// 使用 Swift 脚本调用 macOS Vision 框架进行文字识别
+///
+/// @param image_path 图片文件路径，或 base64 编码的图片数据（以 "base64:" 前缀标识）
+/// @param languages 识别语言列表（如 ["zh-Hans", "en"]），默认自动检测
+#[tauri::command]
+pub async fn ocr_recognize(
+    image_path: String,
+    languages: Option<Vec<String>>,
+) -> Result<OcrResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // 如果是 base64 数据，先写入临时文件
+        let actual_path = if image_path.starts_with("base64:") {
+            let b64 = &image_path[7..];
+            use base64::Engine;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(b64)
+                .map_err(|e| format!("Base64 解码失败: {e}"))?;
+            let tmp = std::env::temp_dir().join("fasty_ocr_tmp.png");
+            std::fs::write(&tmp, bytes).map_err(|e| format!("写入临时文件失败: {e}"))?;
+            tmp.to_string_lossy().to_string()
+        } else {
+            image_path.clone()
+        };
+
+        // 构建 Swift 脚本，调用 Vision 框架
+        let lang_array = match &languages {
+            Some(langs) => {
+                let items: Vec<String> = langs.iter().map(|l| format!("\"{}\"", l)).collect();
+                format!("[{}]", items.join(", "))
+            }
+            None => "nil".to_string(),
+        };
+
+        let swift_script = format!(
+            r#"
+import Foundation
+import Vision
+import AppKit
+
+let imagePath = "{path}"
+guard let image = NSImage(contentsOfFile: imagePath),
+      let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {{
+    print("{{}}")
+    exit(1)
+}}
+
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+request.usesLanguageCorrection = true
+let langs: [String]? = {langs}
+if let langs = langs {{
+    request.recognitionLanguages = langs
+}}
+
+let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+try? handler.perform([request])
+
+var blocks: [[String: Any]] = []
+var fullText = ""
+if let results = request.results {{
+    for observation in results {{
+        if let candidate = observation.topCandidates(1).first {{
+            let block: [String: Any] = [
+                "text": candidate.string,
+                "confidence": candidate.confidence
+            ]
+            blocks.append(block)
+            fullText += candidate.string + "\n"
+        }}
+    }}
+}}
+
+let output: [String: Any] = ["text": fullText.trimmingCharacters(in: .whitespacesAndNewlines), "blocks": blocks]
+if let data = try? JSONSerialization.data(withJSONObject: output),
+   let json = String(data: data, encoding: .utf8) {{
+    print(json)
+}}
+"#,
+            path = actual_path.replace("\"", "\\\""),
+            langs = lang_array,
+        );
+
+        let output = Command::new("swift")
+            .arg("-e")
+            .arg(&swift_script)
+            .output()
+            .map_err(|e| format!("OCR 执行失败: {e}"))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!("OCR 失败: {stderr}"));
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if stdout.is_empty() || stdout == "{}" {
+            return Ok(OcrResult {
+                text: String::new(),
+                blocks: Vec::new(),
+            });
+        }
+
+        let parsed: serde_json::Value =
+            serde_json::from_str(&stdout).map_err(|e| format!("OCR 结果解析失败: {e}"))?;
+
+        let text = parsed["text"].as_str().unwrap_or("").to_string();
+        let blocks = parsed["blocks"]
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .map(|b| OcrBlock {
+                        text: b["text"].as_str().unwrap_or("").to_string(),
+                        confidence: b["confidence"].as_f64().unwrap_or(0.0),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        Ok(OcrResult { text, blocks })
+    })
+    .await
+    .map_err(|e| format!("OCR 任务失败: {e}"))?
+}

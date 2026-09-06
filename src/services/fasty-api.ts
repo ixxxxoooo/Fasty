@@ -1,34 +1,26 @@
 // @author ygw
-//! 统一插件 API 封装 — 类似 uTools 的 fasty 全局对象
-//! 所有插件通过 fasty 对象调用系统能力
-//!
-//! 权限系统：
-//! - 敏感 API 在调用前会检查当前插件是否声明了所需权限
-//! - 权限在 manifest.json 的 permissions 数组中声明
-//! - 未声明权限时抛出 PermissionDeniedError
+/**
+ * 统一插件 API 封装 — 类似 uTools 的 fasty 全局对象
+ *
+ * 所有可自动派生的 API 从 api-registry.ts（唯一真相源）自动生成，
+ * 仅保留权限系统和签名特殊的方法（setSubInput / onMainPush / registerTool / on* 事件监听）手写。
+ *
+ * 权限系统：
+ * - 敏感 API 在调用前会检查当前插件是否声明了所需权限
+ * - 权限在 plugin.json 的 permissions 数组中声明
+ * - 未声明权限时抛出 PermissionDeniedError
+ */
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, emit } from '@tauri-apps/api/event';
 import type {
-  PlatformInfo,
-  WindowTypeInfo,
-  OpenDialogOptions,
-  SaveDialogOptions,
-  DisplayInfo,
-  CursorPosition,
-  FileMetadataInfo,
-  DirEntry,
-  PluginDataItem,
-  HttpRequestOptions,
-  HttpResponse,
-  CommandResult,
-  ClipboardEntry,
-  ColorPickResult,
   PluginEnterAction,
   MainPushResult,
   SubInputChangeDetail,
+  ClipboardEntry,
 } from '@/types';
 import { logger } from '@/utils/logger';
+import { API_REGISTRY } from './api-registry';
 
 // ─────────────────────── 权限系统 ───────────────────────
 
@@ -40,7 +32,7 @@ export class PermissionDeniedError extends Error {
   public readonly permission: string;
 
   constructor(pluginId: string, permission: string) {
-    super(`插件 "${pluginId}" 未声明权限 "${permission}"，请在 manifest.json 的 permissions 中添加`);
+    super(`插件 "${pluginId}" 未声明权限 "${permission}"，请在 plugin.json 的 permissions 中添加`);
     this.name = 'PermissionDeniedError';
     this.pluginId = pluginId;
     this.permission = permission;
@@ -75,7 +67,6 @@ export function getCurrentPluginId(): string | null {
 function callerPluginId(): string | null {
   return _currentPluginId;
 }
-
 
 /**
  * 清除指定插件的权限缓存
@@ -119,480 +110,130 @@ async function requirePermission(permission: string): Promise<void> {
   }
 }
 
-// ─────────────────────── Shell / 系统 API ───────────────────────
+// ─────────────────────── 从注册表自动生成 API 调用函数 ───────────────────────
 
 /**
- * 系统默认程序打开文件/文件夹
- * @requires shell.execute
+ * 从注册表定义自动生成一个 API 调用函数
+ * @param methodName 注册表中的方法名
+ * @returns 异步调用函数
  */
-async function shellOpenPath(path: string): Promise<void> {
-  await requirePermission('shell.execute');
-  logger.info('fasty-api', `shellOpenPath: ${path}`);
-  return invoke('shell_open_path', { path, pluginId: callerPluginId() });
+function createApiCaller(methodName: string): (...args: any[]) => Promise<any> {
+  const def = API_REGISTRY[methodName];
+  if (!def) throw new Error(`API "${methodName}" 未在注册表中定义`);
+
+  return async (...args: unknown[]) => {
+    // 权限检查
+    if (def.permission) {
+      await requirePermission(def.permission);
+    }
+    // 参数映射
+    const params = def.mapArgs(...args);
+    // 注入 pluginId
+    if (def.injectPluginId) {
+      params.pluginId = callerPluginId();
+    }
+    // 日志
+    logger.info('fasty-api', `${methodName}: ${JSON.stringify(args).slice(0, 120)}`);
+    // 执行
+    if (def.invoke) {
+      return invoke(def.invoke, params);
+    } else if (def.emitEvent) {
+      return emit(def.emitEvent, params);
+    }
+  };
 }
 
-/**
- * 在 Finder 中显示文件
- * @requires shell.execute
- */
-async function shellShowInFolder(path: string): Promise<void> {
-  await requirePermission('shell.execute');
-  logger.info('fasty-api', `shellShowInFolder: ${path}`);
-  return invoke('shell_show_in_folder', { path, pluginId: callerPluginId() });
+/** 批量从注册表生成全部 API 调用函数 */
+const _apiCallers = new Map<string, (...args: any[]) => Promise<any>>();
+for (const methodName of Object.keys(API_REGISTRY)) {
+  _apiCallers.set(methodName, createApiCaller(methodName));
 }
 
-/**
- * 用默认浏览器打开 URL
- * @requires shell.execute
- */
-async function shellOpenUrl(url: string): Promise<void> {
-  await requirePermission('shell.execute');
-  logger.info('fasty-api', `shellOpenUrl: ${url}`);
-  return invoke('shell_open_url', { url, pluginId: callerPluginId() });
+/** 按方法名获取自动生成的 API 调用函数 */
+function api(method: string): (...args: any[]) => Promise<any> {
+  const fn = _apiCallers.get(method);
+  if (!fn) throw new Error(`API "${method}" 未注册`);
+  return fn;
 }
 
-/**
- * 删除文件到废纸篓
- * @requires shell.execute
- */
-async function shellTrashItem(path: string): Promise<void> {
-  await requirePermission('shell.execute');
-  logger.info('fasty-api', `shellTrashItem: ${path}`);
-  return invoke('shell_trash_item', { path, pluginId: callerPluginId() });
-}
-
-/** 播放系统提示音 */
-async function shellBeep(): Promise<void> {
-  return invoke('shell_beep');
-}
-
-/** 弹出系统通知 */
-async function showNotification(title: string, body: string): Promise<void> {
-  logger.info('fasty-api', `showNotification: ${title}`);
-  return invoke('show_notification', { title, body });
-}
-
-/**
- * 获取特殊目录路径
- * @param name 目录名称：home / desktop / downloads / documents / temp / pictures / music / videos / app_data / cache / config
- */
-async function getPath(name: string): Promise<string> {
-  return invoke<string>('get_path', { name });
-}
-
-/** 获取文件/扩展名的系统图标（base64 PNG） */
-async function getFileIcon(path: string): Promise<string | null> {
-  return invoke<string | null>('get_file_icon', { path });
-}
-
-/** 获取系统平台信息 */
-async function getPlatform(): Promise<PlatformInfo> {
-  return invoke<PlatformInfo>('get_platform');
-}
-
-/** 获取 Fasty 应用版本 */
-async function getAppVersion(): Promise<string> {
-  return invoke<string>('get_app_version');
-}
-
-/** 读取当前 Finder 窗口路径（macOS 专用） */
-async function readCurrentFolderPath(): Promise<string> {
-  return invoke<string>('read_current_folder_path');
-}
-
-/** 读取当前浏览器窗口 URL（支持 Safari/Chrome/Edge） */
-async function readCurrentBrowserUrl(): Promise<string> {
-  return invoke<string>('read_current_browser_url');
-}
-
-// ─────────────────────── 窗口 API ───────────────────────
-
-/** 显示主窗口 */
-async function showMainWindow(): Promise<void> {
-  return invoke('show_main_window');
-}
-
-/** 隐藏主窗口 */
-async function hideMainWindow(): Promise<void> {
-  return invoke('hide_window');
-}
-
-/** 设置当前窗口大小（逻辑像素） */
-async function setWindowSize(width: number, height: number): Promise<void> {
-  return invoke('set_window_size', { width, height });
-}
-
-/** 设置窗口置顶 */
-async function setWindowAlwaysOnTop(flag: boolean): Promise<void> {
-  return invoke('set_window_always_on_top', { flag });
-}
-
-/** 获取当前窗口类型 */
-async function getWindowType(): Promise<WindowTypeInfo> {
-  return invoke<WindowTypeInfo>('get_window_type');
-}
-
-/** 弹出文件选择对话框 */
-async function showOpenDialog(options: OpenDialogOptions = {}): Promise<string[]> {
-  return invoke<string[]>('show_open_dialog', { options });
-}
-
-/** 弹出文件保存对话框 */
-async function showSaveDialog(options: SaveDialogOptions = {}): Promise<string | null> {
-  return invoke<string | null>('show_save_dialog', { options });
-}
-
-/** 获取当前是否深色主题 */
-async function isDarkMode(): Promise<boolean> {
-  return invoke<boolean>('is_dark_mode');
-}
-
-/**
- * 设置插件在主窗口中的高度（类似 uTools setExpendHeight）
- * @param height 窗口高度（像素）
- */
-async function setExpendHeight(height: number): Promise<void> {
-  return invoke('set_expend_height', { height });
-}
-
-// ─────────────────────── 输入 API ───────────────────────
-
-/**
- * 复制文本到剪贴板并模拟粘贴到外部应用
- * @requires clipboard.write
- */
-async function pasteText(text: string): Promise<void> {
-  await requirePermission('clipboard.write');
-  logger.info('fasty-api', 'pasteText');
-  return invoke('paste_text', { text });
-}
-
-/**
- * 复制文件到剪贴板并模拟粘贴
- * @requires clipboard.write
- */
-async function pasteFile(path: string): Promise<void> {
-  await requirePermission('clipboard.write');
-  logger.info('fasty-api', `pasteFile: ${path}`);
-  return invoke('paste_file', { path });
-}
-
-/** 模拟键盘输入文本（逐字符） */
-async function typeString(text: string): Promise<void> {
-  logger.info('fasty-api', 'typeString');
-  return invoke('type_string', { text });
-}
-
-// ─────────────────────── 数据存储 API ───────────────────────
-
-const db = {
-  /** 存储键值对（插件隔离） */
-  async put(pluginId: string, key: string, value: string): Promise<void> {
-    return invoke('db_put', { pluginId, key, value });
-  },
-
-  /** 读取键值对 */
-  async get(pluginId: string, key: string): Promise<string | null> {
-    return invoke<string | null>('db_get', { pluginId, key });
-  },
-
-  /** 删除键值对 */
-  async remove(pluginId: string, key: string): Promise<void> {
-    return invoke('db_remove', { pluginId, key });
-  },
-
-  /** 列出插件的所有键（支持前缀筛选） */
-  async list(pluginId: string, prefix?: string): Promise<PluginDataItem[]> {
-    return invoke<PluginDataItem[]>('db_list', { pluginId, prefix });
-  },
-
-  /** 清空插件所有数据 */
-  async clear(pluginId: string): Promise<void> {
-    return invoke('db_clear', { pluginId });
-  },
-};
-
-// ─────────────────────── 剪贴板 API ───────────────────────
-
-const clipboard = {
-  /**
-   * 获取剪贴板历史
-   * @requires clipboard.read
-   */
-  async getHistory(limit?: number, contentType?: string): Promise<ClipboardEntry[]> {
-    await requirePermission('clipboard.read');
-    return invoke('get_clipboard_history', { limit: limit ?? 100, contentType });
-  },
-
-  /**
-   * 获取收藏的剪贴板条目
-   * @requires clipboard.read
-   */
-  async getFavorites(limit?: number): Promise<ClipboardEntry[]> {
-    await requirePermission('clipboard.read');
-    return invoke('get_clipboard_favorites', { limit: limit ?? 100 });
-  },
-
-  /**
-   * 搜索剪贴板历史
-   * @requires clipboard.read
-   */
-  async search(query: string, limit?: number): Promise<ClipboardEntry[]> {
-    await requirePermission('clipboard.read');
-    return invoke('search_clipboard', { query, limit: limit ?? 50 });
-  },
-
-  /**
-   * 写入系统剪贴板
-   * @requires clipboard.write
-   */
-  async write(content: string): Promise<void> {
-    await requirePermission('clipboard.write');
-    return invoke('write_to_clipboard', { content });
-  },
-
-  /**
-   * 添加条目
-   * @requires clipboard.write
-   */
-  async add(content: string, contentType?: string): Promise<void> {
-    await requirePermission('clipboard.write');
-    return invoke('add_clipboard_entry', { content, contentType: contentType ?? 'text' });
-  },
-
-  /**
-   * 删除条目
-   * @requires clipboard.write
-   */
-  async remove(id: number): Promise<void> {
-    await requirePermission('clipboard.write');
-    return invoke('delete_clipboard_entry', { id });
-  },
-
-  /**
-   * 清空历史（保留置顶和收藏）
-   * @requires clipboard.write
-   */
-  async clear(): Promise<void> {
-    await requirePermission('clipboard.write');
-    return invoke('clear_clipboard_history');
-  },
-
-  /**
-   * 切换置顶
-   * @requires clipboard.write
-   */
-  async togglePin(id: number): Promise<void> {
-    await requirePermission('clipboard.write');
-    return invoke('toggle_clipboard_pin', { id });
-  },
-
-  /**
-   * 切换收藏
-   * @requires clipboard.write
-   */
-  async toggleFavorite(id: number): Promise<void> {
-    await requirePermission('clipboard.write');
-    return invoke('toggle_clipboard_favorite', { id });
-  },
-};
-
-// ─────────────────────── 屏幕 API ───────────────────────
-
-/**
- * 获取主显示器信息
- * @requires screen
- */
-async function getPrimaryDisplay(): Promise<DisplayInfo> {
-  await requirePermission('screen');
-  return invoke<DisplayInfo>('get_primary_display');
-}
-
-/**
- * 获取所有显示器信息
- * @requires screen
- */
-async function getAllDisplays(): Promise<DisplayInfo[]> {
-  await requirePermission('screen');
-  return invoke<DisplayInfo[]>('get_all_displays');
-}
-
-/** 获取鼠标当前位置 */
-async function getCursorPosition(): Promise<CursorPosition> {
-  return invoke<CursorPosition>('get_cursor_position');
-}
-
-/**
- * 屏幕截图（交互式框选）
- * @requires screen
- */
-async function screenCapture(savePath?: string): Promise<string> {
-  await requirePermission('screen');
-  return invoke<string>('screen_capture', { savePath });
-}
-
-/**
- * 屏幕取色器（弹出系统取色面板，用户选色后返回）
- * @requires screen
- * @returns 取色结果（hex、rgb 及分量）
- */
-async function screenColorPick(): Promise<ColorPickResult> {
-  await requirePermission('screen');
-  return invoke<ColorPickResult>('screen_color_pick');
-}
-
-// ─────────────────────── 文件系统 API ───────────────────────
-
-const fs = {
-  /**
-   * 读取文件内容
-   * @requires fs.read
-   */
-  async readFile(path: string): Promise<string> {
-    await requirePermission('fs.read');
-    return invoke<string>('read_file', { path, pluginId: callerPluginId() });
-  },
-
-  /**
-   * 写入文件
-   * @requires fs.write
-   */
-  async writeFile(path: string, content: string): Promise<void> {
-    await requirePermission('fs.write');
-    return invoke('write_file', { path, content, pluginId: callerPluginId() });
-  },
-
-  /**
-   * 读取目录列表
-   * @requires fs.read
-   */
-  async readDir(path: string): Promise<DirEntry[]> {
-    await requirePermission('fs.read');
-    return invoke<DirEntry[]>('read_dir', { path, pluginId: callerPluginId() });
-  },
-
-  /**
-   * 检查文件是否存在
-   * @requires fs.read
-   */
-  async fileExists(path: string): Promise<boolean> {
-    await requirePermission('fs.read');
-    return invoke<boolean>('file_exists', { path, pluginId: callerPluginId() });
-  },
-
-  /**
-   * 获取文件元数据
-   * @requires fs.read
-   */
-  async fileMetadata(path: string): Promise<FileMetadataInfo> {
-    await requirePermission('fs.read');
-    return invoke<FileMetadataInfo>('file_metadata', { path, pluginId: callerPluginId() });
-  },
-};
-
-// ─────────────────────── 拖拽 API ───────────────────────
-
-/**
- * 从插件拖拽文件到其他窗口
- * @requires filesystem
- * @param paths 文件路径（单个或数组）
- */
-async function startDrag(paths: string | string[]): Promise<void> {
-  await requirePermission('filesystem');
-  const pathArr = Array.isArray(paths) ? paths : [paths];
-  return invoke('start_drag', { paths: pathArr });
-}
-
-// ─────────────────────── 插件间通信 / 动态指令 API ───────────────────────
-
-/**
- * 跳转到另一个插件（增强版）
- * @param target 目标插件 ID 或 [插件名称, 指令名称] 数组
- * @param payload 传递的数据
- */
-async function redirect(
-  target: string | [string, string],
-  payload?: unknown,
-): Promise<void> {
-  if (Array.isArray(target)) {
-    logger.info('fasty-api', `redirect by label: ${target[0]}/${target[1]}`);
-    await emit('plugin-redirect', { pluginName: target[0], cmdLabel: target[1], payload });
-  } else {
-    logger.info('fasty-api', `redirect: ${target}`);
-    await emit('plugin-redirect', { pluginId: target, payload });
-  }
-}
-
-/**
- * 动态注册搜索指令（运行时添加新的搜索项）
- * @param feature 搜索特征，包含 code、explain、cmds
- */
-async function setFeature(feature: {
-  code: string;
-  explain: string;
-  cmds: Array<{ type: string; label: string; }>;
-}): Promise<void> {
-  logger.info('fasty-api', `setFeature: ${feature.code}`);
-  await emit('feature-register', feature);
-}
-
-/**
- * 动态移除搜索指令
- * @param code 特征代码
- */
-async function removeFeature(code: string): Promise<void> {
-  logger.info('fasty-api', `removeFeature: ${code}`);
-  await emit('feature-unregister', { code });
-}
-
-// ─────────────────────── HTTP / 进程 API ───────────────────────
-
-/**
- * 发送 HTTP 请求
- * @requires network
- */
-async function httpRequest(options: HttpRequestOptions): Promise<HttpResponse> {
-  await requirePermission('network');
-  logger.info('fasty-api', `httpRequest: ${options.method ?? 'GET'} ${options.url}`);
-  return invoke<HttpResponse>('http_request', { options, pluginId: callerPluginId() });
-}
-
-/**
- * 执行系统命令并返回结果
- * @requires shell.execute
- */
-async function execCommand(cmd: string, args: string[] = []): Promise<CommandResult> {
-  await requirePermission('shell.execute');
-  logger.info('fasty-api', `execCommand: ${cmd} ${args.join(' ')}`);
-  return invoke<CommandResult>('exec_command', { cmd, args, pluginId: callerPluginId() });
-}
-
-/**
- * 启动后台进程
- * @requires shell.execute
- */
-async function spawnProcess(cmd: string, args: string[] = []): Promise<number> {
-  await requirePermission('shell.execute');
-  logger.info('fasty-api', `spawnProcess: ${cmd}`);
-  return invoke<number>('spawn_process', { cmd, args, pluginId: callerPluginId() });
-}
-
-/**
- * 终止指定进程
- * @requires shell
- */
-async function killProcess(pid: number): Promise<string> {
-  await requirePermission('shell');
-  logger.info('fasty-api', `killProcess: ${pid}`);
-  return invoke<string>('kill_process', { pid, pluginId: callerPluginId() });
-}
-
-// ─────────────────────── 事件 API ───────────────────────
+// ─────────────────────── 特殊方法（手写保留） ───────────────────────
 
 type UnlistenFn = () => void;
 
 /**
- * 监听插件进入事件（增强版，带触发来源）
+ * 设置子输入框 — 进入插件后，主搜索框变为子输入框
+ * @param onChange 输入变化回调
+ * @param placeholder 占位文本
+ * @param isFocus 是否自动聚焦（默认 true）
+ * @returns 取消监听函数
+ */
+async function setSubInput(
+  onChange: (detail: SubInputChangeDetail) => void,
+  placeholder?: string,
+  isFocus?: boolean,
+): Promise<UnlistenFn> {
+  await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
+  return listen<SubInputChangeDetail>('sub-input-change', (event) => {
+    onChange(event.payload);
+  });
+}
+
+/**
+ * 注册搜索框推送回调 — 当用户在搜索框输入时，插件可以推送候选结果
+ * @param callback 接收搜索文本，返回推送结果数组
+ * @param onSelect 用户选中推送项时的回调
+ * @returns 取消监听函数
+ */
+async function onMainPush(
+  callback: (action: { code: string; type: string; payload: string }) => MainPushResult[],
+  onSelect: (action: PluginEnterAction) => boolean | void,
+): Promise<UnlistenFn> {
+  const unlisten = await listen<{ code: string; type: string; payload: string }>(
+    'main-push-request',
+    (event) => {
+      const results = callback(event.payload);
+      void emit('main-push-response', { results });
+    },
+  );
+
+  const unlisten2 = await listen<PluginEnterAction>('main-push-select', (event) => {
+    const shouldEnter = onSelect(event.payload);
+    void emit('main-push-select-result', { enter: shouldEnter === true });
+  });
+
+  return () => {
+    unlisten();
+    unlisten2();
+  };
+}
+
+/**
+ * 注册 AI 工具 — 让 AI Agent 可以调用插件能力
+ * @param toolName 工具名称（snake_case）
+ * @param handler 工具处理函数
+ */
+async function registerTool(
+  toolName: string,
+  handler: (input: Record<string, unknown>) => Promise<unknown>,
+): Promise<void> {
+  await emit('ai-tool-register', { name: toolName });
+  await listen<{ input: Record<string, unknown>; requestId: string }>(
+    `ai-tool-call-${toolName}`,
+    async (event) => {
+      try {
+        const result = await handler(event.payload.input);
+        await emit(`ai-tool-result-${event.payload.requestId}`, { success: true, data: result });
+      } catch (e) {
+        await emit(`ai-tool-result-${event.payload.requestId}`, { success: false, error: String(e) });
+      }
+    },
+  );
+}
+
+// ─────────────────────── 事件监听 API（手写保留） ───────────────────────
+
+/**
+ * 监听插件进入事件
  * @param callback 进入回调，接收完整的 PluginEnterAction
  * @returns 取消监听函数
  */
@@ -639,120 +280,13 @@ async function onPluginRedirect(callback: (payload: { pluginId: string; payload?
   });
 }
 
-// ─────────────────────── 子输入框 API ───────────────────────
-
-/**
- * 设置子输入框 — 进入插件后，主搜索框变为子输入框
- * @param onChange 输入变化回调
- * @param placeholder 占位文本
- * @param isFocus 是否自动聚焦（默认 true）
- * @returns 取消监听函数
- */
-async function setSubInput(
-  onChange: (detail: SubInputChangeDetail) => void,
-  placeholder?: string,
-  isFocus?: boolean,
-): Promise<UnlistenFn> {
-  await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
-  return listen<SubInputChangeDetail>('sub-input-change', (event) => {
-    onChange(event.payload);
-  });
-}
-
-/**
- * 移除子输入框
- */
-async function removeSubInput(): Promise<void> {
-  await emit('sub-input-remove', {});
-}
-
-/**
- * 设置子输入框的值
- * @param text 输入框文本
- */
-async function setSubInputValue(text: string): Promise<void> {
-  await emit('sub-input-set-value', { text });
-}
-
-/** 聚焦子输入框 */
-async function subInputFocus(): Promise<void> {
-  await emit('sub-input-focus', {});
-}
-
-/** 子输入框失焦 */
-async function subInputBlur(): Promise<void> {
-  await emit('sub-input-blur', {});
-}
-
-/** 聚焦并选中子输入框内容 */
-async function subInputSelect(): Promise<void> {
-  await emit('sub-input-select', {});
-}
-
-// ─────────────────────── 搜索框推送 API ───────────────────────
-
-/**
- * 注册搜索框推送回调 — 当用户在搜索框输入时，插件可以推送候选结果
- * 使用场景：剪贴板历史在搜索时推送匹配条目、翻译插件推送翻译结果
- * @param callback 接收搜索文本，返回推送结果数组
- * @param onSelect 用户选中推送项时的回调
- * @returns 取消监听函数
- */
-async function onMainPush(
-  callback: (action: { code: string; type: string; payload: string }) => MainPushResult[],
-  onSelect: (action: PluginEnterAction) => boolean | void,
-): Promise<UnlistenFn> {
-  const unlisten = await listen<{ code: string; type: string; payload: string }>(
-    'main-push-request',
-    (event) => {
-      const results = callback(event.payload);
-      void emit('main-push-response', { results });
-    },
-  );
-
-  const unlisten2 = await listen<PluginEnterAction>('main-push-select', (event) => {
-    const shouldEnter = onSelect(event.payload);
-    void emit('main-push-select-result', { enter: shouldEnter === true });
-  });
-
-  return () => {
-    unlisten();
-    unlisten2();
-  };
-}
-
-// ─────────────────────── AI 工具注册 API ───────────────────────
-
-/**
- * 注册 AI 工具 — 让 AI Agent 可以调用插件能力
- * @param toolName 工具名称（snake_case）
- * @param handler 工具处理函数
- */
-async function registerTool(
-  toolName: string,
-  handler: (input: Record<string, unknown>) => Promise<unknown>,
-): Promise<void> {
-  await emit('ai-tool-register', { name: toolName });
-  await listen<{ input: Record<string, unknown>; requestId: string }>(
-    `ai-tool-call-${toolName}`,
-    async (event) => {
-      try {
-        const result = await handler(event.payload.input);
-        await emit(`ai-tool-result-${event.payload.requestId}`, { success: true, data: result });
-      } catch (e) {
-        await emit(`ai-tool-result-${event.payload.requestId}`, { success: false, error: String(e) });
-      }
-    },
-  );
-}
-
 // ─────────────────────── 导出统一对象 ───────────────────────
 
 /**
  * Fasty 统一插件 API 对象
  *
- * 类似 uTools 的 `utools` 全局对象，所有插件通过此对象
- * 调用系统级能力。
+ * 类似 uTools 的 `utools` 全局对象，所有插件通过此对象调用系统级能力。
+ * 大部分方法从 api-registry.ts 自动生成，少数签名特殊的方法手写保留。
  *
  * @example
  * ```typescript
@@ -762,83 +296,200 @@ async function registerTool(
  * await fasty.shellOpenPath('/path/to/file');
  *
  * // 读取插件数据
- * const data = await fasty.db.get('my-plugin', 'config');
+ * const data = await fasty.db.get('config');
  *
  * // 发送 HTTP 请求
  * const resp = await fasty.httpRequest({ url: 'https://api.example.com' });
- *
- * // 监听主题变化
- * fasty.onThemeChanged((theme) => console.log('主题:', theme));
  * ```
  */
 export const fasty = {
+  // ─── 从注册表自动派生的 API ───
+
   // Shell / 系统
-  shellOpenPath,
-  shellShowInFolder,
-  shellOpenUrl,
-  shellTrashItem,
-  shellBeep,
-  showNotification,
-  getPath,
-  getFileIcon,
-  getPlatform,
-  getAppVersion,
-  readCurrentFolderPath,
-  readCurrentBrowserUrl,
+  shellOpenPath:          api('shell.openPath'),
+  shellShowInFolder:      api('shell.showInFolder'),
+  shellOpenUrl:           api('shell.openUrl'),
+  shellTrashItem:         api('shell.trashItem'),
+  shellBeep:              api('shellBeep'),
+  showNotification:       api('showNotification'),
+  getPath:                api('getPath'),
+  getFileIcon:            api('getFileIcon'),
+  getPlatform:            api('getPlatform'),
+  getAppVersion:          api('getAppVersion'),
+  readCurrentFolderPath:  api('readCurrentFolderPath'),
+  readCurrentBrowserUrl:  api('readCurrentBrowserUrl'),
 
   // 窗口
-  showMainWindow,
-  hideMainWindow,
-  setWindowSize,
-  setWindowAlwaysOnTop,
-  getWindowType,
-  showOpenDialog,
-  showSaveDialog,
-  isDarkMode,
-  setExpendHeight,
+  showMainWindow:         api('showMainWindow'),
+  hideMainWindow:         api('hideMainWindow'),
+  setWindowSize:          api('setWindowSize'),
+  setWindowAlwaysOnTop:   api('setWindowAlwaysOnTop'),
+  getWindowType:          api('getWindowType'),
+  showOpenDialog:         api('showOpenDialog'),
+  showSaveDialog:         api('showSaveDialog'),
+  isDarkMode:             api('isDarkMode'),
+  setExpendHeight:        api('setExpendHeight'),
 
   // 输入
-  pasteText,
-  pasteFile,
-  typeString,
+  pasteText:              api('pasteText'),
+  pasteFile:              api('pasteFile'),
+  typeString:             api('typeString'),
 
-  // 数据存储
-  db,
+  // 数据存储（嵌套对象）
+  db: {
+    put:    api('db.put'),
+    get:    api('db.get'),
+    remove: api('db.remove'),
+    list:   api('db.list'),
+    clear:  api('db.clear'),
+  },
 
-  // 剪贴板
-  clipboard,
+  // 剪贴板（嵌套对象）
+  clipboard: {
+    getHistory:      api('clipboard.getHistory'),
+    getFavorites:    api('clipboard.getFavorites'),
+    write:           api('clipboard.write'),
+    search:          api('clipboard.search'),
+    add:             api('clipboard.add'),
+    remove:          api('clipboard.remove'),
+    clear:           api('clipboard.clear'),
+    togglePin:       api('clipboard.togglePin'),
+    toggleFavorite:  api('clipboard.toggleFavorite'),
+    readImage:       api('clipboard.readImage'),
+  },
 
   // 屏幕
-  getPrimaryDisplay,
-  getAllDisplays,
-  getCursorPosition,
-  screenCapture,
-  screenColorPick,
+  getPrimaryDisplay:      api('getPrimaryDisplay'),
+  getAllDisplays:          api('getAllDisplays'),
+  getCursorPosition:      api('getCursorPosition'),
+  screenCapture:          api('screenCapture'),
+  screenColorPick:        api('screenColorPick'),
 
-  // 文件系统
-  fs,
+  // 文件系统（嵌套对象）
+  fs: {
+    readFile:     api('fs.readFile'),
+    writeFile:    api('fs.writeFile'),
+    readDir:      api('fs.readDir'),
+    fileExists:   api('fs.fileExists'),
+    fileMetadata: api('fs.fileMetadata'),
+    rename:       api('fs.rename'),
+    copy:         api('fs.copy'),
+    delete:       api('fs.delete'),
+    mkdir:        api('fs.mkdir'),
+    writeBinary:  api('fs.writeBinary'),
+  },
 
   // 拖拽
-  startDrag,
+  startDrag:              api('startDrag'),
 
   // 插件间通信
-  redirect,
-  setFeature,
-  removeFeature,
+  redirect:               api('redirect'),
+  setFeature:             api('setFeature'),
+  removeFeature:          api('removeFeature'),
 
   // HTTP / 进程
-  httpRequest,
-  execCommand,
-  spawnProcess,
-  killProcess,
+  httpRequest:            api('httpRequest'),
+  execCommand:            api('execCommand'),
+  spawnProcess:           api('spawnProcess'),
+  killProcess:            api('killProcess'),
+
+  // 后台任务
+  registerBackgroundTask: api('registerBackgroundTask'),
+  startBackgroundTasks:   api('startBackgroundTasks'),
+  stopBackgroundTasks:    api('stopBackgroundTasks'),
+
+  // ─── v11 新增底层能力 ───
+
+  // 文件系统增强
+  // (嵌套到 fs 对象中)
+
+  // 剪贴板增强
+  // (嵌套到 clipboard 对象中)
+
+  // 系统硬件信息
+  getDiskInfo:            api('getDiskInfo'),
+  getBatteryInfo:         api('getBatteryInfo'),
+
+  // 通知增强
+  showNotificationWithId: api('showNotificationWithId'),
+
+  // TTS 朗读
+  tts: {
+    speak:     api('tts.speak'),
+    stop:      api('tts.stop'),
+    getVoices: api('tts.getVoices'),
+  },
+
+  // OCR 文字识别
+  ocr: {
+    recognize: api('ocr.recognize'),
+  },
+
+  // 插件级全局快捷键
+  registerGlobalShortcut:   api('registerGlobalShortcut'),
+  unregisterGlobalShortcut: api('unregisterGlobalShortcut'),
+
+  // WebSocket
+  ws: {
+    connect: api('ws.connect'),
+    send:    api('ws.send'),
+    close:   api('ws.close'),
+  },
+
+  // SSE
+  sse: {
+    connect: api('sse.connect'),
+    close:   api('sse.close'),
+  },
+
+  // 流式命令
+  streamCommand:     api('streamCommand'),
+  streamCommandKill: api('streamCommandKill'),
+
+  // 下载管理
+  download: {
+    file:   api('download.file'),
+    pause:  api('download.pause'),
+    resume: api('download.resume'),
+    cancel: api('download.cancel'),
+  },
+
+  // 图片处理
+  image: {
+    getInfo:   api('image.getInfo'),
+    resize:    api('image.resize'),
+    crop:      api('image.crop'),
+    rotate:    api('image.rotate'),
+    flip:      api('image.flip'),
+    convert:   api('image.convert'),
+    watermark: api('image.watermark'),
+    adjust:    api('image.adjust'),
+    blur:      api('image.blur'),
+    grayscale: api('image.grayscale'),
+  },
+
+  // 内置浏览器
+  ubrowser: {
+    open:          api('ubrowser.open'),
+    navigate:      api('ubrowser.navigate'),
+    close:         api('ubrowser.close'),
+    setSize:       api('ubrowser.setSize'),
+    eval:          api('ubrowser.eval'),
+    show:          api('ubrowser.show'),
+    hide:          api('ubrowser.hide'),
+    list:          api('ubrowser.list'),
+    setAlwaysOnTop: api('ubrowser.setAlwaysOnTop'),
+  },
+
+  // ─── 特殊方法（手写保留） ───
 
   // 子输入框
   setSubInput,
-  removeSubInput,
-  setSubInputValue,
-  subInputFocus,
-  subInputBlur,
-  subInputSelect,
+  removeSubInput:         api('removeSubInput'),
+  setSubInputValue:       api('setSubInputValue'),
+  subInputFocus:          api('subInputFocus'),
+  subInputBlur:           api('subInputBlur'),
+  subInputSelect:         api('subInputSelect'),
 
   // 搜索框推送
   onMainPush,
@@ -846,7 +497,7 @@ export const fasty = {
   // AI
   registerTool,
 
-  // 事件
+  // 事件监听
   onPluginEnter,
   onPluginOut,
   onPluginDetach,

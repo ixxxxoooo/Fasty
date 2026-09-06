@@ -1,7 +1,7 @@
 // @author ygw
 // 搜索结果组件测试
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mountWithI18n } from '@/utils/testUtils';
 import SearchResults from '../SearchResults.vue';
 import FileIcon from '@/components/common/FileIcon.vue';
 import type { FileResult, SearchItem } from '@/types';
@@ -70,7 +70,7 @@ describe('SearchResults', () => {
 
   /** 测试渲染结果列表 */
   it('应正确渲染搜索结果列表', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: mockResults,
         selectedIndex: 0,
@@ -85,7 +85,7 @@ describe('SearchResults', () => {
 
   /** 测试选中高亮 */
   it('选中项应有高亮样式', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: mockResults,
         selectedIndex: 1,
@@ -99,7 +99,7 @@ describe('SearchResults', () => {
 
   /** 测试空状态 */
   it('无结果时应显示空状态提示', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [],
         selectedIndex: 0,
@@ -113,7 +113,7 @@ describe('SearchResults', () => {
 
   /** 测试点击激活事件 — 同时触发 select 和 activate */
   it('点击条目应触发 select 和 activate 事件', async () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: mockResults,
         selectedIndex: 0,
@@ -129,7 +129,7 @@ describe('SearchResults', () => {
 
   /** 测试鼠标悬停不改变选中状态 */
   it('鼠标悬停不应触发 select 事件', async () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: mockResults,
         selectedIndex: 0,
@@ -142,7 +142,7 @@ describe('SearchResults', () => {
 
   /** 测试加载状态 — 无旧结果时显示空状态，有旧结果时保留旧结果（不闪烁） */
   it('加载中但无结果时不应显示空状态（避免闪烁）', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [],
         selectedIndex: 0,
@@ -156,7 +156,7 @@ describe('SearchResults', () => {
 
   /** 测试类型标签显示 */
   it('各结果项应显示类型标签', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: mockResults,
         selectedIndex: 0,
@@ -171,7 +171,7 @@ describe('SearchResults', () => {
 
   /** 测试应用类型结果渲染 — 和插件保持同样格式 */
   it('应用类型应显示应用名称和路径（副标题）', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [mockAppResult],
         selectedIndex: 0,
@@ -186,7 +186,7 @@ describe('SearchResults', () => {
 
   /** 测试文件分组独立展示 */
   it('文件结果应在独立分组中展示', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [],
         fileResults: mockFileResults,
@@ -203,7 +203,7 @@ describe('SearchResults', () => {
 
   /** 测试有文件结果时不显示空状态 */
   it('仅有文件结果时不应显示空状态', () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [],
         fileResults: mockFileResults,
@@ -224,7 +224,7 @@ describe('SearchResults', () => {
       { name: 'photo.png', path: '/test/photo.png', file_type: 'file', size: 200 },
       { name: 'docs', path: '/test/docs', file_type: 'folder', size: null },
     ];
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [],
         fileResults: testFiles,
@@ -261,7 +261,7 @@ describe('SearchResults', () => {
       score: 95,
       plugin_id: null,
     };
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [fileItem],
         selectedIndex: 0,
@@ -275,7 +275,7 @@ describe('SearchResults', () => {
 
   /** 测试点击文件项触发 activateFile 事件 */
   it('点击文件项应触发 activateFile 事件', async () => {
-    const wrapper = mount(SearchResults, {
+    const wrapper = mountWithI18n(SearchResults, {
       props: {
         results: [],
         fileResults: mockFileResults,

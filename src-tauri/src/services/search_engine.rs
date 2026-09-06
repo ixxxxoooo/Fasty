@@ -129,10 +129,13 @@ impl SearchEngine {
 
     /// 预编译内容匹配器的正则表达式
     fn compile_matcher(matcher: CmdMatcher) -> CachedContentMatcher {
-        let compiled_pattern = if !matcher.match_pattern.is_empty() {
-            Regex::new(&matcher.match_pattern).ok()
-        } else {
-            None
+        let compiled_pattern = {
+            let pattern = matcher.match_pattern.as_pattern();
+            if !pattern.is_empty() {
+                Regex::new(pattern).ok()
+            } else {
+                None
+            }
         };
         let compiled_exclude = matcher
             .exclude
@@ -538,7 +541,7 @@ pub fn match_content(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{AppInfo, CmdMatcher, Feature, FeatureCmd};
+    use crate::models::{AppInfo, CmdMatcher, Feature, FeatureCmd, MatchField};
     use crate::services::plugin_manager::PluginManager;
 
     /// 创建已注册全部内置插件的测试引擎
@@ -621,6 +624,7 @@ mod tests {
             category: None,
             permissions: vec![],
             plugin_setting: None,
+            background: None,
             features: vec![Feature {
                 code: "run".into(),
                 explain: "测试".into(),
@@ -632,7 +636,7 @@ mod tests {
                     FeatureCmd::Matcher(CmdMatcher {
                         match_type: "regex".into(),
                         label: String::new(),
-                        match_pattern: r"^test$".into(),
+                        match_pattern: MatchField::Pattern(r"^test$".into()),
                         exclude: None,
                         min_length: None,
                         max_length: None,

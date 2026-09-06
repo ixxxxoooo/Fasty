@@ -1,7 +1,7 @@
 // @author ygw
 //! 插件管理相关 Tauri 命令
 
-use crate::models::PluginInfo;
+use crate::models::{ActiveWindowInfo, ContentMatchResult, PluginInfo};
 use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
 
 /// 获取所有插件列表
@@ -194,6 +194,118 @@ pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
     }
 
     Ok(user_dir.to_string_lossy().to_string())
+}
+
+/// 匹配所有符合条件的内容（返回全部匹配结果 — 用于超级面板、文件拖入等场景）
+///
+/// # 参数
+/// - `text`: 待匹配文本
+///
+/// # 返回值
+/// 所有匹配结果列表
+#[tauri::command]
+pub fn match_content_all(text: String) -> Vec<ContentMatchResult> {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    pm.match_content_all(&text)
+}
+
+/// 匹配文件列表（files 类型匹配 — 用于文件拖入搜索框触发）
+///
+/// # 参数
+/// - `paths`: 文件路径列表
+///
+/// # 返回值
+/// 所有匹配的插件功能
+#[tauri::command]
+pub fn match_files(paths: Vec<String>) -> Vec<ContentMatchResult> {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    pm.match_files(&paths)
+}
+
+/// 匹配图片（img 类型匹配 — 用于剪贴板图片粘贴触发）
+///
+/// # 返回值
+/// 所有声明了 img 类型匹配的插件功能
+#[tauri::command]
+pub fn match_image() -> Vec<ContentMatchResult> {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    pm.match_image()
+}
+
+/// 匹配当前活动窗口（window 类型匹配）
+///
+/// # 返回值
+/// 所有匹配当前窗口的插件功能
+#[tauri::command]
+pub fn match_active_window() -> Vec<ContentMatchResult> {
+    let window_info = match crate::services::window_detector::get_active_window() {
+        Ok(info) => info,
+        Err(e) => {
+            log::warn!("获取活动窗口失败: {e}");
+            return Vec::new();
+        }
+    };
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    pm.match_window(&window_info)
+}
+
+/// 获取当前活动窗口信息
+///
+/// # 返回值
+/// 活动窗口信息（应用名、Bundle ID、窗口标题）
+#[tauri::command]
+pub fn get_active_window_info() -> Result<ActiveWindowInfo, String> {
+    crate::services::window_detector::get_active_window()
+}
+
+/// 获取选中文本（通过模拟 Cmd+C 并读取剪贴板）
+///
+/// # 返回值
+/// 选中的文本内容
+#[tauri::command]
+pub fn get_selected_text() -> Result<String, String> {
+    crate::services::window_detector::get_selected_text()
+}
+
+/// 注册后台任务
+///
+/// # 参数
+/// - `plugin_id`: 插件 ID
+/// - `task_name`: 任务名称
+/// - `interval_ms`: 执行间隔（毫秒）
+/// - `command`: 关联命令
+#[tauri::command]
+pub fn register_background_task(
+    plugin_id: String,
+    task_name: String,
+    interval_ms: u64,
+    command: String,
+) -> Result<(), String> {
+    let mgr = crate::services::background_worker::get_worker_manager();
+    let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
+    mgr.register_task(&plugin_id, &task_name, interval_ms, &command)
+}
+
+/// 启动指定插件的后台任务
+#[tauri::command]
+pub fn start_background_tasks(plugin_id: String) -> Result<(), String> {
+    let mgr = crate::services::background_worker::get_worker_manager();
+    let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
+    mgr.start_plugin_tasks(&plugin_id);
+    Ok(())
+}
+
+/// 停止指定插件的后台任务
+#[tauri::command]
+pub fn stop_background_tasks(plugin_id: String) -> Result<(), String> {
+    let mgr = crate::services::background_worker::get_worker_manager();
+    let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
+    mgr.stop_plugin_tasks(&plugin_id);
+    Ok(())
 }
 
 /// 递归复制目录

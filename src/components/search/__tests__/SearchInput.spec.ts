@@ -1,6 +1,6 @@
 // @author ygw
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mountWithI18n } from '@/utils/testUtils';
 import SearchInput from '../SearchInput.vue';
 
 describe('SearchInput', () => {
@@ -10,7 +10,7 @@ describe('SearchInput', () => {
 
   /** 测试组件渲染 */
   it('应正确渲染搜索输入框', () => {
-    const wrapper = mount(SearchInput, {
+    const wrapper = mountWithI18n(SearchInput, {
       props: { modelValue: '' },
     });
 
@@ -20,7 +20,7 @@ describe('SearchInput', () => {
 
   /** 测试输入事件 */
   it('输入时应触发 update:modelValue 事件', async () => {
-    const wrapper = mount(SearchInput, {
+    const wrapper = mountWithI18n(SearchInput, {
       props: { modelValue: '' },
     });
 
@@ -35,7 +35,7 @@ describe('SearchInput', () => {
   it('挂载后应自动聚焦输入框', async () => {
     const focusSpy = vi.spyOn(HTMLInputElement.prototype, 'focus');
 
-    mount(SearchInput, {
+    mountWithI18n(SearchInput, {
       props: { modelValue: '', autofocus: true },
       attachTo: document.body,
     });
@@ -46,7 +46,7 @@ describe('SearchInput', () => {
 
   /** 测试自定义 placeholder */
   it('应支持自定义 placeholder', () => {
-    const wrapper = mount(SearchInput, {
+    const wrapper = mountWithI18n(SearchInput, {
       props: {
         modelValue: '',
         placeholder: '自定义占位符',
