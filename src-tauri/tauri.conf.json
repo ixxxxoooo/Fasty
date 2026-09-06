@@ -41,7 +41,8 @@
         "scope": {
           "allow": [
             "$HOME/.fasty/clipboard/**",
-            "$HOME/.fasty/screenshots/**"
+            "$HOME/.fasty/screenshots/**",
+            "$HOME/.fasty/plugins/**"
           ]
         }
       }

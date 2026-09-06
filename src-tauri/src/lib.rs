@@ -20,8 +20,8 @@ use commands::http::{exec_command, http_request, spawn_process};
 use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
     check_plugin_permission, disable_plugin, enable_plugin, execute_main_hide_command,
-    get_plugins, install_third_party_plugin, match_content, pick_plugin_directory,
-    reinstall_plugin, uninstall_plugin,
+    get_plugin_base_path, get_plugins, install_third_party_plugin, match_content,
+    pick_plugin_directory, reinstall_plugin, uninstall_plugin,
 };
 use commands::screen::{
     get_all_displays, get_cursor_position, get_primary_display, screen_capture, screen_color_pick,
@@ -357,6 +357,7 @@ pub fn run() {
             pick_plugin_directory,
             execute_main_hide_command,
             check_plugin_permission,
+            get_plugin_base_path,
             // 网页快开
             commands::web_quick::list_web_quick_features,
             commands::web_quick::sync_web_quick_features,

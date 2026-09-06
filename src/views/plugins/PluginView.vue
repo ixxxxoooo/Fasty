@@ -15,7 +15,9 @@ import { usePluginsStore } from '@/stores/plugins';
 import { getPluginComponent } from '@/utils/pluginRegistry';
 import { logger } from '@/utils/logger';
 import { setCurrentPluginId, clearPermissionCache } from '@/services/fasty-api';
-import { hideWindow } from '@/services/tauri';
+import { hideWindow, getPluginBasePath } from '@/services/tauri';
+import { convertFileSrc } from '@tauri-apps/api/core';
+import { createPluginBridge } from '@/services/plugin-bridge';
 
 const route = useRoute();
 const router = useRouter();
@@ -122,6 +124,53 @@ const pluginName = computed(() => {
  * 基于 import.meta.glob 扫描 views/tools/，无需手动注册
  */
 const pluginComponent = computed(() => getPluginComponent(pluginId.value));
+
+// ── 第三方插件（iframe 加载）状态 ──
+
+/** 是否为第三方外部插件（有 main 入口且非内置） */
+const isExternalPlugin = computed(() => {
+  const plugin = currentPlugin.value;
+  return plugin && !plugin.builtin && !!plugin.main;
+});
+
+/** 外部插件 iframe 的 URL */
+const externalPluginUrl = ref<string | null>(null);
+
+/** 外部插件 iframe 引用 */
+const pluginIframeRef = ref<HTMLIFrameElement | null>(null);
+
+/** 外部插件桥接器清理函数 */
+let bridgeCleanup: (() => void) | null = null;
+
+/** 加载外部插件的 iframe URL */
+async function loadExternalPlugin(): Promise<void> {
+  if (!isExternalPlugin.value || !currentPlugin.value?.main) return;
+
+  try {
+    const basePath = await getPluginBasePath(pluginId.value);
+    const entryPath = `${basePath}/${currentPlugin.value.main}`;
+    const assetUrl = convertFileSrc(entryPath);
+    externalPluginUrl.value = assetUrl;
+    logger.info('pluginView', `加载外部插件: ${pluginId.value} → ${assetUrl}`);
+  } catch (e) {
+    logger.error('pluginView', `加载外部插件失败: ${pluginId.value}`, e);
+    externalPluginUrl.value = null;
+  }
+}
+
+/** iframe 加载完成后初始化桥接器 */
+function onIframeLoad(): void {
+  if (!pluginIframeRef.value || !isExternalPlugin.value) return;
+
+  // 清理之前的桥接器
+  if (bridgeCleanup) {
+    bridgeCleanup();
+    bridgeCleanup = null;
+  }
+
+  bridgeCleanup = createPluginBridge(pluginIframeRef.value, pluginId.value);
+  logger.info('pluginView', `桥接器已建立: ${pluginId.value}`);
+}
 
 /** 返回 Launcher（仅主窗口有效） */
 function goBack() {
@@ -299,6 +348,11 @@ onMounted(async () => {
     await pluginsStore.loadPlugins();
   }
 
+  // 如果是外部插件，加载 iframe URL
+  if (isExternalPlugin.value) {
+    await loadExternalPlugin();
+  }
+
   // 发送插件进入生命周期事件
   void emit('plugin-enter', {
     pluginId: pluginId.value,
@@ -376,6 +430,18 @@ watch(pluginId, async (newId, oldId) => {
   Object.keys(pluginData).forEach(key => delete pluginData[key]);
   await loadPluginData(newId, pluginData);
 
+  // 清理旧桥接器 + 重置外部插件 URL
+  if (bridgeCleanup) {
+    bridgeCleanup();
+    bridgeCleanup = null;
+  }
+  externalPluginUrl.value = null;
+
+  // 如果新插件是外部插件，加载 iframe
+  if (isExternalPlugin.value) {
+    await loadExternalPlugin();
+  }
+
   // 主窗口高度保持不变（不按插件 height 伸缩）
 
   // 新插件进入
@@ -390,6 +456,12 @@ watch(subInputValue, (text) => {
 onUnmounted(() => {
   subInputUnlisteners.forEach((fn) => fn());
   subInputUnlisteners = [];
+
+  // 清理外部插件桥接器
+  if (bridgeCleanup) {
+    bridgeCleanup();
+    bridgeCleanup = null;
+  }
 
   // 清除权限上下文
   setCurrentPluginId(null);
@@ -482,7 +554,25 @@ onUnmounted(() => {
     <div v-else id="plugin-header-extra" ref="headerExtraRef" class="chrome-none-slot" />
 
     <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
+      <!-- 内置插件：编译进应用的 Vue 组件 -->
       <component :is="pluginComponent" v-if="pluginComponent" />
+
+      <!-- 第三方外部插件：通过 iframe 加载自包含 HTML -->
+      <iframe
+        v-else-if="isExternalPlugin && externalPluginUrl"
+        ref="pluginIframeRef"
+        :src="externalPluginUrl"
+        class="plugin-iframe"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+        @load="onIframeLoad"
+      />
+
+      <!-- 外部插件加载中 -->
+      <div v-else-if="isExternalPlugin && !externalPluginUrl" class="plugin-loading">
+        <p>{{ $t('pluginView.loading', '加载中...') }}</p>
+      </div>
+
+      <!-- 未找到对应组件 -->
       <div v-else class="plugin-not-found">
         <p>{{ $t('pluginView.notFoundWithId', { id: pluginId }) }}</p>
         <button class="back-link" @click="goBack">{{ $t('pluginView.backToLauncher') }}</button>
@@ -705,5 +795,22 @@ onUnmounted(() => {
 
 .back-link:hover {
   background: var(--color-accent-hover);
+}
+
+/* ──────── 第三方插件 iframe ──────── */
+.plugin-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--color-bg-primary);
+}
+
+.plugin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--color-text-secondary);
+  font-size: 13px;
 }
 </style>

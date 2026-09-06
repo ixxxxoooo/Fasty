@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>字数统计</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <textarea id="input" placeholder="在此输入或粘贴文本..."></textarea>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-value" id="charCount">0</span>
+        <span class="stat-label">字符数</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="charNoSpace">0</span>
+        <span class="stat-label">不含空格</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="wordCount">0</span>
+        <span class="stat-label">单词数</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="lineCount">0</span>
+        <span class="stat-label">行数</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="cnCount">0</span>
+        <span class="stat-label">中文字数</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="enCount">0</span>
+        <span class="stat-label">英文单词</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btnPaste" class="btn btn-primary">从剪贴板粘贴</button>
+      <button id="btnClear" class="btn btn-secondary">清空</button>
+      <button id="btnCopy" class="btn btn-secondary">复制统计结果</button>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- 引入 Fasty SDK -->
+  <script src="fasty-sdk.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

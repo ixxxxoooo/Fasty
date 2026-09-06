@@ -159,6 +159,7 @@ impl PluginManager {
                 icon: "braces".into(),
                 builtin: true,
                 category: None,
+                main: None,
                 commands: vec![PluginCommand {
                     name: "format".into(),
                     title: "JSON Formatter".into(),
@@ -194,6 +195,7 @@ impl PluginManager {
                 icon: "clock".into(),
                 builtin: true,
                 category: None,
+                main: None,
                 commands: vec![PluginCommand {
                     name: "convert".into(),
                     title: "Timestamp Converter".into(),
@@ -229,6 +231,7 @@ impl PluginManager {
                 icon: "calculator".into(),
                 builtin: true,
                 category: None,
+                main: None,
                 commands: vec![PluginCommand {
                     name: "calculate".into(),
                     title: "Calc Pad".into(),
@@ -264,6 +267,7 @@ impl PluginManager {
                 icon: "clipboard-list".into(),
                 builtin: true,
                 category: None,
+                main: None,
                 commands: vec![PluginCommand {
                     name: "history".into(),
                     title: "Clipboard History".into(),

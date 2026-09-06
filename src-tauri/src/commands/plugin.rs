@@ -167,6 +167,35 @@ pub fn install_third_party_plugin(source_path: String) -> Result<String, String>
     Ok(manifest.id)
 }
 
+/// 获取第三方插件的资源基础路径（用于前端构建 asset:// URL）
+///
+/// # 参数
+/// - `plugin_id`: 插件 ID
+///
+/// # 返回值
+/// 成功返回插件目录的绝对路径，失败返回错误信息
+#[tauri::command]
+pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().map_err(|e| e.to_string())?;
+    let plugin = pm
+        .get_plugin_list()
+        .into_iter()
+        .find(|p| p.manifest.id == plugin_id)
+        .ok_or_else(|| format!("插件不存在: {plugin_id}"))?;
+
+    if plugin.manifest.builtin {
+        return Err("内置插件无需外部资源路径".into());
+    }
+
+    let user_dir = PluginManager::user_plugins_dir().join(&plugin_id);
+    if !user_dir.exists() {
+        return Err(format!("插件目录不存在: {}", user_dir.display()));
+    }
+
+    Ok(user_dir.to_string_lossy().to_string())
+}
+
 /// 递归复制目录
 ///
 /// # 参数

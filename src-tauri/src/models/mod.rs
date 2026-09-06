@@ -177,6 +177,10 @@ pub struct PluginManifest {
     /// 插件分类：development / utility / system / network
     #[serde(default)]
     pub category: Option<String>,
+    /// 插件 UI 入口文件（第三方插件必填，如 "index.html"）
+    /// 内置插件不需要此字段（使用编译进应用的 Vue 组件）
+    #[serde(default)]
+    pub main: Option<String>,
     pub commands: Vec<PluginCommand>,
     pub permissions: Vec<String>,
     /// 插件运行配置

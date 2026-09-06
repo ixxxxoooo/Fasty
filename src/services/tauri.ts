@@ -186,6 +186,11 @@ export async function installThirdPartyPlugin(sourcePath: string): Promise<strin
   return invoke('install_third_party_plugin', { sourcePath });
 }
 
+/** 获取第三方插件的资源基础路径 */
+export async function getPluginBasePath(pluginId: string): Promise<string> {
+  return invoke<string>('get_plugin_base_path', { pluginId });
+}
+
 /** 匹配粘贴内容对应的插件 */
 export async function matchContent(text: string): Promise<string | null> {
   return invoke('match_content', { text });

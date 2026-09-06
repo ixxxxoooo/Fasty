@@ -141,6 +141,8 @@ export interface PluginManifest {
   builtin: boolean;
   /** 插件分类：development / utility / system / network */
   category?: string;
+  /** 插件 UI 入口文件（第三方插件必填，如 "index.html"）；内置插件无需此字段 */
+  main?: string;
   commands: PluginCommand[];
   permissions: string[];
   /** 插件运行配置 */
