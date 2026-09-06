@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 内置浏览器窗口 API — 对标 uTools ubrowser
 
 use serde::{Deserialize, Serialize};

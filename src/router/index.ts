@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 import { createRouter, createWebHashHistory } from 'vue-router';
 
 const router = createRouter({

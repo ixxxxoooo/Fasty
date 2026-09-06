@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- Hosts 切换 — 管理多套 hosts 方案，一键切换 -->
 <script setup lang="ts">
 import { ref, onMounted, computed, inject, watch, type Ref } from 'vue';

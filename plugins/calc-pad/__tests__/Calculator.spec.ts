@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 计算稿纸组件测试
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';

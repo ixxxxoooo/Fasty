@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * 最近使用记录 — 供 Launcher「最近使用」展示
  * 持久化到 settings.recent_usage（JSON）

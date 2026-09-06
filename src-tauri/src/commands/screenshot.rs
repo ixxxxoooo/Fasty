@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
 use base64::Engine;
@@ -332,7 +332,7 @@ pub fn open_editor_window(
 
     let base_w = (img_w as f64) / sf;
     let base_h = (img_h as f64) / sf;
-    let min_w = 580.0;
+    let min_w = 740.0;
     let min_h = 360.0;
     let chrome_w = 24.0;
     let chrome_h = 88.0;

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 前端日志服务 — 统一日志输出，开发环境 console + 生产环境静默
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';

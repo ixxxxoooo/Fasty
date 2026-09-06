@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- IP 查询助手 — 查询本机/公网 IP、任意 IP/域名地理位置信息 -->
 <script setup lang="ts">
 import { ref, onMounted, inject, watch, computed } from 'vue';

@@ -1,5 +1,5 @@
 #!/usr/bin/env npx tsx
-// @author ygw
+// @author ixxxxoooo
 /**
  * fasty-sdk.js 自动生成脚本
  *
@@ -117,7 +117,7 @@ function generateSdkContent(): string {
 
   return `/**
  * Fasty 插件 SDK v2.1.0 — 自动生成，请勿手动编辑
- * @author ygw
+ * @author ixxxxoooo
  * @generated 由 scripts/gen-sdk.ts 从 api-registry.ts 自动生成
  *
  * 第三方插件通过此 SDK 与 Fasty 宿主应用通信。
@@ -264,12 +264,17 @@ ${eventDefs}
 
 const sdkContent = generateSdkContent();
 
-// 写入到插件目录
+// 写入到插件目录（word-counter 为内置第三方示例插件）
 const sdkPath = resolve(ROOT, 'plugins/word-counter/fasty-sdk.js');
 writeFileSync(sdkPath, sdkContent, 'utf-8');
 console.log(`✅ 已生成 ${sdkPath}`);
 console.log(`   方法数: ${SDK_METHODS.length} 个（从注册表自动生成）`);
 console.log(`   转发事件: ${FORWARDED_EVENTS.length} 个`);
+
+// 同步到 public/fasty-sdk.js —— 第三方插件开发者从这里拷贝 SDK 打包进自己的插件
+const publicSdkPath = resolve(ROOT, 'public/fasty-sdk.js');
+writeFileSync(publicSdkPath, sdkContent, 'utf-8');
+console.log(`✅ 已同步 ${publicSdkPath}`);
 
 // 如果还有其他插件目录也需要 SDK，在这里复制
 // 示例：copyFileSync(sdkPath, resolve(ROOT, 'plugins/other-plugin/fasty-sdk.js'));

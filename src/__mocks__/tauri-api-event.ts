@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /** Tauri Event API Mock，供 Vitest 测试使用 */
 
 export const listen = vi.fn(() => Promise.resolve(() => {}));

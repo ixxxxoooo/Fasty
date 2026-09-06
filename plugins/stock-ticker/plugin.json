@@ -4,7 +4,7 @@
   "main": "StockTicker.vue",
   "logo": "logo.png",
   "version": "1.1.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "迷你股票悬浮小窗，实时查看自选股涨跌幅，支持拖拽调整尺寸",
   "category": "utility",
   "permissions": [

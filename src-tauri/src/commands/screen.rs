@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 屏幕操作 API — 显示器信息、鼠标位置、截图、取色
 
 use serde::{Deserialize, Serialize};

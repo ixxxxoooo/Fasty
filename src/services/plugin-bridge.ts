@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * 第三方插件 postMessage 桥接器（主应用侧）
  *
@@ -185,18 +185,23 @@ export function createPluginBridge(
     if (data.type === 'fasty-api-call') {
       void handleApiCall(data as BridgeRequest);
     } else if (data.type === 'fasty-plugin-ready') {
-      // 插件 SDK 已初始化，发送初始上下文
+      // SDK 就绪（初始 plugin-enter 已在桥接器建立时主动推送，避免时序丢失）
       logger.info('plugin-bridge', `插件 ${pluginId} 已就绪`);
-      postToPlugin({
-        type: 'fasty-event',
-        event: 'plugin-enter',
-        payload: { pluginId },
-      });
     }
   }
 
   // 注册 message 事件监听
   window.addEventListener('message', onMessage);
+
+  // 主动推送初始上下文。
+  // SDK 的 ready 消息在 iframe onload 之前就已发出，此时桥接器尚未建立、
+  // message 监听尚未注册，ready 会被丢失；这里在桥接器建立时直接补发一次，
+  // 保证 onPluginEnter 等回调一定能收到初始事件。
+  postToPlugin({
+    type: 'fasty-event',
+    event: 'plugin-enter',
+    payload: { pluginId },
+  });
 
   // 声明式事件转发 — 从 FORWARDED_EVENTS 列表自动注册
   const setupEventForwarding = async () => {

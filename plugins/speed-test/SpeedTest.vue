@@ -1,8 +1,9 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 测网速 — 国内+国外同测；过程中实时刷新数值（参考 LibreSpeed / Speedtest 仪表风格） -->
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { listen } from '@tauri-apps/api/event';
 import { Download, Upload, Activity, Play, RotateCcw, Globe2, MapPin } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -34,8 +35,31 @@ const running = ref(false);
 const CN_PING = 'https://www.baidu.com';
 const CN_DOWN = 'https://cdn.bootcdn.net/ajax/libs/jquery/3.7.1/jquery.min.js';
 const INTL_PING = 'https://speed.cloudflare.com/__down?bytes=0';
-const INTL_DOWN = 'https://speed.cloudflare.com/__down?bytes=';
+const INTL_DOWN = 'https://speed.cloudflare.com/__down?bytes=200000000';
 const INTL_UP = 'https://speed.cloudflare.com/__up';
+/** 下载/上传测速时长（毫秒） */
+const TEST_DURATION_MS = 5000;
+
+/** 测速进度事件取消函数 */
+let unlistenProgress: (() => void) | null = null;
+
+onMounted(async () => {
+  // 监听 Rust 流式测速进度，实时刷新速度表
+  unlistenProgress = await listen<{
+    phase: string;
+    mbps: number;
+    bytes: number;
+    elapsed_ms: number;
+  }>('speed-test-progress', (e) => {
+    if (e.payload.phase === 'download' || e.payload.phase === 'upload') {
+      setLiveSpeed(e.payload.mbps);
+    }
+  });
+});
+
+onUnmounted(() => {
+  if (unlistenProgress) unlistenProgress();
+});
 
 const statusText = computed(() => {
   switch (phase.value) {
@@ -111,64 +135,20 @@ async function measurePing(
 }
 
 /**
- * 测下载：分段累计，实时更新 Mbps
+ * 测下载：交给 Rust 流式下载测速（边收边丢边计时），进度事件实时刷新速度表
+ * @param url 下载测速 URL
  */
-async function measureDownload(
-  url: string,
-  onLive: (mbps: number) => void,
-  bytes = 2 * 1024 * 1024,
-): Promise<number> {
-  const isCf = url.includes('__down?bytes=');
-  const rounds = isCf ? 1 : 8;
-  let totalBytes = 0;
-  const t0 = performance.now();
-
-  for (let i = 0; i < rounds; i++) {
-    const finalUrl = isCf
-      ? `${url}${bytes}&t=${Date.now()}`
-      : `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}_${i}`;
-    const resp = await fasty.httpRequest({
-      url: finalUrl,
-      method: 'GET',
-      timeout: 30000,
-    });
-    totalBytes += typeof resp.body === 'string' ? resp.body.length : bytes;
-    const elapsed = (performance.now() - t0) / 1000;
-    if (elapsed > 0.05) {
-      onLive((totalBytes * 8) / elapsed / 1_000_000);
-    }
-  }
-  const elapsed = (performance.now() - t0) / 1000;
-  return elapsed > 0 ? (totalBytes * 8) / elapsed / 1_000_000 : 0;
+async function measureDownload(url: string): Promise<number> {
+  const result = await fasty.speedTest.download(url, TEST_DURATION_MS);
+  return result?.mbps ?? 0;
 }
 
 /**
- * 测上传：分块发送并实时估算
+ * 测上传：交给 Rust 流式上传测速
  */
-async function measureUpload(onLive: (mbps: number) => void): Promise<number> {
-  const totalBytes = 1 * 1024 * 1024;
-  const chunkSize = 128 * 1024;
-  const chunk = 'x'.repeat(chunkSize);
-  let sent = 0;
-  const t0 = performance.now();
-
-  while (sent < totalBytes) {
-    const next = Math.min(chunkSize, totalBytes - sent);
-    await fasty.httpRequest({
-      url: `${INTL_UP}?t=${Date.now()}_${sent}`,
-      method: 'POST',
-      body: chunk.slice(0, next),
-      headers: { 'Content-Type': 'application/octet-stream' },
-      timeout: 30000,
-    });
-    sent += next;
-    const elapsed = (performance.now() - t0) / 1000;
-    if (elapsed > 0.05) {
-      onLive((sent * 8) / elapsed / 1_000_000);
-    }
-  }
-  const elapsed = (performance.now() - t0) / 1000;
-  return elapsed > 0 ? (totalBytes * 8) / elapsed / 1_000_000 : 0;
+async function measureUpload(): Promise<number> {
+  const result = await fasty.speedTest.upload(INTL_UP, TEST_DURATION_MS);
+  return result?.mbps ?? 0;
 }
 
 async function runTest() {
@@ -191,10 +171,7 @@ async function runTest() {
 
     phase.value = 'cn-down';
     liveMbps.value = 0;
-    const cnDown = await measureDownload(CN_DOWN, (mbps) => {
-      setLiveSpeed(mbps);
-      cn.value = { ...cn.value, downloadMbps: mbps };
-    });
+    const cnDown = await measureDownload(CN_DOWN);
     cn.value = { ...cn.value, downloadMbps: cnDown };
     setLiveSpeed(cnDown);
     progress.value = 40;
@@ -208,24 +185,14 @@ async function runTest() {
 
     phase.value = 'intl-down';
     liveMbps.value = 0;
-    const intlDown = await measureDownload(
-      INTL_DOWN,
-      (mbps) => {
-        setLiveSpeed(mbps);
-        intl.value = { ...intl.value, downloadMbps: mbps };
-      },
-      3 * 1024 * 1024,
-    );
+    const intlDown = await measureDownload(INTL_DOWN);
     intl.value = { ...intl.value, downloadMbps: intlDown };
     setLiveSpeed(intlDown);
     progress.value = 78;
 
     phase.value = 'intl-up';
     liveMbps.value = 0;
-    const intlUp = await measureUpload((mbps) => {
-      setLiveSpeed(mbps);
-      intl.value = { ...intl.value, uploadMbps: mbps };
-    });
+    const intlUp = await measureUpload();
     intl.value = { ...intl.value, uploadMbps: intlUp };
     setLiveSpeed(intlUp);
     progress.value = 100;

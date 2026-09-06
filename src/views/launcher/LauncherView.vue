@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- Launcher 主页面 — 搜索入口与结果导航 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
@@ -11,6 +11,7 @@ import { useRecentStore } from '@/stores/recent';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles } from '@/services/tauri';
 import { logger } from '@/utils/logger';
+import { buildPluginSearchItems } from '@/utils/builtinPluginItems';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -57,10 +58,20 @@ const FILE_SEARCH_MIN_CHARS = 3;
 /** 是否有搜索词 */
 const hasQuery = computed(() => searchStore.query.trim().length > 0);
 
+/** 默认列表懒加载：初始条数 + 每次滚动加载条数 */
+const DEFAULT_VISIBLE_COUNT = 20;
+const LOAD_MORE_STEP = 20;
+const visibleCount = ref(DEFAULT_VISIBLE_COUNT);
+
+/** 内置插件全量搜索项（对齐 Rust 索引规则，仅 builtin） */
+const builtinPluginItems = computed<SearchItem[]>(() =>
+  buildPluginSearchItems(pluginsStore.plugins),
+);
+
 /**
  * 展示列表：
  * - 有搜索词 → 搜索结果 + 计算器推送
- * - 无搜索词 → 最近使用 10 条（倒序）
+ * - 无搜索词 → 最近使用（倒序）置顶 + 内置插件全量（懒加载分页）
  */
 const displayResults = computed(() => {
   if (hasQuery.value) {
@@ -68,13 +79,29 @@ const displayResults = computed(() => {
     if (push.length === 0) return searchStore.results;
     return [...push, ...searchStore.results];
   }
-  if (recentStore.topRecent.length > 0) {
-    return recentStore.topRecent.map((item) => ({
-      ...item,
-      subtitle: item.subtitle || t('common.recentUsage'),
-    }));
+  const recent = recentStore.topRecent.map((item) => ({
+    ...item,
+    subtitle: item.subtitle || t('common.recentUsage'),
+  }));
+  // 内置插件中去重最近使用已有的条目，避免重复显示
+  const recentIds = new Set(recent.map((i) => i.id));
+  const builtins = builtinPluginItems.value.filter((i) => !recentIds.has(i.id));
+  return [...recent, ...builtins.slice(0, visibleCount.value)];
+});
+
+/** 滚动接近底部时加载更多内置插件 */
+function handleLoadMore() {
+  if (hasQuery.value) return;
+  if (visibleCount.value >= builtinPluginItems.value.length) return;
+  visibleCount.value += LOAD_MORE_STEP;
+}
+
+/** 退出搜索回到默认列表时，重置分页与选中索引 */
+watch(hasQuery, (has) => {
+  if (!has) {
+    visibleCount.value = DEFAULT_VISIBLE_COUNT;
+    searchStore.selectedIndex = -1;
   }
-  return [];
 });
 
 /** 当前选中项 */
@@ -565,6 +592,7 @@ onUnmounted(() => {
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
       @activate-file="activateFile"
+      @reach-bottom="handleLoadMore"
     />
 
     <!-- 内容/文件/图片匹配结果面板 -->

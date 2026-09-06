@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 网页快开 — 搜索引擎模板 + 直达链接；支持快捷键读剪贴板关键字搜索 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, type Ref } from 'vue';

@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 截图工具首页 — 快捷截图 + 历史列表(键盘导航) + 预览 + 编辑/钉住 -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
@@ -343,8 +343,8 @@ onUnmounted(() => {
           <div class="preview-actions">
             <span class="preview-meta">{{ previewRecord.width }}×{{ previewRecord.height }}</span>
             <div class="action-btns">
-              <button class="p-btn" @click="ocrFromPreview(previewRecord)" :title="$t('screenshot.ocr') ?? 'OCR 文字识别'" :disabled="isOcrLoading"><ScanText :size="13" /></button>
-              <button class="p-btn" @click="convertScreenshot(previewRecord, 'jpg')" :title="$t('screenshot.convertJpg') ?? '转为 JPG'"><ImageIcon :size="13" /></button>
+              <button class="p-btn" @click="ocrFromPreview(previewRecord)" :title="$t('screenshot.ocr')" :disabled="isOcrLoading"><ScanText :size="13" /></button>
+              <button class="p-btn" @click="convertScreenshot(previewRecord, 'jpg')" :title="$t('screenshot.convertJpg')"><ImageIcon :size="13" /></button>
               <button class="p-btn" @click="openInEditor(previewRecord)" :title="$t('screenshot.edit')"><Pencil :size="13" /></button>
               <button class="p-btn" @click="pinRecord(previewRecord)" :title="$t('screenshot.pinToDesktop')"><Pin :size="13" /></button>
             </div>
@@ -352,11 +352,11 @@ onUnmounted(() => {
           <!-- OCR 结果面板 -->
           <div v-if="showOcrPanel" class="ocr-panel">
             <div class="ocr-header">
-              <span class="ocr-title">{{ $t('screenshot.ocrResult') ?? 'OCR 识别结果' }}</span>
-              <button class="ocr-copy" @click="copyOcrResult" :disabled="!ocrResult || isOcrLoading">{{ $t('common.copy') ?? '复制' }}</button>
+              <span class="ocr-title">{{ $t('screenshot.ocrResult') }}</span>
+              <button class="ocr-copy" @click="copyOcrResult" :disabled="!ocrResult || isOcrLoading">{{ $t('common.copy') }}</button>
               <button class="ocr-close" @click="showOcrPanel = false">✕</button>
             </div>
-            <div v-if="isOcrLoading" class="ocr-loading"><Loader2 :size="14" class="spin" /> {{ $t('screenshot.ocrRecognizing') ?? '正在识别...' }}</div>
+            <div v-if="isOcrLoading" class="ocr-loading">{{ $t('screenshot.ocrRecognizing') }}</div>
             <textarea v-else class="ocr-text" readonly :value="ocrResult" />
           </div>
         </template>

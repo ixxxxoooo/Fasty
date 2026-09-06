@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 输入模拟 API — 粘贴文本/文件、模拟键盘输入
 
 use enigo::{Enigo, Keyboard, Settings, Key, Direction};

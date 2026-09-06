@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! macOS 应用扫描器 — 扫描本地 .app 并注册到搜索引擎
 
 use crate::models::AppInfo;

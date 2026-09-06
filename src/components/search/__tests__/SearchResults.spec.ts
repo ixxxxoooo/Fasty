@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 搜索结果组件测试
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';

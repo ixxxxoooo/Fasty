@@ -4,7 +4,7 @@
   "main": "HashCalculator.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "计算文本的 MD5、SHA-1、SHA-256、SHA-512 哈希值",
   "category": "development",
   "permissions": [],

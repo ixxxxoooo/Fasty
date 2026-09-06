@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 文件图标组件 — 根据文件名/类型渲染 VSCode 专属真实彩色 SVG 图标 -->
 <script setup lang="ts">
 import { computed } from 'vue';

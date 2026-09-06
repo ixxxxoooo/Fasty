@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 图片处理 API — 缩放/裁剪/旋转/转格式/水印/信息查询（对标 Sharp）
 
 use serde::{Deserialize, Serialize};

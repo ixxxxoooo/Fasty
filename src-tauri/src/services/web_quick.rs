@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 网页快开服务 — 关键字搜索 / 直达链接，支持剪贴板关键字代入
 //!
 //! 数据存于 plugin_data(web-launcher, data).features

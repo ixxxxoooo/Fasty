@@ -4,7 +4,7 @@
   "main": "SpeedTest.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "同时测试国内与国外延迟、下载、上传",
   "category": "network",
   "permissions": [

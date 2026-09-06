@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- URL 编解码 — 编码/解码 URL，支持组件级编解码 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, inject } from 'vue';

@@ -4,7 +4,7 @@
   "main": "Base64Codec.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "Base64 编码与解码工具，支持文本与 Base64 互转",
   "category": "development",
   "permissions": [],

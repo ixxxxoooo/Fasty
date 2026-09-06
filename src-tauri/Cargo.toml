@@ -2,7 +2,7 @@
 name = "fasty"
 version = "0.1.0"
 description = "Fasty - macOS 效率工具平台"
-authors = ["ygw"]
+authors = ["ixxxxoooo"]
 edition = "2021"
 
 [lib]

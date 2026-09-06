@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 全局键盘快捷键管理 composable
 import { onMounted, onUnmounted } from 'vue';
 

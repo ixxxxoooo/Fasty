@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! Fasty 后端入口 — 模块导出与 Tauri 应用初始化
 //! 包含系统托盘、窗口管理（失焦隐藏 + 位置持久化）、插件扫描
 
@@ -29,6 +29,7 @@ use commands::plugin::{
 use commands::screen::{
     get_all_displays, get_cursor_position, get_primary_display, screen_capture, screen_color_pick,
 };
+use commands::speedtest::{speed_test_download, speed_test_upload};
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
@@ -412,6 +413,9 @@ pub fn run() {
             get_cursor_position,
             screen_capture,
             screen_color_pick,
+            // 测速
+            speed_test_download,
+            speed_test_upload,
             // 文件系统 API
             read_file,
             write_file,

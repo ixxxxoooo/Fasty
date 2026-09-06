@@ -2,7 +2,7 @@
 
 > macOS 效率工具平台 / Launcher / Plugin Runtime
 > 技术栈：Tauri 2 + Vue 3 + TypeScript + Rust + SQLite
-> @author ygw
+> @author ixxxxoooo
 
 ---
 
@@ -147,7 +147,7 @@ fasty/
 ├── plugins/       # 用户安装的第三方插件（按 id 覆盖内置）
 ├── clipboard/     # 剪贴板历史图片（PNG，asset 协议白名单内）
 └── screenshots/   # 截图产物（asset 协议白名单内）
-数据库：~/Library/Application Support/com.ygw.fasty/fasty.db
+数据库：~/Library/Application Support/com.ixxxxoooo.fasty/fasty.db
 ```
 
 ---

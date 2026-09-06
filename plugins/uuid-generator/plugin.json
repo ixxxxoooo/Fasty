@@ -4,7 +4,7 @@
   "main": "UuidGenerator.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "批量生成 UUID，支持大写和去连字符",
   "category": "development",
   "permissions": [

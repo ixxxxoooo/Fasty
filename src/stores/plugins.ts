@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 插件状态管理 Store
 import { defineStore } from 'pinia';
 import { ref } from 'vue';

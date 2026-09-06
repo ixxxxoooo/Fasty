@@ -4,7 +4,7 @@
   "main": "DnsSwitch.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "快速切换 macOS 网络 DNS 服务器",
   "category": "network",
   "permissions": [

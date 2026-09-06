@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 超级面板 — 选中文本后全局弹出匹配命令浮窗（对标 uTools 超级面板） -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';

@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- Hash 计算器 — 支持 MD5/SHA-1/SHA-256/SHA-512 -->
 <script setup lang="ts">
 import { ref, watch, onMounted, inject } from 'vue';

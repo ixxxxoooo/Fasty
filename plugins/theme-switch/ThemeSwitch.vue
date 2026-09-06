@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 主题切换兜底：正常走 mainHide；误入时执行切换并返回 -->
 <script setup lang="ts">
 import { onMounted } from 'vue';

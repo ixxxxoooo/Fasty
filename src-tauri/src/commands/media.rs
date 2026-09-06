@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 媒体能力 API — TTS 朗读 + OCR 文字识别
 
 use serde::{Deserialize, Serialize};
@@ -124,6 +124,14 @@ pub struct OcrBlock {
     pub text: String,
     /// 置信度 0-1
     pub confidence: f64,
+    /// 文本块左上角 X（原图像素坐标）
+    pub x: f64,
+    /// 文本块左上角 Y（原图像素坐标，原点在左上）
+    pub y: f64,
+    /// 文本块宽度（原图像素坐标）
+    pub width: f64,
+    /// 文本块高度（原图像素坐标）
+    pub height: f64,
 }
 
 /// OCR 识别图片文字（macOS Vision 框架）
@@ -161,8 +169,8 @@ pub async fn ocr_recognize(
             None => "nil".to_string(),
         };
 
-        let swift_script = format!(
-            r#"
+let swift_script = format!(
+    r#"
 import Foundation
 import Vision
 import AppKit
@@ -190,9 +198,15 @@ var fullText = ""
 if let results = request.results {{
     for observation in results {{
         if let candidate = observation.topCandidates(1).first {{
+            // boundingBox 为归一化坐标（0-1，原点在左下）
+            let bb = observation.boundingBox
             let block: [String: Any] = [
                 "text": candidate.string,
-                "confidence": candidate.confidence
+                "confidence": candidate.confidence,
+                "x": bb.origin.x,
+                "y": bb.origin.y,
+                "width": bb.size.width,
+                "height": bb.size.height
             ]
             blocks.append(block)
             fullText += candidate.string + "\n"
@@ -206,9 +220,9 @@ if let data = try? JSONSerialization.data(withJSONObject: output),
     print(json)
 }}
 "#,
-            path = actual_path.replace("\"", "\\\""),
-            langs = lang_array,
-        );
+    path = actual_path.replace("\"", "\\\""),
+    langs = lang_array,
+);
 
         let output = Command::new("swift")
             .arg("-e")
@@ -233,13 +247,27 @@ if let data = try? JSONSerialization.data(withJSONObject: output),
             serde_json::from_str(&stdout).map_err(|e| format!("OCR 结果解析失败: {e}"))?;
 
         let text = parsed["text"].as_str().unwrap_or("").to_string();
+
+        // 读取图片尺寸，用于把归一化坐标（左下原点）转为左上原点的像素坐标
+        let (img_w, img_h) = image::image_dimensions(&actual_path).unwrap_or((0, 0));
         let blocks = parsed["blocks"]
             .as_array()
             .map(|arr| {
                 arr.iter()
-                    .map(|b| OcrBlock {
-                        text: b["text"].as_str().unwrap_or("").to_string(),
-                        confidence: b["confidence"].as_f64().unwrap_or(0.0),
+                    .map(|b| {
+                        let nx = b["x"].as_f64().unwrap_or(0.0);
+                        let ny = b["y"].as_f64().unwrap_or(0.0);
+                        let nw = b["width"].as_f64().unwrap_or(0.0);
+                        let nh = b["height"].as_f64().unwrap_or(0.0);
+                        OcrBlock {
+                            text: b["text"].as_str().unwrap_or("").to_string(),
+                            confidence: b["confidence"].as_f64().unwrap_or(0.0),
+                            // 左上原点像素坐标
+                            x: (nx * img_w as f64).round(),
+                            y: ((1.0 - ny - nh) * img_h as f64).round(),
+                            width: (nw * img_w as f64).round(),
+                            height: (nh * img_h as f64).round(),
+                        }
                     })
                     .collect()
             })

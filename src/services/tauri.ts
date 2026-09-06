@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 import { invoke } from '@tauri-apps/api/core';
 import type {
   ClipboardEntry,

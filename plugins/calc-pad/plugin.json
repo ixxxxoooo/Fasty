@@ -4,7 +4,7 @@
   "main": "Calculator.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "多行计算器，支持变量赋值和实时结果预览",
   "category": "utility",
   "permissions": [],

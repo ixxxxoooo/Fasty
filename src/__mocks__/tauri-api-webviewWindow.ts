@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /** Tauri WebviewWindow API Mock，供 Vitest 测试使用 */
 
 export class WebviewWindow {

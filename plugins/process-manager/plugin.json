@@ -4,7 +4,7 @@
   "main": "ProcessManager.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "查看系统进程、CPU/内存占用，支持搜索和终止进程",
   "category": "system",
   "permissions": [

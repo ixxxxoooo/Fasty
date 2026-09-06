@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 插件组件注册表冒烟测试
 import { describe, it, expect } from 'vitest';
 import { getPluginComponent, hasPluginComponent, getRegisteredPluginIds } from '../pluginRegistry';

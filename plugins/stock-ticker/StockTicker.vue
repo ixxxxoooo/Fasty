@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 股票盯盘插件 — 管理模式（主窗口）+ 迷你模式（分离小窗） -->
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, inject, watch } from 'vue';

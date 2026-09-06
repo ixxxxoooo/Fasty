@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 文件类型与扩展名专属图标映射 — 基于 VSCode 官方图标集（@iconify-icons/vscode-icons）
 // 性能优化：按需静态引入具体图标，借助 Tree-shaking 最小化打包体积，O(1) 毫秒级查表
 

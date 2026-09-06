@@ -1,6 +1,6 @@
 /**
  * Fasty 插件 SDK v2.1.0 — 自动生成，请勿手动编辑
- * @author ygw
+ * @author ixxxxoooo
  * @generated 由 scripts/gen-sdk.ts 从 api-registry.ts 自动生成
  *
  * 第三方插件通过此 SDK 与 Fasty 宿主应用通信。
@@ -195,6 +195,12 @@
       pause: function (id) { return callApi('download.pause', [id]); },
       resume: function (id) { return callApi('download.resume', [id]); },
       cancel: function (id) { return callApi('download.cancel', [id]); },
+    },
+
+    // ─── speedTest ───
+    speedTest: {
+      download: function (url, durationMs) { return callApi('speedTest.download', [url, durationMs]); },
+      upload: function (url, durationMs) { return callApi('speedTest.upload', [url, durationMs]); },
     },
 
     // ─── image ───

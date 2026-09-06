@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- UUID 生成器 — 批量生成 UUID，支持大小写和格式切换 -->
 <script setup lang="ts">
 import { ref, onMounted, inject } from 'vue';

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! Tauri 命令层
 
 pub mod app;
@@ -15,6 +15,7 @@ pub mod screenshot;
 pub mod search;
 pub mod settings;
 pub mod shortcuts;
+pub mod speedtest;
 pub mod stream;
 pub mod sysmon;
 pub mod system;

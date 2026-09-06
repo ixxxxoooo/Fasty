@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
 import { ref, shallowRef, watch, nextTick, type Component } from 'vue';
@@ -33,7 +33,24 @@ const emit = defineEmits<{
   select: [index: number];
   activate: [item: SearchItem];
   activateFile: [file: FileResult];
+  /** 滚动接近底部时触发（用于默认列表懒加载） */
+  reachBottom: [];
 }>();
+
+/** 距底部多少像素内视为触底 */
+const SCROLL_BOTTOM_THRESHOLD = 60;
+
+/**
+ * 滚动接近底部时通知父组件加载更多
+ * @param event 滚动事件
+ */
+function handleScroll(event: Event) {
+  const el = event.target as HTMLElement;
+  if (!el) return;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - SCROLL_BOTTOM_THRESHOLD) {
+    emit('reachBottom');
+  }
+}
 
 const listRef = ref<HTMLElement | null>(null);
 const itemRefs = ref<(HTMLElement | null)[]>([]);
@@ -192,7 +209,7 @@ function handleFileClick(file: FileResult) {
 </script>
 
 <template>
-  <div ref="listRef" class="search-results">
+  <div ref="listRef" class="search-results" @scroll="handleScroll">
     <!-- 空状态：仅在非加载且无结果时显示（保留旧结果避免闪烁） -->
     <div v-if="!isLoading && results.length === 0 && fileResults.length === 0" class="empty-state">
       <Search :size="32" class="empty-icon" />

@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 批量重命名 — 正则替换、序号添加、大小写转换、实时预览 -->
 <script setup lang="ts">
 import { ref, computed, watch, inject } from 'vue';

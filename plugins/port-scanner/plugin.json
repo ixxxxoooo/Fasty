@@ -4,7 +4,7 @@
   "main": "PortScanner.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "查询端口占用、扫描端口范围、查看监听端口",
   "category": "system",
   "permissions": [

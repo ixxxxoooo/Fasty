@@ -4,7 +4,7 @@
   "main": "ClipboardHistory.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "自动记录剪贴板历史，支持搜索、收藏、分类查看",
   "category": "utility",
   "permissions": [

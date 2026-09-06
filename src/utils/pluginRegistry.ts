@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * 插件组件动态注册表
  *

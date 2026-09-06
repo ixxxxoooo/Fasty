@@ -4,7 +4,7 @@
   "main": "HostsSwitch.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "管理和快速切换 /etc/hosts 方案",
   "category": "development",
   "permissions": [

@@ -4,7 +4,7 @@
   "main": "SystemInfo.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "查看 CPU、内存、磁盘、网络等系统信息",
   "category": "system",
   "permissions": [],

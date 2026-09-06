@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 import { defineStore } from 'pinia';
 import { ref, watch, onUnmounted } from 'vue';
 import { searchItems, calculate } from '@/services/tauri';

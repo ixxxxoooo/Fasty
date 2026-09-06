@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 插件事件监听 composable — 方便插件组件订阅生命周期事件
 
 import { onMounted, onUnmounted } from 'vue';

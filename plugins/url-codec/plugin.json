@@ -4,7 +4,7 @@
   "main": "UrlCodec.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "URL 编码与解码，支持 encodeURIComponent 和 encodeURI",
   "category": "development",
   "permissions": [],

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 文件图标识别单元测试 — 基于 VSCode 官方图标集
 import { describe, it, expect } from 'vitest';
 import {

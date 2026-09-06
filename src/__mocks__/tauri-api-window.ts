@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /** Tauri Window API Mock，供 Vitest 测试使用 */
 
 export function getCurrentWindow() {

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 插件管理服务 — 内置插件扫描、状态持久化与内容匹配
 
 use crate::models::{CmdMatcher, ContentMatchResult, Feature, FeatureCmd, MatchField, PluginInfo, PluginManifest};
@@ -29,7 +29,7 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 开发环境读取项目根目录的 `plugins/`，生产环境读取 app bundle Resources
-    fn builtin_plugins_dir() -> PathBuf {
+    pub fn builtin_plugins_dir() -> PathBuf {
         // 开发环境：CARGO_MANIFEST_DIR 指向 src-tauri/，上一层就是项目根目录
         let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -175,7 +175,7 @@ impl PluginManager {
                 main: "JsonFormatter.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ygw".into(),
+                author: "ixxxxoooo".into(),
                 description: "格式化和压缩 JSON".into(),
                 icon: "braces".into(),
                 category: Some("development".into()),
@@ -211,7 +211,7 @@ impl PluginManager {
                 main: "TimestampConverter.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ygw".into(),
+                author: "ixxxxoooo".into(),
                 description: "时间戳与日期互转".into(),
                 icon: "clock".into(),
                 category: Some("development".into()),
@@ -247,7 +247,7 @@ impl PluginManager {
                 main: "Calculator.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ygw".into(),
+                author: "ixxxxoooo".into(),
                 description: "数学计算稿纸".into(),
                 icon: "calculator".into(),
                 category: Some("utility".into()),
@@ -283,7 +283,7 @@ impl PluginManager {
                 main: "ClipboardHistory.vue".into(),
                 logo: Some("logo.png".into()),
                 version: "1.0.0".into(),
-                author: "ygw".into(),
+                author: "ixxxxoooo".into(),
                 description: "剪贴板历史记录".into(),
                 icon: "clipboard-list".into(),
                 category: Some("utility".into()),
@@ -1219,7 +1219,7 @@ mod tests {
             main: "Test.vue".into(),
             logo: None,
             version: "1.0.0".into(),
-            author: "ygw".into(),
+            author: "ixxxxoooo".into(),
             description: "test".into(),
             icon: String::new(),
             category: None,

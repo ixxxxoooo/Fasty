@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // English locale — primary language
 export default {
   // ─── Common ───
@@ -283,6 +283,11 @@ export default {
     arrowKeyHint: 'Use ↑↓ to switch selection',
     edit: 'Edit',
     pinToDesktop: 'Pin to desktop',
+    ocr: 'OCR Text',
+    ocrResult: 'OCR Result',
+    ocrRecognizing: 'Recognizing…',
+    ocrNoText: 'No text found',
+    convertJpg: 'Convert to JPG',
   },
 
   // ─── Screenshot Editor ───
@@ -321,6 +326,11 @@ export default {
     zoomIn: 'Zoom In',
     zoomOut: 'Zoom Out',
     resetZoom: 'Reset Zoom',
+    ocrRecognize: 'OCR Text',
+    ocrRecognizing: 'Recognizing text…',
+    ocrResult: 'OCR Result',
+    ocrNoText: 'No text found',
+    ocrClickHint: 'Click a highlighted block to copy its text',
   },
 
   // ─── JSON Formatter ───
@@ -649,6 +659,13 @@ export default {
     uptimeDays: '{n}d',
     uptimeHours: '{n}h',
     uptimeMinutes: '{n}m',
+    battery: 'Battery',
+    charging: 'Charging',
+    fullyCharged: 'Fully charged',
+    powerAc: 'AC Power',
+    powerBattery: 'Battery Power',
+    powerUnknown: 'Unknown',
+    timeRemainingMin: '{n} min left',
   },
 
   // ─── IP Query ───
@@ -879,5 +896,14 @@ export default {
   themeSwitch: {
     title: 'Theme Switch',
     switching: 'Switching theme...',
+  },
+
+  // ─── Pin Window (pinned image/text) ───
+  pinView: {
+    ocrRecognize: 'OCR Text',
+    ocrRecognizing: 'Recognizing…',
+    ocrResult: 'OCR Result',
+    ocrNoText: 'No text found',
+    closeHint: 'Close (Esc)',
   },
 } as const;

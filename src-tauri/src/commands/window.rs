@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 窗口管理 API — 提供给插件的窗口操作能力
 
 use serde::{Deserialize, Serialize};

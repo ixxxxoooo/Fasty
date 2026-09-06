@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 插件数据存储 API — 每个插件拥有独立的键值对存储空间
 
 use crate::storage::database;

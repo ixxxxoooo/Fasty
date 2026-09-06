@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 独立截图编辑器 — 固定工具栏 + 标注绑定缩放 + 原位精准钉住 + 钉住后关闭 -->
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue';
@@ -11,9 +11,11 @@ import {
   Square, Circle, Minus, ArrowRight, PenTool,
   Type, Grid3x3, Highlighter, MousePointer,
   Undo2, Redo2, Eraser,
-  ZoomIn, ZoomOut,
+  ZoomIn, ZoomOut, ScanText,
 } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import type { OcrBlock } from '@/types';
 
 // ═══════════ 类型 ═══════════
 
@@ -181,7 +183,7 @@ async function adjustWindowSize() {
     const bW = imgW.value / dpr.value;
     const bH = imgH.value / dpr.value;
 
-    const MIN_W = 580;
+    const MIN_W = 720;
     const MIN_H = 360;
     const CHROME_W = 24;
     const CHROME_H = 88;
@@ -541,6 +543,51 @@ async function saveFile() {
 
 function showCopied(f: string) { copiedField.value = f; if (copyTimer) clearTimeout(copyTimer); copyTimer = setTimeout(() => (copiedField.value = ''), 1500); }
 
+// ═══════════ OCR 文字识别 ═══════════
+
+/** OCR 识别进行中（用文字状态提示，不用转圈） */
+const isOcrBusy = ref(false);
+/** 识别结果面板是否展开 */
+const ocrPanelOpen = ref(false);
+/** 识别出的全部文本 */
+const ocrText = ref('');
+/** 识别出的文字块（含像素坐标，用于图上高亮） */
+const ocrBlocks = ref<OcrBlock[]>([]);
+/** 当前高亮选中的文字块索引 */
+const ocrSelected = ref<number | null>(null);
+
+/** 对当前编辑图片执行 OCR 文字识别 */
+async function runOcr() {
+  if (isOcrBusy.value || !editFilePath.value) return;
+  isOcrBusy.value = true;
+  ocrPanelOpen.value = true;
+  ocrText.value = '';
+  ocrBlocks.value = [];
+  ocrSelected.value = null;
+  try {
+    const result = await fasty.ocr.recognize(editFilePath.value, ['zh-Hans', 'en']);
+    ocrText.value = result?.text || '';
+    ocrBlocks.value = result?.blocks ?? [];
+    if (!ocrText.value) logger.info('screenshot-editor', 'OCR 未识别到文字');
+  } catch (e) {
+    ocrText.value = String(e);
+    logger.error('screenshot-editor', 'OCR 识别失败', e);
+  } finally {
+    isOcrBusy.value = false;
+  }
+}
+
+/** 复制指定 OCR 文本到剪贴板 */
+async function copyOcrText(text: string) {
+  if (!text) return;
+  try {
+    await fasty.clipboard.write(text);
+    showCopied('ocr');
+  } catch (e) {
+    logger.error('screenshot-editor', '复制 OCR 文本失败', e);
+  }
+}
+
 // ═══════════ 键盘 ═══════════
 
 function onKeyDown(e: KeyboardEvent) {
@@ -615,6 +662,12 @@ onUnmounted(() => {
 
       <div class="sep" />
 
+      <button class="t-btn" @click="undo" :disabled="!undoStack.length" :title="$t('screenshotEditor.undoShortcut')"><Undo2 :size="13" /></button>
+      <button class="t-btn" @click="redo" :disabled="!redoStack.length" :title="$t('screenshotEditor.redoShortcut')"><Redo2 :size="13" /></button>
+      <button class="t-btn" @click="clearAll" :disabled="!shapes.length" :title="$t('screenshotEditor.actions.clearAll')"><Eraser :size="13" /></button>
+
+      <div class="sep" />
+
       <div class="color-row">
         <button v-for="c in colors" :key="c" :class="['cdot', { active: currentColor === c }]" :style="{ background: c }" @click="currentColor = c" />
       </div>
@@ -624,12 +677,6 @@ onUnmounted(() => {
       <select v-model.number="currentLineWidth" class="lw-sel" :title="$t('screenshotEditor.lineWidth')">
         <option :value="1">1px</option><option :value="2">2px</option><option :value="3">3px</option><option :value="5">5px</option><option :value="8">8px</option>
       </select>
-
-      <div class="sep" />
-
-      <button class="t-btn" @click="undo" :disabled="!undoStack.length" :title="$t('screenshotEditor.undoShortcut')"><Undo2 :size="13" /></button>
-      <button class="t-btn" @click="redo" :disabled="!redoStack.length" :title="$t('screenshotEditor.redoShortcut')"><Redo2 :size="13" /></button>
-      <button class="t-btn" @click="clearAll" :disabled="!shapes.length" :title="$t('screenshotEditor.actions.clearAll')"><Eraser :size="13" /></button>
 
       <div class="sep" />
 
@@ -644,6 +691,9 @@ onUnmounted(() => {
       </button>
       <button class="t-btn act" @click="saveFile" :disabled="isSaving" :title="$t('screenshotEditor.saveHint')">
         <Check v-if="copiedField === 'save'" :size="13" class="ok" /><Download v-else :size="13" />
+      </button>
+      <button class="t-btn act" @click="runOcr" :title="$t('screenshotEditor.ocrRecognize')" :class="{ busy: isOcrBusy }">
+        <ScanText :size="13" />
       </button>
     </div>
 
@@ -666,6 +716,23 @@ onUnmounted(() => {
           @mouseup="onMouseUp"
           @mouseleave="onMouseUp"
         />
+        <!-- OCR 文字块高亮：点击复制该块文本（定位基于原图像素坐标 → 百分比） -->
+        <div v-if="ocrBlocks.length && ocrPanelOpen" class="ocr-overlay" :class="{ 'dimmed': isOcrBusy }">
+          <div
+            v-for="(block, i) in ocrBlocks" :key="i"
+            class="ocr-block"
+            :class="{ active: ocrSelected === i }"
+            :style="{
+              left: (block.x / imgW * 100) + '%',
+              top: (block.y / imgH * 100) + '%',
+              width: (block.width / imgW * 100) + '%',
+              height: (block.height / imgH * 100) + '%',
+            }"
+            :title="block.text"
+            @mousedown.stop
+            @click="ocrSelected = i; copyOcrText(block.text)"
+          />
+        </div>
         <input
           v-if="textInputVisible"
           ref="textInputRef"
@@ -683,6 +750,24 @@ onUnmounted(() => {
           :placeholder="$t('screenshotEditor.textPlaceholder')"
         />
       </div>
+    </div>
+
+    <!-- OCR 结果面板 -->
+    <div v-if="ocrPanelOpen" class="ocr-panel">
+      <div class="ocr-header">
+        <span class="ocr-title">
+          <ScanText :size="11" />
+          {{ $t('screenshotEditor.ocrResult') }}
+        </span>
+        <button class="ocr-copy" @click="copyOcrText(ocrText)" :disabled="!ocrText || isOcrBusy">
+          <Check v-if="copiedField === 'ocr'" :size="11" class="ok" />{{ $t('common.copy') }}
+        </button>
+        <button class="ocr-close" @click="ocrPanelOpen = false" :title="$t('common.close')">✕</button>
+      </div>
+      <div v-if="isOcrBusy" class="ocr-status">{{ $t('screenshotEditor.ocrRecognizing') }}</div>
+      <div v-else-if="!ocrText" class="ocr-status">{{ $t('screenshotEditor.ocrNoText') }}</div>
+      <textarea v-else class="ocr-text" readonly :value="ocrText" :placeholder="$t('screenshotEditor.ocrClickHint')" />
+      <div v-if="ocrBlocks.length" class="ocr-hint">{{ $t('screenshotEditor.ocrClickHint') }}</div>
     </div>
   </div>
 </template>
@@ -726,12 +811,12 @@ onUnmounted(() => {
   scrollbar-width: none;
 }
 .toolbar::-webkit-scrollbar { display: none; }
-.tool-group { display: flex; gap: 1px; }
+.tool-group { display: flex; gap: 1px; flex-shrink: 0; }
 .t-btn {
   display: flex; align-items: center; justify-content: center;
   padding: 4px; border: none; background: transparent;
   color: var(--color-text-secondary, #666);
-  border-radius: 4px; cursor: pointer;
+  border-radius: 4px; cursor: pointer; flex-shrink: 0;
   transition: background 0.1s, color 0.1s;
 }
 .t-btn:hover:not(:disabled) { background: var(--color-bg-tertiary, #eee); color: var(--color-text-primary, #333); }
@@ -743,13 +828,15 @@ onUnmounted(() => {
   border-radius: 5px; background: var(--color-bg-primary, #fff); margin-left: 2px;
 }
 .t-btn.act:hover:not(:disabled) { border-color: var(--color-accent, #007aff); color: var(--color-accent, #007aff); }
+.t-btn.act.busy { border-color: var(--color-accent, #007aff); color: var(--color-accent, #007aff); animation: ocr-pulse 1.2s ease-in-out infinite; }
+@keyframes ocr-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .sep { width: 1px; height: 16px; background: var(--color-border-light, #e0e0e0); margin: 0 3px; flex-shrink: 0; }
-.color-row { display: flex; gap: 2px; }
-.cdot { width: 12px; height: 12px; border: 1.5px solid transparent; border-radius: 50%; cursor: pointer; transition: transform 0.1s; }
+.color-row { display: flex; gap: 2px; flex-shrink: 0; }
+.cdot { width: 12px; height: 12px; border: 1.5px solid transparent; border-radius: 50%; cursor: pointer; transition: transform 0.1s; flex-shrink: 0; }
 .cdot.active { border-color: var(--color-text-primary, #333); transform: scale(1.2); }
 .cdot:hover { transform: scale(1.15); }
-.lw-sel { padding: 2px 4px; border: 1px solid var(--color-border, #ddd); border-radius: 4px; font-size: 10px; background: var(--color-bg-primary, #fff); color: var(--color-text-primary, #333); cursor: pointer; outline: none; }
-.zoom-lbl { font-size: 10px; color: var(--color-text-tertiary, #999); min-width: 32px; text-align: center; user-select: none; cursor: pointer; }
+.lw-sel { padding: 2px 4px; border: 1px solid var(--color-border, #ddd); border-radius: 4px; font-size: 10px; background: var(--color-bg-primary, #fff); color: var(--color-text-primary, #333); cursor: pointer; outline: none; flex-shrink: 0; }
+.zoom-lbl { font-size: 10px; color: var(--color-text-tertiary, #999); min-width: 32px; text-align: center; user-select: none; cursor: pointer; flex-shrink: 0; }
 .zoom-lbl:hover { color: var(--color-accent, #007aff); }
 .ok { color: var(--color-success, #34c759); }
 
@@ -771,4 +858,51 @@ onUnmounted(() => {
 .canvas { border-radius: 2px; display: block; }
 .canvas.crosshair { cursor: crosshair; }
 .text-overlay { position: absolute; border: 1px dashed var(--color-accent, #007aff); background: transparent; outline: none; font-family: -apple-system, system-ui, sans-serif; min-width: 60px; padding: 2px 4px; z-index: 10; }
+
+/* ─── OCR 文字块高亮 ─── */
+.ocr-overlay {
+  position: absolute; inset: 0; z-index: 8;
+  pointer-events: none;
+}
+.ocr-overlay.dimmed { opacity: 0.4; }
+.ocr-block {
+  position: absolute; box-sizing: border-box;
+  border: 1.5px solid rgba(0, 122, 255, 0.9);
+  background: rgba(0, 122, 255, 0.12);
+  border-radius: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+.ocr-block:hover { background: rgba(0, 122, 255, 0.28); box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.6); }
+.ocr-block.active { background: rgba(0, 122, 255, 0.38); box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.8); }
+
+/* ─── OCR 结果面板 ─── */
+.ocr-panel {
+  display: flex; flex-direction: column; flex-shrink: 0;
+  max-height: 180px;
+  border-top: 1px solid var(--color-border-light, #e0e0e0);
+  background: var(--color-bg-secondary, #f7f7f7);
+}
+.ocr-header { display: flex; align-items: center; gap: 6px; padding: 5px 10px; }
+.ocr-title { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--color-text-secondary, #666); flex: 1; }
+.ocr-copy {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border: 1px solid var(--color-border, #ddd); border-radius: 4px;
+  font-size: 10px; cursor: pointer;
+  background: var(--color-bg-primary, #fff); color: var(--color-text-secondary, #666);
+}
+.ocr-copy:hover:not(:disabled) { background: var(--color-accent, #007aff); color: #fff; border-color: var(--color-accent, #007aff); }
+.ocr-copy:disabled { opacity: 0.4; cursor: not-allowed; }
+.ocr-close { width: 18px; height: 18px; border: none; background: transparent; color: var(--color-text-tertiary, #999); cursor: pointer; font-size: 12px; }
+.ocr-close:hover { color: var(--color-error, #ff3b30); }
+.ocr-status { padding: 8px 12px; font-size: 11px; color: var(--color-text-tertiary, #999); }
+.ocr-text {
+  flex: 1; min-height: 0; max-height: 120px;
+  padding: 8px 12px; border: none; resize: none; outline: none;
+  background: var(--color-bg-primary, #fff);
+  color: var(--color-text-primary, #333);
+  font-family: 'SF Mono', Menlo, monospace; font-size: 11px; line-height: 1.5;
+}
+.ocr-hint { padding: 4px 12px 6px; font-size: 9px; color: var(--color-text-tertiary, #999); }
 </style>

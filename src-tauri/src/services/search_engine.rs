@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 内存搜索引擎，支持插件动态注册、模糊匹配与中文关键词
 //!
 //! 性能优化：
@@ -618,7 +618,7 @@ mod tests {
             main: "index.html".into(),
             logo: None,
             version: "1.0.0".into(),
-            author: "ygw".into(),
+            author: "ixxxxoooo".into(),
             description: "测试插件".into(),
             icon: "test".into(),
             category: None,

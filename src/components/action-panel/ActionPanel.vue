@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- Action Panel — ⌘+K 操作面板 -->
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';

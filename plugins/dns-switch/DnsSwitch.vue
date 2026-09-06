@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- DNS 切换 — macOS 网络服务 DNS 一键切换 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, type Ref } from 'vue';

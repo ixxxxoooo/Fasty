@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setSetting, setLauncherShortcut } from '@/services/tauri';

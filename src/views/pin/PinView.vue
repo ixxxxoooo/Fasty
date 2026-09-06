@@ -1,16 +1,38 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 钉住浮窗 — 只显示图片，悬停显示关闭按钮，原生拖拽，滚轮缩放 -->
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { X } from 'lucide-vue-next';
+import { X, ScanText, Copy, Check } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
+import type { OcrBlock } from '@/types';
 
+const { t } = useI18n();
 const route = useRoute();
 const content = ref('');
 const contentType = ref('text');
 const hovered = ref(false);
+const pinImgRef = ref<HTMLImageElement | null>(null);
+/** 图片原始像素尺寸（用于 OCR 高亮百分比定位） */
+const imgNatural = ref({ w: 0, h: 0 });
+
+/** OCR 识别进行中（用文字状态提示，不用转圈） */
+const isOcrBusy = ref(false);
+/** 识别结果浮层是否显示 */
+const showOcrPanel = ref(false);
+/** 识别出的全部文本 */
+const ocrText = ref('');
+/** 识别出的文字块（含像素坐标，用于图上高亮） */
+const ocrBlocks = ref<OcrBlock[]>([]);
+/** 当前高亮选中的文字块索引 */
+const ocrSelected = ref<number | null>(null);
+/** 复制反馈 */
+const ocrCopied = ref(false);
+let ocrCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 const isImage = computed(() => {
   if (contentType.value === 'image') return true;
@@ -36,6 +58,58 @@ const isFile = computed(() => {
 
 async function closePin() {
   try { await getCurrentWebviewWindow().destroy(); } catch { window.close(); }
+}
+
+/** 读取图片原始像素尺寸（供 OCR 高亮百分比定位） */
+function readImageSize() {
+  const el = pinImgRef.value;
+  if (el) imgNatural.value = { w: el.naturalWidth || 1, h: el.naturalHeight || 1 };
+}
+
+// ═══════════ OCR 文字识别 ═══════════
+
+/** 构造 OCR 输入：base64 data URL → base64: 前缀；落盘路径原样传 */
+function ocrInput(): string {
+  const c = content.value.trim();
+  if (c.startsWith('data:image/')) {
+    return 'base64:' + c.slice(c.indexOf(',') + 1);
+  }
+  if (c.startsWith('/')) return c;
+  return c;
+}
+
+/** 对当前钉住的图片执行 OCR 文字识别 */
+async function runOcr() {
+  if (isOcrBusy.value || !isImage.value) return;
+  isOcrBusy.value = true;
+  showOcrPanel.value = true;
+  ocrText.value = '';
+  ocrBlocks.value = [];
+  ocrSelected.value = null;
+  try {
+    const result = await fasty.ocr.recognize(ocrInput(), ['zh-Hans', 'en']);
+    ocrText.value = result?.text || '';
+    ocrBlocks.value = result?.blocks ?? [];
+    if (!ocrText.value) logger.info('pin', 'OCR 未识别到文字');
+  } catch (e) {
+    ocrText.value = String(e);
+    logger.error('pin', 'OCR 识别失败', e);
+  } finally {
+    isOcrBusy.value = false;
+  }
+}
+
+/** 复制指定 OCR 文本到剪贴板 */
+async function copyOcrText(text: string) {
+  if (!text) return;
+  try {
+    await fasty.clipboard.write(text);
+    ocrCopied.value = true;
+    if (ocrCopiedTimer) clearTimeout(ocrCopiedTimer);
+    ocrCopiedTimer = setTimeout(() => (ocrCopied.value = false), 1500);
+  } catch (e) {
+    logger.error('pin', '复制 OCR 文本失败', e);
+  }
 }
 
 // ═══════════ 滚轮缩放 — 等比缩放窗口大小 ═══════════
@@ -101,6 +175,10 @@ onMounted(async () => {
     }
   });
 });
+
+onUnmounted(() => {
+  if (ocrCopiedTimer) clearTimeout(ocrCopiedTimer);
+});
 </script>
 
 <template>
@@ -117,21 +195,55 @@ onMounted(async () => {
   >
     <!-- 图片模式 -->
     <template v-if="isImage">
-      <img :src="imageSrc" class="pin-img" draggable="false" data-tauri-drag-region />
+      <img :src="imageSrc" ref="pinImgRef" class="pin-img" draggable="false" data-tauri-drag-region @load="readImageSize" />
+      <!-- OCR 文字块高亮：点击复制该块文本 -->
+      <div v-if="ocrBlocks.length && showOcrPanel" class="pin-ocr-overlay" :class="{ 'dimmed': isOcrBusy }">
+        <div
+          v-for="(block, i) in ocrBlocks" :key="i"
+          class="pin-ocr-block"
+          :class="{ active: ocrSelected === i }"
+          :style="{
+            left: (block.x / imgNatural.w * 100) + '%',
+            top: (block.y / imgNatural.h * 100) + '%',
+            width: (block.width / imgNatural.w * 100) + '%',
+            height: (block.height / imgNatural.h * 100) + '%',
+          }"
+          :title="block.text"
+          @click.stop="ocrSelected = i; copyOcrText(block.text)"
+        />
+      </div>
       <transition name="fade">
         <div v-show="hovered" class="hover-actions">
-          <button class="ha-btn close-ha" @click.stop="closePin" title="关闭 ESC">
+          <button class="ha-btn ocr-ha" @click.stop="runOcr" :title="t('pinView.ocrRecognize')">
+            <ScanText :size="12" />
+          </button>
+          <button class="ha-btn close-ha" @click.stop="closePin" :title="t('pinView.closeHint')">
             <X :size="12" />
           </button>
         </div>
       </transition>
+      <!-- OCR 结果浮层 -->
+      <div v-if="showOcrPanel" class="pin-ocr-panel" @click.stop>
+        <div class="ocr-p-head">
+          <span class="ocr-p-title"><ScanText :size="10" /> {{ t('pinView.ocrResult') }}</span>
+          <div class="ocr-p-actions">
+            <button class="ocr-p-btn" @click="copyOcrText(ocrText)" :disabled="!ocrText || isOcrBusy" :title="t('common.copy')">
+              <Check v-if="ocrCopied" :size="10" class="ok" /><Copy v-else :size="10" />
+            </button>
+            <button class="ocr-p-btn" @click="showOcrPanel = false" :title="t('common.close')"><X :size="10" /></button>
+          </div>
+        </div>
+        <div v-if="isOcrBusy" class="ocr-p-status">{{ t('pinView.ocrRecognizing') }}</div>
+        <div v-else-if="!ocrText" class="ocr-p-status">{{ t('pinView.ocrNoText') }}</div>
+        <textarea v-else class="ocr-p-text" readonly :value="ocrText" />
+      </div>
     </template>
 
     <!-- 文本 / 文件模式 -->
     <template v-else>
       <div class="pin-bar" data-tauri-drag-region>
         <div style="flex:1" data-tauri-drag-region />
-        <button class="bar-btn" @click.stop="closePin" title="关闭"><X :size="12" /></button>
+        <button class="bar-btn" @click.stop="closePin" :title="t('pinView.closeHint')"><X :size="12" /></button>
       </div>
       <div class="pin-body">
         <div v-if="isFile" class="pin-file"><span>{{ content }}</span></div>
@@ -180,6 +292,51 @@ onMounted(async () => {
   -webkit-app-region: no-drag;
 }
 .close-ha:hover { background: rgba(255,59,48,0.85); color: #fff; }
+.ocr-ha:hover { background: rgba(0,122,255,0.9); color: #fff; }
+
+/* OCR 文字块高亮 */
+.pin-ocr-overlay { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+.pin-ocr-overlay.dimmed { opacity: 0.4; }
+.pin-ocr-block {
+  position: absolute; box-sizing: border-box;
+  border: 1.5px solid rgba(0, 122, 255, 0.9);
+  background: rgba(0, 122, 255, 0.12);
+  border-radius: 3px;
+  pointer-events: auto; cursor: pointer;
+  transition: background 0.12s;
+}
+.pin-ocr-block:hover { background: rgba(0, 122, 255, 0.28); }
+.pin-ocr-block.active { background: rgba(0, 122, 255, 0.38); }
+
+/* OCR 结果浮层 */
+.pin-ocr-panel {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 11;
+  display: flex; flex-direction: column;
+  max-height: 45%;
+  border-radius: 10px; overflow: hidden;
+  background: rgba(28, 28, 30, 0.88);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ocr-p-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.ocr-p-title { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.85); flex: 1; }
+.ocr-p-actions { display: flex; gap: 4px; }
+.ocr-p-btn {
+  width: 20px; height: 20px; border: none; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.9);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.ocr-p-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.ocr-p-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ocr-p-btn .ok { color: #34c759; }
+.ocr-p-status { padding: 8px 10px; font-size: 10px; color: rgba(255, 255, 255, 0.6); }
+.ocr-p-text {
+  flex: 1; min-height: 0; padding: 8px 10px;
+  border: none; resize: none; outline: none;
+  background: transparent; color: rgba(255, 255, 255, 0.92);
+  font-family: 'SF Mono', Menlo, monospace; font-size: 11px; line-height: 1.5;
+}
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }

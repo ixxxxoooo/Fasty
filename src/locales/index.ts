@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * i18n configuration — vue-i18n setup
  * Default locale: en-US (English primary, switchable to Chinese)

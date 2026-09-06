@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 时间戳 / 日期解析工具
 
 /** 输入类型 */

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 文件搜索服务 — 基于 macOS Spotlight (mdfind)
 //!
 //! 高性能策略（对齐 Alfred / Raycast 思路）：

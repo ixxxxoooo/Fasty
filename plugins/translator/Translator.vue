@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 翻译助手 — 中英文互译，自动检测源语言 -->
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, inject, computed } from 'vue';

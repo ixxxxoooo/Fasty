@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 系统信息 — CPU/内存/磁盘/网络/操作系统实时监控 -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
@@ -9,6 +9,7 @@ import {
 } from 'lucide-vue-next';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import type { BatteryInfo } from '@/types';
 
 const { t } = useI18n();
 
@@ -24,9 +25,8 @@ const isLoading = ref(false);
 const activeTab = ref<'overview' | 'cpu' | 'disk' | 'network'>('overview');
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-/** 电池信息 */
-interface BatteryData { percentage: number; is_charging: boolean; time_remaining: string; power_source: string; }
-const batteryInfo = ref<BatteryData | null>(null);
+/** 电池信息（字段对齐 Rust BatteryInfo） */
+const batteryInfo = ref<BatteryInfo | null>(null);
 
 const tabs = computed(() => [
   { key: 'overview' as const, label: t('systemInfo.overview'), icon: Monitor },
@@ -75,6 +75,25 @@ function usageColor(pct: number): string {
   if (pct >= 70) return 'var(--color-warning)';
   return 'var(--color-accent)';
 }
+
+/** 电池剩余时间（分钟 → 可读文本，-1 表示未知） */
+function formatTimeRemaining(min: number): string {
+  if (min < 0) return '—';
+  if (min < 60) return t('systemInfo.timeRemainingMin', { n: min });
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
+/** 电源来源文案 */
+const batteryPowerLabel = computed(() => {
+  if (!batteryInfo.value) return '—';
+  switch (batteryInfo.value.power_source) {
+    case 'ac': return t('systemInfo.powerAc');
+    case 'battery': return t('systemInfo.powerBattery');
+    default: return t('systemInfo.powerUnknown');
+  }
+});
 
 onMounted(async () => {
   isLoading.value = true;
@@ -164,13 +183,17 @@ onUnmounted(() => {
           <div v-if="batteryInfo" class="info-card">
             <div class="card-icon battery-icon"><Battery :size="18" /></div>
             <div class="card-content">
-              <span class="card-label">{{ $t('systemInfo.battery') ?? '电池' }}</span>
-              <span class="card-value">{{ batteryInfo.percentage }}% {{ batteryInfo.is_charging ? '⚡ 充电中' : '' }}</span>
-              <span class="card-sub">{{ batteryInfo.power_source }} · {{ batteryInfo.time_remaining }}</span>
+              <span class="card-label">{{ $t('systemInfo.battery') }}</span>
+              <span class="card-value">
+                {{ batteryInfo.level }}%
+                <template v-if="batteryInfo.is_charging"> · {{ $t('systemInfo.charging') }}</template>
+                <template v-else-if="batteryInfo.is_full">{{ $t('systemInfo.fullyCharged') }}</template>
+              </span>
+              <span class="card-sub">{{ batteryPowerLabel }} · {{ formatTimeRemaining(batteryInfo.time_remaining) }}</span>
             </div>
             <div class="card-gauge">
-              <div class="gauge-ring" :style="{ '--pct': batteryInfo.percentage, '--clr': batteryInfo.percentage <= 20 ? 'var(--color-error)' : batteryInfo.percentage <= 50 ? 'var(--color-warning)' : 'var(--color-success)' }">
-                <span class="gauge-text">{{ batteryInfo.percentage }}%</span>
+              <div class="gauge-ring" :style="{ '--pct': batteryInfo.level, '--clr': batteryInfo.level <= 20 ? 'var(--color-error)' : batteryInfo.level <= 50 ? 'var(--color-warning)' : 'var(--color-success)' }">
+                <span class="gauge-text">{{ batteryInfo.level }}%</span>
               </div>
             </div>
           </div>

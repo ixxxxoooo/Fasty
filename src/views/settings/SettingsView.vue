@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 设置页面 — 分类丰富、样式规范 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, type Component } from 'vue';
@@ -1023,7 +1023,7 @@ onUnmounted(() => {
           </div>
 
           <div class="about-card">
-            <div class="about-logo">⚡</div>
+            <img class="about-logo" src="/fasty-logo.png" alt="Fasty" draggable="false" />
             <div class="about-info">
               <h3 class="about-name">Fasty</h3>
               <p class="about-version">{{ $t('common.version') }} 0.1.0</p>
@@ -1038,7 +1038,7 @@ onUnmounted(() => {
             </div>
             <div class="about-row">
               <span class="detail-label">{{ $t('common.author') }}</span>
-              <span class="detail-value">ygw</span>
+              <span class="detail-value">ixxxxoooo</span>
             </div>
             <div class="about-row">
               <span class="detail-label">{{ $t('settings.about.license') }}</span>
@@ -1753,15 +1753,10 @@ onUnmounted(() => {
   border: 1px solid var(--color-border-light);
 }
 .about-logo {
-  font-size: 36px;
   width: 56px;
   height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #ffffff;
+  object-fit: contain;
   flex-shrink: 0;
 }
 .about-info { flex: 1; }

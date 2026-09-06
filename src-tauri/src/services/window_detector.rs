@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! macOS 活动窗口检测服务 — 通过 AppleScript 获取当前活动应用和窗口标题
 
 use crate::models::ActiveWindowInfo;

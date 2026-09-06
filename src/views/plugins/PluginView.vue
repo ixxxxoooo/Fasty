@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
@@ -96,6 +96,42 @@ provide('subInputValue', subInputValue);
 
 /** 子输入框事件监听器 */
 let subInputUnlisteners: (() => void)[] = [];
+
+/** 子输入框监听是否就绪 —— 就绪后才挂载插件组件，避免提前 emit 事件丢失 */
+const viewReady = ref(false);
+
+/**
+ * 注册子输入框事件监听（必须在插件组件挂载前完成）
+ *
+ * 背景：插件组件 onMounted 会通过 emit('sub-input-set') 通知显示子输入框，
+ * Tauri 事件为「先监听后接收」，组件若在监听注册前 emit 事件会被丢弃，
+ * 导致子输入框时有时无。此处集中注册并作为 viewReady 门控。
+ */
+async function setupSubInputListeners(): Promise<void> {
+  const [unSet, unRemove, unSetVal, unFocus, unBlur, unSelect] = await Promise.all([
+    listen<{ placeholder?: string; isFocus?: boolean }>('sub-input-set', (event) => {
+      subInputVisible.value = true;
+      if (event.payload.placeholder) subInputPlaceholder.value = event.payload.placeholder;
+      if (event.payload.isFocus !== false) {
+        nextTick(() => subInputRef.value?.focus());
+      }
+    }),
+    listen('sub-input-remove', () => {
+      subInputVisible.value = false;
+      subInputValue.value = '';
+    }),
+    listen<{ text: string }>('sub-input-set-value', (event) => {
+      subInputValue.value = event.payload.text;
+    }),
+    listen('sub-input-focus', () => subInputRef.value?.focus()),
+    listen('sub-input-blur', () => subInputRef.value?.blur()),
+    listen('sub-input-select', () => {
+      subInputRef.value?.focus();
+      subInputRef.value?.select();
+    }),
+  ]);
+  subInputUnlisteners.push(unSet, unRemove, unSetVal, unFocus, unBlur, unSelect);
+}
 
 /** 是否已钉住（置顶） */
 const isPinned = ref(false);
@@ -317,6 +353,10 @@ onMounted(async () => {
   // 设置权限上下文 —— 让 fasty-api 知道当前活跃的插件 ID
   setCurrentPluginId(pluginId.value);
 
+  // 先注册子输入框监听，再挂载插件组件（防止组件提前 emit 导致事件丢失）
+  await setupSubInputListeners();
+  viewReady.value = true;
+
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
@@ -373,42 +413,6 @@ onMounted(async () => {
     await detachToNewWindow();
     return;
   }
-
-  // 监听 setSubInput 事件
-  const unSet = await listen<{ placeholder?: string; isFocus?: boolean }>('sub-input-set', (event) => {
-    subInputVisible.value = true;
-    if (event.payload.placeholder) subInputPlaceholder.value = event.payload.placeholder;
-    if (event.payload.isFocus !== false) {
-      nextTick(() => subInputRef.value?.focus());
-    }
-  });
-  subInputUnlisteners.push(unSet);
-
-  // 监听 removeSubInput 事件
-  const unRemove = await listen('sub-input-remove', () => {
-    subInputVisible.value = false;
-    subInputValue.value = '';
-  });
-  subInputUnlisteners.push(unRemove);
-
-  // 监听 setSubInputValue 事件
-  const unSetVal = await listen<{ text: string }>('sub-input-set-value', (event) => {
-    subInputValue.value = event.payload.text;
-  });
-  subInputUnlisteners.push(unSetVal);
-
-  // 监听 focus / blur / select 事件
-  const unFocus = await listen('sub-input-focus', () => subInputRef.value?.focus());
-  subInputUnlisteners.push(unFocus);
-
-  const unBlur = await listen('sub-input-blur', () => subInputRef.value?.blur());
-  subInputUnlisteners.push(unBlur);
-
-  const unSelect = await listen('sub-input-select', () => {
-    subInputRef.value?.focus();
-    subInputRef.value?.select();
-  });
-  subInputUnlisteners.push(unSelect);
 });
 
 /** 插件路由变化时清除子输入框、重新加载数据、触发生命周期 */
@@ -554,12 +558,12 @@ onUnmounted(() => {
     <div v-else id="plugin-header-extra" ref="headerExtraRef" class="chrome-none-slot" />
 
     <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
-      <!-- 内置插件：编译进应用的 Vue 组件 -->
-      <component :is="pluginComponent" v-if="pluginComponent" />
+      <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
+      <component :is="pluginComponent" v-if="pluginComponent && viewReady" />
 
       <!-- 第三方外部插件：通过 iframe 加载自包含 HTML -->
       <iframe
-        v-else-if="isExternalPlugin && externalPluginUrl"
+        v-else-if="isExternalPlugin && externalPluginUrl && viewReady"
         ref="pluginIframeRef"
         :src="externalPluginUrl"
         class="plugin-iframe"
@@ -568,12 +572,12 @@ onUnmounted(() => {
       />
 
       <!-- 外部插件加载中 -->
-      <div v-else-if="isExternalPlugin && !externalPluginUrl" class="plugin-loading">
+      <div v-else-if="isExternalPlugin && !externalPluginUrl && viewReady" class="plugin-loading">
         <p>{{ $t('pluginView.loading', '加载中...') }}</p>
       </div>
 
-      <!-- 未找到对应组件 -->
-      <div v-else class="plugin-not-found">
+      <!-- 未找到对应组件（仅监听就绪后判断，避免初始化瞬间误闪提示） -->
+      <div v-else-if="viewReady" class="plugin-not-found">
         <p>{{ $t('pluginView.notFoundWithId', { id: pluginId }) }}</p>
         <button class="back-link" @click="goBack">{{ $t('pluginView.backToLauncher') }}</button>
       </div>

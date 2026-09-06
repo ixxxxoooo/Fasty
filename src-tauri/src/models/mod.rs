@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 数据模型定义
 
 use serde::{Deserialize, Serialize};
@@ -78,7 +78,7 @@ pub struct PluginShortcut {
 }
 
 /// 功能指令 — features 数组中的每个元素（对标 uTools feature）
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Feature {
     /// 功能编码（唯一标识，如 "format"、"capture"）
@@ -97,7 +97,7 @@ pub struct Feature {
 }
 
 /// 指令项 — cmds 数组中的元素，可以是字符串（功能指令）或对象（匹配指令）
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FeatureCmd {
@@ -154,7 +154,7 @@ fn default_true() -> bool {
 
 /// 匹配指令 — cmds 数组中的对象类型元素（对标 uTools cmds 匹配对象）
 /// 支持 regex/over/img/files/window 类型
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CmdMatcher {
     /// 匹配类型: regex | over | img | files | window
@@ -185,7 +185,7 @@ pub struct CmdMatcher {
 }
 
 /// match 字段 — 支持字符串（regex/over）和对象（window）两种格式
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum MatchField {
@@ -220,7 +220,7 @@ impl MatchField {
 }
 
 /// 窗口匹配规则 — window 类型 cmds 的 match 字段（对标 uTools）
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WindowMatch {
     /// 匹配的应用程序名/路径列表
@@ -235,7 +235,7 @@ pub struct WindowMatch {
 }
 
 /// 活动窗口信息 — macOS 通过 Accessibility API 获取
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActiveWindowInfo {
     /// 应用名称（如 "Google Chrome"）
@@ -249,7 +249,7 @@ pub struct ActiveWindowInfo {
 }
 
 /// 内容匹配结果 — 返回匹配的插件及功能详情（支持多结果）
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContentMatchResult {
     /// 匹配的插件 ID
@@ -267,7 +267,7 @@ pub struct ContentMatchResult {
 }
 
 /// 后台任务配置 — 插件可选的后台执行能力
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackgroundConfig {
     /// 是否随插件启用自动启动
@@ -279,7 +279,7 @@ pub struct BackgroundConfig {
 }
 
 /// 后台服务定义
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackgroundService {
     /// 服务名称
@@ -292,7 +292,7 @@ pub struct BackgroundService {
 }
 
 /// 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PluginManifest {
     /// 插件唯一标识（Fasty 扩展字段）
@@ -328,7 +328,7 @@ pub struct PluginManifest {
 
 /// 插件信息（运行时状态）
 /// builtin 由扫描来源决定，不存在于 plugin.json 中
-/// @author ygw
+/// @author ixxxxoooo
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PluginInfo {
     #[serde(flatten)]

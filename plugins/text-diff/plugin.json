@@ -4,7 +4,7 @@
   "main": "TextDiff.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "左右双栏对比文本差异，支持语法高亮",
   "category": "development",
   "permissions": [

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 
 /** 文件搜索结果 */
 export interface FileResult {
@@ -66,7 +66,7 @@ export interface ActionItem {
   group?: string;
 }
 
-/** 功能指令 — 对标 uTools feature @author ygw */
+/** 功能指令 — 对标 uTools feature @author ixxxxoooo */
 export interface Feature {
   /** 功能编码（唯一标识） */
   code: string;
@@ -80,7 +80,7 @@ export interface Feature {
   cmds: FeatureCmd[];
 }
 
-/** 指令项 — 字符串（功能指令/关键词）或匹配指令对象 @author ygw */
+/** 指令项 — 字符串（功能指令/关键词）或匹配指令对象 @author ixxxxoooo */
 export type FeatureCmd = string | CmdMatcher;
 
 /** 插件运行配置 */
@@ -116,7 +116,7 @@ export interface DetachConfig {
   autoOpen?: boolean;
 }
 
-/** 匹配指令 — cmds 数组中的对象类型元素（对标 uTools cmds 匹配对象） @author ygw */
+/** 匹配指令 — cmds 数组中的对象类型元素（对标 uTools cmds 匹配对象） @author ixxxxoooo */
 export interface CmdMatcher {
   /** 匹配类型: regex | over | img | files | window */
   type: string;
@@ -136,7 +136,7 @@ export interface CmdMatcher {
   extensions?: string[];
 }
 
-/** 窗口匹配规则 — window 类型 cmds 的 match 字段（对标 uTools） @author ygw */
+/** 窗口匹配规则 — window 类型 cmds 的 match 字段（对标 uTools） @author ixxxxoooo */
 export interface WindowMatch {
   /** 匹配的应用程序名/路径列表 */
   app?: string[];
@@ -146,7 +146,7 @@ export interface WindowMatch {
   class?: string[];
 }
 
-/** 活动窗口信息 — macOS 通过 Accessibility API 获取 @author ygw */
+/** 活动窗口信息 — macOS 通过 Accessibility API 获取 @author ixxxxoooo */
 export interface ActiveWindowInfo {
   /** 应用名称 */
   app_name: string;
@@ -158,7 +158,7 @@ export interface ActiveWindowInfo {
   window_title: string;
 }
 
-/** 内容匹配结果 — 返回匹配的插件及功能详情 @author ygw */
+/** 内容匹配结果 — 返回匹配的插件及功能详情 @author ixxxxoooo */
 export interface ContentMatchResult {
   /** 匹配的插件 ID */
   plugin_id: string;
@@ -174,7 +174,7 @@ export interface ContentMatchResult {
   plugin_icon: string;
 }
 
-/** 后台任务配置 — 插件可选的后台执行能力 @author ygw */
+/** 后台任务配置 — 插件可选的后台执行能力 @author ixxxxoooo */
 export interface BackgroundConfig {
   /** 是否随插件启用自动启动 */
   autoStart?: boolean;
@@ -182,7 +182,7 @@ export interface BackgroundConfig {
   services?: BackgroundService[];
 }
 
-/** 后台服务定义 @author ygw */
+/** 后台服务定义 @author ixxxxoooo */
 export interface BackgroundService {
   /** 服务名称 */
   name: string;
@@ -192,7 +192,7 @@ export interface BackgroundService {
   command: string;
 }
 
-/** 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范 @author ygw */
+/** 插件配置文件 (plugin.json) — 对标 uTools plugin.json 规范 @author ixxxxoooo */
 export interface PluginManifest {
   id: string;
   name: string;
@@ -216,7 +216,7 @@ export interface PluginManifest {
   background?: BackgroundConfig;
 }
 
-/** 插件信息（运行时状态） @author ygw */
+/** 插件信息（运行时状态） @author ixxxxoooo */
 export interface PluginInfo extends PluginManifest {
   enabled: boolean;
   installed: boolean;
@@ -408,6 +408,14 @@ export interface OcrResult {
 export interface OcrBlock {
   text: string;
   confidence: number;
+  /** 文本块左上角 X（原图像素坐标） */
+  x: number;
+  /** 文本块左上角 Y（原图像素坐标，原点在左上） */
+  y: number;
+  /** 文本块宽度（原图像素坐标） */
+  width: number;
+  /** 文本块高度（原图像素坐标） */
+  height: number;
 }
 
 /** 图片信息 */

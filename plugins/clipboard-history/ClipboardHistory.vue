@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 剪贴板历史 — 搜索在标题栏、分类 + 清除同行、图片预览、钉到桌面 -->
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, inject, Teleport } from 'vue';
@@ -19,7 +19,6 @@ import {
   ClipboardList,
   Settings,
   X,
-  ScanText,
   ImagePlus,
 } from 'lucide-vue-next';
 import {
@@ -302,35 +301,8 @@ function contentTypeLabel(type: string): string {
   return key ? t(key) : type;
 }
 
-/** OCR 正在识别的条目 ID */
-const ocrLoadingId = ref<number | null>(null);
 /** 读取剪贴板图片 loading */
 const isReadingImage = ref(false);
-
-/**
- * OCR 识别图片中的文字
- * @param entry 图片条目
- */
-async function ocrRecognize(entry: ClipboardEntry) {
-  if (!isImageContent(entry)) return;
-  ocrLoadingId.value = entry.id;
-  try {
-    const imagePath = entry.content.trim();
-    // 落盘路径直接用，base64 需要先识别
-    const result = await fasty.ocr.recognize(imagePath, ['zh-Hans', 'en']);
-    if (result && result.text) {
-      await writeToClipboard(result.text);
-      copiedId.value = entry.id;
-      if (copyTimer) clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => (copiedId.value = null), 2000);
-      logger.info('clipboard', `OCR 识别成功: ${result.text.slice(0, 50)}...`);
-    }
-  } catch (e) {
-    logger.error('clipboard', 'OCR 识别失败', e);
-  } finally {
-    ocrLoadingId.value = null;
-  }
-}
 
 /**
  * 从剪贴板读取当前图片并添加到历史
@@ -631,9 +603,6 @@ onUnmounted(() => {
 
         <!-- 操作按钮 -->
         <div class="entry-actions">
-          <button v-if="isImageContent(entry)" class="action-btn" :title="$t('clipboard.ocrRecognize') ?? 'OCR 识别文字'" @click.stop="ocrRecognize(entry)" :disabled="ocrLoadingId === entry.id">
-            <ScanText :size="14" :class="{ 'ocr-loading': ocrLoadingId === entry.id }" />
-          </button>
           <button class="action-btn" :title="entry.is_favorited ? $t('common.unfavorite') : $t('common.favorite')" @click.stop="toggleFavorite(entry.id)">
             <StarOff v-if="entry.is_favorited" :size="14" class="fav-icon" />
             <Star v-else :size="14" />
@@ -919,8 +888,6 @@ onUnmounted(() => {
 }
 .fav-icon { color: var(--color-warning); }
 .copied-icon { color: var(--color-success); }
-.ocr-loading { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ─── 底部状态栏 ─── */
 .status-bar {

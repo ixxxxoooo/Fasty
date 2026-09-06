@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 简体中文翻译
 export default {
   // ─── 通用 ───
@@ -283,6 +283,11 @@ export default {
     arrowKeyHint: '↑↓ 键切换选中',
     edit: '编辑',
     pinToDesktop: '钉住到桌面',
+    ocr: 'OCR 识别',
+    ocrResult: 'OCR 识别结果',
+    ocrRecognizing: '正在识别…',
+    ocrNoText: '未识别到文字',
+    convertJpg: '转为 JPG',
   },
 
   // ─── 截图编辑器 ───
@@ -321,6 +326,11 @@ export default {
     saveDialogTitle: '保存截图',
     undoShortcut: '撤销 ⌘Z',
     redoShortcut: '重做 ⌘⇧Z',
+    ocrRecognize: 'OCR 识别',
+    ocrRecognizing: '正在识别文字…',
+    ocrResult: 'OCR 识别结果',
+    ocrNoText: '未识别到文字',
+    ocrClickHint: '点击高亮文字块可复制该块文字',
   },
 
   // ─── JSON 格式化 ───
@@ -680,6 +690,13 @@ console.log(hello);
     uptimeDays: '{n} 天',
     uptimeHours: '{n} 小时',
     uptimeMinutes: '{n} 分钟',
+    battery: '电池',
+    charging: '充电中',
+    fullyCharged: '已充满',
+    powerAc: '交流电源',
+    powerBattery: '电池供电',
+    powerUnknown: '未知',
+    timeRemainingMin: '剩余 {n} 分钟',
   },
 
   // ─── IP 查询 ───
@@ -910,5 +927,14 @@ console.log(hello);
   themeSwitch: {
     title: '主题切换',
     switching: '正在切换主题...',
+  },
+
+  // ─── 钉住浮窗（图片/文本） ───
+  pinView: {
+    ocrRecognize: 'OCR 识别',
+    ocrRecognizing: '正在识别…',
+    ocrResult: 'OCR 识别结果',
+    ocrNoText: '未识别到文字',
+    closeHint: '关闭 (ESC)',
   },
 } as const;

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 插件权限守卫 — 在 Rust 命令侧强制校验 manifest permissions
 //!
 //! 约定：

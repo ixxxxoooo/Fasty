@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 插件管理相关 Tauri 命令
 
 use crate::models::{ActiveWindowInfo, ContentMatchResult, PluginInfo};
@@ -184,16 +184,24 @@ pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
         .find(|p| p.manifest.id == plugin_id)
         .ok_or_else(|| format!("插件不存在: {plugin_id}"))?;
 
+    // 优先查找用户插件目录（第三方安装）
+    let user_dir = PluginManager::user_plugins_dir().join(&plugin_id);
+    if user_dir.exists() {
+        return Ok(user_dir.to_string_lossy().to_string());
+    }
+
+    // 内置目录也可能包含 HTML 第三方插件（main 非 .vue），返回其资源路径
+    let builtin_dir = PluginManager::builtin_plugins_dir().join(&plugin_id);
+    if builtin_dir.exists() {
+        return Ok(builtin_dir.to_string_lossy().to_string());
+    }
+
+    // 纯 .vue 内置插件无需外部资源路径
     if PluginManager::is_builtin(&plugin.manifest) {
         return Err("内置插件无需外部资源路径".into());
     }
 
-    let user_dir = PluginManager::user_plugins_dir().join(&plugin_id);
-    if !user_dir.exists() {
-        return Err(format!("插件目录不存在: {}", user_dir.display()));
-    }
-
-    Ok(user_dir.to_string_lossy().to_string())
+    Err(format!("插件目录不存在: {plugin_id}"))
 }
 
 /// 匹配所有符合条件的内容（返回全部匹配结果 — 用于超级面板、文件拖入等场景）

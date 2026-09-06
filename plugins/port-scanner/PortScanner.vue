@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 端口查询器 — 查询端口占用、扫描端口范围、显示监听端口 -->
 <script setup lang="ts">
 import { ref, onMounted, inject, watch, computed } from 'vue';

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * 测试挂载工具 — 组件中使用 useI18n() / $t 时必须安装 i18n 插件
  *

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 // 插件图标统一映射 — 供 SearchResults、SettingsView 等共用
 
 import type { Component } from 'vue';

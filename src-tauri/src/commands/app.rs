@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! macOS 应用相关 Tauri 命令
 
 /// 打开 macOS 应用

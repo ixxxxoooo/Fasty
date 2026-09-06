@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 网页快开命令 — 同步索引 / 执行搜索 / 列出条目
 
 use crate::services::web_quick::{self, WebQuickFeature};

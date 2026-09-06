@@ -4,7 +4,7 @@
   "main": "IpQuery.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "查询本机IP、公网IP、IP地理位置信息",
   "category": "network",
   "permissions": [

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 剪贴板相关 Tauri 命令 — 提供给插件的系统级 API
 
 use crate::models::ClipboardEntry;

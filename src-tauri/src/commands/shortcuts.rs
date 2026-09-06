@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 快捷键相关 Tauri 命令
 
 use crate::models::PluginShortcut;

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * 插件 API 声明式注册表 — 唯一真相源（Single Source of Truth）
  *
@@ -56,6 +56,7 @@ export const FORWARDED_EVENTS = [
   'sse-event',
   'stream-command',
   'download-progress',
+  'speed-test-progress',
 ] as const;
 
 // ─────────────────────── API 注册表 ───────────────────────
@@ -595,6 +596,19 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
     mapArgs: (id: string) => ({ id }),
   },
 
+  // ─── 测速 API（流式下载/上传测带宽） ───
+
+  'speedTest.download': {
+    invoke: 'speed_test_download',
+    permission: 'network',
+    mapArgs: (url: string, durationMs?: number) => ({ url, durationMs }),
+  },
+  'speedTest.upload': {
+    invoke: 'speed_test_upload',
+    permission: 'network',
+    mapArgs: (url: string, durationMs?: number) => ({ url, durationMs }),
+  },
+
   // ─── 图片处理 API ───
 
   'image.getInfo': {
@@ -813,6 +827,9 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   { method: 'download.pause',   path: 'download.pause',   params: ['id'] },
   { method: 'download.resume',  path: 'download.resume',  params: ['id'] },
   { method: 'download.cancel',  path: 'download.cancel',  params: ['id'] },
+  // 测速
+  { method: 'speedTest.download', path: 'speedTest.download', params: ['url', 'durationMs'] },
+  { method: 'speedTest.upload',   path: 'speedTest.upload',   params: ['url', 'durationMs'] },
   // 图片处理
   { method: 'image.getInfo',    path: 'image.getInfo',    params: ['path'] },
   { method: 'image.resize',     path: 'image.resize',     params: ['inputPath', 'outputPath', 'width', 'height', 'maintainAspect'] },

@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 //! 剪贴板历史管理服务 — 后台监听（文本+图片） + CRUD + 收藏 + 搜索
 //!
 //! 图片存储策略（业界常见做法，参考 Maccy / Paste）：

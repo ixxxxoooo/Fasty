@@ -1,4 +1,4 @@
-// @author ygw
+// @author ixxxxoooo
 /**
  * 统一插件 API 封装 — 类似 uTools 的 fasty 全局对象
  *
@@ -452,6 +452,12 @@ export const fasty = {
     pause:  api('download.pause'),
     resume: api('download.resume'),
     cancel: api('download.cancel'),
+  },
+
+  // 测速（流式下载/上传测带宽）
+  speedTest: {
+    download: api('speedTest.download'),
+    upload:   api('speedTest.upload'),
   },
 
   // 图片处理

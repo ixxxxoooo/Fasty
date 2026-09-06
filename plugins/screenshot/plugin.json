@@ -4,7 +4,7 @@
   "main": "Screenshot.vue",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "ygw",
+  "author": "ixxxxoooo",
   "description": "屏幕截图工具，支持区域/窗口/全屏截图，内置编辑器",
   "category": "utility",
   "permissions": [

@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 进程管理 — 查看/搜索/排序/终止系统进程 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, inject, watch } from 'vue';
@@ -32,7 +32,10 @@ interface ProcessInfo {
 
 const processes = ref<ProcessInfo[]>([]);
 const searchQuery = ref('');
-const sortBy = ref<'cpu' | 'memory' | 'name' | 'pid'>('cpu');
+/** 当前排序列 */
+const sortField = ref<'pid' | 'name' | 'cpu' | 'memory' | 'user' | 'run_time'>('cpu');
+/** 排序方向 */
+const sortDir = ref<'asc' | 'desc'>('desc');
 /** 仅首次加载显示全屏 loading */
 const isInitialLoading = ref(false);
 const killingPid = ref<number | null>(null);
@@ -49,13 +52,29 @@ watch(searchQuery, (v) => { pluginData.content = v; });
 /** 过滤后的进程列表 */
 const filteredProcesses = computed(() => {
   const q = searchQuery.value.toLowerCase().trim();
-  if (!q) return processes.value;
-  return processes.value.filter(
-    (p) => p.name.toLowerCase().includes(q) ||
-           String(p.pid).includes(q) ||
-           p.exe.toLowerCase().includes(q) ||
-           p.user.toLowerCase().includes(q)
-  );
+  let list = processes.value;
+  if (q) {
+    list = list.filter(
+      (p) => p.name.toLowerCase().includes(q) ||
+             String(p.pid).includes(q) ||
+             p.exe.toLowerCase().includes(q) ||
+             p.user.toLowerCase().includes(q)
+    );
+  }
+  // 前端列排序（升/降序）
+  const f = sortField.value;
+  const mult = sortDir.value === 'asc' ? 1 : -1;
+  return [...list].sort((a, b) => {
+    switch (f) {
+      case 'pid': return (a.pid - b.pid) * mult;
+      case 'cpu': return (a.cpu_usage - b.cpu_usage) * mult;
+      case 'memory': return (a.memory - b.memory) * mult;
+      case 'name': return a.name.localeCompare(b.name) * mult;
+      case 'user': return (a.user || '').localeCompare(b.user || '') * mult;
+      case 'run_time': return (a.run_time - b.run_time) * mult;
+      default: return 0;
+    }
+  });
 });
 
 /** 实际渲染的进程子集（简易虚拟化） */
@@ -73,13 +92,12 @@ watch(searchQuery, () => {
   visibleCount.value = 80;
 });
 
-/** 加载进程列表 */
+/** 加载进程列表（全量拉取，前端排序） */
 async function loadProcesses(isFirst = false) {
   if (isFirst) isInitialLoading.value = true;
   try {
     processes.value = await invoke<ProcessInfo[]>('get_processes', {
-      sortBy: sortBy.value,
-      limit: 120,
+      limit: 1000,
     });
     // 检查高 CPU 进程告警
     checkCpuAlerts();
@@ -118,11 +136,18 @@ async function handleKillProcess(pid: number, name: string) {
   }
 }
 
-/** 切换排序 */
-function toggleSort(field: typeof sortBy.value) {
-  sortBy.value = field;
+/** 切换列排序（再次点击同列切换升降序） */
+function toggleSort(field: typeof sortField.value) {
+  if (sortField.value === field) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortField.value = field;
+    // 数值列默认降序，文本列默认升序
+    sortDir.value = field === 'cpu' || field === 'memory' || field === 'run_time'
+      ? 'desc'
+      : 'asc';
+  }
   visibleCount.value = 80;
-  void loadProcesses();
 }
 
 /** 格式化字节 */
@@ -212,13 +237,13 @@ onUnmounted(() => {
     <!-- 工具栏 -->
     <div class="toolbar">
       <div class="sort-group">
-        <button :class="['sort-btn', { active: sortBy === 'cpu' }]" @click="toggleSort('cpu')" :title="$t('processManager.sortByCpu')">
+        <button :class="['sort-btn', { active: sortField === 'cpu' }]" @click="toggleSort('cpu')" :title="$t('processManager.sortByCpu')">
           <Cpu :size="12" /> {{ $t('processManager.cpu') }}
         </button>
-        <button :class="['sort-btn', { active: sortBy === 'memory' }]" @click="toggleSort('memory')" :title="$t('processManager.sortByMemory')">
+        <button :class="['sort-btn', { active: sortField === 'memory' }]" @click="toggleSort('memory')" :title="$t('processManager.sortByMemory')">
           <MemoryStick :size="12" /> {{ $t('processManager.memory') }}
         </button>
-        <button :class="['sort-btn', { active: sortBy === 'name' }]" @click="toggleSort('name')" :title="$t('processManager.sortByName')">
+        <button :class="['sort-btn', { active: sortField === 'name' }]" @click="toggleSort('name')" :title="$t('processManager.sortByName')">
           <ArrowUpDown :size="12" /> {{ $t('processManager.name') }}
         </button>
       </div>
@@ -255,12 +280,30 @@ onUnmounted(() => {
       <table class="proc-table">
         <thead>
           <tr>
-            <th class="col-pid">{{ $t('processManager.pid') }}</th>
-            <th class="col-name">{{ $t('processManager.processName') }}</th>
-            <th class="col-cpu">{{ $t('processManager.cpu') }}</th>
-            <th class="col-mem">{{ $t('processManager.memory') }}</th>
-            <th class="col-user">{{ $t('processManager.user') }}</th>
-            <th class="col-time">{{ $t('processManager.runtime') }}</th>
+            <th class="col-pid" :class="{ sorted: sortField === 'pid' }" @click="toggleSort('pid')">
+              <span class="th-label">{{ $t('processManager.pid') }}</span>
+              <span v-if="sortField === 'pid'" class="sort-ind">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+            </th>
+            <th class="col-name" :class="{ sorted: sortField === 'name' }" @click="toggleSort('name')">
+              <span class="th-label">{{ $t('processManager.processName') }}</span>
+              <span v-if="sortField === 'name'" class="sort-ind">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+            </th>
+            <th class="col-cpu" :class="{ sorted: sortField === 'cpu' }" @click="toggleSort('cpu')">
+              <span class="th-label">{{ $t('processManager.cpu') }}</span>
+              <span v-if="sortField === 'cpu'" class="sort-ind">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+            </th>
+            <th class="col-mem" :class="{ sorted: sortField === 'memory' }" @click="toggleSort('memory')">
+              <span class="th-label">{{ $t('processManager.memory') }}</span>
+              <span v-if="sortField === 'memory'" class="sort-ind">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+            </th>
+            <th class="col-user" :class="{ sorted: sortField === 'user' }" @click="toggleSort('user')">
+              <span class="th-label">{{ $t('processManager.user') }}</span>
+              <span v-if="sortField === 'user'" class="sort-ind">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+            </th>
+            <th class="col-time" :class="{ sorted: sortField === 'run_time' }" @click="toggleSort('run_time')">
+              <span class="th-label">{{ $t('processManager.runtime') }}</span>
+              <span v-if="sortField === 'run_time'" class="sort-ind">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+            </th>
             <th class="col-action"></th>
           </tr>
         </thead>
@@ -320,7 +363,11 @@ onUnmounted(() => {
 
 .process-list { flex:1; overflow:auto; }
 .proc-table { width:100%; border-collapse:collapse; font-size:11px; }
-.proc-table th { text-align:left; padding:4px 8px; font-weight:600; color:var(--color-text-secondary); border-bottom:1px solid var(--color-border-light); background:var(--color-bg-secondary); position:sticky; top:0; font-size:10px; text-transform:uppercase; letter-spacing:0.5px; }
+.proc-table th { text-align:left; padding:4px 8px; font-weight:600; color:var(--color-text-secondary); border-bottom:1px solid var(--color-border-light); background:var(--color-bg-secondary); position:sticky; top:0; font-size:10px; text-transform:uppercase; letter-spacing:0.5px; cursor:pointer; user-select:none; white-space:nowrap; }
+.proc-table th:hover { color:var(--color-accent); }
+.proc-table th.sorted { color:var(--color-accent); }
+.th-label { display:inline-flex; align-items:center; }
+.sort-ind { font-size:9px; margin-left:2px; }
 .proc-table td { padding:3px 8px; border-bottom:1px solid var(--color-border-light); }
 .proc-row:hover { background:var(--color-bg-secondary); }
 .mono { font-family:var(--font-mono); font-size:11px; }

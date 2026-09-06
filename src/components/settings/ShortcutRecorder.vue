@@ -1,4 +1,4 @@
-<!-- @author ygw -->
+<!-- @author ixxxxoooo -->
 <!-- 快捷键录制 — 使用 event.code 避免 Option+字母变成特殊字符；录制时挂起全局快捷键 -->
 <script setup lang="ts">
 import { ref, onUnmounted, computed } from 'vue';
