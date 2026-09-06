@@ -77,6 +77,21 @@ usePluginAutoSave(() => pluginId.value, pluginData)
 const initialCommand = computed(() => (route.query.command as string) || '');
 provide('initialCommand', initialCommand)
 
+/** 初始内容（通过超级面板或外部跳转传入） */
+const initialContent = computed(() => (route.query.initialContent as string) || (route.query.text as string) || '');
+provide('initialContent', initialContent);
+
+// 监听 route.query 中的文本传参，同步给 pluginData.content
+watch(
+  () => (route.query.initialContent as string) || (route.query.text as string) || '',
+  (content) => {
+    if (content) {
+      pluginData.content = content;
+    }
+  },
+  { immediate: true },
+);
+
 /**
  * 标题栏扩展区域内容 —— 插件通过 inject('headerExtra') 注入自定义内容
  * 用于把搜索框等组件放到标题栏中，节省空间

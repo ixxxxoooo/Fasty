@@ -7,7 +7,7 @@ import { fasty, type AiStreamChunk } from '@/services/fasty-api';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import MarkdownIt from 'markdown-it';
 import {
-  ArrowDown, Bot, Check, ChevronDown, Copy, FolderOpen, Image as ImageIcon,
+  ArrowDown, Bot, Brain, Check, ChevronDown, Copy, FolderOpen, Image as ImageIcon,
   Loader2, MessageSquare, Palette, Plus, RefreshCw, Send, Settings2,
   Sparkles, StopCircle, Trash2, User, X,
 } from 'lucide-vue-next';
@@ -60,8 +60,12 @@ const aiConfig = ref<{ enabled: boolean; provider: string; model: string; has_ap
 
 /** 滚动容器 */
 const chatContainer = ref<HTMLDivElement | null>(null);
+/** 流式思考区（用于跟随滚动） */
+const streamingReasoningEl = ref<HTMLDivElement | null>(null);
 /** 是否跟随流式输出自动滚动 */
 const followScroll = ref(true);
+/** 是否跟随思考区自动滚动 */
+const followReasoningScroll = ref(true);
 
 /** 活跃的 abort 函数 */
 let currentAbort: (() => void) | null = null;
@@ -150,12 +154,33 @@ function isNearBottom(): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
 }
 
+/** 判断思考区是否接近底部 */
+function isReasoningNearBottom(): boolean {
+  const el = streamingReasoningEl.value;
+  if (!el) return true;
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+}
+
+/** 思考区滚动处理（用户手动上翻 → 暂停思考区跟随） */
+function handleReasoningScroll() {
+  if (isStreaming.value) {
+    followReasoningScroll.value = isReasoningNearBottom();
+  }
+}
+
 /** 滚动到底部（force=true 无视跟随标记） */
 function scrollToBottom(force = false) {
-  if (!force && !followScroll.value) return;
+  if (!force && !followScroll.value && !followReasoningScroll.value) return;
   nextTick(() => {
-    const el = chatContainer.value;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (force || followScroll.value) {
+      const el = chatContainer.value;
+      if (el) el.scrollTop = el.scrollHeight;
+    }
+    // 流式思考区内层同步滚到底部，保证思考文字始终可见
+    if (force || followReasoningScroll.value) {
+      const r = streamingReasoningEl.value;
+      if (r) r.scrollTop = r.scrollHeight;
+    }
   });
 }
 
@@ -169,6 +194,7 @@ function handleScroll() {
 /** 点击“回到底部”按钮 */
 function jumpToBottom() {
   followScroll.value = true;
+  followReasoningScroll.value = true;
   scrollToBottom(true);
 }
 
@@ -221,6 +247,7 @@ async function sendMessage() {
   appendMessage(data.value, sessionId, { role: 'user', content: text, timestamp: Date.now() });
   inputText.value = '';
   followScroll.value = true;
+  followReasoningScroll.value = true;
   isStreaming.value = true;
   currentStreamContent.value = '';
   currentReasoningContent.value = '';
@@ -238,9 +265,17 @@ async function sendMessage() {
           if (chunk.reasoning_content) currentReasoningContent.value += chunk.reasoning_content;
           scrollToBottom();
         } else if (chunk.type === 'done') {
+          let finalContent = currentStreamContent.value;
+          if (!finalContent.trim()) {
+            if (chunk.finish_reason === 'length') {
+              finalContent = `⚠️ ${t('aiChat.tokenLimitReached')}`;
+            } else if (currentReasoningContent.value) {
+              finalContent = `⚠️ ${t('aiChat.noContentGenerated')}`;
+            }
+          }
           appendMessage(data.value, sessionId, {
             role: 'assistant',
-            content: currentStreamContent.value,
+            content: finalContent,
             reasoning_content: currentReasoningContent.value || undefined,
             timestamp: Date.now(),
           });
@@ -607,17 +642,20 @@ onUnmounted(() => {
                 <!-- 思考过程（折叠块） -->
                 <details v-if="msg.role === 'assistant' && msg.reasoning_content" class="reasoning-block">
                   <summary class="reasoning-summary">
-                    <Loader2 :size="11" class="reasoning-spin" />
+                    <Brain :size="11" />
                     <span>{{ $t('aiChat.thinkingDone') }}</span>
                     <ChevronDown :size="11" class="reasoning-caret" />
                   </summary>
                   <div class="reasoning-content" v-html="reasoningHtml(msg.reasoning_content)" />
                 </details>
                 <!-- 正文 -->
-                <div v-if="msg.role === 'assistant'" class="message-content markdown-body" v-html="messageHtml(msg.content)" />
-                <div v-else class="message-content user-text" v-text="msg.content" />
+                <div v-if="msg.role === 'assistant' && msg.content" class="message-content markdown-body" v-html="messageHtml(msg.content)" />
+                <div v-else-if="msg.role === 'assistant' && !msg.content" class="message-content empty-content-hint">
+                  ⚠️ {{ $t('aiChat.noContentGenerated') }}
+                </div>
+                <div v-else-if="msg.role === 'user'" class="message-content user-text" v-text="msg.content" />
                 <!-- 操作 -->
-                <div class="message-actions" v-if="msg.role === 'assistant'">
+                <div class="message-actions" v-if="msg.role === 'assistant' && msg.content">
                   <button class="msg-action-btn" @click="copyMessage(idx)" :title="$t('common.copy')">
                     <Check v-if="copiedIdx === idx" :size="12" class="copied-icon" />
                     <Copy v-else :size="12" />
@@ -637,14 +675,20 @@ onUnmounted(() => {
               <div class="message-body">
                 <details v-if="currentReasoningContent" class="reasoning-block" open>
                   <summary class="reasoning-summary">
-                    <Loader2 :size="11" class="reasoning-spin" />
-                    <span>{{ $t('aiChat.thinking') }}</span>
+                    <Loader2 v-if="!currentStreamContent" :size="11" class="reasoning-spin" />
+                    <Brain v-else :size="11" />
+                    <span>{{ currentStreamContent ? $t('aiChat.thinkingDone') : $t('aiChat.thinking') }}</span>
                     <ChevronDown :size="11" class="reasoning-caret" />
                   </summary>
-                  <div class="reasoning-content" v-html="reasoningHtml(currentReasoningContent)" />
+                  <div
+                    ref="streamingReasoningEl"
+                    class="reasoning-content"
+                    @scroll="handleReasoningScroll"
+                    v-html="reasoningHtml(currentReasoningContent)"
+                  />
                 </details>
                 <div v-if="currentStreamContent" class="message-content markdown-body">
-                  <span v-html="messageHtml(currentStreamContent)" /><span class="cursor-blink">▊</span>
+                  <div v-html="messageHtml(currentStreamContent)" /><span class="cursor-blink">▊</span>
                 </div>
                 <div v-else-if="!currentReasoningContent" class="message-content streaming-placeholder">
                   <Loader2 :size="13" class="reasoning-spin" />
@@ -1294,6 +1338,12 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   border: 1px solid var(--color-border-light);
 }
+.empty-content-hint {
+  color: var(--color-warning) !important;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--color-bg-secondary)) !important;
+  border: 1px dashed color-mix(in srgb, var(--color-warning) 40%, transparent) !important;
+}
 .message.user .message-content {
   padding: 9px 14px;
   border-radius: 14px 4px 14px 14px;
@@ -1351,7 +1401,21 @@ onUnmounted(() => {
   line-height: 1.6;
   max-height: 260px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-top: 1px solid var(--color-border-light);
+}
+.reasoning-content::-webkit-scrollbar {
+  width: 4px;
+}
+.reasoning-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+.reasoning-content::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 2px;
+}
+.reasoning-content::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-tertiary);
 }
 
 /* 操作按钮 */

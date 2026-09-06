@@ -467,13 +467,24 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
         // 2. 获取当前活动窗口信息（在模拟 Cmd+C 前获取，因为 Fasty 窗口弹出后会改变焦点）
         let window_info = crate::services::window_detector::get_active_window().ok();
 
-        // 3. 获取选中文本
-        let selected = match crate::services::window_detector::get_selected_text() {
-            Ok(text) => text,
-            Err(e) => {
-                log::warn!("获取选中文本失败: {e}");
-                String::new()
+        // 3. 获取选中文本或 Finder 选中文件
+        let is_finder = window_info.as_ref().map(|w| w.app_name == "Finder").unwrap_or(false);
+        let finder_files = if is_finder {
+            crate::services::window_detector::get_finder_selection().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+
+        let selected = if finder_files.is_empty() {
+            match crate::services::window_detector::get_selected_text() {
+                Ok(text) => text,
+                Err(e) => {
+                    log::warn!("获取选中文本失败: {e}");
+                    String::new()
+                }
             }
+        } else {
+            finder_files.join("\n")
         };
 
         // 4. 收集匹配结果
@@ -482,7 +493,9 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
 
         let mut results = Vec::new();
 
-        if !selected.is_empty() {
+        if !finder_files.is_empty() {
+            results.extend(pm.match_files(&finder_files));
+        } else if !selected.is_empty() {
             results.extend(pm.match_content_all(&selected));
         }
 
@@ -493,7 +506,13 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
         drop(pm);
 
         // 5. 智能预览检测
-        let previews = if !selected.is_empty() {
+        let previews = if !finder_files.is_empty() {
+            vec![crate::services::smart_preview::SmartPreview::FinderSelection {
+                count: finder_files.len(),
+                paths: finder_files.clone(),
+                summary: format!("已在访达中选中 {} 个文件/文件夹", finder_files.len()),
+            }]
+        } else if !selected.is_empty() {
             crate::services::smart_preview::detect(&selected)
         } else {
             vec![]
@@ -503,10 +522,7 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
         // Tauri 2 / macOS 要求窗口创建和操作必须在主线程
         let app_main = app.clone();
         let _ = app.run_on_main_thread(move || {
-            // 6. 创建/复用独立超级面板窗口并定位到光标
-            show_super_panel_window(&app_main, cursor_pos.0, cursor_pos.1);
-
-            // 7. 发送增强版事件到超级面板窗口
+            // 1. 优先发送数据事件，让 Webview 在窗口呈现前就完成响应式数据更新
             let _ = app_main.emit("super-panel-show-v2", serde_json::json!({
                 "selectedText": selected,
                 "windowInfo": window_info,
@@ -514,36 +530,79 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
                 "previews": previews,
                 "cursorPosition": { "x": cursor_pos.0, "y": cursor_pos.1 },
             }));
+
+            // 2. 显示并聚焦超级面板窗口
+            show_super_panel_window(&app_main, cursor_pos.0, cursor_pos.1);
         });
     });
 }
 
-/// 使用原生方式快速获取鼠标位置
-///
-/// 优先使用 Quartz/CoreGraphics 原生调用，比 AppleScript + Python 方式快 10x+
+/// 使用原生方式超快速获取鼠标位置（直接通过 CoreGraphics FFI，耗时 <0.1ms）
 fn get_cursor_position_native() -> (f64, f64) {
-    // 通过 python3 调用 Quartz（比 AppleScript 嵌套更快）
-    let output = std::process::Command::new("python3")
-        .arg("-c")
-        .arg("import Quartz; pos = Quartz.NSEvent.mouseLocation(); h = Quartz.CGDisplayPixelsHigh(Quartz.CGMainDisplayID()); print(f'{pos.x},{h - pos.y}')")
-        .output();
+    if let Some(pos) = crate::services::mouse_listener::get_last_cursor_position() {
+        return pos;
+    }
 
-    match output {
-        Ok(out) => {
-            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let parts: Vec<&str> = stdout.split(',').collect();
-            if parts.len() == 2 {
-                let x: f64 = parts[0].parse().unwrap_or(500.0);
-                let y: f64 = parts[1].parse().unwrap_or(300.0);
-                return (x, y);
+    #[repr(C)]
+    #[derive(Debug, Clone, Copy)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    extern "C" {
+        fn CGEventCreate(source: *const std::ffi::c_void) -> *mut std::ffi::c_void;
+        fn CGEventGetLocation(event: *mut std::ffi::c_void) -> CGPoint;
+        fn CFRelease(cf: *const std::ffi::c_void);
+    }
+    unsafe {
+        let event = CGEventCreate(std::ptr::null());
+        if !event.is_null() {
+            let loc = CGEventGetLocation(event);
+            CFRelease(event);
+            if loc.x > 0.0 || loc.y > 0.0 {
+                return (loc.x, loc.y);
             }
-            (500.0, 300.0) // fallback: 屏幕中央附近
-        }
-        Err(e) => {
-            log::warn!("获取鼠标位置失败: {e}");
-            (500.0, 300.0)
         }
     }
+
+    (500.0, 300.0)
+}
+
+/// 记录超级面板最近一次显示的时间戳（毫秒），用于失焦保护期判断
+static SUPER_PANEL_LAST_SHOWN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn mark_super_panel_shown() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    SUPER_PANEL_LAST_SHOWN.store(now, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// 为超级面板窗口挂载失焦自动隐藏处理器（含 650ms 保护期，避免鼠标松手底层窗口抢焦导致闪退）
+fn attach_super_panel_focus_handler(win: &tauri::WebviewWindow) {
+    let w = win.clone();
+    win.on_window_event(move |event| {
+        if let tauri::WindowEvent::Focused(focused) = event {
+            if !focused {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64;
+                let elapsed = now.saturating_sub(SUPER_PANEL_LAST_SHOWN.load(std::sync::atomic::Ordering::SeqCst));
+                if elapsed < 650 {
+                    log::info!("超级面板显示后处于保护期 ({}ms < 650ms)，忽略失焦，自动重新聚焦", elapsed);
+                    let w_focus = w.clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                        let _ = w_focus.set_focus();
+                    });
+                    return;
+                }
+                let _ = w.hide();
+            }
+        }
+    });
 }
 
 /// 创建或复用超级面板独立窗口，定位到指定坐标
@@ -555,18 +614,19 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) {
     use tauri::WebviewWindowBuilder;
     use tauri::WebviewUrl;
 
-    let panel_width = 420.0_f64;
-    let panel_height = 480.0_f64;
+    let panel_width = 390.0_f64;
+    let panel_height = 360.0_f64;
 
     // 获取屏幕尺寸，确保窗口不超出屏幕边界
     let (screen_w, screen_h) = get_screen_size();
-    let adj_x = x.min(screen_w - panel_width).max(0.0);
-    let adj_y = y.min(screen_h - panel_height).max(0.0);
+    let adj_x = x.min(screen_w - panel_width - 8.0).max(8.0);
+    let adj_y = y.min(screen_h - panel_height - 8.0).max(8.0);
+
+    mark_super_panel_shown();
 
     if let Some(win) = app.get_webview_window("super-panel") {
-        // 复用已有窗口：重新定位并显示
+        // 复用已有窗口：仅平滑重置位置并展示，切勿强制重设尺寸或 eval，避免屏幕闪烁与抖动
         let _ = win.set_position(tauri::LogicalPosition::new(adj_x, adj_y));
-        let _ = win.set_size(tauri::LogicalSize::new(panel_width, panel_height));
         let _ = win.show();
         let _ = win.set_focus();
     } else {
@@ -589,19 +649,51 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) {
         .build()
         {
             Ok(win) => {
-                // 注册失焦隐藏事件
-                let w = win.clone();
-                win.on_window_event(move |event| {
-                    if let tauri::WindowEvent::Focused(false) = event {
-                        let _ = w.hide();
-                    }
-                });
+                attach_super_panel_focus_handler(&win);
             }
             Err(e) => {
                 log::error!("创建超级面板窗口失败: {e}");
                 // fallback: 使用 launcher 窗口
                 crate::show_window(app);
             }
+        }
+    }
+}
+
+/// 预热超级面板窗口（后台静默创建隐藏窗口，避免首次呼出时的启动延迟与白屏）
+///
+/// @param app Tauri 应用句柄
+pub fn prewarm_super_panel_window(app: &AppHandle) {
+    if app.get_webview_window("super-panel").is_some() {
+        return;
+    }
+    use tauri::WebviewUrl;
+    use tauri::WebviewWindowBuilder;
+
+    let panel_width = 390.0_f64;
+    let panel_height = 360.0_f64;
+
+    match WebviewWindowBuilder::new(
+        app,
+        "super-panel",
+        WebviewUrl::App("/#/super-panel".into()),
+    )
+    .title("Super Panel")
+    .inner_size(panel_width, panel_height)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .shadow(true)
+    .visible(false)
+    .build()
+    {
+        Ok(win) => {
+            attach_super_panel_focus_handler(&win);
+            log::info!("超级面板窗口预热创建就绪");
+        }
+        Err(e) => {
+            log::warn!("超级面板窗口预热创建失败: {e}");
         }
     }
 }

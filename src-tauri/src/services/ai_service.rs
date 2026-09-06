@@ -87,6 +87,8 @@ pub enum AiStreamEvent {
     Done {
         request_id: String,
         usage: Option<AiUsage>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        finish_reason: Option<String>,
     },
     /// 错误
     #[serde(rename = "error")]
@@ -172,7 +174,7 @@ pub fn load_ai_config() -> AiConfig {
         model,
         max_tokens: settings_service::get_setting("ai_max_tokens")
             .and_then(|v| v.parse().ok())
-            .unwrap_or(2048),
+            .unwrap_or(8192),
         temperature: settings_service::get_setting("ai_temperature")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0.7),
@@ -222,7 +224,7 @@ pub fn build_chat_request(
         "model": model.unwrap_or(&config.model),
         "messages": messages,
         "stream": stream,
-        "max_tokens": max_tokens.unwrap_or(config.max_tokens).min(16384),
+        "max_tokens": max_tokens.unwrap_or(config.max_tokens).min(32768),
         "temperature": temperature.unwrap_or(config.temperature),
     });
 
@@ -408,6 +410,7 @@ pub async fn chat_stream(
     let mut stream = response.bytes_stream();
     let mut buffer = String::new();
     let mut usage: Option<AiUsage> = None;
+    let mut finish_reason: Option<String> = None;
     // 累积 tool_calls（流式 tool call 是增量发送的）
     let mut tool_calls_acc: HashMap<u32, (String, String, String)> = HashMap::new();
 
@@ -458,12 +461,18 @@ pub async fn chat_stream(
                                     if let Some(u) = parsed.get("usage") {
                                         usage = serde_json::from_value(u.clone()).ok();
                                     }
-                                    // 解析 delta
+                                    // 解析 delta 与 finish_reason
                                     if let Some(choice) = parsed["choices"].get(0) {
+                                        if let Some(fr) = choice["finish_reason"].as_str() {
+                                            finish_reason = Some(fr.to_string());
+                                        }
                                         let delta = &choice["delta"];
-                                        // 文本内容
+                                        // 文本内容与思考过程（兼容 reasoning_content 与 reasoning）
                                         let content = delta["content"].as_str().map(|s| s.to_string());
-                                        let reasoning = delta["reasoning_content"].as_str().map(|s| s.to_string());
+                                        let reasoning = delta["reasoning_content"]
+                                            .as_str()
+                                            .or_else(|| delta["reasoning"].as_str())
+                                            .map(|s| s.to_string());
                                         if content.is_some() || reasoning.is_some() {
                                             let _ = on_event.send(AiStreamEvent::Delta {
                                                 content,
@@ -519,6 +528,7 @@ pub async fn chat_stream(
     let _ = on_event.send(AiStreamEvent::Done {
         request_id: request_id.clone(),
         usage,
+        finish_reason,
     });
 
     cleanup_request(&request_id);
@@ -754,3 +764,61 @@ pub async fn generate_image(
         "size": final_size,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dummy_config() -> AiConfig {
+        AiConfig {
+            enabled: true,
+            provider: "deepseek".into(),
+            api_key: "sk-test".into(),
+            base_url: "https://api.deepseek.com/v1".into(),
+            model: "deepseek-v4-flash".into(),
+            max_tokens: 8192,
+            temperature: 0.7,
+        }
+    }
+
+    #[test]
+    fn test_build_chat_request_default_max_tokens() {
+        let config = dummy_config();
+        let messages = vec![AiMessage {
+            role: "user".into(),
+            content: Some("test".into()),
+            reasoning_content: None,
+            tool_calls: None,
+            tool_call_id: None,
+        }];
+
+        let req = build_chat_request(&config, &messages, None, true, None, None, None);
+        assert_eq!(req["model"], "deepseek-v4-flash");
+        assert_eq!(req["max_tokens"], 8192);
+        assert_eq!(req["stream"], true);
+    }
+
+    #[test]
+    fn test_build_chat_request_override_max_tokens() {
+        let config = dummy_config();
+        let messages = vec![];
+        let req = build_chat_request(&config, &messages, Some("custom-model"), false, None, Some(4096), Some(0.2));
+        assert_eq!(req["model"], "custom-model");
+        assert_eq!(req["max_tokens"], 4096);
+        assert_eq!(req["temperature"], 0.2);
+        assert_eq!(req["stream"], false);
+    }
+
+    #[test]
+    fn test_done_event_serialization_with_finish_reason() {
+        let event = AiStreamEvent::Done {
+            request_id: "req-123".into(),
+            usage: None,
+            finish_reason: Some("length".into()),
+        };
+        let json = serde_json::to_string(&event).unwrap();
+        assert!(json.contains("\"finish_reason\":\"length\""));
+        assert!(json.contains("\"type\":\"done\""));
+    }
+}
+

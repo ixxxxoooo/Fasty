@@ -1,9 +1,9 @@
 <!-- @author ixxxxoooo -->
 <!-- 设置页面 — 分类丰富、样式规范 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, type Component } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
   ArrowLeft,
@@ -35,6 +35,11 @@ import {
   Mouse,
   Shield,
   Timer,
+  Sparkles,
+  Sliders,
+  Layers,
+  RotateCcw,
+  Check,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
@@ -44,6 +49,7 @@ import {
   checkAccessibilityPermission, requestAccessibilityPermission,
   getSuperPanelMouseEnabled, setSuperPanelMouseEnabled,
   getSuperPanelMouseThreshold, setSuperPanelMouseThreshold,
+  getSuperPanelMiddleClickEnabled, setSuperPanelMiddleClickEnabled,
 } from '@/services/tauri';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import ShortcutRecorder from '@/components/settings/ShortcutRecorder.vue';
@@ -53,11 +59,23 @@ import { invoke } from '@tauri-apps/api/core';
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 const settingsStore = useSettingsStore();
 const pluginsStore = usePluginsStore();
 
-/** 当前选中的设置分类 */
-const activeSection = ref('general');
+/** 当前选中的设置分类（支持通过 ?tab=super-panel 直达） */
+const activeSection = ref(
+  typeof route.query.tab === 'string' && route.query.tab ? route.query.tab : 'general'
+);
+
+watch(
+  () => route.query.tab,
+  (newTab) => {
+    if (newTab && typeof newTab === 'string') {
+      activeSection.value = newTab;
+    }
+  }
+);
 
 /** 展开的插件 ID */
 const expandedPluginId = ref<string | null>(null);
@@ -88,6 +106,7 @@ let unlistenDragDrop: UnlistenFn | null = null;
 /** 设置分类列表 — 更丰富的分组 */
 const sections = computed(() => [
   { id: 'general', label: t('settings.sections.general'), icon: Settings },
+  { id: 'super-panel', label: t('settings.sections.superPanel'), icon: Sparkles },
   { id: 'appearance', label: t('settings.sections.appearance'), icon: Palette },
   { id: 'search', label: t('settings.sections.search'), icon: Search },
   { id: 'shortcuts', label: t('settings.sections.shortcuts'), icon: Keyboard },
@@ -479,7 +498,8 @@ async function loadPluginShortcuts() {
 
 // ─── 超级面板配置状态 ───
 const superPanelMouseEnabled = ref(true);
-const superPanelMouseThreshold = ref(500);
+const superPanelMouseThreshold = ref(450);
+const superPanelMiddleClickEnabled = ref(false);
 const accessibilityGranted = ref(true);
 
 /** 加载超级面板配置 */
@@ -487,6 +507,7 @@ async function loadSuperPanelConfig() {
   try {
     superPanelMouseEnabled.value = await getSuperPanelMouseEnabled();
     superPanelMouseThreshold.value = await getSuperPanelMouseThreshold();
+    superPanelMiddleClickEnabled.value = await getSuperPanelMiddleClickEnabled();
     accessibilityGranted.value = await checkAccessibilityPermission();
   } catch (e) {
     console.error('加载超级面板配置失败:', e);
@@ -500,6 +521,16 @@ async function toggleSuperPanelMouse(enabled: boolean) {
     await setSuperPanelMouseEnabled(enabled);
   } catch (e) {
     console.error('设置超级面板鼠标触发失败:', e);
+  }
+}
+
+/** 切换鼠标中键触发开关 */
+async function toggleSuperPanelMiddleClick(enabled: boolean) {
+  superPanelMiddleClickEnabled.value = enabled;
+  try {
+    await setSuperPanelMiddleClickEnabled(enabled);
+  } catch (e) {
+    console.error('设置超级面板中键触发失败:', e);
   }
 }
 
@@ -530,6 +561,40 @@ async function refreshAccessibilityStatus() {
   } catch (e) {
     console.error('检查权限失败:', e);
   }
+}
+
+/** 清空最近使用记录 */
+const clearRecentSuccess = ref(false);
+async function handleClearRecentUsage() {
+  try {
+    await settingsStore.updateSetting('recent_usage', '[]');
+    clearRecentSuccess.value = true;
+    setTimeout(() => {
+      clearRecentSuccess.value = false;
+    }, 2500);
+  } catch (e) {
+    console.error('清空最近使用记录失败:', e);
+  }
+}
+
+/** 更新面板不透明度 */
+async function updateSuperPanelOpacity(val: number) {
+  await settingsStore.updateSetting('super_panel_opacity', String(val));
+}
+
+/** 更新背景模糊度 */
+async function updateSuperPanelBlur(val: number) {
+  await settingsStore.updateSetting('super_panel_blur', String(val));
+}
+
+/** 切换最近使用展示开关 */
+async function toggleSuperPanelShowRecents(enabled: boolean) {
+  await settingsStore.updateSetting('super_panel_show_recents', String(enabled));
+}
+
+/** 切换剪贴板预览卡片展示开关 */
+async function toggleSuperPanelShowClipboard(enabled: boolean) {
+  await settingsStore.updateSetting('super_panel_show_clipboard', String(enabled));
 }
 
 /** 更新全局唤起快捷键 */
@@ -823,9 +888,21 @@ onUnmounted(() => {
             </details>
           </div>
 
-          <!-- 超级面板配置 -->
+        </section>
+
+        <!-- ═══════════ 超级面板 ═══════════ -->
+        <section v-if="activeSection === 'super-panel'" class="settings-section">
+          <div class="section-header">
+            <Sparkles :size="20" class="section-header-icon" />
+            <div>
+              <h2 class="section-title">{{ $t('settings.superPanel.title') }}</h2>
+              <p class="section-desc">{{ $t('settings.superPanel.desc') }}</p>
+            </div>
+          </div>
+
+          <!-- 1. 唤醒与触发方式 -->
           <div class="setting-group">
-            <h3 class="group-title">{{ $t('settings.superPanel.title') }}</h3>
+            <h3 class="group-title">{{ $t('settings.superPanel.groupTrigger') }}</h3>
 
             <!-- 超级面板快捷键 -->
             <div class="hk-table">
@@ -872,8 +949,8 @@ onUnmounted(() => {
                   type="range"
                   class="temp-slider"
                   :value="superPanelMouseThreshold"
-                  min="300"
-                  max="1500"
+                  min="200"
+                  max="1000"
                   step="50"
                   @input="updateMouseThreshold(parseInt(($event.target as HTMLInputElement).value))"
                 />
@@ -881,8 +958,27 @@ onUnmounted(() => {
               </div>
             </div>
 
+            <!-- 鼠标中键触发开关 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Mouse :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.middleClickEnabled') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.middleClickEnabledDesc') }}</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="superPanelMiddleClickEnabled"
+                  @change="toggleSuperPanelMiddleClick(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
             <!-- 辅助功能权限状态 -->
-            <div class="setting-row" v-if="superPanelMouseEnabled">
+            <div class="setting-row" v-if="superPanelMouseEnabled || superPanelMiddleClickEnabled">
               <div class="setting-info">
                 <Shield :size="16" class="setting-row-icon" />
                 <div>
@@ -903,6 +999,136 @@ onUnmounted(() => {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- 2. 面板外观与质感 -->
+          <div class="setting-group">
+            <h3 class="group-title">{{ $t('settings.superPanel.groupAppearance') }}</h3>
+
+            <!-- 不透明度滑块 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Sliders :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.opacity') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.opacityDesc') }}</span>
+                </div>
+              </div>
+              <div class="temp-control">
+                <input
+                  type="range"
+                  class="temp-slider"
+                  :value="settingsStore.superPanelOpacity"
+                  min="50"
+                  max="100"
+                  step="5"
+                  @input="updateSuperPanelOpacity(parseInt(($event.target as HTMLInputElement).value))"
+                />
+                <span class="temp-value">{{ settingsStore.superPanelOpacity }}%</span>
+              </div>
+            </div>
+
+            <!-- 背景模糊度滑块 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Layers :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.blur') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.blurDesc') }}</span>
+                </div>
+              </div>
+              <div class="temp-control">
+                <input
+                  type="range"
+                  class="temp-slider"
+                  :value="settingsStore.superPanelBlur"
+                  min="10"
+                  max="40"
+                  step="2"
+                  @input="updateSuperPanelBlur(parseInt(($event.target as HTMLInputElement).value))"
+                />
+                <span class="temp-value">{{ settingsStore.superPanelBlur }}px</span>
+              </div>
+            </div>
+
+            <!-- 提示文案 -->
+            <div class="sp-settings-tip">
+              {{ $t('settings.superPanel.appearanceTip') }}
+            </div>
+          </div>
+
+          <!-- 3. 工作台内容定制 -->
+          <div class="setting-group">
+            <h3 class="group-title">{{ $t('settings.superPanel.groupContent') }}</h3>
+
+            <!-- “最近使用”开关 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Timer :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.showRecents') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.showRecentsDesc') }}</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.superPanelShowRecents"
+                  @change="toggleSuperPanelShowRecents(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
+            <!-- “剪贴板最新”开关 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <ClipboardList :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.showClipboard') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.showClipboardDesc') }}</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.superPanelShowClipboard"
+                  @change="toggleSuperPanelShowClipboard(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
+            <!-- 清空最近使用记录 -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <RotateCcw :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.superPanel.clearRecents') }}</span>
+                  <span class="setting-desc">{{ $t('settings.superPanel.clearRecentsDesc') }}</span>
+                </div>
+              </div>
+              <button class="permission-btn-secondary" @click="handleClearRecentUsage">
+                <Check :size="12" v-if="clearRecentSuccess" />
+                <span>{{ clearRecentSuccess ? $t('settings.superPanel.clearRecentsSuccess') : $t('settings.superPanel.clearRecentsBtn') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. 快捷工具栏概览 -->
+          <div class="setting-group">
+            <h3 class="group-title">{{ $t('settings.superPanel.groupQuickTools') }}</h3>
+            <p class="setting-desc" style="margin-bottom: 12px;">{{ $t('settings.superPanel.quickToolsDesc') }}</p>
+            <div class="sp-dock-preview-grid">
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">1</span> 📸 截屏</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">2</span> 📋 剪贴板</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">3</span> 🌐 翻译</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">4</span> 🤖 AI 对话</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">5</span> 📝 便签</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">6</span> 🔢 计算器</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">7</span> 💻 系统信息</div>
+              <div class="sp-dock-preview-item"><span class="sp-dock-badge">8</span> ⚙️ JSON 工具</div>
             </div>
           </div>
         </section>
@@ -2483,5 +2709,45 @@ onUnmounted(() => {
   color: var(--color-text-secondary);
   min-width: 28px;
   text-align: center;
+}
+
+/* ─── 超级面板设置专属样式 ─── */
+.sp-settings-tip {
+  margin-top: 12px;
+  padding: 8px 12px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+.sp-dock-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.sp-dock-preview-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--color-text-primary);
+}
+.sp-dock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  background: var(--color-bg-secondary);
+  border-radius: 4px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 </style>

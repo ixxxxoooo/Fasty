@@ -1,16 +1,16 @@
 <!-- @author ixxxxoooo -->
-<!-- 超级面板 v2 — 独立窗口 + 智能数据预览 + 可选操作列表 -->
-<!-- 参考 uTools 超级面板：弹出面板 → 顶部显示智能预览（只读） → 下方列出可选操作 → 用户自主选择 -->
-<!-- UI 对标 Launcher 列表风格：Apple 系统风格、lucide 图标、accent 选中态 -->
+<!-- 超级面板全新重构 — 现代化 macOS 毛玻璃风格 + 双态自适应工作流 + 丰富智能识别与微动作 -->
+<!-- 包含：上下文感知模式（选中文本/文件/代码/颜色/算式等）与微型快捷工作台模式（空白唤醒） -->
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
 import { listen } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import { useI18n } from 'vue-i18n';
 import { logger } from '@/utils/logger';
 import type { ContentMatchResult, ActiveWindowInfo } from '@/types';
-import type { SmartPreview } from '@/services/tauri';
+import { pasteAndReplaceText, getClipboardHistory, type SmartPreview } from '@/services/tauri';
+import { getPluginIconComponent } from '@/utils/pluginIcons';
 import {
   Languages,
   Globe,
@@ -28,14 +28,32 @@ import {
   Loader2,
   Check,
   Bot,
+  Sparkles,
+  FolderOpen,
+  Terminal,
+  QrCode,
+  ArrowRightLeft,
+  FileCode,
+  Phone,
+  Scale,
+  Key,
+  Camera,
+  ClipboardList,
+  StickyNote,
+  Cpu,
+  Settings,
+  X,
+  CornerDownLeft,
+  LayoutGrid,
+  ChevronRight,
   type LucideIcon,
 } from 'lucide-vue-next';
 
 const { t } = useI18n();
 
-// ─── 状态 ───
+// ─── 状态定义 ───
 
-/** 选中的文本内容 */
+/** 选中的文本或路径内容 */
 const selectedText = ref('');
 /** 当前活动窗口信息 */
 const windowInfo = ref<ActiveWindowInfo | null>(null);
@@ -43,224 +61,301 @@ const windowInfo = ref<ActiveWindowInfo | null>(null);
 const pluginMatches = ref<ContentMatchResult[]>([]);
 /** 智能预览数据 */
 const previews = ref<SmartPreview[]>([]);
-/** 当前选中的操作索引 */
+/** 当前选中的操作项索引 */
 const selectedIndex = ref(0);
-/** 是否已接收到数据 */
-const hasData = ref(false);
-/** 复制成功提示 */
-const copyFeedback = ref('');
+/** 是否已完成初始化数据加载 */
+const hasData = ref(true);
+/** 浮层提示信息 */
+const toastMessage = ref('');
+/** 是否展开二维码浮层 */
+const showQrCodeCard = ref(false);
 
-// ─── 内联翻译状态 ───
+/** 当前激活标签：'context' 选区感知 | 'dock' 快捷工具 */
+const activeTab = ref<'context' | 'dock'>('context');
 
-/** 翻译结果 */
-const translationResult = ref('');
-/** 是否正在翻译 */
-const isTranslating = ref(false);
-/** 翻译是否完成（用于显示翻译结果区域） */
-const showTranslation = ref(false);
+/** 内联微动作执行状态与结果 */
+interface InlineActionResult {
+  type: 'translate' | 'summarize' | 'polish' | 'explain' | 'ocr' | 'transform';
+  title: string;
+  content: string;
+  isLoading: boolean;
+  error?: string;
+}
 
-/** 事件监听清理列表 */
+const inlineAction = ref<InlineActionResult | null>(null);
+
+/** 空白桌面态：最近使用条目 */
+interface RecentUsageItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  item_type?: string;
+  plugin_id?: string;
+}
+const recentPlugins = ref<RecentUsageItem[]>([]);
+/** 空白桌面态：最新剪贴板摘要 */
+const latestClipboard = ref('');
+/** 外观与模块展示配置 */
+const panelOpacity = ref(85);
+const panelBlur = ref(28);
+const showRecents = ref(true);
+const showClipboard = ref(true);
+
+/** 事件清理句柄列表 */
 const unlisteners: (() => void)[] = [];
 
-// ─── 操作项类型 ───
+// ─── 计算属性与模式判断 ───
+
+/** 是否处于上下文感知模式（有选中内容或检测结果） */
+const hasContext = computed(() => {
+  return (
+    selectedText.value.trim().length > 0 ||
+    previews.value.some((p) => p.type !== 'PlainText') ||
+    pluginMatches.value.length > 0
+  );
+});
+
+/** 智能推断源语言是否为英文 */
+const detectedIsEnglish = computed(() => {
+  if (primaryPreview.value?.type === 'Translation' && primaryPreview.value.detected_lang) {
+    return primaryPreview.value.detected_lang === 'en';
+  }
+  const text = selectedText.value.slice(0, 120);
+  const hasChinese = /[\u4e00-\u9fff]/.test(text);
+  return !hasChinese;
+});
+
+/** 目标翻译语言标签（中英互译） */
+const targetLangLabel = computed(() => {
+  return detectedIsEnglish.value ? t('superPanel.preview.langZh') : t('superPanel.preview.langEn');
+});
+
+/** 截取显示上下文文本（保持精致单行） */
+const displaySnippet = computed(() => {
+  const text = selectedText.value.trim();
+  if (!text) return '';
+  return text.length > 50 ? text.slice(0, 50) + '...' : text;
+});
+
+/** 首要智能预览项目（优先展示最有信息价值的卡片） */
+const primaryPreview = computed<SmartPreview | null>(() => {
+  const meaningful = previews.value.filter((p) => p.type !== 'PlainText');
+  return meaningful.length > 0 ? meaningful[0] : null;
+});
+
+// ─── 操作项模型 ───
 
 interface ActionItem {
-  /** 唯一标识 */
   id: string;
-  /** 显示标签 */
   label: string;
-  /** lucide 图标组件 */
   icon: LucideIcon;
-  /** 来源插件名（仅插件匹配项有） */
   pluginName?: string;
-  /** 类型标签 */
   typeBadge?: string;
-  /** 执行动作 */
+  shortcutKey?: string;
   action: () => void | Promise<void>;
 }
 
-// ─── 计算属性 ───
-
-/** 截取显示文本（过长时省略） */
-const displayText = computed(() => {
-  const text = selectedText.value;
-  if (text.length > 60) return text.slice(0, 60) + '...';
-  return text;
-});
-
-/** 有意义的预览（过滤掉 PlainText） */
-const meaningfulPreviews = computed(() => {
-  return previews.value.filter(p => p.type !== 'PlainText');
-});
-
-/** 是否有有意义的预览数据 */
-const hasPreview = computed(() => meaningfulPreviews.value.length > 0);
-
-/** 获取预览的 lucide 图标 */
-function getPreviewIconComponent(type: string): LucideIcon {
-  const map: Record<string, LucideIcon> = {
-    Timestamp: Clock,
-    Url: Globe,
-    Color: Palette,
-    IpAddress: Network,
-    Json: Braces,
-    MathExpr: Calculator,
-    Email: Mail,
-    Translation: Languages,
-  };
-  return map[type] || FileText;
-}
-
-/** 获取预览摘要文本（紧凑单行） */
-function getPreviewSummary(preview: SmartPreview): string {
-  switch (preview.type) {
-    case 'Timestamp':
-      return preview.formatted || '';
-    case 'Url':
-      return preview.domain || preview.url || '';
-    case 'Color':
-      return `${preview.hex || ''} ${preview.rgb || ''}`.trim();
-    case 'IpAddress':
-      return `${preview.ip || ''} (${preview.version || ''})`;
-    case 'Json':
-      return `${preview.line_count || 0} ${t('superPanel.preview.lines', '行')}`;
-    case 'MathExpr':
-      return `${preview.expr || ''} = ${preview.result || ''}`;
-    case 'Email':
-      return preview.email || '';
-    case 'Translation':
-      return preview.detected_lang === 'en' ? 'English' : '中文';
-    default:
-      return '';
-  }
-}
-
-/** 获取预览副标题 */
-function getPreviewSubtitle(preview: SmartPreview): string {
-  switch (preview.type) {
-    case 'Timestamp':
-      return preview.relative || '';
-    case 'Url':
-      return `${preview.protocol || 'https'}://`;
-    case 'Color':
-      return '';
-    case 'IpAddress':
-      return '';
-    case 'MathExpr':
-      return '';
-    case 'Translation':
-      return t('superPanel.preview.canTranslate', '可翻译，在下方选择操作');
-    default:
-      return '';
-  }
-}
-
-/**
- * 构建完整的操作列表
- */
+/** 构建上下文模式下的完整可选动作列表 */
 const actionList = computed<ActionItem[]>(() => {
+  if (!hasContext.value) return [];
   const actions: ActionItem[] = [];
 
-  // ── 1. 基于智能预览的内置操作 ──
-  for (const preview of previews.value) {
-    switch (preview.type) {
-      case 'Translation':
-        if (preview.detected_lang) {
-          const targetLang = preview.detected_lang === 'en' ? '中文' : 'English';
-          // AI 翻译（面板内直接翻译，不跳转插件）
-          actions.push({
-            id: `ai-translate-${preview.detected_lang}`,
-            label: t('superPanel.action.aiTranslate', { target: targetLang }, `AI 翻译为${targetLang}`),
-            icon: Bot,
-            typeBadge: 'AI',
-            action: () => doInlineTranslate(selectedText.value, preview.detected_lang!),
-          });
-        }
-        break;
-
+  // 1. 基于智能检测生成的专属动作
+  for (const p of previews.value) {
+    switch (p.type) {
       case 'Url':
-        if (preview.url) {
+        if (p.url) {
           actions.push({
             id: 'open-url',
-            label: t('superPanel.action.openUrl', '在浏览器中打开'),
+            label: t('superPanel.action.openUrl'),
             icon: ExternalLink,
-            typeBadge: preview.domain || 'URL',
-            action: () => openUrl(preview.url!),
+            typeBadge: p.domain || 'URL',
+            action: () => openUrl(p.url!),
           });
         }
         break;
 
-      case 'Email':
-        if (preview.email) {
+      case 'FilePath':
+        if (p.path) {
+          const filePath = p.path;
+          const isDir = !!p.is_dir;
           actions.push({
-            id: 'send-email',
-            label: t('superPanel.action.sendEmail', '发送邮件'),
-            icon: Mail,
-            typeBadge: preview.domain || 'Email',
-            action: () => openUrl(`mailto:${preview.email}`),
+            id: 'reveal-file',
+            label: t('superPanel.action.revealInFinder'),
+            icon: FolderOpen,
+            typeBadge: p.ext ? `.${p.ext}` : 'Path',
+            action: () => invoke('shell_show_in_folder', { path: filePath }),
+          });
+          actions.push({
+            id: 'terminal-file',
+            label: t('superPanel.action.openInTerminal'),
+            icon: Terminal,
+            typeBadge: 'Terminal',
+            action: () => invoke('shell_open_path', { path: isDir ? filePath : filePath.substring(0, filePath.lastIndexOf('/')) }),
+          });
+          actions.push({
+            id: 'copy-file-path',
+            label: t('superPanel.action.copyPath'),
+            icon: Copy,
+            typeBadge: 'Path',
+            action: () => copyToClipboard(filePath),
           });
         }
         break;
 
-      case 'IpAddress':
-        actions.push({
-          id: 'ip-query',
-          label: t('superPanel.action.queryIp', '查询 IP 信息'),
-          icon: Network,
-          typeBadge: preview.version || 'IP',
-          action: () => openInPlugin('ip-query', '', preview.ip || selectedText.value),
-        });
+      case 'FinderSelection':
+        if (p.paths && p.paths.length > 0) {
+          actions.push({
+            id: 'terminal-finder',
+            label: t('superPanel.action.openInTerminal'),
+            icon: Terminal,
+            typeBadge: 'Terminal',
+            action: () => {
+              const first = p.paths![0];
+              invoke('shell_open_path', { path: first.endsWith('/') ? first : first.substring(0, first.lastIndexOf('/')) });
+            },
+          });
+          actions.push({
+            id: 'copy-finder-paths',
+            label: t('superPanel.action.copyPath'),
+            icon: Copy,
+            typeBadge: `${p.count} ${t('superPanel.preview.lines')}`,
+            action: () => copyToClipboard(p.paths!.join('\n')),
+          });
+        }
         break;
 
-      case 'Json':
-        actions.push({
-          id: 'format-json',
-          label: t('superPanel.action.formatJson', 'JSON 格式化'),
-          icon: Braces,
-          typeBadge: `${preview.line_count || ''}${t('superPanel.preview.lines', '行')}`,
-          action: () => openInPlugin('json-formatter', '', selectedText.value),
-        });
+      case 'Base64':
+        if (p.decoded) {
+          actions.push({
+            id: 'decode-base64',
+            label: t('superPanel.action.decodeBase64'),
+            icon: FileCode,
+            typeBadge: 'Base64',
+            action: () => {
+              inlineAction.value = {
+                type: 'transform',
+                title: t('superPanel.preview.base64'),
+                content: p.decoded!,
+                isLoading: false,
+              };
+            },
+          });
+        }
+        break;
+
+      case 'UrlEncoded':
+        if (p.decoded) {
+          actions.push({
+            id: 'decode-url',
+            label: t('superPanel.action.decodeUrl'),
+            icon: Globe,
+            typeBadge: 'URL Decode',
+            action: () => {
+              inlineAction.value = {
+                type: 'transform',
+                title: t('superPanel.preview.urlEncoded'),
+                content: p.decoded!,
+                isLoading: false,
+              };
+            },
+          });
+        }
         break;
 
       case 'MathExpr':
-        if (preview.result !== undefined) {
+        if (p.result !== undefined) {
           actions.push({
-            id: 'copy-math-result',
-            label: t('superPanel.action.copyResult', { result: preview.result }, `复制计算结果: ${preview.result}`),
+            id: 'copy-math',
+            label: t('superPanel.action.copyResult', { result: p.result }),
             icon: Calculator,
-            typeBadge: `${preview.expr} =`,
-            action: () => copyToClipboard(String(preview.result)),
-          });
-        }
-        break;
-
-      case 'Timestamp':
-        if (preview.formatted) {
-          actions.push({
-            id: 'copy-timestamp',
-            label: t('superPanel.action.copyFormatted', '复制格式化时间'),
-            icon: Clock,
-            typeBadge: preview.relative || '',
-            action: () => copyToClipboard(preview.formatted!),
+            typeBadge: `${p.expr} =`,
+            action: () => copyToClipboard(String(p.result)),
           });
         }
         break;
 
       case 'Color':
-        if (preview.hex) {
+        if (p.hex) {
           actions.push({
-            id: 'copy-color',
-            label: t('superPanel.action.copyColor', { color: preview.hex }, `复制颜色值 ${preview.hex}`),
+            id: 'copy-hex',
+            label: t('superPanel.action.copyColor', { color: p.hex }),
             icon: Palette,
-            typeBadge: preview.rgb || '',
-            action: () => copyToClipboard(preview.hex!),
+            typeBadge: p.rgb || 'HEX',
+            action: () => copyToClipboard(p.hex!),
           });
         }
+        break;
+
+      case 'Timestamp':
+        if (p.formatted) {
+          actions.push({
+            id: 'copy-timestamp',
+            label: t('superPanel.action.copyFormatted'),
+            icon: Clock,
+            typeBadge: p.relative || 'Time',
+            action: () => copyToClipboard(p.formatted!),
+          });
+        }
+        break;
+
+      case 'Email':
+        if (p.email) {
+          actions.push({
+            id: 'send-email',
+            label: t('superPanel.action.sendEmail'),
+            icon: Mail,
+            typeBadge: p.domain || 'Email',
+            action: () => openUrl(`mailto:${p.email}`),
+          });
+        }
+        break;
+
+      case 'PhoneNumber':
+        if (p.formatted) {
+          actions.push({
+            id: 'copy-phone',
+            label: `${t('common.copy', '复制')} ${p.formatted}`,
+            icon: Phone,
+            typeBadge: 'Phone',
+            action: () => copyToClipboard(p.original || p.formatted!),
+          });
+        }
+        break;
+
+      case 'UnitConversion':
+        if (p.conversions && p.conversions.length > 0) {
+          actions.push({
+            id: 'copy-unit-conv',
+            label: `${t('common.copy', '复制')} ${p.conversions[0]}`,
+            icon: Scale,
+            typeBadge: p.from_unit || 'Unit',
+            action: () => copyToClipboard(p.conversions![0]),
+          });
+        }
+        break;
+
+      case 'Translation':
+        actions.push({
+          id: 'quick-translate',
+          label: t('superPanel.action.translate', { target: targetLangLabel.value }),
+          icon: Languages,
+          typeBadge: p.detected_lang ? p.detected_lang.toUpperCase() : 'Translate',
+          action: () => runAiAction('translate'),
+        });
+        actions.push({
+          id: 'open-translator-plugin',
+          label: t('superPanel.action.openInTranslator'),
+          icon: ExternalLink,
+          typeBadge: t('superPanel.action.plugin'),
+          action: () => launchQuickTool('translator', { text: selectedText.value }),
+        });
         break;
     }
   }
 
-  // ── 2. 插件匹配结果 ──
+  // 2. 匹配到的插件功能
   for (const m of pluginMatches.value) {
     actions.push({
       id: `plugin-${m.plugin_id}:${m.feature_code}`,
@@ -272,21 +367,21 @@ const actionList = computed<ActionItem[]>(() => {
     });
   }
 
-  // ── 3. 通用操作 ──
+  // 3. 通用基础操作
   if (selectedText.value.trim()) {
     actions.push({
       id: 'copy-text',
-      label: t('superPanel.action.copyText', '复制选中文本'),
+      label: t('superPanel.action.copyText'),
       icon: Copy,
-      typeBadge: t('superPanel.action.builtIn', '内置'),
+      typeBadge: t('superPanel.action.builtIn'),
       action: () => copyToClipboard(selectedText.value),
     });
 
     actions.push({
       id: 'search-text',
-      label: t('superPanel.action.searchText', '搜索选中文本'),
+      label: t('superPanel.action.searchText'),
       icon: Search,
-      typeBadge: t('superPanel.action.builtIn', '内置'),
+      typeBadge: 'Google',
       action: () => openUrl(`https://www.google.com/search?q=${encodeURIComponent(selectedText.value)}`),
     });
   }
@@ -294,101 +389,215 @@ const actionList = computed<ActionItem[]>(() => {
   return actions;
 });
 
-// ─── 方法 ───
+// ─── 动作执行方法 ───
 
-/**
- * 在面板内使用 AI 直接翻译（不跳转插件）
- * @param text 需要翻译的文本
- * @param sourceLang 源语言
- */
-async function doInlineTranslate(text: string, sourceLang: string) {
-  if (!text.trim() || isTranslating.value) return;
+/** 执行内联 AI 任务（翻译、总结、润色、解释） */
+async function runAiAction(type: 'translate' | 'summarize' | 'polish' | 'explain') {
+  const text = selectedText.value.trim();
+  if (!text || inlineAction.value?.isLoading) return;
 
-  isTranslating.value = true;
-  showTranslation.value = true;
-  translationResult.value = '';
+  const titleMap = {
+    translate: t('superPanel.action.translateResult'),
+    summarize: t('superPanel.action.summarizeResult'),
+    polish: t('superPanel.action.polishResult'),
+    explain: t('superPanel.action.explainResult'),
+  };
+
+  const loadingPromptMap = {
+    translate: t('superPanel.action.translatingText'),
+    summarize: t('superPanel.action.summarizingText'),
+    polish: t('superPanel.action.polishingText'),
+    explain: t('superPanel.action.explainingText'),
+  };
+
+  inlineAction.value = {
+    type,
+    title: titleMap[type],
+    content: loadingPromptMap[type],
+    isLoading: true,
+  };
   adjustWindowHeight();
 
+  // 检查是否配置了 AI
+  let hasAiConfig = false;
   try {
-    const targetLang = sourceLang === 'en' ? '中文' : 'English';
-    const result = await invoke<{ role: string; content: string | null }>('ai_chat', {
+    const aiConfig = await invoke<{ provider?: string; api_key?: string }>('ai_get_config');
+    hasAiConfig = !!(aiConfig?.provider && aiConfig?.api_key);
+  } catch {
+    hasAiConfig = false;
+  }
+
+  // 翻译场景：若未配置 AI，直接调用快速翻译服务，避免用户无谓等待
+  if (type === 'translate' && !hasAiConfig) {
+    try {
+      const fromLang = detectedIsEnglish.value ? 'en' : 'zh-CN';
+      const toLang = detectedIsEnglish.value ? 'zh-CN' : 'en';
+      const translated = await invoke<string>('translate_text', {
+        text,
+        from: fromLang,
+        to: toLang,
+      });
+      inlineAction.value.content = translated;
+      inlineAction.value.isLoading = false;
+      return;
+    } catch (err) {
+      logger.error('super-panel', `快速翻译失败: ${err}`);
+      inlineAction.value.content = t('superPanel.action.translateFailed');
+      inlineAction.value.isLoading = false;
+      inlineAction.value.error = String(err);
+      return;
+    } finally {
+      adjustWindowHeight();
+    }
+  }
+
+  // 非翻译场景：未配置 AI 则友好提示配置
+  if (!hasAiConfig) {
+    inlineAction.value.content = t('translator.aiNotConfigured', '请先在应用设置中配置 AI 模型及密钥');
+    inlineAction.value.isLoading = false;
+    adjustWindowHeight();
+    return;
+  }
+
+  // 根据类型定制 Prompt
+  let systemPrompt = '';
+  switch (type) {
+    case 'translate': {
+      const isEnglish = detectedIsEnglish.value;
+      const target = isEnglish ? 'Chinese' : 'English';
+      systemPrompt = `You are a professional native translator. Translate the given text into fluent ${target}. Output ONLY the direct translation without any explanation or quotes.`;
+      break;
+    }
+    case 'summarize':
+      systemPrompt = `Summarize the key takeaway of the following text in 1-2 concise, clear bullet points or a single punchy sentence. Output only the summary.`;
+      break;
+    case 'polish':
+      systemPrompt = `Polish and improve the following text, correcting grammar, word choice, and phrasing to be professional, native, and clear. Output ONLY the polished version.`;
+      break;
+    case 'explain':
+      systemPrompt = `Explain the meaning, context, or code of the following snippet in a clear, concise paragraph suitable for quick reading.`;
+      break;
+  }
+
+  try {
+    const res = await invoke<{ role: string; content: string | null }>('ai_chat', {
       messages: [
-        {
-          role: 'system',
-          content: `You are a professional translator. Translate the following text to ${targetLang}. Only output the translation result, nothing else. Do not add any explanations.`,
-        },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: text },
       ],
     });
-    if (result?.content) {
-      translationResult.value = result.content;
+    if (res?.content) {
+      inlineAction.value.content = res.content.trim();
+      inlineAction.value.isLoading = false;
     } else {
-      translationResult.value = t('superPanel.action.translateFailed', '翻译失败');
+      throw new Error('AI 返回空内容');
     }
-  } catch (e) {
-    logger.warn('super-panel', `AI 翻译失败: ${e}`);
-    // AI 不可用时回退到免费翻译 API
-    try {
-      const fromCode = sourceLang === 'en' ? 'en' : 'zh-CN';
-      const toCode = sourceLang === 'en' ? 'zh-CN' : 'en';
-      const fallback = await invoke<string>('translate_text', {
-        text, from: fromCode, to: toCode,
-      });
-      translationResult.value = fallback;
-    } catch (e2) {
-      translationResult.value = t('superPanel.action.translateFailed', '翻译失败');
-      logger.error('super-panel', `翻译回退也失败: ${e2}`);
+  } catch (err) {
+    logger.warn('super-panel', `AI ${type} 失败: ${err}`);
+    if (type === 'translate') {
+      // 翻译回退
+      try {
+        const fromLang = detectedIsEnglish.value ? 'en' : 'zh-CN';
+        const toLang = detectedIsEnglish.value ? 'zh-CN' : 'en';
+        const fallback = await invoke<string>('translate_text', {
+          text,
+          from: fromLang,
+          to: toLang,
+        });
+        inlineAction.value.content = fallback;
+        inlineAction.value.isLoading = false;
+        return;
+      } catch (e2) {
+        logger.error('super-panel', `翻译回退失败: ${e2}`);
+      }
     }
+    inlineAction.value.content = t('superPanel.action.translateFailed');
+    inlineAction.value.isLoading = false;
+    inlineAction.value.error = String(err);
   } finally {
-    isTranslating.value = false;
     adjustWindowHeight();
   }
 }
 
-/** 重置翻译状态 */
-function resetTranslation() {
-  showTranslation.value = false;
-  translationResult.value = '';
-  isTranslating.value = false;
-}
+/** 执行文本变形（大小写转换、清除多余换行排版） */
+function runTextTransform(kind: 'upper' | 'lower' | 'camel' | 'snake' | 'cleanLines') {
+  const text = selectedText.value;
+  if (!text) return;
 
-/**
- * 跳转到插件处理
- */
-async function openInPlugin(pluginId: string, command: string, content: string) {
-  const query: Record<string, string> = { from: 'super-panel' };
-  if (command) query.command = command;
-  if (content) query.initialContent = content;
+  let transformed = '';
+  let title = '';
 
-  await getCurrentWindow().hide();
-
-  const { emit } = await import('@tauri-apps/api/event');
-  await emit('super-panel-navigate', { pluginId, query });
-}
-
-/**
- * 选择插件匹配项
- */
-async function selectPluginMatch(result: ContentMatchResult) {
-  const query: Record<string, string> = {
-    command: result.feature_code,
-    matchType: result.match_type,
-    from: 'super-panel',
-  };
-  if (selectedText.value) {
-    query.initialContent = selectedText.value;
+  switch (kind) {
+    case 'upper':
+      transformed = text.toUpperCase();
+      title = t('superPanel.action.toUpper');
+      break;
+    case 'lower':
+      transformed = text.toLowerCase();
+      title = t('superPanel.action.toLower');
+      break;
+    case 'camel':
+      transformed = text
+        .replace(/[-_\s]+(.)?/g, (_, c) => (c ? c.toUpperCase() : ''))
+        .replace(/^(.)/, (c) => c.toLowerCase());
+      title = t('superPanel.action.toCamel');
+      break;
+    case 'snake':
+      transformed = text
+        .replace(/\s+/g, '_')
+        .replace(/([a-z])([A-Z])/g, '$1_$2')
+        .toLowerCase();
+      title = t('superPanel.action.toSnake');
+      break;
+    case 'cleanLines':
+      transformed = text
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      title = t('superPanel.action.removeNewlines');
+      break;
   }
 
-  await getCurrentWindow().hide();
-
-  const { emit } = await import('@tauri-apps/api/event');
-  await emit('super-panel-navigate', {
-    pluginId: result.plugin_id,
-    query,
-  });
+  inlineAction.value = {
+    type: 'transform',
+    title,
+    content: transformed,
+    isLoading: false,
+  };
+  adjustWindowHeight();
 }
 
-/** 在浏览器中打开 URL */
+/** 替换原选中文本 (Option+Enter) */
+async function handleReplaceOriginal(textToPaste: string) {
+  try {
+    await getCurrentWindow().hide();
+    await pasteAndReplaceText(textToPaste);
+    showToast(t('superPanel.action.replaced'));
+  } catch (err) {
+    logger.error('super-panel', `替换原文失败: ${err}`);
+  }
+}
+
+/** 复制并关闭面板 */
+async function copyToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(t('superPanel.action.copied'));
+    setTimeout(() => void closePanel(), 400);
+  } catch {
+    logger.warn('super-panel', '写入剪贴板失败');
+  }
+}
+
+/** 展示轻量 Toast 提示 */
+function showToast(msg: string) {
+  toastMessage.value = msg;
+  setTimeout(() => {
+    toastMessage.value = '';
+  }, 1200);
+}
+
+/** 打开外部 URL */
 async function openUrl(url: string) {
   try {
     await invoke('plugin:opener|open_url', { url });
@@ -398,54 +607,117 @@ async function openUrl(url: string) {
   await getCurrentWindow().hide();
 }
 
-/** 复制文本到剪贴板 */
-async function copyToClipboard(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    copyFeedback.value = t('superPanel.action.copied', '已复制');
-    setTimeout(() => { copyFeedback.value = ''; }, 1200);
-  } catch {
-    logger.warn('super-panel', '复制到剪贴板失败');
+/** 导航到对应插件 */
+async function selectPluginMatch(result: ContentMatchResult) {
+  const query: Record<string, string> = {
+    command: result.feature_code,
+    matchType: result.match_type,
+    from: 'super-panel',
+  };
+  if (selectedText.value) {
+    query.initialContent = selectedText.value;
+    query.text = selectedText.value;
   }
-  setTimeout(() => void closePanel(), 600);
+
+  await getCurrentWindow().hide();
+  const { emitTo } = await import('@tauri-apps/api/event');
+  await emitTo('launcher', 'super-panel-navigate', {
+    pluginId: result.plugin_id,
+    query,
+  });
+  try {
+    await invoke('show_main_window');
+  } catch {}
 }
 
-/** 关闭面板 */
+/** 快捷打开任意内置工具插件 */
+async function launchQuickTool(pluginId: string, extraQuery?: Record<string, string>) {
+  await getCurrentWindow().hide();
+  const { emitTo } = await import('@tauri-apps/api/event');
+  const query: Record<string, string> = { from: 'super-panel', ...extraQuery };
+  await emitTo('launcher', 'super-panel-navigate', { pluginId, query });
+  try {
+    await invoke('show_main_window');
+  } catch {}
+}
+
+/** 打开系统设置（直达超级面板设置页） */
+async function openSettings() {
+  await getCurrentWindow().hide();
+  const { emitTo } = await import('@tauri-apps/api/event');
+  await emitTo('launcher', 'super-panel-navigate', {
+    pluginId: 'settings',
+    query: { tab: 'super-panel', from: 'super-panel' },
+  });
+  try {
+    await invoke('show_main_window');
+  } catch {}
+}
+
+/** 响应最近使用条目点击 */
+async function handleRecentClick(item: RecentUsageItem) {
+  if (item.item_type === 'app') {
+    try {
+      await invoke('open_app', { path: item.subtitle || item.id });
+      await closePanel();
+    } catch (e) {
+      console.error('打开应用失败:', e);
+    }
+    return;
+  }
+  const pid = item.plugin_id || item.id.replace(/^plugin:/, '');
+  await launchQuickTool(pid);
+}
+
+/** 关闭超级面板窗口 */
 async function closePanel() {
-  hasData.value = false;
-  copyFeedback.value = '';
-  resetTranslation();
+  toastMessage.value = '';
+  inlineAction.value = null;
+  showQrCodeCard.value = false;
   await getCurrentWindow().hide();
 }
 
-/** 执行选中的操作 */
-function executeSelected() {
-  const item = actionList.value[selectedIndex.value];
-  if (item) void item.action();
-}
+// ─── 键盘导航与交互 ───
 
-/** 键盘导航 */
 function handleKeydown(e: KeyboardEvent) {
   if (!hasData.value) return;
 
+  // Option+Enter: 快捷回填替换原文
+  if (e.altKey && e.key === 'Enter') {
+    e.preventDefault();
+    if (inlineAction.value?.content && !inlineAction.value.isLoading) {
+      void handleReplaceOriginal(inlineAction.value.content);
+    }
+    return;
+  }
+
   switch (e.key) {
+    case 'ArrowLeft':
+    case 'ArrowRight':
+      if (hasContext.value) {
+        e.preventDefault();
+        activeTab.value = activeTab.value === 'context' ? 'dock' : 'context';
+      }
+      break;
     case 'ArrowDown':
       e.preventDefault();
-      if (selectedIndex.value < actionList.value.length - 1) {
+      if (activeTab.value === 'context' && selectedIndex.value < actionList.value.length - 1) {
         selectedIndex.value++;
         scrollToSelected();
       }
       break;
     case 'ArrowUp':
       e.preventDefault();
-      if (selectedIndex.value > 0) {
+      if (activeTab.value === 'context' && selectedIndex.value > 0) {
         selectedIndex.value--;
         scrollToSelected();
       }
       break;
     case 'Enter':
       e.preventDefault();
-      executeSelected();
+      if (activeTab.value === 'context' && actionList.value[selectedIndex.value]) {
+        void actionList.value[selectedIndex.value].action();
+      }
       break;
     case 'Escape':
       e.preventDefault();
@@ -454,16 +726,30 @@ function handleKeydown(e: KeyboardEvent) {
     default:
       if (e.key >= '1' && e.key <= '9') {
         const idx = parseInt(e.key) - 1;
-        if (actionList.value[idx]) {
+        if (hasContext.value && activeTab.value === 'context' && actionList.value[idx]) {
           e.preventDefault();
           void actionList.value[idx].action();
+        } else if (activeTab.value === 'dock') {
+          const quickToolList = [
+            'screenshot',
+            'clipboard-history',
+            'translator',
+            'ai-chat',
+            'memo',
+            'calc-pad',
+            'system-info',
+            'json-formatter',
+          ];
+          if (quickToolList[idx]) {
+            e.preventDefault();
+            void launchQuickTool(quickToolList[idx], selectedText.value ? { text: selectedText.value } : undefined);
+          }
         }
       }
       break;
   }
 }
 
-/** 滚动到选中项 */
 function scrollToSelected() {
   nextTick(() => {
     const el = document.querySelector('.sp-action.active');
@@ -471,33 +757,93 @@ function scrollToSelected() {
   });
 }
 
-/** 调整窗口高度以适应内容 */
+/** 缓存当前窗口已生效的逻辑高度，避免重复触发底层 setSize */
+let lastAppliedHeight = 360;
+
+/** 动态调整独立浮动窗口高度 */
 async function adjustWindowHeight() {
   await nextTick();
-  // 等两帧确保 DOM 更新完毕
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const container = document.querySelector('.super-panel-root');
-  if (container) {
-    const height = Math.min(Math.max(container.scrollHeight + 2, 80), 480);
-    try {
-      await getCurrentWindow().setSize(
-        new (await import('@tauri-apps/api/dpi')).LogicalSize(380, height)
-      );
-    } catch {
-      // 忽略
+  const root = document.querySelector('.super-panel-root');
+  if (root) {
+    const targetHeight = Math.min(Math.max(Math.ceil(root.scrollHeight), 120), 560);
+    // 仅当高度实际发生显著变化（>3px）时才调用 OS 级 resize，彻底杜绝无谓的窗口抖动
+    if (Math.abs(targetHeight - lastAppliedHeight) > 3) {
+      lastAppliedHeight = targetHeight;
+      try {
+        await getCurrentWindow().setSize(new LogicalSize(390, targetHeight));
+      } catch {
+        // 忽略平台特定微缩放异常
+      }
     }
+  }
+}
+
+/** 加载超级面板外观与模块展示配置 */
+async function loadPanelAppearanceSettings() {
+  try {
+    const opacityStr = await invoke<string | null>('get_setting', { key: 'super_panel_opacity' });
+    if (opacityStr) {
+      const val = parseInt(opacityStr, 10);
+      if (Number.isFinite(val) && val >= 30 && val <= 100) panelOpacity.value = val;
+    }
+  } catch {}
+  try {
+    const blurStr = await invoke<string | null>('get_setting', { key: 'super_panel_blur' });
+    if (blurStr) {
+      const val = parseInt(blurStr, 10);
+      if (Number.isFinite(val) && val >= 0 && val <= 60) panelBlur.value = val;
+    }
+  } catch {}
+  try {
+    const recentsStr = await invoke<string | null>('get_setting', { key: 'super_panel_show_recents' });
+    if (recentsStr !== null && recentsStr !== undefined) showRecents.value = recentsStr !== 'false';
+  } catch {}
+  try {
+    const clipStr = await invoke<string | null>('get_setting', { key: 'super_panel_show_clipboard' });
+    if (clipStr !== null && clipStr !== undefined) showClipboard.value = clipStr !== 'false';
+  } catch {}
+}
+
+/** 加载空白工作台态的数据（最近使用 + 剪贴板最新） */
+async function loadDesktopHubData() {
+  await loadPanelAppearanceSettings();
+  try {
+    const recents = await invoke<any[]>('get_recent_usage');
+    if (recents && Array.isArray(recents)) {
+      recentPlugins.value = recents.slice(0, 4).map((item) => ({
+        id: item.id,
+        title: item.title || item.name || item.id,
+        subtitle: item.subtitle,
+        icon: item.icon,
+        item_type: item.item_type,
+        plugin_id: item.plugin_id,
+      }));
+    } else {
+      recentPlugins.value = [];
+    }
+  } catch {
+    recentPlugins.value = [];
+  }
+  try {
+    const history = await getClipboardHistory(1);
+    if (history && history.length > 0 && history[0].content?.trim()) {
+      latestClipboard.value = history[0].content.trim().slice(0, 80);
+    } else {
+      latestClipboard.value = '';
+    }
+  } catch {
+    latestClipboard.value = '';
   }
 }
 
 // ─── 生命周期 ───
 
 onMounted(async () => {
-  const unShow = await listen<{
+  const unShowV2 = await listen<{
     selectedText: string;
     windowInfo: ActiveWindowInfo | null;
     matches: ContentMatchResult[];
     previews: SmartPreview[];
-    cursorPosition: { x: number; y: number };
   }>('super-panel-show-v2', (event) => {
     const data = event.payload;
     selectedText.value = data.selectedText || '';
@@ -506,398 +852,936 @@ onMounted(async () => {
     previews.value = data.previews || [];
     selectedIndex.value = 0;
     hasData.value = true;
-    copyFeedback.value = '';
-    resetTranslation();
+    toastMessage.value = '';
+    inlineAction.value = null;
+    showQrCodeCard.value = false;
+    activeTab.value = hasContext.value ? 'context' : 'dock';
 
-    logger.info('super-panel', `超级面板触发: ${pluginMatches.value.length} 个匹配, ${previews.value.length} 个预览`);
-    adjustWindowHeight();
-
-    if (pluginMatches.value.length === 0 && !hasPreview.value && !selectedText.value.trim()) {
-      setTimeout(() => {
-        if (hasData.value && actionList.value.length === 0) void closePanel();
-      }, 3000);
-    }
-  });
-  unlisteners.push(unShow);
-
-  const unShowLegacy = await listen<{
-    selectedText: string;
-    windowInfo: ActiveWindowInfo | null;
-    matches: ContentMatchResult[];
-  }>('super-panel-show', (event) => {
-    const data = event.payload;
-    selectedText.value = data.selectedText || '';
-    windowInfo.value = data.windowInfo || null;
-    pluginMatches.value = data.matches || [];
-    previews.value = [];
-    selectedIndex.value = 0;
-    hasData.value = true;
-    copyFeedback.value = '';
-    resetTranslation();
+    void loadDesktopHubData();
     adjustWindowHeight();
   });
-  unlisteners.push(unShowLegacy);
+  unlisteners.push(unShowV2);
 
   window.addEventListener('keydown', handleKeydown);
+  void loadDesktopHubData();
+  adjustWindowHeight();
 });
 
 onUnmounted(() => {
-  unlisteners.forEach(fn => fn());
+  unlisteners.forEach((fn) => fn());
   window.removeEventListener('keydown', handleKeydown);
 });
 
-watch([actionList, previews], () => {
+watch([actionList, inlineAction, showQrCodeCard, activeTab], () => {
   adjustWindowHeight();
 });
 </script>
 
 <template>
-  <div class="super-panel-root" v-if="hasData">
-    <!-- 复制成功提示 -->
+  <div
+    class="super-panel-root"
+    v-if="hasData"
+    :style="{
+      '--sp-opacity': (panelOpacity / 100).toFixed(2),
+      '--sp-blur': `${panelBlur}px`,
+    }"
+  >
+    <!-- 顶部轻量浮动 Toast 提示 -->
     <Transition name="toast">
-      <div v-if="copyFeedback" class="sp-toast">
-        <Copy :size="12" />
-        <span>{{ copyFeedback }}</span>
+      <div v-if="toastMessage" class="sp-toast">
+        <Check :size="12" />
+        <span>{{ toastMessage }}</span>
       </div>
     </Transition>
 
-    <!-- 智能预览条（紧凑的单行预览信息） -->
-    <div class="sp-preview-bar" v-if="hasPreview">
-      <div
-        v-for="(preview, idx) in meaningfulPreviews"
-        :key="idx"
-        class="sp-preview-chip"
-      >
-        <div class="sp-preview-icon-wrap">
-          <component :is="getPreviewIconComponent(preview.type)" :size="14" />
-        </div>
-        <div class="sp-preview-text">
-          <span class="sp-preview-main">{{ getPreviewSummary(preview) }}</span>
-          <span v-if="getPreviewSubtitle(preview)" class="sp-preview-sub">{{ getPreviewSubtitle(preview) }}</span>
-        </div>
-        <!-- 颜色预览色块 -->
-        <div
-          v-if="preview.type === 'Color' && preview.hex"
-          class="sp-color-dot"
-          :style="{ background: preview.hex }"
-        />
+    <!-- ── 头部栏（统一呈现，有上下文与无上下文自适应） ── -->
+    <!-- 场景 1：有选区/上下文 -->
+    <div class="sp-header" v-if="hasContext">
+      <div class="sp-source-badge">
+        <Globe v-if="windowInfo?.app_name.includes('Safari') || windowInfo?.app_name.includes('Chrome')" :size="12" />
+        <FolderOpen v-else-if="windowInfo?.app_name === 'Finder'" :size="12" />
+        <Bot v-else :size="12" />
+        <span class="sp-source-name">{{ windowInfo?.app_name || t('superPanel.selectedText') }}</span>
       </div>
-    </div>
 
-    <!-- 选中文本上下文 -->
-    <div class="sp-context" v-if="selectedText">
-      <span class="sp-context-label">{{ displayText }}</span>
-      <span v-if="windowInfo" class="sp-context-app">{{ windowInfo.app_name }}</span>
-    </div>
-
-    <!-- 内联翻译结果区域 -->
-    <div class="sp-translate-result" v-if="showTranslation">
-      <div class="sp-translate-header">
-        <Bot :size="14" class="sp-translate-icon" />
-        <span class="sp-translate-title">{{ t('superPanel.action.translateResult', 'AI 翻译') }}</span>
-        <div style="flex:1" />
+      <!-- 标签页分段切换器（有选区时可自由在选区感知与快捷工具之间切换） -->
+      <div class="sp-tab-segment">
         <button
-          v-if="translationResult && !isTranslating"
-          class="sp-translate-copy"
-          @click="copyToClipboard(translationResult)"
+          :class="['sp-tab-btn', { active: activeTab === 'context' }]"
+          @click="activeTab = 'context'"
         >
-          <Copy :size="12" />
+          <Sparkles :size="12" />
+          <span>{{ t('superPanel.tabContext') }}</span>
+        </button>
+        <button
+          :class="['sp-tab-btn', { active: activeTab === 'dock' }]"
+          @click="activeTab = 'dock'"
+        >
+          <LayoutGrid :size="12" />
+          <span>{{ t('superPanel.tabDock') }}</span>
         </button>
       </div>
-      <div v-if="isTranslating" class="sp-translate-loading">
-        <Loader2 :size="14" class="sp-spin" />
-        <span>{{ t('superPanel.action.translatingText', '翻译中...') }}</span>
-      </div>
-      <div v-else class="sp-translate-text">{{ translationResult }}</div>
-    </div>
 
-    <!-- 操作列表 -->
-    <div class="sp-action-list" v-if="actionList.length > 0">
-      <button
-        v-for="(item, idx) in actionList"
-        :key="item.id"
-        :class="['sp-action', { active: idx === selectedIndex }]"
-        @click="item.action()"
-        @mouseenter="selectedIndex = idx"
-      >
-        <div class="sp-action-icon-wrap">
-          <component :is="item.icon" :size="18" />
-        </div>
-        <div class="sp-action-body">
-          <span class="sp-action-label">{{ item.label }}</span>
-          <span v-if="item.typeBadge" class="sp-action-badge">{{ item.typeBadge }}</span>
-        </div>
-        <span v-if="item.pluginName" class="sp-action-source">{{ item.pluginName }}</span>
-        <span v-else class="sp-action-key">{{ idx < 9 ? idx + 1 : '' }}</span>
+      <div class="sp-header-spacer" />
+
+      <!-- 设置按钮 -->
+      <button class="sp-icon-btn" @click="openSettings" :title="t('superPanel.tools.settings')">
+        <Settings :size="13" />
+      </button>
+
+      <!-- 关闭按钮 -->
+      <button class="sp-close-btn" @click="closePanel" :title="t('common.close')">
+        <X :size="13" />
       </button>
     </div>
 
-    <!-- 空状态 -->
-    <div class="sp-empty" v-else-if="!hasPreview">
-      <Search :size="24" class="sp-empty-icon" />
-      <span>{{ t('superPanel.noMatch', '没有匹配的功能') }}</span>
+    <!-- 场景 2：空白唤醒（无选区） -->
+    <div class="sp-dock-header" v-else>
+      <div class="sp-dock-title">
+        <Sparkles :size="14" class="sp-accent-color" />
+        <span>{{ t('superPanel.quickDockTitle') }}</span>
+        <span class="sp-dock-badge">{{ t('superPanel.tabDock') }}</span>
+      </div>
+      <div class="sp-header-controls">
+        <button class="sp-icon-btn" @click="openSettings" :title="t('superPanel.tools.settings')">
+          <Settings :size="14" />
+        </button>
+        <button class="sp-close-btn" @click="closePanel" :title="t('common.close')">
+          <X :size="13" />
+        </button>
+      </div>
+    </div>
+    <div class="sp-dock-subtitle" v-if="!hasContext">
+      <span>{{ t('superPanel.noSelectionHint') }}</span>
     </div>
 
-    <!-- 底栏 -->
+    <!-- ── 内容区域 A：选区感知视图 (activeTab === 'context') ── -->
+    <template v-if="hasContext && activeTab === 'context'">
+      <!-- 选中文本单行摘要提示 -->
+      <div class="sp-context-bar" v-if="selectedText">
+        <FileText :size="11" class="sp-snippet-icon" />
+        <span class="sp-context-snippet" :title="selectedText">{{ displaySnippet }}</span>
+      </div>
+
+      <!-- 智能感知高光卡片 -->
+      <div class="sp-spotlight-card" v-if="primaryPreview">
+        <!-- 语言识别与翻译 -->
+        <div v-if="primaryPreview.type === 'Translation'" class="sp-card-translation">
+          <div class="sp-card-icon translation"><Languages :size="18" /></div>
+          <div class="sp-card-info">
+            <div class="sp-card-title-row">
+              <span class="sp-card-title">
+                {{ primaryPreview.detected_lang === 'en' ? t('superPanel.preview.detectedEn') : t('superPanel.preview.detectedZh') }}
+              </span>
+              <span class="sp-lang-tag">{{ (primaryPreview.detected_lang || 'auto').toUpperCase() }}</span>
+            </div>
+            <span class="sp-card-sub text-truncate">{{ primaryPreview.source || selectedText }}</span>
+          </div>
+          <div class="sp-card-actions">
+            <button class="sp-pill-btn primary" @click="runAiAction('translate')">
+              <Languages :size="12" />
+              <span>{{ t('superPanel.action.translate', { target: targetLangLabel }) }}</span>
+            </button>
+            <button
+              class="sp-pill-btn"
+              @click="launchQuickTool('translator', { text: selectedText })"
+              :title="t('superPanel.action.openInTranslator')"
+            >
+              <ExternalLink :size="12" />
+            </button>
+          </div>
+        </div>
+
+        <!-- 颜色识别 -->
+        <div v-else-if="primaryPreview.type === 'Color'" class="sp-card-color">
+          <div class="sp-color-preview" :style="{ background: primaryPreview.hex }" />
+          <div class="sp-card-info">
+            <span class="sp-card-title">{{ primaryPreview.hex }}</span>
+            <span class="sp-card-sub">{{ primaryPreview.rgb }}</span>
+          </div>
+          <button class="sp-pill-btn" @click="copyToClipboard(primaryPreview.hex!)">
+            <Copy :size="12" /> {{ t('common.copy') }}
+          </button>
+        </div>
+
+        <!-- 数学计算 -->
+        <div v-else-if="primaryPreview.type === 'MathExpr'" class="sp-card-math">
+          <div class="sp-card-icon"><Calculator :size="18" /></div>
+          <div class="sp-card-info">
+            <span class="sp-math-expr">{{ primaryPreview.expr }} =</span>
+            <span class="sp-math-result">{{ primaryPreview.result }}</span>
+          </div>
+          <button class="sp-pill-btn primary" @click="copyToClipboard(primaryPreview.result!)">
+            <Copy :size="12" /> {{ t('common.copy') }}
+          </button>
+        </div>
+
+        <!-- 本地文件路径 -->
+        <div v-else-if="primaryPreview.type === 'FilePath'" class="sp-card-file">
+          <div class="sp-card-icon"><FolderOpen :size="18" /></div>
+          <div class="sp-card-info">
+            <span class="sp-card-title">{{ primaryPreview.file_name }}</span>
+            <span class="sp-card-sub">{{ primaryPreview.path }}</span>
+          </div>
+          <span :class="['sp-status-tag', primaryPreview.exists ? 'success' : 'warn']">
+            {{ primaryPreview.exists ? t('superPanel.preview.exists') : t('superPanel.preview.notExists') }}
+          </span>
+        </div>
+
+        <!-- Finder 选中项 -->
+        <div v-else-if="primaryPreview.type === 'FinderSelection'" class="sp-card-finder">
+          <div class="sp-card-icon"><FolderOpen :size="18" /></div>
+          <div class="sp-card-info">
+            <span class="sp-card-title">{{ primaryPreview.summary }}</span>
+            <span class="sp-card-sub">{{ primaryPreview.paths?.[0] }}</span>
+          </div>
+        </div>
+
+        <!-- Base64 解码明文 -->
+        <div v-else-if="primaryPreview.type === 'Base64'" class="sp-card-code">
+          <div class="sp-card-icon"><FileCode :size="18" /></div>
+          <div class="sp-card-info">
+            <span class="sp-card-title">Base64 {{ t('common.preview', '预览') }}</span>
+            <span class="sp-card-sub text-truncate">{{ primaryPreview.decoded }}</span>
+          </div>
+          <button class="sp-pill-btn" @click="copyToClipboard(primaryPreview.decoded!)">
+            <Copy :size="12" />
+          </button>
+        </div>
+
+        <!-- JWT Token -->
+        <div v-else-if="primaryPreview.type === 'Jwt'" class="sp-card-jwt">
+          <div class="sp-card-icon"><Key :size="18" /></div>
+          <div class="sp-card-info">
+            <span class="sp-card-title">JWT Payload</span>
+            <span class="sp-card-sub text-truncate">{{ primaryPreview.payload }}</span>
+          </div>
+          <span v-if="primaryPreview.expired !== undefined" :class="['sp-status-tag', primaryPreview.expired ? 'warn' : 'success']">
+            {{ primaryPreview.expired ? t('superPanel.preview.expired') : t('superPanel.preview.valid') }}
+          </span>
+        </div>
+
+        <!-- 默认 URL / 邮箱 / 时间戳 (仅当存在有效展示内容时显示) -->
+        <div v-else-if="primaryPreview.url || primaryPreview.formatted || primaryPreview.email || primaryPreview.ip" class="sp-card-generic">
+          <div class="sp-card-icon"><Globe :size="16" /></div>
+          <div class="sp-card-info">
+            <span class="sp-card-title">{{ primaryPreview.url || primaryPreview.formatted || primaryPreview.email || primaryPreview.ip }}</span>
+            <span class="sp-card-sub">{{ primaryPreview.domain || primaryPreview.relative || primaryPreview.version }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 快捷微动作胶囊栏 (Pill Chips) -->
+      <div class="sp-micro-actions" v-if="selectedText.trim().length > 0">
+        <!-- 快捷翻译 -->
+        <button class="sp-micro-chip ai" @click="runAiAction('translate')">
+          <Languages :size="12" />
+          <span>{{ t('superPanel.action.translate', { target: targetLangLabel }) }}</span>
+        </button>
+
+        <!-- AI 快捷总结 -->
+        <button class="sp-micro-chip ai" @click="runAiAction('summarize')">
+          <Sparkles :size="12" />
+          <span>{{ t('superPanel.action.aiSummarize') }}</span>
+        </button>
+
+        <!-- AI 文本润色 -->
+        <button class="sp-micro-chip ai" @click="runAiAction('polish')">
+          <Bot :size="12" />
+          <span>{{ t('superPanel.action.aiPolish') }}</span>
+        </button>
+
+        <!-- 二维码投屏切换 -->
+        <button :class="['sp-micro-chip', { active: showQrCodeCard }]" @click="showQrCodeCard = !showQrCodeCard">
+          <QrCode :size="12" />
+          <span>{{ t('superPanel.action.showQrCode') }}</span>
+        </button>
+
+        <!-- 大小写 / 格式转换微操作 -->
+        <button class="sp-micro-chip" @click="runTextTransform('upper')">
+          <span>AA</span>
+        </button>
+        <button class="sp-micro-chip" @click="runTextTransform('lower')">
+          <span>aa</span>
+        </button>
+        <button class="sp-micro-chip" @click="runTextTransform('camel')">
+          <span>aB</span>
+        </button>
+        <button class="sp-micro-chip" @click="runTextTransform('cleanLines')" :title="t('superPanel.action.removeNewlines')">
+          <ArrowRightLeft :size="12" />
+        </button>
+      </div>
+
+      <!-- 二维码展示卡片 -->
+      <div class="sp-qr-wrapper" v-if="showQrCodeCard && selectedText">
+        <img
+          :src="`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(selectedText)}`"
+          alt="QR"
+          class="sp-qr-img"
+        />
+      </div>
+
+      <!-- 内联微动作执行与结果区 -->
+      <div class="sp-inline-card" v-if="inlineAction">
+        <div class="sp-inline-header">
+          <div class="sp-inline-title-wrap">
+            <Bot :size="13" class="sp-accent-color" />
+            <span class="sp-inline-title">{{ inlineAction.title }}</span>
+          </div>
+          <div class="sp-inline-ops" v-if="!inlineAction.isLoading">
+            <button
+              v-if="inlineAction.type === 'translate'"
+              class="sp-mini-btn"
+              @click="launchQuickTool('translator', { text: selectedText })"
+              :title="t('superPanel.action.openInTranslator')"
+            >
+              <ExternalLink :size="12" />
+              <span>{{ t('superPanel.tools.translator') }}</span>
+            </button>
+            <button class="sp-mini-btn" @click="copyToClipboard(inlineAction.content)" :title="t('common.copy')">
+              <Copy :size="12" />
+              <span>{{ t('common.copy') }}</span>
+            </button>
+            <button class="sp-mini-btn highlight" @click="handleReplaceOriginal(inlineAction.content)" :title="t('superPanel.replaceHint')">
+              <CornerDownLeft :size="12" />
+              <span>{{ t('superPanel.action.replaceOriginal') }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="inlineAction.isLoading" class="sp-inline-loading">
+          <Loader2 :size="14" class="sp-spin" />
+          <span>{{ inlineAction.content }}</span>
+        </div>
+        <div v-else class="sp-inline-body">
+          {{ inlineAction.content }}
+        </div>
+      </div>
+
+      <!-- 推荐与插件操作列表 -->
+      <div class="sp-action-list" v-if="actionList.length > 0">
+        <button
+          v-for="(item, idx) in actionList"
+          :key="item.id"
+          :class="['sp-action', { active: idx === selectedIndex }]"
+          @click="item.action()"
+          @mouseenter="selectedIndex = idx"
+        >
+          <div class="sp-action-icon-wrap">
+            <component :is="item.icon" :size="16" />
+          </div>
+          <div class="sp-action-body">
+            <span class="sp-action-label">{{ item.label }}</span>
+            <span v-if="item.typeBadge" class="sp-action-badge">{{ item.typeBadge }}</span>
+          </div>
+          <span v-if="item.pluginName" class="sp-action-source">{{ item.pluginName }}</span>
+          <span class="sp-action-key">{{ idx < 9 ? idx + 1 : '' }}</span>
+        </button>
+      </div>
+
+      <!-- 空匹配状态 -->
+      <div class="sp-empty" v-else-if="!inlineAction">
+        <Search :size="20" class="sp-empty-icon" />
+        <span>{{ t('superPanel.noMatch') }}</span>
+      </div>
+    </template>
+
+    <!-- ── 内容区域 B：快捷工具工作台视图 (activeTab === 'dock' 或 !hasContext) ── -->
+    <template v-else>
+      <!-- 8-Grid 常用工具宫格 -->
+      <div class="sp-grid-container">
+        <div class="sp-section-heading">{{ t('superPanel.quickTools') }}</div>
+        <div class="sp-grid-tools">
+          <button class="sp-tool-card" @click="launchQuickTool('screenshot')">
+            <div class="sp-tool-icon"><Camera :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.screenshot') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('clipboard-history')">
+            <div class="sp-tool-icon"><ClipboardList :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.clipboard') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('translator', selectedText ? { text: selectedText } : undefined)">
+            <div class="sp-tool-icon translation"><Languages :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.translator') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('ai-chat')">
+            <div class="sp-tool-icon ai-gradient"><Bot :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.aiChat') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('memo')">
+            <div class="sp-tool-icon"><StickyNote :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.memo') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('calc-pad')">
+            <div class="sp-tool-icon"><Calculator :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.calculator') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('system-info')">
+            <div class="sp-tool-icon"><Cpu :size="18" /></div>
+            <span class="sp-tool-name">{{ t('superPanel.tools.systemInfo') }}</span>
+          </button>
+          <button class="sp-tool-card" @click="launchQuickTool('json-formatter')">
+            <div class="sp-tool-icon"><Braces :size="18" /></div>
+            <span class="sp-tool-name">JSON</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 最近使用插件 / 应用 -->
+      <div class="sp-recent-section" v-if="showRecents && recentPlugins.length > 0">
+        <div class="sp-section-heading">{{ t('superPanel.recentUsed') }}</div>
+        <div class="sp-recent-list">
+          <button
+            v-for="item in recentPlugins"
+            :key="item.id"
+            class="sp-recent-row"
+            @click="handleRecentClick(item)"
+          >
+            <component :is="getPluginIconComponent(item.icon || 'puzzle')" :size="14" class="sp-recent-icon" />
+            <span class="sp-recent-name">{{ item.title }}</span>
+            <span class="sp-recent-sub" v-if="item.subtitle && item.item_type === 'app'">{{ item.subtitle.split('/').pop() || item.subtitle }}</span>
+            <ChevronRight :size="12" class="sp-recent-arrow" />
+          </button>
+        </div>
+      </div>
+
+      <!-- 剪贴板最新条目快捷使用 -->
+      <div class="sp-clip-card" v-if="showClipboard && latestClipboard">
+        <div class="sp-clip-header">
+          <ClipboardList :size="12" />
+          <span>{{ t('superPanel.clipboardRecent') }}</span>
+        </div>
+        <div class="sp-clip-snippet">{{ latestClipboard }}</div>
+      </div>
+    </template>
+
+    <!-- ──────────────────────── 极简脚标 ──────────────────────── -->
     <div class="sp-footer">
-      <span class="sp-hint"><kbd>↑↓</kbd> {{ t('common.navigate', '导航') }}</span>
-      <span class="sp-hint"><kbd>↵</kbd> {{ t('common.select', '选择') }}</span>
-      <span class="sp-hint"><kbd>1-9</kbd> {{ t('superPanel.quickSelect', '快选') }}</span>
+      <span class="sp-hint" v-if="hasContext && activeTab === 'context'"><kbd>↑↓</kbd> {{ t('common.navigate', '导航') }}</span>
+      <span class="sp-hint" v-if="hasContext"><kbd>←→</kbd> {{ t('common.switch', '切换标签') }}</span>
+      <span class="sp-hint"><kbd>↵</kbd> {{ t('common.select', '执行') }}</span>
+      <span class="sp-hint" v-if="hasContext && activeTab === 'context'"><kbd>⌥↵</kbd> {{ t('superPanel.replaceHint') }}</span>
       <span class="sp-hint"><kbd>esc</kbd> {{ t('common.close', '关闭') }}</span>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* ── 根容器 ── */
+/* ── 根容器：纯正 macOS Sequoia / Sonoma 毛玻璃 ── */
 .super-panel-root {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 60px;
-  max-height: 100vh;
-  background: var(--color-bg-primary, #ffffff);
-  border-radius: var(--radius-xl, 16px);
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, var(--sp-opacity, 0.85));
+  backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
+  -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
+  border: 0.5px solid rgba(0, 0, 0, 0.09);
+  border-radius: 16px;
   overflow: hidden;
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif);
-  animation: sp-in 0.12s ease-out;
-  box-shadow: var(--shadow-window, 0 24px 80px rgba(0,0,0,0.16), 0 2px 8px rgba(0,0,0,0.08));
-}
-@keyframes sp-in {
-  from { opacity: 0; transform: scale(0.97) translateY(-3px); }
-  to { opacity: 1; transform: none; }
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.16), 0 2px 10px rgba(0, 0, 0, 0.06);
+  animation: sp-fade-in 0.1s ease-out;
+  user-select: none;
 }
 
-/* ── 复制提示 ── */
+@keyframes sp-fade-in {
+  from { opacity: 0.85; }
+  to { opacity: 1; }
+}
+
+/* ── 轻量浮层 Toast ── */
 .sp-toast {
   position: absolute;
-  top: 6px;
-  right: 8px;
+  top: 8px;
+  right: 12px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  background: var(--color-success, #34c759);
+  gap: 5px;
+  background: #34c759;
   color: #fff;
   font-size: 11px;
   font-weight: 500;
-  padding: 3px 8px;
-  border-radius: 6px;
-  z-index: 10;
+  padding: 4px 10px;
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);
+  z-index: 50;
 }
-.toast-enter-active { animation: sp-in 0.15s ease-out; }
+.toast-enter-active { animation: sp-spring-in 0.15s ease-out; }
 .toast-leave-active { transition: opacity 0.15s; }
 .toast-leave-to { opacity: 0; }
 
-/* ── 智能预览条 ── */
-.sp-preview-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 8px;
-  background: var(--color-bg-secondary, #f5f5f7);
-  border-bottom: 0.5px solid var(--color-border-light, #e5e5ea);
-}
-
-.sp-preview-chip {
+/* ── 头部胶囊栏 ── */
+.sp-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm, 4px);
+  padding: 8px 12px 6px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
 }
 
-.sp-preview-icon-wrap {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm, 4px);
-  background: var(--color-bg-tertiary, #e8e8ed);
+.sp-header-spacer {
+  flex: 1;
+}
+
+.sp-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-source-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: rgba(0, 122, 255, 0.1);
+  color: #007aff;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.sp-tab-segment {
+  display: flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 2px;
+  border-radius: 8px;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.sp-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #86868b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sp-tab-btn:hover {
+  color: #1d1d1f;
+}
+
+.sp-tab-btn.active {
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-weight: 600;
+}
+
+.sp-dock-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  background: rgba(0, 122, 255, 0.1);
+  color: #007aff;
+  border-radius: 6px;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.sp-dock-subtitle {
+  padding: 2px 14px 6px;
+  font-size: 11px;
+  color: #86868b;
+}
+
+.sp-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 2px;
+}
+
+.sp-snippet-icon {
+  color: #86868b;
+  flex-shrink: 0;
+}
+
+.sp-context-snippet {
+  flex: 1;
+  font-size: 12px;
+  color: #6e6e73;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: #86868b;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.sp-close-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+}
+
+/* ── 智能高光卡片 ── */
+.sp-spotlight-card {
+  margin: 6px 10px 4px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 0.5px solid rgba(0, 0, 0, 0.05);
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
+}
+
+.sp-card-color,
+.sp-card-math,
+.sp-card-file,
+.sp-card-finder,
+.sp-card-code,
+.sp-card-jwt,
+.sp-card-translation,
+.sp-card-generic {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-card-icon.translation {
+  background: rgba(88, 86, 214, 0.1);
+  color: #5856d6;
+}
+
+.sp-tool-icon.translation {
+  background: rgba(88, 86, 214, 0.1);
+  color: #5856d6;
+}
+
+.sp-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-lang-tag {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(88, 86, 214, 0.12);
+  color: #5856d6;
+  font-weight: 700;
+}
+
+.sp-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sp-color-preview {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 0.5px solid rgba(0, 0, 0, 0.15);
+  flex-shrink: 0;
+}
+
+.sp-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(0, 122, 255, 0.08);
+  color: #007aff;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--color-text-secondary, #6e6e73);
 }
 
-.sp-preview-text {
+.sp-card-info {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
   min-width: 0;
   flex: 1;
 }
 
-.sp-preview-main {
+.sp-card-title {
   font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary, #1d1d1f);
+  font-weight: 600;
+  color: #1d1d1f;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.sp-preview-sub {
+.sp-card-sub {
   font-size: 11px;
-  color: var(--color-text-tertiary, #86868b);
+  color: #86868b;
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.sp-color-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 0.5px solid var(--color-border, #d2d2d7);
-  flex-shrink: 0;
-}
-
-/* ── 内联翻译结果 ── */
-.sp-translate-result {
-  padding: 8px 12px;
-  border-bottom: 0.5px solid var(--color-border-light, #e5e5ea);
-  background: var(--color-bg-secondary, #f5f5f7);
-}
-.sp-translate-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.sp-translate-icon {
-  color: var(--color-accent, #007aff);
-}
-.sp-translate-title {
+.sp-math-expr {
   font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-tertiary, #86868b);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-.sp-translate-copy {
-  display: flex;
-  align-items: center;
-  padding: 2px 4px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary, #86868b);
-  border-radius: 3px;
-  cursor: pointer;
-}
-.sp-translate-copy:hover {
-  background: var(--color-bg-tertiary, #e8e8ed);
-  color: var(--color-accent, #007aff);
-}
-.sp-translate-loading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-text-tertiary, #86868b);
-  padding: 2px 0;
-}
-.sp-spin {
-  animation: sp-spin 1s linear infinite;
-}
-@keyframes sp-spin {
-  to { transform: rotate(360deg); }
-}
-.sp-translate-text {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-text-primary, #1d1d1f);
-  word-break: break-word;
-  user-select: text;
+  color: #86868b;
 }
 
-/* ── 选中文本上下文 ── */
-.sp-context {
+.sp-math-result {
+  font-size: 16px;
+  font-weight: 700;
+  color: #007aff;
+  font-family: 'SF Pro Display', -apple-system, sans-serif;
+}
+
+.sp-pill-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #1d1d1f;
+  cursor: pointer;
+  transition: all 0.12s;
+  flex-shrink: 0;
+}
+.sp-pill-btn:hover {
+  background: #f5f5f7;
+  border-color: rgba(0, 122, 255, 0.3);
+  color: #007aff;
+}
+.sp-pill-btn.primary {
+  background: #007aff;
+  color: #fff;
+  border: none;
+}
+.sp-pill-btn.primary:hover {
+  background: #0062cc;
+}
+
+.sp-status-tag {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.sp-status-tag.success {
+  background: rgba(52, 199, 89, 0.12);
+  color: #28cd41;
+}
+.sp-status-tag.warn {
+  background: rgba(255, 149, 0, 0.12);
+  color: #ff9500;
+}
+
+/* ── 快捷微动作胶囊栏 ── */
+.sp-micro-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sp-micro-actions::-webkit-scrollbar { display: none; }
+
+.sp-micro-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0.5px solid rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #48484a;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+  flex-shrink: 0;
+}
+.sp-micro-chip:hover {
+  background: #ffffff;
+  color: #007aff;
+  border-color: rgba(0, 122, 255, 0.3);
+  transform: translateY(-1px);
+}
+.sp-micro-chip.ai {
+  background: linear-gradient(135deg, rgba(0, 122, 255, 0.08), rgba(175, 82, 222, 0.08));
+  color: #007aff;
+  border-color: rgba(0, 122, 255, 0.15);
+}
+.sp-micro-chip.active {
+  background: #007aff;
+  color: #fff;
+  border-color: #007aff;
+}
+
+/* ── 二维码卡片 ── */
+.sp-qr-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  background: #ffffff;
+  margin: 4px 10px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.sp-qr-img {
+  width: 140px;
+  height: 140px;
+  border-radius: 4px;
+}
+
+/* ── 内联执行展开卡片 ── */
+.sp-inline-card {
+  margin: 4px 10px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 0.5px solid rgba(0, 122, 255, 0.2);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.05);
+}
+.sp-inline-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 5px 14px;
-  border-bottom: 0.5px solid var(--color-border-light, #e5e5ea);
+  margin-bottom: 6px;
 }
-
-.sp-context-label {
-  font-size: 12px;
-  color: var(--color-text-secondary, #6e6e73);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  min-width: 0;
+.sp-inline-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
-
-.sp-context-app {
+.sp-inline-title {
   font-size: 11px;
-  color: var(--color-accent, #007aff);
-  font-weight: 500;
-  flex-shrink: 0;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #007aff;
+  letter-spacing: 0.3px;
+}
+.sp-inline-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sp-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: none;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 4px;
+  font-size: 10px;
+  color: #48484a;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.sp-mini-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: #1d1d1f;
+}
+.sp-mini-btn.highlight {
+  background: rgba(0, 122, 255, 0.1);
+  color: #007aff;
+  font-weight: 600;
+}
+.sp-mini-btn.highlight:hover {
+  background: #007aff;
+  color: #fff;
+}
+.sp-inline-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #86868b;
+  padding: 4px 0;
+}
+.sp-inline-body {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1d1d1f;
+  word-break: break-word;
+  user-select: text;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 /* ── 操作列表 ── */
 .sp-action-list {
-  overflow-y: auto;
-  padding: 4px;
-  flex: 1;
-  max-height: 300px;
+  padding: 4px 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
 }
-
 .sp-action {
   display: flex;
   align-items: center;
+  gap: 8px;
   width: 100%;
-  padding: 7px 12px;
+  padding: 6px 10px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-md, 8px);
+  border-radius: 8px;
   cursor: pointer;
   text-align: left;
-  transition: background 0.1s ease;
-  gap: 10px;
+  transition: background 0.1s;
 }
-
 .sp-action:hover {
-  background: var(--color-bg-secondary, #f5f5f7);
+  background: rgba(0, 0, 0, 0.04);
 }
-
 .sp-action.active {
-  background: var(--color-accent, #007aff);
+  background: #007aff;
 }
-
 .sp-action.active .sp-action-label,
 .sp-action.active .sp-action-key {
   color: #ffffff;
 }
+.sp-action.active .sp-action-icon-wrap {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
 .sp-action.active .sp-action-badge {
-  background: rgba(255,255,255,0.2);
-  color: rgba(255,255,255,0.85);
+  background: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.9);
 }
 .sp-action.active .sp-action-source {
-  color: rgba(255,255,255,0.65);
-}
-.sp-action.active .sp-action-icon-wrap {
-  background: rgba(255,255,255,0.2);
-  color: #ffffff;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .sp-action-icon-wrap {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm, 4px);
-  background: var(--color-bg-secondary, #f5f5f7);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.04);
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #6e6e73;
   flex-shrink: 0;
-  color: var(--color-text-secondary, #6e6e73);
-  transition: background 0.1s, color 0.1s;
 }
-
 .sp-action-body {
   display: flex;
   align-items: center;
@@ -905,52 +1789,191 @@ watch([actionList, previews], () => {
   flex: 1;
   min-width: 0;
 }
-
 .sp-action-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--color-text-primary, #1d1d1f);
+  color: #1d1d1f;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.1s;
 }
-
 .sp-action-badge {
   font-size: 10px;
-  color: var(--color-text-tertiary, #86868b);
-  background: var(--color-bg-secondary, #f5f5f7);
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.05);
+  color: #86868b;
   flex-shrink: 0;
-  font-weight: 500;
-  transition: background 0.1s, color 0.1s;
 }
-
 .sp-action-source {
   font-size: 11px;
-  color: var(--color-text-tertiary, #86868b);
+  color: #86868b;
   flex-shrink: 0;
-  transition: color 0.1s;
 }
-
 .sp-action-key {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  background: var(--color-bg-tertiary, #e8e8ed);
-  color: var(--color-text-tertiary, #86868b);
   font-size: 10px;
   font-weight: 600;
+  color: #86868b;
+  width: 16px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* ── 空白工作台 (Mode B) ── */
+.sp-dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 6px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+.sp-dock-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.sp-icon-btn {
+  border: none;
+  background: transparent;
+  color: #86868b;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  transition: background 0.1s, color 0.1s;
+  transition: background 0.12s, color 0.12s;
+}
+.sp-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
 }
 
-.sp-action.active .sp-action-key {
-  background: rgba(255,255,255,0.2);
+.sp-section-heading {
+  font-size: 11px;
+  font-weight: 600;
+  color: #86868b;
+  margin-bottom: 6px;
+  letter-spacing: 0.2px;
+}
+
+.sp-grid-container {
+  padding: 8px 12px;
+}
+.sp-grid-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.sp-tool-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 0.5px solid rgba(0, 0, 0, 0.05);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sp-tool-card:hover {
+  background: #ffffff;
+  border-color: rgba(0, 122, 255, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+.sp-tool-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(0, 122, 255, 0.08);
+  color: #007aff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-tool-icon.ai-gradient {
+  background: linear-gradient(135deg, #007aff, #af52de);
+  color: #fff;
+}
+.sp-tool-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: #1d1d1f;
+  white-space: nowrap;
+}
+
+.sp-recent-section {
+  padding: 4px 12px;
+}
+.sp-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-recent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+}
+.sp-recent-row:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.sp-recent-icon {
+  color: #86868b;
+}
+.sp-recent-name {
+  font-size: 12px;
+  color: #1d1d1f;
+  font-weight: 500;
+  flex: 1;
+}
+.sp-recent-sub {
+  font-size: 11px;
+  color: #86868b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 130px;
+  margin-right: 4px;
+}
+.sp-recent-arrow {
+  color: #c7c7cc;
+}
+
+.sp-clip-card {
+  margin: 6px 12px 4px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 8px;
+}
+.sp-clip-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #86868b;
+  margin-bottom: 2px;
+}
+.sp-clip-snippet {
+  font-size: 11px;
+  color: #48484a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── 空状态 ── */
@@ -959,53 +1982,161 @@ watch([actionList, previews], () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 28px 20px;
-  color: var(--color-text-tertiary, #86868b);
-  font-size: 13px;
+  gap: 4px;
+  padding: 24px 16px;
+  color: #86868b;
+  font-size: 12px;
 }
 .sp-empty-icon {
   opacity: 0.35;
 }
 
-/* ── 底栏 ── */
+/* ── 底栏脚标 ── */
 .sp-footer {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 5px 12px;
-  border-top: 0.5px solid var(--color-border-light, #e5e5ea);
-  background: var(--color-bg-secondary, #f5f5f7);
+  border-top: 0.5px solid rgba(0, 0, 0, 0.05);
+  background: rgba(0, 0, 0, 0.02);
 }
-
 .sp-hint {
   font-size: 10px;
-  color: var(--color-text-tertiary, #86868b);
+  color: #86868b;
   display: flex;
   align-items: center;
   gap: 3px;
 }
-
 .sp-hint kbd {
-  font-family: inherit;
   font-size: 9px;
   font-weight: 600;
-  color: var(--color-text-secondary, #6e6e73);
-  background: var(--color-bg-tertiary, #e8e8ed);
+  color: #6e6e73;
+  background: rgba(0, 0, 0, 0.06);
   padding: 1px 4px;
   border-radius: 3px;
-  line-height: 1;
 }
 
-/* ── 深色模式适配 ── */
+.sp-accent-color {
+  color: #007aff;
+}
+.sp-spin {
+  animation: sp-rotate 1s linear infinite;
+}
+@keyframes sp-rotate {
+  to { transform: rotate(360deg); }
+}
+
+/* ── 显式深色模式适配 ── */
 :root.dark .super-panel-root {
-  background: var(--color-bg-primary, #1c1c1e);
+  background: rgba(30, 30, 32, var(--sp-opacity, 0.85));
+  backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
+  -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f5f5f7;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3);
 }
-:root.dark .sp-preview-bar {
-  background: var(--color-bg-secondary, #2c2c2e);
-}
+:root.dark .sp-header,
+:root.dark .sp-dock-header,
 :root.dark .sp-footer {
-  background: var(--color-bg-secondary, #2c2c2e);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+:root.dark .sp-source-badge {
+  background: rgba(10, 132, 255, 0.15);
+  color: #0a84ff;
+}
+:root.dark .sp-context-snippet,
+:root.dark .sp-card-sub,
+:root.dark .sp-recent-sub,
+:root.dark .sp-math-expr,
+:root.dark .sp-action-source,
+:root.dark .sp-hint,
+:root.dark .sp-hint kbd {
+  color: #98989d;
+}
+:root.dark .sp-card-title,
+:root.dark .sp-action-label,
+:root.dark .sp-dock-title,
+:root.dark .sp-tool-name,
+:root.dark .sp-recent-name,
+:root.dark .sp-inline-body {
+  color: #f5f5f7;
+}
+:root.dark .sp-spotlight-card,
+:root.dark .sp-tool-card,
+:root.dark .sp-inline-card {
+  background: rgba(44, 44, 46, 0.6);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+:root.dark .sp-tool-card:hover {
+  background: rgba(58, 58, 60, 0.9);
+}
+:root.dark .sp-micro-chip {
+  background: rgba(44, 44, 46, 0.7);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #d1d1d6;
+}
+:root.dark .sp-micro-chip:hover {
+  background: #3a3a3c;
+  color: #0a84ff;
+}
+:root.dark .sp-pill-btn {
+  background: #2c2c2e;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f5f5f7;
+}
+:root.dark .sp-pill-btn:hover {
+  background: #3a3a3c;
+}
+:root.dark .sp-pill-btn.primary {
+  background: #0a84ff;
+  color: #fff;
+}
+:root.dark .sp-action-icon-wrap {
+  background: rgba(255, 255, 255, 0.08);
+  color: #98989d;
+}
+:root.dark .sp-action:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+:root.dark .sp-action.active {
+  background: #0a84ff;
+}
+:root.dark .sp-action-badge,
+:root.dark .sp-mini-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #98989d;
+}
+:root.dark .sp-clip-card {
+  background: rgba(255, 255, 255, 0.05);
+}
+:root.dark .sp-clip-snippet {
+  color: #d1d1d6;
+}
+:root.dark .sp-tab-segment {
+  background: rgba(255, 255, 255, 0.08);
+}
+:root.dark .sp-tab-btn {
+  color: #98989d;
+}
+:root.dark .sp-tab-btn:hover {
+  color: #f5f5f7;
+}
+:root.dark .sp-tab-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+:root.dark .sp-card-icon.translation,
+:root.dark .sp-tool-icon.translation {
+  background: rgba(94, 92, 230, 0.2);
+  color: #5e5ce6;
+}
+:root.dark .sp-lang-tag {
+  background: rgba(94, 92, 230, 0.25);
+  color: #a39cf4;
+}
+:root.dark .sp-dock-subtitle {
+  color: #98989d;
 }
 </style>

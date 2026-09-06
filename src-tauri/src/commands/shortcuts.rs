@@ -132,6 +132,46 @@ pub fn set_super_panel_mouse_threshold(threshold: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// 获取超级面板鼠标中键触发是否启用
+#[tauri::command]
+pub fn get_super_panel_middle_click_enabled() -> bool {
+    crate::services::settings_service::get_setting("super_panel_middle_click_enabled")
+        .map(|v| v == "true")
+        .unwrap_or(false)
+}
+
+/// 设置超级面板鼠标中键触发开关
+#[tauri::command]
+pub fn set_super_panel_middle_click_enabled(app: AppHandle, enabled: bool) {
+    crate::services::settings_service::set_setting(
+        "super_panel_middle_click_enabled",
+        if enabled { "true" } else { "false" },
+    );
+    crate::services::mouse_listener::set_middle_click_enabled(enabled);
+    // 如果中键开启且监听器未启动，则启动监听器
+    if enabled && !crate::services::mouse_listener::is_listener_running() {
+        crate::services::mouse_listener::start_mouse_listener(app);
+    }
+}
+
+/// 将文本写入剪贴板并模拟 Cmd+V 替换原选中文本
+#[tauri::command]
+pub fn paste_and_replace_text(text: String) -> Result<(), String> {
+    crate::services::window_detector::paste_and_replace_text(&text)
+}
+
+/// 获取当前在 Finder 中选中的文件列表
+#[tauri::command]
+pub fn get_finder_selection() -> Result<Vec<String>, String> {
+    crate::services::window_detector::get_finder_selection()
+}
+
+/// 立即主动触发超级面板弹出
+#[tauri::command]
+pub fn trigger_super_panel(app: AppHandle) {
+    crate::services::shortcut_service::trigger_super_panel_v2(&app);
+}
+
 /// 智能预览检测
 ///
 /// @param text 待检测的文本

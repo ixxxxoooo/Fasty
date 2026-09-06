@@ -279,8 +279,25 @@ export async function getSelectedText(): Promise<string> {
 
 /** 智能预览检测结果 */
 export interface SmartPreview {
-  type: 'Timestamp' | 'Url' | 'Color' | 'IpAddress' | 'Json' | 'MathExpr' | 'Email' | 'Translation' | 'PlainText';
-  // Timestamp
+  type:
+    | 'Timestamp'
+    | 'Url'
+    | 'Color'
+    | 'IpAddress'
+    | 'Json'
+    | 'MathExpr'
+    | 'Email'
+    | 'FilePath'
+    | 'FinderSelection'
+    | 'Base64'
+    | 'UrlEncoded'
+    | 'Jwt'
+    | 'CodeSnippet'
+    | 'PhoneNumber'
+    | 'UnitConversion'
+    | 'Translation'
+    | 'PlainText';
+  // Timestamp / Base64 / Phone / UrlEncoded / etc.
   original?: string;
   formatted?: string;
   relative?: string;
@@ -295,22 +312,44 @@ export interface SmartPreview {
   // IpAddress
   ip?: string;
   version?: string;
-  // Json
-  // formatted 已在上方
+  // Json / CodeSnippet
   line_count?: number;
   // MathExpr
   expr?: string;
   result?: string;
   // Email
   email?: string;
-  // domain 已在上方
   // Translation
   source?: string;
   detected_lang?: string;
-  // PlainText
+  // PlainText / FinderSelection
   summary?: string;
   char_count?: number;
   word_count?: number;
+  // FilePath
+  path?: string;
+  exists?: boolean;
+  is_dir?: boolean;
+  file_name?: string;
+  ext?: string;
+  file_size?: number;
+  // FinderSelection
+  paths?: string[];
+  count?: number;
+  // Base64 / UrlEncoded
+  decoded?: string;
+  is_text?: boolean;
+  // Jwt
+  token?: string;
+  header?: string;
+  payload?: string;
+  expired?: boolean;
+  // CodeSnippet
+  language?: string;
+  // UnitConversion
+  from_val?: number;
+  from_unit?: string;
+  conversions?: string[];
 }
 
 /** 智能预览检测 */
@@ -346,6 +385,31 @@ export async function getSuperPanelMouseThreshold(): Promise<number> {
 /** 设置超级面板鼠标长按阈值（毫秒） */
 export async function setSuperPanelMouseThreshold(threshold: number): Promise<void> {
   return invoke('set_super_panel_mouse_threshold', { threshold });
+}
+
+/** 获取超级面板鼠标中键触发状态 */
+export async function getSuperPanelMiddleClickEnabled(): Promise<boolean> {
+  return invoke('get_super_panel_middle_click_enabled');
+}
+
+/** 设置超级面板鼠标中键触发开关 */
+export async function setSuperPanelMiddleClickEnabled(enabled: boolean): Promise<void> {
+  return invoke('set_super_panel_middle_click_enabled', { enabled });
+}
+
+/** 模拟 Cmd+V 粘贴替换选中文本 */
+export async function pasteAndReplaceText(text: string): Promise<void> {
+  return invoke('paste_and_replace_text', { text });
+}
+
+/** 获取 Finder 中选中的文件列表 */
+export async function getFinderSelection(): Promise<string[]> {
+  return invoke('get_finder_selection');
+}
+
+/** 主动调起超级面板 */
+export async function triggerSuperPanel(): Promise<void> {
+  return invoke('trigger_super_panel');
 }
 
 // ─────── 后台任务 API（P2） ───────

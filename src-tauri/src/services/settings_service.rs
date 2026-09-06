@@ -18,14 +18,19 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("show_recent_usage", "false"),
     // ── 超级面板 ──
     ("super_panel_mouse_enabled", "false"),
-    ("super_panel_mouse_threshold", "500"),
+    ("super_panel_mouse_threshold", "450"),
+    ("super_panel_middle_click_enabled", "true"),
+    ("super_panel_opacity", "85"),
+    ("super_panel_blur", "28"),
+    ("super_panel_show_recents", "true"),
+    ("super_panel_show_clipboard", "true"),
     // ── AI 配置 ──
     ("ai_enabled", "false"),
     ("ai_provider", "openai"),
     ("ai_api_key", ""),
     ("ai_base_url", ""),
     ("ai_model", ""),
-    ("ai_max_tokens", "2048"),
+    ("ai_max_tokens", "8192"),
     ("ai_temperature", "0.7"),
     ("ai_image_model", ""),
 ];

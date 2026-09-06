@@ -535,25 +535,6 @@ onMounted(async () => {
   } catch {
     // 非 Tauri 环境忽略
   }
-
-  // 监听超级面板导航事件（从独立超级面板窗口跳转到插件）
-  try {
-    const unSuperPanelNav = await listen<{
-      pluginId: string;
-      query: Record<string, string>;
-    }>('super-panel-navigate', (event) => {
-      const { pluginId, query } = event.payload;
-      logger.info('launcher', `超级面板导航到插件: ${pluginId}`);
-      router.push({ path: `/plugin/${pluginId}`, query });
-      // 显示 launcher 窗口
-      import('@tauri-apps/api/core').then(({ invoke }) => {
-        invoke('show_main_window').catch(() => {});
-      });
-    });
-    dragUnlisteners.push(unSuperPanelNav);
-  } catch {
-    // 非 Tauri 环境忽略
-  }
 });
 
 /** 拖拽事件监听清理列表 */

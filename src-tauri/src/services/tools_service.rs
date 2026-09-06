@@ -403,11 +403,29 @@ fn run_shasum(input: &str, bits: &str) -> String {
 /// @param from 源语言代码（auto 自动检测）
 /// @param to 目标语言代码
 pub async fn translate_text(text: &str, from: &str, to: &str) -> Result<String, String> {
+    let has_cjk = text.chars().any(|c| matches!(c, '\u{4E00}'..='\u{9FFF}'));
+
+    let actual_from = if from == "auto" {
+        if has_cjk { "zh-CN" } else { "en" }
+    } else if from == "zh" {
+        "zh-CN"
+    } else {
+        from
+    };
+
+    let actual_to = if to == "auto" {
+        if actual_from.starts_with("zh") { "en" } else { "zh-CN" }
+    } else if to == "zh" {
+        "zh-CN"
+    } else {
+        to
+    };
+
     let url = format!(
         "https://api.mymemory.translated.net/get?q={}&langpair={}|{}",
         urlencoding::encode(text),
-        from,
-        to
+        actual_from,
+        actual_to
     );
 
     let resp = reqwest::get(&url)

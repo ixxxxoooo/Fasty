@@ -34,12 +34,13 @@ use commands::speedtest::{speed_test_download, speed_test_upload};
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
-    check_accessibility_permission, get_launcher_shortcut, get_plugin_shortcuts,
-    get_super_panel_mouse_enabled, get_super_panel_mouse_threshold, get_super_panel_shortcut,
+    check_accessibility_permission, get_finder_selection, get_launcher_shortcut, get_plugin_shortcuts,
+    get_super_panel_middle_click_enabled, get_super_panel_mouse_enabled, get_super_panel_mouse_threshold,
+    get_super_panel_shortcut, is_shortcuts_suspended, paste_and_replace_text,
     register_plugin_global_shortcut, request_accessibility_permission, set_launcher_shortcut,
-    set_plugin_shortcut, set_shortcuts_suspended, is_shortcuts_suspended, set_super_panel_shortcut,
-    set_super_panel_mouse_enabled, set_super_panel_mouse_threshold, smart_preview_detect,
-    unregister_plugin_global_shortcut,
+    set_plugin_shortcut, set_shortcuts_suspended, set_super_panel_middle_click_enabled,
+    set_super_panel_mouse_enabled, set_super_panel_mouse_threshold, set_super_panel_shortcut,
+    smart_preview_detect, trigger_super_panel, unregister_plugin_global_shortcut,
 };
 use commands::system::{
     get_app_version, get_battery_info, get_disk_info, get_file_icon, get_path, get_platform,
@@ -291,6 +292,9 @@ pub fn run() {
             // 预热 OCR 工具（后台预编译 Swift 二进制，避免首次点击时等待编译）
             commands::media::warmup_ocr_binary();
 
+            // 预热超级面板独立窗口（后台静默就绪，彻底解决首次呼出白屏与唤醒延迟）
+            shortcut_service::prewarm_super_panel_window(app.handle());
+
             // 启动剪贴板后台监听（由设置控制）
             services::clipboard_service::set_app_handle(app.handle().clone());
             if services::settings_service::get_setting("clipboard_enabled")
@@ -300,13 +304,14 @@ pub fn run() {
                 services::clipboard_service::start_monitor();
             }
 
-            // 启动全局鼠标监听（超级面板长按右键触发，由设置控制）
-            // 使用 Core Graphics 被动事件监听（kCGEventTapOptionListenOnly），
-            // 不干预事件分发，与 Tauri 全局快捷键兼容
-            if services::settings_service::get_setting("super_panel_mouse_enabled")
+            // 启动全局鼠标监听（超级面板长按右键或中键触发，由设置控制）
+            let mouse_enabled = services::settings_service::get_setting("super_panel_mouse_enabled")
                 .map(|v| v == "true")
-                .unwrap_or(false)
-            {
+                .unwrap_or(false);
+            let middle_click_enabled = services::settings_service::get_setting("super_panel_middle_click_enabled")
+                .map(|v| v == "true")
+                .unwrap_or(true);
+            if mouse_enabled || middle_click_enabled {
                 services::mouse_listener::start_mouse_listener(app.handle().clone());
             }
 
@@ -415,6 +420,11 @@ pub fn run() {
             set_super_panel_mouse_enabled,
             get_super_panel_mouse_threshold,
             set_super_panel_mouse_threshold,
+            get_super_panel_middle_click_enabled,
+            set_super_panel_middle_click_enabled,
+            paste_and_replace_text,
+            get_finder_selection,
+            trigger_super_panel,
             check_accessibility_permission,
             request_accessibility_permission,
             smart_preview_detect,

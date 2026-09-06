@@ -37,4 +37,19 @@ const router = createRouter({
   ],
 });
 
+// 路由守卫：强制超级面板独立窗口永远只渲染 /super-panel，阻止任何跨页面跳转
+router.beforeEach(async (to, _from, next) => {
+  try {
+    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+    const win = getCurrentWebviewWindow();
+    if (win.label === 'super-panel' && to.path !== '/super-panel') {
+      next(false);
+      return;
+    }
+  } catch {
+    // 非 Tauri 环境直接放行
+  }
+  next();
+});
+
 export default router;

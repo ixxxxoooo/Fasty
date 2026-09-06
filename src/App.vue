@@ -20,6 +20,7 @@ const isPin = computed(() => route.path === '/pin');
 const isDetachWindow = ref(false);
 let unlistenNavigate: UnlistenFn | null = null;
 let unlistenTogglePlugin: UnlistenFn | null = null;
+let unlistenSuperPanelNav: UnlistenFn | null = null;
 
 /**
  * 是否使用裸壳（无 app-container 圆角边框）
@@ -28,8 +29,10 @@ let unlistenTogglePlugin: UnlistenFn | null = null;
 /** 已知无外壳插件（manifest 未加载时的兜底） */
 const BARE_FALLBACK_IDS = new Set(['desktop-pet']);
 
+const isSuperPanel = computed(() => route.path === '/super-panel');
+
 const isBareShell = computed(() => {
-  if (isPin.value) return true;
+  if (isPin.value || isSuperPanel.value) return true;
   if (!isDetachWindow.value) return false;
   const id = String(route.params.pluginId ?? '');
   if (!id) return false;
@@ -72,20 +75,56 @@ onMounted(async () => {
     void pluginsStore.loadPlugins();
   }
 
+  let isLauncherWindow = true;
   try {
     const win = getCurrentWebviewWindow();
-    isDetachWindow.value = win.label !== 'launcher' && win.label.startsWith('plugin-');
+    isLauncherWindow = win.label === 'launcher';
+    isDetachWindow.value = !isLauncherWindow && win.label.startsWith('plugin-');
+
+    // 超级面板独立窗口强制永远锁定在 /super-panel
+    if (win.label === 'super-panel' && route.path !== '/super-panel') {
+      void router.replace('/super-panel');
+    }
   } catch {
     isDetachWindow.value = false;
   }
 
-  try {
-    unlistenNavigate = await listen<string>('navigate', (event) => {
-      const payload = event.payload;
-      if (payload === 'settings') {
-        router.push('/settings');
-      } else if (payload.startsWith('plugin:')) {
-        // 支持格式: plugin:id / plugin:id:command / plugin:id:command?key=val
+  // 通用导航与插件唤醒监听只在主启动器窗口（launcher）生效，彻底防止超级面板或独立窗口被篡改路由
+  if (isLauncherWindow) {
+    try {
+      unlistenNavigate = await listen<string>('navigate', (event) => {
+        const payload = event.payload;
+        if (payload === 'settings') {
+          router.push('/settings');
+        } else if (payload.startsWith('plugin:')) {
+          // 支持格式: plugin:id / plugin:id:command / plugin:id:command?key=val
+          const rest = payload.slice('plugin:'.length);
+          const qIdx = rest.indexOf('?');
+          const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
+          const queryPart = qIdx >= 0 ? rest.slice(qIdx + 1) : '';
+          const parts = pathPart.split(':');
+          const pluginId = parts[0];
+          const command = parts[1] || '';
+          const query: Record<string, string> = {};
+          if (command) query.command = command;
+          if (queryPart) {
+            for (const kv of queryPart.split('&')) {
+              const [k, v] = kv.split('=');
+              if (k) query[k] = decodeURIComponent(v || '');
+            }
+          }
+          router.push({ path: `/plugin/${pluginId}`, query });
+        }
+      });
+    } catch {
+      // 非 Tauri 环境忽略
+    }
+
+    // 插件快捷键再按一次：若已在该插件页则关闭并回首页
+    try {
+      unlistenTogglePlugin = await listen<string>('toggle-plugin', async (event) => {
+        const payload = event.payload;
+        if (!payload.startsWith('plugin:')) return;
         const rest = payload.slice('plugin:'.length);
         const qIdx = rest.indexOf('?');
         const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
@@ -101,48 +140,46 @@ onMounted(async () => {
             if (k) query[k] = decodeURIComponent(v || '');
           }
         }
-        router.push({ path: `/plugin/${pluginId}`, query });
-      }
-    });
-  } catch {
-    // 非 Tauri 环境忽略
-  }
 
-  // 插件快捷键再按一次：若已在该插件页则关闭并回首页
-  try {
-    unlistenTogglePlugin = await listen<string>('toggle-plugin', async (event) => {
-      const payload = event.payload;
-      if (!payload.startsWith('plugin:')) return;
-      const rest = payload.slice('plugin:'.length);
-      const qIdx = rest.indexOf('?');
-      const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
-      const queryPart = qIdx >= 0 ? rest.slice(qIdx + 1) : '';
-      const parts = pathPart.split(':');
-      const pluginId = parts[0];
-      const command = parts[1] || '';
-      const query: Record<string, string> = {};
-      if (command) query.command = command;
-      if (queryPart) {
-        for (const kv of queryPart.split('&')) {
-          const [k, v] = kv.split('=');
-          if (k) query[k] = decodeURIComponent(v || '');
+        const onSamePlugin = route.path === `/plugin/${pluginId}`;
+        if (onSamePlugin) {
+          try {
+            await hideWindow();
+          } catch {
+            // 忽略
+          }
+          router.push('/');
+          return;
         }
-      }
+        router.push({ path: `/plugin/${pluginId}`, query });
+      });
+    } catch {
+      // 忽略
+    }
 
-      const onSamePlugin = route.path === `/plugin/${pluginId}`;
-      if (onSamePlugin) {
+    // 监听超级面板导航事件（仅由主窗口接收并跳转，展现对应插件）
+    try {
+      unlistenSuperPanelNav = await listen<{
+        pluginId: string;
+        query?: Record<string, string>;
+      }>('super-panel-navigate', async (event) => {
+        const { pluginId, query } = event.payload;
+        logger.info('app', `主窗口响应超级面板导航: ${pluginId}`);
+        if (pluginId === 'settings') {
+          await router.push({ path: '/settings', query });
+        } else {
+          await router.push({ path: `/plugin/${pluginId}`, query });
+        }
         try {
-          await hideWindow();
+          const { invoke } = await import('@tauri-apps/api/core');
+          await invoke('show_main_window');
         } catch {
           // 忽略
         }
-        router.push('/');
-        return;
-      }
-      router.push({ path: `/plugin/${pluginId}`, query });
-    });
-  } catch {
-    // 忽略
+      });
+    } catch {
+      // 非 Tauri 环境忽略
+    }
   }
 
   // 独立插件窗口（非 launcher）：确保获得焦点
@@ -180,6 +217,7 @@ watch(
 onUnmounted(() => {
   unlistenNavigate?.();
   unlistenTogglePlugin?.();
+  unlistenSuperPanelNav?.();
 });
 </script>
 

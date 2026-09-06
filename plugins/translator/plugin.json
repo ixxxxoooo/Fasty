@@ -10,7 +10,9 @@
   "permissions": [
     "network",
     "clipboard.read",
-    "clipboard.write"
+    "clipboard.write",
+    "media.tts",
+    "ai"
   ],
   "pluginSetting": {
     "height": 480

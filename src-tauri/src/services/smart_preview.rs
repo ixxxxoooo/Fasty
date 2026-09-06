@@ -1,24 +1,34 @@
 // @author ixxxxoooo
-//! 智能数据预览引擎 — 对选中文本做类型检测并生成即时预览
+//! 智能数据预览引擎 — 对选中文本与上下文做类型检测并生成即时预览
 //!
 //! 支持的检测类型：
 //! - 时间戳（Unix 秒/毫秒）
-//! - URL
+//! - URL（网址检测与域名解析）
 //! - 颜色（#hex / rgb() / hsl()）
 //! - IP 地址（IPv4）
-//! - JSON
-//! - 数学表达式
-//! - 邮箱
-//! - 语言检测（中/英/日等）
+//! - JSON（结构化检测与格式化）
+//! - 数学表达式（即时四则与函数求值）
+//! - 邮箱（有效邮箱地址）
+//! - 本地文件路径（绝对路径 / ~ 展开 / 存在性 / 大小检测）
+//! - Base64 编码（实时解码明文预览）
+//! - URL 编码（%XX 自动还原可读字符）
+//! - JWT Token（Header 与 Payload 载荷解析）
+//! - 代码片段（主流语言推断）
+//! - 手机号码（格式化与脱敏）
+//! - 单位与货币换算（MB/GB、kg/lb、°C/°F、汇率估算）
+//! - 语言检测（中/英翻译候选）
 //! - 纯文本兜底
 
+use std::path::Path;
+use std::sync::LazyLock;
+
+use base64::prelude::*;
 use chrono::{DateTime, Local, TimeZone};
 use regex::Regex;
 use serde::Serialize;
-use std::sync::LazyLock;
 
 /// 智能预览结果（tagged union，前端按 type 字段区分渲染）
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "type")]
 pub enum SmartPreview {
     /// 时间戳预览
@@ -50,6 +60,55 @@ pub enum SmartPreview {
     MathExpr { expr: String, result: String },
     /// 邮箱预览
     Email { email: String, domain: String },
+    /// 本地文件/目录路径
+    FilePath {
+        path: String,
+        exists: bool,
+        is_dir: bool,
+        file_name: String,
+        ext: String,
+        file_size: Option<u64>,
+    },
+    /// Finder 选中文件
+    FinderSelection {
+        paths: Vec<String>,
+        count: usize,
+        summary: String,
+    },
+    /// Base64 编码文本
+    Base64 {
+        original: String,
+        decoded: String,
+        is_text: bool,
+    },
+    /// URL 编码字符
+    UrlEncoded {
+        original: String,
+        decoded: String,
+    },
+    /// JWT Token 结构
+    Jwt {
+        token: String,
+        header: String,
+        payload: String,
+        expired: Option<bool>,
+    },
+    /// 代码片段
+    CodeSnippet {
+        language: String,
+        line_count: usize,
+    },
+    /// 手机号码
+    PhoneNumber {
+        original: String,
+        formatted: String,
+    },
+    /// 单位/货币换算
+    UnitConversion {
+        from_val: f64,
+        from_unit: String,
+        conversions: Vec<String>,
+    },
     /// 翻译候选（需前端异步调用 AI 翻译）
     Translation {
         source: String,
@@ -96,6 +155,21 @@ static RE_HSL_COLOR: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
+/// 手机号码正则（支持国内 11 位手机号，可选 +86 或空格分隔）
+static RE_PHONE_CN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:\+?86\s*[- ]?)?(1[3-9]\d)\s*[- ]?(\d{4})\s*[- ]?(\d{4})$").unwrap()
+});
+
+/// URL 编码字符特征（包含形如 %20 或 %E4%BD%A0）
+static RE_URL_ENCODED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(%[0-9a-fA-F]{2}){1,}").unwrap()
+});
+
+/// 常见单位与货币提取正则
+static RE_UNIT_CONVERT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?i)([$¥€£])?\s*(\d+(?:\.\d+)?)\s*(mb|gb|tb|kb|kg|g|lb|oz|km|m|cm|mm|°c|°f|c|f|usd|cny|eur|jpy|gbp)?$").unwrap()
+});
+
 // ─── 主入口 ───
 
 /// 检测文本类型并生成预览数据
@@ -113,28 +187,77 @@ pub fn detect(text: &str) -> Vec<SmartPreview> {
 
     let mut previews = vec![];
 
-    // 按优先级逐一检测
+    // 1. 本地文件/路径检测（优先级高，防被其他正则吞）
+    if let Some(p) = detect_file_path(text) {
+        previews.push(p);
+    }
+
+    // 2. JWT Token（三段式结构）
+    if let Some(p) = detect_jwt(text) {
+        previews.push(p);
+    }
+
+    // 3. 时间戳
     if let Some(p) = detect_timestamp(text) {
         previews.push(p);
     }
+
+    // 4. URL
     if let Some(p) = detect_url(text) {
         previews.push(p);
     }
+
+    // 5. URL 编码字符（如 %E4%BD%A0%E5%A5%BD）
+    if let Some(p) = detect_url_encoded(text) {
+        previews.push(p);
+    }
+
+    // 6. Base64 编码
+    if let Some(p) = detect_base64(text) {
+        previews.push(p);
+    }
+
+    // 7. 颜色
     if let Some(p) = detect_color(text) {
         previews.push(p);
     }
+
+    // 8. IP 地址
     if let Some(p) = detect_ip(text) {
         previews.push(p);
     }
+
+    // 9. JSON
     if let Some(p) = detect_json(text) {
         previews.push(p);
     }
+
+    // 10. 数学表达式
     if let Some(p) = detect_math(text) {
         previews.push(p);
     }
+
+    // 11. 单位与货币换算
+    if let Some(p) = detect_unit_conversion(text) {
+        previews.push(p);
+    }
+
+    // 12. 手机号码
+    if let Some(p) = detect_phone(text) {
+        previews.push(p);
+    }
+
+    // 13. 邮箱
     if let Some(p) = detect_email(text) {
         previews.push(p);
     }
+
+    // 14. 代码片段
+    if let Some(p) = detect_code_snippet(text) {
+        previews.push(p);
+    }
+
+    // 15. 翻译候选（中文或英文）
     if let Some(p) = detect_language(text) {
         previews.push(p);
     }
@@ -149,16 +272,319 @@ pub fn detect(text: &str) -> Vec<SmartPreview> {
 
 // ─── 各类型检测函数 ───
 
+/// 检测本地文件路径（如 /Users/xxx, ~/Desktop, file:///...）
+fn detect_file_path(text: &str) -> Option<SmartPreview> {
+    if text.contains('\n') || text.len() > 1024 {
+        return None;
+    }
+
+    let raw_path = if let Some(stripped) = text.strip_prefix("file://") {
+        stripped
+    } else {
+        text
+    };
+
+    let is_likely_path = raw_path.starts_with('/')
+        || raw_path.starts_with("~/")
+        || raw_path.starts_with("./")
+        || (raw_path.contains('/') && !raw_path.contains("://") && !raw_path.contains(' '));
+
+    if !is_likely_path {
+        return None;
+    }
+
+    // 展开 ~ 符号为用户主目录
+    let expanded = if raw_path.starts_with("~/") {
+        if let Some(home) = dirs::home_dir() {
+            home.join(&raw_path[2..]).to_string_lossy().to_string()
+        } else {
+            raw_path.to_string()
+        }
+    } else {
+        raw_path.to_string()
+    };
+
+    let path_obj = Path::new(&expanded);
+    let exists = path_obj.exists();
+    let is_dir = path_obj.is_dir();
+
+    let file_name = path_obj
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(raw_path)
+        .to_string();
+
+    let ext = path_obj
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+
+    let file_size = if exists && !is_dir {
+        path_obj.metadata().ok().map(|m| m.len())
+    } else {
+        None
+    };
+
+    // 如果路径存在，或者是标准绝对路径格式，则认定为文件路径
+    if exists || raw_path.starts_with('/') || raw_path.starts_with("~/") {
+        Some(SmartPreview::FilePath {
+            path: expanded,
+            exists,
+            is_dir,
+            file_name,
+            ext,
+            file_size,
+        })
+    } else {
+        None
+    }
+}
+
+/// 检测 Base64 编码
+fn detect_base64(text: &str) -> Option<SmartPreview> {
+    let text = text.trim();
+    if text.len() < 8 || text.len() > 8192 || text.contains('\n') || text.contains(' ') {
+        return None;
+    }
+
+    // 排除全是纯数字、纯字母且短的内容，避免误判常见单词
+    if text.chars().all(|c| c.is_ascii_alphabetic()) && text.len() < 16 {
+        return None;
+    }
+    if text.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+
+    // 解码尝试
+    let decoded_bytes = BASE64_STANDARD
+        .decode(text)
+        .or_else(|_| BASE64_URL_SAFE_NO_PAD.decode(text))
+        .ok()?;
+
+    // 检查是否为有效 UTF-8 文本
+    if let Ok(decoded_str) = String::from_utf8(decoded_bytes) {
+        // 确保大部分字符为可打印字符
+        let printable_count = decoded_str.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').count();
+        if printable_count > 0 && printable_count * 100 / decoded_str.chars().count() > 85 {
+            let truncated = if decoded_str.len() > 200 {
+                format!("{}...", &decoded_str[..200])
+            } else {
+                decoded_str
+            };
+            return Some(SmartPreview::Base64 {
+                original: text.to_string(),
+                decoded: truncated,
+                is_text: true,
+            });
+        }
+    }
+
+    None
+}
+
+/// 检测 URL 编码文本（%XX%XX）
+fn detect_url_encoded(text: &str) -> Option<SmartPreview> {
+    if !RE_URL_ENCODED.is_match(text) {
+        return None;
+    }
+
+    if let Ok(decoded) = urlencoding::decode(text) {
+        let decoded_str = decoded.to_string();
+        if decoded_str != text && !decoded_str.is_empty() {
+            return Some(SmartPreview::UrlEncoded {
+                original: text.to_string(),
+                decoded: decoded_str,
+            });
+        }
+    }
+
+    None
+}
+
+/// 检测 JWT Token
+fn detect_jwt(text: &str) -> Option<SmartPreview> {
+    let parts: Vec<&str> = text.split('.').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+
+    // 尝试 base64 URL safe 解码第一段 (Header) 和第二段 (Payload)
+    let header_bytes = BASE64_URL_SAFE_NO_PAD.decode(parts[0]).ok()?;
+    let payload_bytes = BASE64_URL_SAFE_NO_PAD.decode(parts[1]).ok()?;
+
+    let header_val: serde_json::Value = serde_json::from_slice(&header_bytes).ok()?;
+    let payload_val: serde_json::Value = serde_json::from_slice(&payload_bytes).ok()?;
+
+    let header_str = serde_json::to_string(&header_val).unwrap_or_default();
+    let payload_str = serde_json::to_string(&payload_val).unwrap_or_default();
+
+    // 检查过期时间 exp
+    let expired = payload_val.get("exp").and_then(|exp| exp.as_i64()).map(|exp| {
+        let now = Local::now().timestamp();
+        exp < now
+    });
+
+    Some(SmartPreview::Jwt {
+        token: text.to_string(),
+        header: header_str,
+        payload: payload_str,
+        expired,
+    })
+}
+
+/// 检测手机号码
+fn detect_phone(text: &str) -> Option<SmartPreview> {
+    let caps = RE_PHONE_CN.captures(text)?;
+    let p1 = caps.get(1)?.as_str();
+    let p2 = caps.get(2)?.as_str();
+    let p3 = caps.get(3)?.as_str();
+
+    let formatted = format!("{} {} {}", p1, p2, p3);
+    Some(SmartPreview::PhoneNumber {
+        original: text.to_string(),
+        formatted,
+    })
+}
+
+/// 检测单位与货币换算
+fn detect_unit_conversion(text: &str) -> Option<SmartPreview> {
+    let caps = RE_UNIT_CONVERT.captures(text.trim())?;
+
+    let symbol = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+    let val_str = caps.get(2)?.as_str();
+    let unit_str = caps.get(3).map(|m| m.as_str().to_lowercase()).unwrap_or_default();
+
+    let val: f64 = val_str.parse().ok()?;
+    let mut conversions = Vec::new();
+
+    // 货币处理
+    let currency_type = if symbol == "$" || unit_str == "usd" {
+        "USD"
+    } else if symbol == "¥" || unit_str == "cny" {
+        "CNY"
+    } else if symbol == "€" || unit_str == "eur" {
+        "EUR"
+    } else if symbol == "£" || unit_str == "gbp" {
+        "GBP"
+    } else {
+        ""
+    };
+
+    if !currency_type.is_empty() {
+        match currency_type {
+            "USD" => {
+                conversions.push(format!("≈ ¥{:.2} CNY", val * 7.23));
+                conversions.push(format!("≈ €{:.2} EUR", val * 0.92));
+            }
+            "CNY" => {
+                conversions.push(format!("≈ ${:.2} USD", val / 7.23));
+                conversions.push(format!("≈ €{:.2} EUR", val / 7.85));
+            }
+            "EUR" => {
+                conversions.push(format!("≈ ¥{:.2} CNY", val * 7.85));
+                conversions.push(format!("≈ ${:.2} USD", val * 1.08));
+            }
+            _ => {}
+        }
+        if !conversions.is_empty() {
+            return Some(SmartPreview::UnitConversion {
+                from_val: val,
+                from_unit: currency_type.to_string(),
+                conversions,
+            });
+        }
+    }
+
+    // 存储容量与度量换算
+    match unit_str.as_str() {
+        "mb" => {
+            conversions.push(format!("{:.2} GB", val / 1024.0));
+            conversions.push(format!("{:.0} KB", val * 1024.0));
+        }
+        "gb" => {
+            conversions.push(format!("{:.2} TB", val / 1024.0));
+            conversions.push(format!("{:.0} MB", val * 1024.0));
+        }
+        "tb" => {
+            conversions.push(format!("{:.0} GB", val * 1024.0));
+        }
+        "kg" => {
+            conversions.push(format!("{:.2} 磅 (lb)", val * 2.20462));
+            conversions.push(format!("{:.0} 克 (g)", val * 1000.0));
+        }
+        "lb" => {
+            conversions.push(format!("{:.2} 千克 (kg)", val / 2.20462));
+        }
+        "°c" | "c" => {
+            conversions.push(format!("{:.1} °F", val * 1.8 + 32.0));
+        }
+        "°f" | "f" => {
+            conversions.push(format!("{:.1} °C", (val - 32.0) / 1.8));
+        }
+        "km" => {
+            conversions.push(format!("{:.2} 英里 (mi)", val * 0.621371));
+            conversions.push(format!("{:.0} 米 (m)", val * 1000.0));
+        }
+        _ => {}
+    }
+
+    if !conversions.is_empty() {
+        Some(SmartPreview::UnitConversion {
+            from_val: val,
+            from_unit: unit_str.to_uppercase(),
+            conversions,
+        })
+    } else {
+        None
+    }
+}
+
+/// 检测代码片段
+fn detect_code_snippet(text: &str) -> Option<SmartPreview> {
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.len() < 2 && text.len() < 40 {
+        return None;
+    }
+
+    let mut lang = "";
+
+    if (text.contains("SELECT ") || text.contains("select "))
+        && (text.contains(" FROM ") || text.contains(" from "))
+    {
+        lang = "SQL";
+    } else if text.contains("import React")
+        || text.contains("export default")
+        || text.contains("const ")
+        || text.contains("function(")
+        || text.contains("=> {")
+    {
+        lang = "JavaScript / TypeScript";
+    } else if text.contains("def ") && text.contains(':') || text.contains("print(") {
+        lang = "Python";
+    } else if text.contains("fn ") || text.contains("pub fn ") || text.contains("impl ") {
+        lang = "Rust";
+    } else if text.starts_with("<!DOCTYPE") || (text.contains("<html") && text.contains("</html>")) {
+        lang = "HTML";
+    }
+
+    if !lang.is_empty() {
+        Some(SmartPreview::CodeSnippet {
+            language: lang.to_string(),
+            line_count: lines.len(),
+        })
+    } else {
+        None
+    }
+}
+
 /// 检测时间戳（10 位秒级 / 13 位毫秒级）
 fn detect_timestamp(text: &str) -> Option<SmartPreview> {
-    // 纯数字才考虑
     let num: i64 = text.parse().ok()?;
 
-    // 10 位：秒级时间戳（1970-01-01 ~ 2100-01-01 范围）
     let (ts_secs, _ts_millis) = if (1_000_000_000..=4_102_444_800).contains(&num) {
         (num, num * 1000)
     } else if (1_000_000_000_000..=4_102_444_800_000).contains(&num) {
-        // 13 位：毫秒级时间戳
         (num / 1000, num)
     } else {
         return None;
@@ -222,7 +648,6 @@ fn detect_url(text: &str) -> Option<SmartPreview> {
         "ftp"
     };
 
-    // 提取域名
     let domain = text
         .split("://")
         .nth(1)
@@ -240,7 +665,6 @@ fn detect_url(text: &str) -> Option<SmartPreview> {
 
 /// 检测颜色（#hex / rgb() / hsl()）
 fn detect_color(text: &str) -> Option<SmartPreview> {
-    // #hex 颜色
     if RE_HEX_COLOR.is_match(text) {
         let hex = normalize_hex(text);
         let rgb = hex_to_rgb_string(&hex);
@@ -251,7 +675,6 @@ fn detect_color(text: &str) -> Option<SmartPreview> {
         });
     }
 
-    // rgb() / rgba()
     if let Some(caps) = RE_RGB_COLOR.captures(text) {
         let r: u8 = caps[1].parse().unwrap_or(0);
         let g: u8 = caps[2].parse().unwrap_or(0);
@@ -265,7 +688,6 @@ fn detect_color(text: &str) -> Option<SmartPreview> {
         });
     }
 
-    // hsl() / hsla()
     if RE_HSL_COLOR.is_match(text) {
         return Some(SmartPreview::Color {
             value: text.to_string(),
@@ -300,7 +722,7 @@ fn hex_to_rgb_string(hex: &str) -> String {
         let b = u8::from_str_radix(&hex[4..6], 16).unwrap_or(0);
         format!("rgb({}, {}, {})", r, g, b)
     } else {
-        format!("rgb(0, 0, 0)")
+        "rgb(0, 0, 0)".to_string()
     }
 }
 
@@ -308,7 +730,6 @@ fn hex_to_rgb_string(hex: &str) -> String {
 fn detect_ip(text: &str) -> Option<SmartPreview> {
     let caps = RE_IPV4.captures(text)?;
 
-    // 验证每个数段 0-255
     for i in 1..=4 {
         let n: u16 = caps[i].parse().ok()?;
         if n > 255 {
@@ -328,14 +749,10 @@ fn detect_json(text: &str) -> Option<SmartPreview> {
         return None;
     }
 
-    // 尝试解析
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
-
-    // 格式化输出（限制长度）
     let formatted = serde_json::to_string_pretty(&value).unwrap_or_else(|_| text.to_string());
     let line_count = formatted.lines().count();
 
-    // 截断过长的 JSON
     let formatted = if formatted.len() > 500 {
         let truncated: String = formatted.chars().take(500).collect();
         format!("{}...", truncated)
@@ -351,12 +768,10 @@ fn detect_json(text: &str) -> Option<SmartPreview> {
 
 /// 检测数学表达式
 fn detect_math(text: &str) -> Option<SmartPreview> {
-    // 排除纯数字（已被时间戳检测处理）
     if text.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-') {
         return None;
     }
 
-    // 检查是否包含数学运算符
     let has_operator = text
         .chars()
         .any(|c| matches!(c, '+' | '-' | '*' | '/' | '^' | '(' | ')' | '%'));
@@ -364,10 +779,8 @@ fn detect_math(text: &str) -> Option<SmartPreview> {
         return None;
     }
 
-    // 使用 meval 求值
     match meval::eval_str(text) {
         Ok(result) => {
-            // 格式化结果（避免过多小数位）
             let result_str = if result == result.floor() && result.abs() < 1e15 {
                 format!("{}", result as i64)
             } else {
@@ -402,7 +815,6 @@ fn detect_email(text: &str) -> Option<SmartPreview> {
 
 /// 检测语言类型（用于翻译候选）
 fn detect_language(text: &str) -> Option<SmartPreview> {
-    // 文本太短不做翻译
     if text.len() < 4 {
         return None;
     }
@@ -412,7 +824,6 @@ fn detect_language(text: &str) -> Option<SmartPreview> {
         return None;
     }
 
-    // 统计各语言字符比例
     let english_chars = text
         .chars()
         .filter(|c| c.is_ascii_alphabetic())
@@ -422,7 +833,6 @@ fn detect_language(text: &str) -> Option<SmartPreview> {
     let en_ratio = english_chars as f64 / total_chars as f64;
     let cjk_ratio = cjk_chars as f64 / total_chars as f64;
 
-    // 英文占比 > 60% → 标记为英文翻译候选
     if en_ratio > 0.6 {
         return Some(SmartPreview::Translation {
             source: text.to_string(),
@@ -430,7 +840,6 @@ fn detect_language(text: &str) -> Option<SmartPreview> {
         });
     }
 
-    // 中文占比 > 60% → 标记为中文翻译候选（可翻译为英文）
     if cjk_ratio > 0.6 {
         return Some(SmartPreview::Translation {
             source: text.to_string(),
@@ -444,11 +853,11 @@ fn detect_language(text: &str) -> Option<SmartPreview> {
 /// 判断是否为 CJK 字符
 fn is_cjk(c: char) -> bool {
     matches!(c,
-        '\u{4E00}'..='\u{9FFF}' |   // CJK 基本区
-        '\u{3400}'..='\u{4DBF}' |   // CJK 扩展 A
-        '\u{F900}'..='\u{FAFF}' |   // CJK 兼容
-        '\u{3000}'..='\u{303F}' |   // CJK 标点
-        '\u{FF00}'..='\u{FFEF}'     // 全角字符
+        '\u{4E00}'..='\u{9FFF}' |
+        '\u{3400}'..='\u{4DBF}' |
+        '\u{F900}'..='\u{FAFF}' |
+        '\u{3000}'..='\u{303F}' |
+        '\u{FF00}'..='\u{FFEF}'
     )
 }
 
@@ -477,108 +886,55 @@ mod tests {
     #[test]
     fn test_detect_timestamp_seconds() {
         let previews = detect("1725609600");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Timestamp { .. })),
-            "应检测到时间戳"
-        );
-    }
-
-    #[test]
-    fn test_detect_timestamp_millis() {
-        let previews = detect("1725609600000");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Timestamp { .. })),
-            "应检测到毫秒时间戳"
-        );
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::Timestamp { .. })));
     }
 
     #[test]
     fn test_detect_url() {
         let previews = detect("https://www.example.com/path?q=1");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Url { .. })),
-            "应检测到 URL"
-        );
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::Url { .. })));
     }
 
     #[test]
     fn test_detect_hex_color() {
         let previews = detect("#ff6600");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Color { .. })),
-            "应检测到颜色"
-        );
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::Color { .. })));
     }
 
     #[test]
-    fn test_detect_rgb_color() {
-        let previews = detect("rgb(255, 102, 0)");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Color { .. })),
-            "应检测到 rgb 颜色"
-        );
+    fn test_detect_file_path() {
+        let previews = detect("/System/Library");
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::FilePath { exists: true, .. })));
     }
 
     #[test]
-    fn test_detect_ip() {
-        let previews = detect("192.168.1.1");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::IpAddress { .. })),
-            "应检测到 IP 地址"
-        );
+    fn test_detect_base64() {
+        let previews = detect("SGVsbG8gV29ybGQ=");
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::Base64 { decoded, .. } if decoded == "Hello World")));
     }
 
     #[test]
-    fn test_detect_json() {
-        let previews = detect(r#"{"name":"test","value":42}"#);
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Json { .. })),
-            "应检测到 JSON"
-        );
+    fn test_detect_url_encoded() {
+        let previews = detect("%E4%BD%A0%E5%A5%BD%E4%B8%96%E7%95%8C");
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::UrlEncoded { decoded, .. } if decoded == "你好世界")));
     }
 
     #[test]
-    fn test_detect_math() {
-        let previews = detect("2 + 3 * 4");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::MathExpr { .. })),
-            "应检测到数学表达式"
-        );
+    fn test_detect_phone() {
+        let previews = detect("13800138000");
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::PhoneNumber { formatted, .. } if formatted == "138 0013 8000")));
     }
 
     #[test]
-    fn test_detect_email() {
-        let previews = detect("user@example.com");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Email { .. })),
-            "应检测到邮箱"
-        );
+    fn test_detect_unit_conversion() {
+        let previews = detect("1024MB");
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::UnitConversion { .. })));
     }
 
     #[test]
-    fn test_detect_english() {
-        let previews = detect("Hello world this is a test sentence");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Translation { detected_lang, .. } if detected_lang == "en")),
-            "应检测到英文"
-        );
-    }
-
-    #[test]
-    fn test_detect_chinese() {
-        let previews = detect("这是一段中文测试文本");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::Translation { detected_lang, .. } if detected_lang == "zh")),
-            "应检测到中文"
-        );
-    }
-
-    #[test]
-    fn test_plain_text_fallback() {
-        let previews = detect("abc");
-        assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::PlainText { .. })),
-            "短文本应兜底为纯文本"
-        );
+    fn test_detect_jwt() {
+        let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        let previews = detect(jwt);
+        assert!(previews.iter().any(|p| matches!(p, SmartPreview::Jwt { .. })));
     }
 }

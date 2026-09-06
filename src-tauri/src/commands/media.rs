@@ -38,8 +38,16 @@ pub async fn tts_speak(
 
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = Command::new("say");
-        if let Some(v) = voice {
+        if let Some(ref v) = voice {
             cmd.arg("-v").arg(v);
+        } else {
+            // 智能根据文本内容推断默认语音：英文使用 Samantha，中文使用 Tingting
+            let has_chinese = text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c));
+            if has_chinese {
+                cmd.arg("-v").arg("Tingting");
+            } else {
+                cmd.arg("-v").arg("Samantha");
+            }
         }
         if let Some(r) = rate {
             cmd.arg("-r").arg(r.to_string());

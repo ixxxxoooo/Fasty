@@ -217,6 +217,7 @@ export interface AiStreamChunk {
   tool_call?: { id: string; call_type: string; function: { name: string; arguments: string } };
   request_id?: string;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  finish_reason?: string;
   error?: string;
 }
 

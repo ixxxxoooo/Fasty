@@ -23,13 +23,17 @@ export const useSettingsStore = defineStore('settings', () => {
   const globalShortcut = ref('Option+Space');
   // ── 超级面板 ──
   const superPanelShortcut = ref('Option+C');
+  const superPanelOpacity = ref(85);
+  const superPanelBlur = ref(28);
+  const superPanelShowRecents = ref(true);
+  const superPanelShowClipboard = ref(true);
   // ── AI 配置 ──
   const aiEnabled = ref(false);
   const aiProvider = ref('openai');
   const aiApiKey = ref('');
   const aiBaseUrl = ref('');
   const aiModel = ref('');
-  const aiMaxTokens = ref(2048);
+  const aiMaxTokens = ref(8192);
   const aiTemperature = ref(0.7);
   const isLoading = ref(false);
   const isLoaded = ref(false);
@@ -96,6 +100,22 @@ export const useSettingsStore = defineStore('settings', () => {
           superPanelShortcut.value = value;
         }
         break;
+      case 'super_panel_opacity': {
+        const parsed = parseInt(value, 10);
+        superPanelOpacity.value = Number.isFinite(parsed) && parsed >= 30 && parsed <= 100 ? parsed : 85;
+        break;
+      }
+      case 'super_panel_blur': {
+        const parsed = parseInt(value, 10);
+        superPanelBlur.value = Number.isFinite(parsed) && parsed >= 0 && parsed <= 60 ? parsed : 28;
+        break;
+      }
+      case 'super_panel_show_recents':
+        superPanelShowRecents.value = value !== 'false';
+        break;
+      case 'super_panel_show_clipboard':
+        superPanelShowClipboard.value = value !== 'false';
+        break;
       // ── AI 配置 ──
       case 'ai_enabled':
         aiEnabled.value = value === 'true';
@@ -114,7 +134,7 @@ export const useSettingsStore = defineStore('settings', () => {
         break;
       case 'ai_max_tokens': {
         const tokens = parseInt(value, 10);
-        aiMaxTokens.value = Number.isFinite(tokens) && tokens > 0 ? tokens : 2048;
+        aiMaxTokens.value = Number.isFinite(tokens) && tokens > 0 ? tokens : 8192;
         break;
       }
       case 'ai_temperature': {
@@ -169,6 +189,10 @@ export const useSettingsStore = defineStore('settings', () => {
     globalShortcut,
     // 超级面板
     superPanelShortcut,
+    superPanelOpacity,
+    superPanelBlur,
+    superPanelShowRecents,
+    superPanelShowClipboard,
     updateSuperPanelShortcut,
     // AI 配置
     aiEnabled,
