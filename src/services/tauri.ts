@@ -151,6 +151,18 @@ export async function getPlugins(): Promise<PluginInfo[]> {
   return invoke('get_plugins');
 }
 
+/** 获取启动器默认插件列表（后端已过滤：内置 + 已启用） */
+export async function getDefaultPluginItems(): Promise<SearchItem[]> {
+  logger.debug('tauri', 'getDefaultPluginItems');
+  return invoke('get_default_plugin_items');
+}
+
+/** 获取最近使用记录（后端已过滤被禁用插件） */
+export async function getRecentUsage(): Promise<SearchItem[]> {
+  logger.debug('tauri', 'getRecentUsage');
+  return invoke('get_recent_usage');
+}
+
 /** 启用插件 */
 export async function enablePlugin(id: string): Promise<void> {
   logger.info('tauri', `enablePlugin: ${id}`);

@@ -21,7 +21,8 @@ use commands::http::{exec_command, http_request, spawn_process};
 use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
     check_plugin_permission, disable_plugin, enable_plugin, execute_main_hide_command,
-    get_active_window_info, get_plugin_base_path, get_plugins, get_selected_text,
+    get_active_window_info, get_default_plugin_items, get_plugin_base_path, get_plugins,
+    get_recent_usage, get_selected_text,
     install_third_party_plugin, list_background_tasks, match_active_window, match_content, match_content_all,
     match_files, match_image, pick_plugin_directory, register_background_task, reinstall_plugin,
     start_background_tasks, stop_background_tasks, uninstall_plugin,
@@ -213,6 +214,36 @@ fn hide_window(window: tauri::WebviewWindow) {
 /// 启动 Tauri 应用
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 全局 panic hook：确保任何线程 panic 都会写入日志
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        let thread_name = thread.name().unwrap_or("<unnamed>");
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            s.to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "Box<dyn Any>".to_string()
+        };
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "<unknown>".into());
+
+        // 同时写到 stderr 和 log（如果 logger 已初始化）
+        let msg = format!(
+            "PANIC in thread '{}' at {}: {}",
+            thread_name, location, payload
+        );
+        eprintln!("{}", msg);
+        log::error!("{}", msg);
+
+        // 打印 backtrace
+        let bt = std::backtrace::Backtrace::force_capture();
+        eprintln!("Backtrace:\n{}", bt);
+        log::error!("Backtrace:\n{}", bt);
+    }));
+
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
         .format(|buf, record| {
             use std::io::Write;
@@ -270,9 +301,11 @@ pub fn run() {
             }
 
             // 启动全局鼠标监听（超级面板长按右键触发，由设置控制）
+            // 使用 Core Graphics 被动事件监听（kCGEventTapOptionListenOnly），
+            // 不干预事件分发，与 Tauri 全局快捷键兼容
             if services::settings_service::get_setting("super_panel_mouse_enabled")
                 .map(|v| v == "true")
-                .unwrap_or(true)
+                .unwrap_or(false)
             {
                 services::mouse_listener::start_mouse_listener(app.handle().clone());
             }
@@ -387,6 +420,8 @@ pub fn run() {
             smart_preview_detect,
             // ═══ 插件管理 (20) ═══
             get_plugins,
+            get_default_plugin_items,
+            get_recent_usage,
             enable_plugin,
             disable_plugin,
             uninstall_plugin,

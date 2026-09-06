@@ -382,6 +382,7 @@ mod tests {
 
     #[test]
     fn test_register_apps_to_search_engine() {
+        crate::storage::database::ensure_test_db();
         let dir = TempDir::new().unwrap();
         let app_path = create_test_app(&dir, "SearchApp", "搜索测试");
 

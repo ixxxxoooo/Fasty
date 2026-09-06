@@ -9,9 +9,8 @@ import { useSettingsStore } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
-import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles } from '@/services/tauri';
+import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles, getDefaultPluginItems } from '@/services/tauri';
 import { logger } from '@/utils/logger';
-import { buildPluginSearchItems } from '@/utils/builtinPluginItems';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -59,15 +58,11 @@ const DEFAULT_VISIBLE_COUNT = 20;
 const LOAD_MORE_STEP = 20;
 const visibleCount = ref(DEFAULT_VISIBLE_COUNT);
 
-/** 内置插件全量搜索项（对齐 Rust 索引规则，仅 builtin） */
-const builtinPluginItems = computed<SearchItem[]>(() =>
-  buildPluginSearchItems(pluginsStore.plugins),
-);
-
 /**
  * 展示列表：
  * - 有搜索词 → 搜索结果 + 计算器推送
  * - 无搜索词 → 最近使用（倒序）置顶 + 内置插件全量（懒加载分页）
+ * 数据均由后端过滤（默认插件仅内置+已启用；最近使用已剔除禁用插件），前端只负责渲染与分页
  */
 const displayResults = computed(() => {
   if (hasQuery.value) {
@@ -81,14 +76,35 @@ const displayResults = computed(() => {
   }));
   // 内置插件中去重最近使用已有的条目，避免重复显示
   const recentIds = new Set(recent.map((i) => i.id));
-  const builtins = builtinPluginItems.value.filter((i) => !recentIds.has(i.id));
+  const builtins = defaultPluginItems.value.filter((i) => !recentIds.has(i.id));
   return [...recent, ...builtins.slice(0, visibleCount.value)];
 });
+
+/** 后端已过滤的默认插件列表（内置 + 已启用） */
+const defaultPluginItems = ref<SearchItem[]>([]);
+
+/** 加载默认插件列表 */
+async function loadDefaultPluginItems() {
+  try {
+    defaultPluginItems.value = await getDefaultPluginItems();
+  } catch (e) {
+    logger.error('launcher', '加载默认插件列表失败', e);
+    defaultPluginItems.value = [];
+  }
+}
+
+/** 插件启用/禁用状态变化后，重新拉取后端过滤结果 */
+watch(
+  () => pluginsStore.plugins.map((p) => `${p.id}:${p.enabled}`).join(','),
+  () => {
+    void loadDefaultPluginItems();
+  },
+);
 
 /** 滚动接近底部时加载更多内置插件 */
 function handleLoadMore() {
   if (hasQuery.value) return;
-  if (visibleCount.value >= builtinPluginItems.value.length) return;
+  if (visibleCount.value >= defaultPluginItems.value.length) return;
   visibleCount.value += LOAD_MORE_STEP;
 }
 
@@ -487,6 +503,7 @@ onMounted(async () => {
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     void pluginsStore.loadPlugins();
   }
+  void loadDefaultPluginItems();
   searchStore.selectedIndex = -1;
   searchStore.results = [];
   searchStore.pushResults = [];

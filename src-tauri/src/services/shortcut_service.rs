@@ -607,11 +607,23 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) {
 }
 
 /// 获取主屏幕尺寸
+///
+/// 使用 Core Graphics FFI 直接调用，避免依赖 rdev
 fn get_screen_size() -> (f64, f64) {
-    // 使用 rdev 获取屏幕尺寸
-    match rdev::display_size() {
-        Ok((w, h)) => (w as f64, h as f64),
-        Err(_) => (1920.0, 1080.0), // 默认值
+    extern "C" {
+        fn CGMainDisplayID() -> u32;
+        fn CGDisplayPixelsWide(display: u32) -> usize;
+        fn CGDisplayPixelsHigh(display: u32) -> usize;
+    }
+    unsafe {
+        let display = CGMainDisplayID();
+        let w = CGDisplayPixelsWide(display) as f64;
+        let h = CGDisplayPixelsHigh(display) as f64;
+        if w > 0.0 && h > 0.0 {
+            (w, h)
+        } else {
+            (1920.0, 1080.0)
+        }
     }
 }
 

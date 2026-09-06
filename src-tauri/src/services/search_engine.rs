@@ -196,14 +196,20 @@ impl SearchEngine {
         self.rebuild_prefix_index();
     }
 
-    /// 注册插件到搜索索引（从 features 提取搜索项）
+    /// 将插件 manifest 转换为搜索项列表（与注册索引共用同一规则）
+    ///
+    /// 每个 feature 生成一条搜索项：
+    /// - 单 feature 插件 id 为插件 id，多 feature 为 "pluginId:code"
+    /// - 标题取第一个字符串关键词，回退为 feature.code
+    /// - 图标优先 feature 级别，回退为 manifest 级别
     ///
     /// # 参数
     /// - `manifest`: 插件配置文件
-    pub fn register_plugin(&mut self, manifest: &PluginManifest) {
-        log::info!("注册插件到搜索索引: {}", manifest.id);
-        self.unregister_plugin(&manifest.id);
-
+    ///
+    /// # 返回值
+    /// 该插件的搜索项列表
+    pub fn plugin_manifest_to_items(manifest: &PluginManifest) -> Vec<SearchItem> {
+        let mut items = Vec::with_capacity(manifest.features.len());
         for feature in &manifest.features {
             // 从 cmds 提取关键词（字符串）
             let mut keywords: Vec<String> = Vec::new();
@@ -229,7 +235,7 @@ impl SearchEngine {
                 manifest.icon.clone()
             };
 
-            self.items.push(Self::make_indexed(SearchItem {
+            items.push(SearchItem {
                 id: item_id,
                 title,
                 subtitle: feature.explain.clone(),
@@ -238,9 +244,22 @@ impl SearchEngine {
                 keywords,
                 score: 0,
                 plugin_id: Some(manifest.id.clone()),
-            }));
+            });
         }
+        items
+    }
 
+    /// 注册插件到搜索索引（从 features 提取搜索项）
+    ///
+    /// # 参数
+    /// - `manifest`: 插件配置文件
+    pub fn register_plugin(&mut self, manifest: &PluginManifest) {
+        log::info!("注册插件到搜索索引: {}", manifest.id);
+        self.unregister_plugin(&manifest.id);
+
+        for item in Self::plugin_manifest_to_items(manifest) {
+            self.items.push(Self::make_indexed(item));
+        }
         self.rebuild_prefix_index();
     }
 
@@ -483,9 +502,16 @@ mod tests {
     use super::*;
     use crate::models::{AppInfo, CmdMatcher, Feature, FeatureCmd, MatchField};
     use crate::services::plugin_manager::PluginManager;
+    use crate::storage::database;
+
+    /// 初始化测试数据库（register_settings / search 会读取设置项）
+    fn ensure_test_db() {
+        database::ensure_test_db();
+    }
 
     /// 创建已注册全部内置插件的测试引擎
     fn create_engine_with_plugins() -> SearchEngine {
+        ensure_test_db();
         let mut engine = SearchEngine::new();
         let manifests = PluginManager::scan_all_plugins();
         let manifests = if manifests.is_empty() {
@@ -551,6 +577,7 @@ mod tests {
 
     #[test]
     fn test_register_unregister_plugin() {
+        ensure_test_db();
         let mut engine = SearchEngine::new();
         let manifest = PluginManifest {
             id: "test-plugin".into(),
@@ -604,6 +631,69 @@ mod tests {
     }
 
     #[test]
+    fn test_plugin_manifest_to_items() {
+        let manifest = PluginManifest {
+            id: "multi".into(),
+            name: "Multi".into(),
+            main: "index.html".into(),
+            logo: None,
+            version: "1.0.0".into(),
+            author: "ixxxxoooo".into(),
+            description: "测试".into(),
+            icon: "plugin-icon".into(),
+            category: None,
+            permissions: vec![],
+            plugin_setting: None,
+            background: None,
+            features: vec![
+                Feature {
+                    code: "a".into(),
+                    explain: "功能A".into(),
+                    icon: "feature-a".into(),
+                    main_hide: None,
+                    cmds: vec![FeatureCmd::Keyword("A工具".into())],
+                },
+                Feature {
+                    code: "b".into(),
+                    explain: String::new(),
+                    icon: String::new(),
+                    main_hide: None,
+                    cmds: vec![FeatureCmd::Keyword("B工具".into())],
+                },
+            ],
+        };
+
+        let items = SearchEngine::plugin_manifest_to_items(&manifest);
+        // 多 feature：id 为 pluginId:code
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].id, "multi:a");
+        assert_eq!(items[1].id, "multi:b");
+        // 标题取第一个关键词
+        assert_eq!(items[0].title, "A工具");
+        // 图标 feature 优先、回退 manifest
+        assert_eq!(items[0].icon, "feature-a");
+        assert_eq!(items[1].icon, "plugin-icon");
+        // 均为插件类型且带 plugin_id
+        assert_eq!(items[0].item_type, "plugin");
+        assert_eq!(items[0].plugin_id.as_deref(), Some("multi"));
+
+        // 单 feature：id 为插件 id
+        let single = PluginManifest {
+            features: vec![Feature {
+                code: "run".into(),
+                explain: "说明".into(),
+                icon: String::new(),
+                main_hide: None,
+                cmds: vec![FeatureCmd::Keyword("运行".into())],
+            }],
+            ..manifest
+        };
+        let single_items = SearchEngine::plugin_manifest_to_items(&single);
+        assert_eq!(single_items.len(), 1);
+        assert_eq!(single_items[0].id, "multi");
+    }
+
+    #[test]
     fn test_settings_item_type() {
         let engine = create_engine_with_plugins();
         let results = engine.search("设置");
@@ -614,6 +704,7 @@ mod tests {
 
     #[test]
     fn test_register_apps() {
+        ensure_test_db();
         let mut engine = SearchEngine::new();
         let apps = vec![
             AppInfo {
@@ -641,6 +732,7 @@ mod tests {
 
     #[test]
     fn test_app_item_id_format() {
+        ensure_test_db();
         let mut engine = SearchEngine::new();
         engine.register_apps(&[AppInfo {
             name: "Test".into(),

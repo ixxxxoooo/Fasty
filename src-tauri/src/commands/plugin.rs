@@ -1,8 +1,9 @@
 // @author ixxxxoooo
 //! 插件管理相关 Tauri 命令
 
-use crate::models::{ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo};
+use crate::models::{ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, SearchItem};
 use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
+use crate::services::search_engine::SearchEngine;
 
 /// 获取所有插件列表
 ///
@@ -13,6 +14,60 @@ pub fn get_plugins() -> Vec<PluginInfo> {
     let pm = get_plugin_manager();
     let pm = pm.lock().expect("插件管理器锁被污染");
     pm.get_plugin_list()
+}
+
+/// 获取启动器默认插件列表（内置 + 已启用）
+///
+/// 数据过滤在后端完成：仅返回 `builtin` 且 `enabled` 的插件搜索项，
+/// 与搜索索引共用同一映射规则（`search_engine::plugin_manifest_to_items`），
+/// 前端直接渲染，不再自行拼接/过滤数据。
+///
+/// # 返回值
+/// 默认列表搜索项（每个 feature 一条）
+#[tauri::command]
+pub fn get_default_plugin_items() -> Vec<SearchItem> {
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    let mut items = Vec::new();
+    for plugin in &pm.plugins {
+        if !plugin.enabled || !plugin.installed || !plugin.builtin {
+            continue;
+        }
+        items.extend(SearchEngine::plugin_manifest_to_items(&plugin.manifest));
+    }
+    items
+}
+
+/// 获取最近使用记录（已过滤被禁用插件的条目）
+///
+/// `recent_usage` 以 JSON 存储于 settings 表，此处仅返回仍有效（插件已启用）的记录，
+/// 数据过滤在后端完成，前端不重复处理。
+///
+/// # 返回值
+/// 最近使用搜索项列表（最多 30 条）
+#[tauri::command]
+pub fn get_recent_usage() -> Vec<SearchItem> {
+    use crate::services::settings_service;
+    let raw = settings_service::get_setting("recent_usage").unwrap_or_default();
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    let items: Vec<SearchItem> = serde_json::from_str(&raw).unwrap_or_default();
+
+    let pm = get_plugin_manager();
+    let pm = pm.lock().expect("插件管理器锁被污染");
+    items
+        .into_iter()
+        .filter(|item| match item.plugin_id.as_deref() {
+            // 非插件条目（应用/文件/网页）直接保留
+            None => true,
+            // 插件条目仅保留仍启用的插件
+            Some(pid) => pm
+                .plugins
+                .iter()
+                .any(|p| p.manifest.id == pid && p.enabled && p.installed),
+        })
+        .collect()
 }
 
 /// 启用指定插件

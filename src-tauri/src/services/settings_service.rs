@@ -17,7 +17,7 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("file_search_enabled", "false"),
     ("show_recent_usage", "false"),
     // ── 超级面板 ──
-    ("super_panel_mouse_enabled", "true"),
+    ("super_panel_mouse_enabled", "false"),
     ("super_panel_mouse_threshold", "500"),
     // ── AI 配置 ──
     ("ai_enabled", "false"),

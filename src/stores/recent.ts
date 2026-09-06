@@ -5,7 +5,7 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { setSetting, getAllSettings } from '@/services/tauri';
+import { setSetting, getRecentUsage } from '@/services/tauri';
 import type { SearchItem } from '@/types';
 
 const MAX_RECENT = 30;
@@ -18,17 +18,13 @@ export const useRecentStore = defineStore('recent', () => {
   /** 前 N 条最近使用 */
   const topRecent = computed(() => items.value.slice(0, SHOW_COUNT));
 
-  /** 从设置加载 */
+  /** 从后端加载（已过滤被禁用插件的条目） */
   async function load() {
     if (loaded.value) return;
     try {
-      const all = await getAllSettings();
-      const row = all.find((s) => s.key === 'recent_usage');
-      if (row?.value) {
-        const parsed = JSON.parse(row.value) as SearchItem[];
-        if (Array.isArray(parsed)) {
-          items.value = parsed.slice(0, MAX_RECENT);
-        }
+      const parsed = await getRecentUsage();
+      if (Array.isArray(parsed)) {
+        items.value = parsed.slice(0, MAX_RECENT);
       }
     } catch {
       items.value = [];
