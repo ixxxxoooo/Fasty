@@ -236,6 +236,38 @@ async function togglePin() {
   }
 }
 
+/** 分离窗口尺寸记忆 localStorage 键 */
+function detachSizeKey(pluginId: string): string {
+  return `fasty-detach-size:${pluginId}`;
+}
+
+/** 读取该插件上次保存的分离窗口尺寸（逻辑像素） */
+function readSavedDetachSize(pluginId: string): { width: number; height: number } | null {
+  try {
+    const raw = localStorage.getItem(detachSizeKey(pluginId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { width?: number; height?: number };
+    if (
+      typeof parsed.width === 'number' && parsed.width > 0 &&
+      typeof parsed.height === 'number' && parsed.height > 0
+    ) {
+      return { width: parsed.width, height: parsed.height };
+    }
+  } catch {
+    // 忽略损坏数据
+  }
+  return null;
+}
+
+/** 保存分离窗口尺寸（逻辑像素） */
+function saveDetachSize(pluginId: string, size: { width: number; height: number }) {
+  try {
+    localStorage.setItem(detachSizeKey(pluginId), JSON.stringify(size));
+  } catch {
+    // 忽略
+  }
+}
+
 /**
  * 将当前插件从主窗口分离到独立窗口（参考 uTools 交互）
  * 1. 获取主窗口当前位置和大小
@@ -267,8 +299,10 @@ async function detachToNewWindow() {
     // 读取插件 manifest 中的 detach 配置（自定义分离窗口尺寸）
     const plugin = pluginsStore.plugins.find(p => p.id === pluginId.value);
     const cfg = plugin?.pluginSetting?.detach;
-    const winWidth = cfg?.width ?? logicalW;
-    const winHeight = cfg?.height ?? logicalH;
+    // 优先使用用户上次调整后记住的尺寸
+    const savedSize = readSavedDetachSize(pluginId.value);
+    const winWidth = savedSize?.width ?? cfg?.width ?? logicalW;
+    const winHeight = savedSize?.height ?? cfg?.height ?? logicalH;
     const winMinW = cfg?.minWidth ?? 480;
     const winMinH = cfg?.minHeight ?? 360;
     const winOnTop = cfg?.alwaysOnTop ?? false;
@@ -308,6 +342,19 @@ async function detachToNewWindow() {
     });
     win.once('tauri://error', (err) => {
       logger.error('pluginView', `独立窗口创建失败: ${label}`, err);
+    });
+    // 关闭分离窗口时记住当前尺寸（逻辑像素），下次打开复用
+    win.onCloseRequested(async () => {
+      try {
+        const size = await win.innerSize();
+        const sf = await win.scaleFactor();
+        saveDetachSize(pluginId.value, {
+          width: Math.round(size.width / sf),
+          height: Math.round(size.height / sf),
+        });
+      } catch {
+        // 忽略
+      }
     });
 
     // 主窗口路由回到首页，再隐藏（下次唤醒直接显示 launcher）
@@ -403,10 +450,14 @@ onMounted(async () => {
   // 主窗口高度由用户拖拽/几何记忆保持一致，进插件不应改外框高度。
 
   // 声明了 autoOpen 的插件：从 Launcher 进入时自动分离为悬浮窗
+  // 插件可通过 pluginData.miniWindow 覆盖（true=迷你窗 / false=主窗口内打开）
   // ?manage=1 表示用户从迷你窗「返回完整界面」，不再自动分离
+  const detachAutoOpen = typeof pluginData.miniWindow === 'boolean'
+    ? pluginData.miniWindow
+    : (detachCfg.value?.autoOpen ?? false);
   if (
     !isStandalone.value &&
-    detachCfg.value?.autoOpen &&
+    detachAutoOpen &&
     route.query.manage !== '1'
   ) {
     await nextTick();
@@ -765,6 +816,16 @@ onUnmounted(() => {
 }
 .plugin-view.chrome-none .chrome-none-slot {
   display: none;
+}
+
+/* 独立小窗圆角：与窗口 HudWindow radius 一致，避免四角显示为直角 */
+.plugin-view.is-standalone.chrome-compact {
+  border-radius: 10px;
+  overflow: hidden;
+}
+.plugin-view.is-standalone:not(.chrome-none):not(.chrome-compact) {
+  border-radius: 16px;
+  overflow: hidden;
 }
 
 .plugin-content {

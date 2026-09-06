@@ -832,6 +832,8 @@ export default {
     seconds: 's',
     nonTradingNote: '(Auto 60s outside trading hours)',
     windowOpacity: 'Mini window opacity',
+    miniWindow: 'Mini floating window',
+    miniWindowHint: 'Open as a mini floating window next time',
     detachHint: '💡 Press ⌘D to detach as a mini floating window with auto pin + refresh',
     name: 'Name',
     currentPrice: 'Price',

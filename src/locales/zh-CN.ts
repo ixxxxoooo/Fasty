@@ -863,6 +863,8 @@ console.log(hello);
     seconds: '秒',
     nonTradingNote: '（非交易时段自动降为 60s）',
     windowOpacity: '小窗透明度',
+    miniWindow: '迷你悬浮窗',
+    miniWindowHint: '下次打开时自动弹出迷你悬浮窗',
     detachHint: '💡 按 ⌘D 分离为迷你悬浮窗，自动置顶 + 自动刷新',
     name: '名称',
     currentPrice: '现价',

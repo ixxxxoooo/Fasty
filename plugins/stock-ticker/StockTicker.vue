@@ -95,6 +95,8 @@ const isSearching = ref(false);
 /** 设置 */
 const refreshInterval = ref(5); // 秒
 const opacity = ref(90); // 百分比 0-100
+/** 打开时是否为迷你悬浮窗（true=自动分离小窗，false=主窗口内打开） */
+const miniWindow = ref(true);
 const showSettings = ref(false);
 
 /** 刷新状态 */
@@ -160,6 +162,9 @@ function restoreFromPluginData() {
   if (typeof pluginData.opacity === 'number') {
     opacity.value = pluginData.opacity;
   }
+  if (typeof pluginData.miniWindow === 'boolean') {
+    miniWindow.value = pluginData.miniWindow;
+  }
   initialized.value = true;
 }
 
@@ -169,9 +174,10 @@ function syncToPluginData() {
   pluginData.stocks = stocks.value;
   pluginData.refreshInterval = refreshInterval.value;
   pluginData.opacity = opacity.value;
+  pluginData.miniWindow = miniWindow.value;
 }
 
-watch([stocks, refreshInterval, opacity], syncToPluginData, { deep: true });
+watch([stocks, refreshInterval, opacity, miniWindow], syncToPluginData, { deep: true });
 
 // ─────────────────────── 股票数据获取 ───────────────────────
 
@@ -555,6 +561,13 @@ onUnmounted(() => {
           />
           <span class="setting-val">{{ opacity }}%</span>
         </div>
+        <div class="setting-row">
+          <span class="setting-label">{{ $t('stock.miniWindow') }}</span>
+          <label class="setting-toggle">
+            <input type="checkbox" v-model="miniWindow" />
+            <span class="setting-note">{{ $t('stock.miniWindowHint') }}</span>
+          </label>
+        </div>
         <div class="setting-hint">
           {{ $t('stock.detachHint') }}
         </div>
@@ -872,6 +885,8 @@ onUnmounted(() => {
 .setting-note { font-size: 10px; color: var(--color-text-quaternary, var(--color-text-tertiary)); }
 .setting-slider { flex: 1; accent-color: var(--color-accent); }
 .setting-val { font-size: 11px; color: var(--color-text-tertiary); min-width: 32px; text-align: right; }
+.setting-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.setting-toggle input { accent-color: var(--color-accent); cursor: pointer; }
 .setting-hint {
   font-size: 11px;
   color: var(--color-text-tertiary);
