@@ -452,18 +452,15 @@ fn trigger_super_panel(app: &AppHandle) {
 /// 触发超级面板 v2 — 独立窗口弹出 + 智能预览
 ///
 /// 工作流程：
-/// 1. 获取鼠标位置（作为窗口弹出位置）
-/// 2. 获取当前活动窗口信息
-/// 3. 模拟 Cmd+C 获取选中文本
-/// 4. 内容匹配 + 窗口匹配
-/// 5. 智能预览检测
-/// 6. 创建/复用独立超级面板窗口
-/// 7. emit 事件到超级面板窗口
+/// 1. 后台线程：获取鼠标位置、活动窗口、选中文本、内容匹配、智能预览
+/// 2. 主线程：创建/复用窗口 + emit 事件（macOS 要求窗口操作在主线程）
 ///
 /// @param app Tauri 应用句柄
 pub fn trigger_super_panel_v2(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
+        // ── 后台线程：数据采集（可能阻塞，不能放主线程） ──
+
         // 1. 获取鼠标位置（在任何操作之前获取，确保准确）
         let cursor_pos = get_cursor_position_native();
 
@@ -485,12 +482,10 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
 
         let mut results = Vec::new();
 
-        // 文本匹配
         if !selected.is_empty() {
             results.extend(pm.match_content_all(&selected));
         }
 
-        // 窗口匹配
         if let Some(ref info) = window_info {
             results.extend(pm.match_window(info));
         }
@@ -504,17 +499,22 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
             vec![]
         };
 
-        // 6. 创建/复用独立超级面板窗口并定位到光标
-        show_super_panel_window(&app, cursor_pos.0, cursor_pos.1);
+        // ── 主线程：窗口操作 + 事件发送 ──
+        // Tauri 2 / macOS 要求窗口创建和操作必须在主线程
+        let app_main = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            // 6. 创建/复用独立超级面板窗口并定位到光标
+            show_super_panel_window(&app_main, cursor_pos.0, cursor_pos.1);
 
-        // 7. 发送增强版事件到超级面板窗口
-        let _ = app.emit("super-panel-show-v2", serde_json::json!({
-            "selectedText": selected,
-            "windowInfo": window_info,
-            "matches": results,
-            "previews": previews,
-            "cursorPosition": { "x": cursor_pos.0, "y": cursor_pos.1 },
-        }));
+            // 7. 发送增强版事件到超级面板窗口
+            let _ = app_main.emit("super-panel-show-v2", serde_json::json!({
+                "selectedText": selected,
+                "windowInfo": window_info,
+                "matches": results,
+                "previews": previews,
+                "cursorPosition": { "x": cursor_pos.0, "y": cursor_pos.1 },
+            }));
+        });
     });
 }
 

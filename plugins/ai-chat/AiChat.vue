@@ -491,12 +491,15 @@ onUnmounted(() => {
             <MessageSquare :size="22" class="sidebar-empty-icon" />
             <p>{{ $t('aiChat.noHistory') }}</p>
           </div>
-          <button
+          <div
             v-for="s in sessions"
             :key="s.id"
             :class="['session-item', { active: s.id === activeSession?.id }]"
             @click="handleSwitchSession(s.id)"
-            :disabled="isStreaming"
+            @keydown.enter="handleSwitchSession(s.id)"
+            role="button"
+            tabindex="0"
+            :aria-disabled="isStreaming"
           >
             <MessageSquare :size="13" class="session-icon" />
             <span class="session-title">{{ truncateText(s.title, 12) }}</span>
@@ -508,7 +511,7 @@ onUnmounted(() => {
             >
               <Trash2 :size="11" />
             </button>
-          </button>
+          </div>
         </div>
 
         <!-- 绘画画廊（缩略图） -->
@@ -934,7 +937,7 @@ onUnmounted(() => {
   width: 100%;
   transition: background 0.12s;
 }
-.session-item:hover:not(:disabled) {
+.session-item:hover {
   background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
 }
@@ -942,8 +945,9 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   color: var(--color-accent);
 }
-.session-item:disabled {
-  cursor: not-allowed;
+.session-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
 }
 .session-icon {
   flex-shrink: 0;
