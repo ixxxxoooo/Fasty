@@ -136,16 +136,121 @@ pub struct OcrBlock {
 
 /// OCR 识别图片文字（macOS Vision 框架）
 ///
-/// 使用 Swift 脚本调用 macOS Vision 框架进行文字识别
+/// 性能优化：Swift OCR 工具预编译为二进制并缓存，避免每次 `swift -e` 冷启动解释执行。
+/// 首次由 `warmup_ocr_binary` 在应用启动时后台编译，之后直接复用。
 ///
 /// @param image_path 图片文件路径，或 base64 编码的图片数据（以 "base64:" 前缀标识）
 /// @param languages 识别语言列表（如 ["zh-Hans", "en"]），默认自动检测
+
+/// OCR Swift 工具源码（固定内容，图片路径/语言经命令行传入，预编译后缓存复用）
+const OCR_SWIFT_SOURCE: &str = r#"
+import Foundation
+import Vision
+import AppKit
+
+let args = CommandLine.arguments
+guard args.count >= 2 else {
+    FileHandle.standardError.write("usage: fasty-ocr <imagePath> [langs]\n".data(using: .utf8)!)
+    exit(2)
+}
+let imagePath = args[1]
+
+guard let image = NSImage(contentsOfFile: imagePath),
+      let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+    print("{}")
+    exit(1)
+}
+
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+request.usesLanguageCorrection = true
+if args.count >= 3, !args[2].isEmpty {
+    request.recognitionLanguages = args[2].components(separatedBy: ",")
+}
+
+let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+try? handler.perform([request])
+
+var blocks: [[String: Any]] = []
+var fullText = ""
+if let results = request.results {
+    for observation in results {
+        if let candidate = observation.topCandidates(1).first {
+            let bb = observation.boundingBox
+            blocks.append([
+                "text": candidate.string,
+                "confidence": candidate.confidence,
+                "x": bb.origin.x,
+                "y": bb.origin.y,
+                "width": bb.size.width,
+                "height": bb.size.height
+            ])
+            fullText += candidate.string + "\n"
+        }
+    }
+}
+
+let output: [String: Any] = ["text": fullText.trimmingCharacters(in: .whitespacesAndNewlines), "blocks": blocks]
+if let data = try? JSONSerialization.data(withJSONObject: output),
+   let json = String(data: data, encoding: .utf8) {
+    print(json)
+}
+"#;
+
+/// OCR 并发锁：Vision 进程较重，串行执行避免多进程互相拖慢
+static OCR_LOCK: Mutex<()> = Mutex::new(());
+
+/// 确保 OCR 可执行文件存在（不存在则用 swiftc 预编译到缓存目录）
+///
+/// @return 可执行文件路径
+fn ensure_ocr_binary() -> Result<std::path::PathBuf, String> {
+    let cache_dir = dirs::cache_dir()
+        .ok_or_else(|| "无法获取系统缓存目录".to_string())?
+        .join("Fasty")
+        .join("ocr");
+    std::fs::create_dir_all(&cache_dir).map_err(|e| format!("创建 OCR 缓存目录失败: {e}"))?;
+
+    let bin = cache_dir.join("fasty-ocr");
+    if bin.exists() {
+        return Ok(bin);
+    }
+
+    let src = cache_dir.join("fasty-ocr.swift");
+    std::fs::write(&src, OCR_SWIFT_SOURCE).map_err(|e| format!("写入 OCR Swift 源码失败: {e}"))?;
+
+    let out = Command::new("swiftc")
+        .arg("-O")
+        .arg("-o")
+        .arg(&bin)
+        .arg(&src)
+        .output()
+        .map_err(|e| format!("启动 swiftc 编译失败: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "OCR 工具编译失败: {}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(bin)
+}
+
+/// 预热 OCR 二进制（应用启动时后台调用，避免首次点击时等待编译）
+pub fn warmup_ocr_binary() {
+    std::thread::spawn(|| match ensure_ocr_binary() {
+        Ok(_) => log::info!("OCR 工具已就绪"),
+        Err(e) => log::warn!("OCR 工具预热失败: {e}"),
+    });
+}
+
 #[tauri::command]
 pub async fn ocr_recognize(
     image_path: String,
     languages: Option<Vec<String>>,
 ) -> Result<OcrResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        // 并发控制：Vision 进程较重，串行执行
+        let _guard = OCR_LOCK.lock().map_err(|e| e.to_string())?;
+
         // 如果是 base64 数据，先写入临时文件
         let actual_path = if image_path.starts_with("base64:") {
             let b64 = &image_path[7..];
@@ -160,75 +265,16 @@ pub async fn ocr_recognize(
             image_path.clone()
         };
 
-        // 构建 Swift 脚本，调用 Vision 框架
-        let lang_array = match &languages {
-            Some(langs) => {
-                let items: Vec<String> = langs.iter().map(|l| format!("\"{}\"", l)).collect();
-                format!("[{}]", items.join(", "))
-            }
-            None => "nil".to_string(),
-        };
+        // 预编译二进制（首次编译后复用，避免 swift -e 冷启动开销）
+        let bin = ensure_ocr_binary()?;
+        let lang_arg = languages.unwrap_or_default().join(",");
 
-let swift_script = format!(
-    r#"
-import Foundation
-import Vision
-import AppKit
-
-let imagePath = "{path}"
-guard let image = NSImage(contentsOfFile: imagePath),
-      let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {{
-    print("{{}}")
-    exit(1)
-}}
-
-let request = VNRecognizeTextRequest()
-request.recognitionLevel = .accurate
-request.usesLanguageCorrection = true
-let langs: [String]? = {langs}
-if let langs = langs {{
-    request.recognitionLanguages = langs
-}}
-
-let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-try? handler.perform([request])
-
-var blocks: [[String: Any]] = []
-var fullText = ""
-if let results = request.results {{
-    for observation in results {{
-        if let candidate = observation.topCandidates(1).first {{
-            // boundingBox 为归一化坐标（0-1，原点在左下）
-            let bb = observation.boundingBox
-            let block: [String: Any] = [
-                "text": candidate.string,
-                "confidence": candidate.confidence,
-                "x": bb.origin.x,
-                "y": bb.origin.y,
-                "width": bb.size.width,
-                "height": bb.size.height
-            ]
-            blocks.append(block)
-            fullText += candidate.string + "\n"
-        }}
-    }}
-}}
-
-let output: [String: Any] = ["text": fullText.trimmingCharacters(in: .whitespacesAndNewlines), "blocks": blocks]
-if let data = try? JSONSerialization.data(withJSONObject: output),
-   let json = String(data: data, encoding: .utf8) {{
-    print(json)
-}}
-"#,
-    path = actual_path.replace("\"", "\\\""),
-    langs = lang_array,
-);
-
-        let output = Command::new("swift")
-            .arg("-e")
-            .arg(&swift_script)
-            .output()
-            .map_err(|e| format!("OCR 执行失败: {e}"))?;
+        let mut cmd = Command::new(&bin);
+        cmd.arg(&actual_path);
+        if !lang_arg.is_empty() {
+            cmd.arg(&lang_arg);
+        }
+        let output = cmd.output().map_err(|e| format!("OCR 执行失败: {e}"))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);

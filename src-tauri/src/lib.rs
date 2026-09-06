@@ -251,6 +251,9 @@ pub fn run() {
                 services::app_scanner::init_app_scanner();
             });
 
+            // 预热 OCR 工具（后台预编译 Swift 二进制，避免首次点击时等待编译）
+            commands::media::warmup_ocr_binary();
+
             // 启动剪贴板后台监听（由设置控制）
             services::clipboard_service::set_app_handle(app.handle().clone());
             if services::settings_service::get_setting("clipboard_enabled")
