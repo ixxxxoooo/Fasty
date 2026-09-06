@@ -89,6 +89,8 @@ const selectedEntry = computed(() => displayEntries.value[selectedIndex.value] ?
 /** 加载剪贴板数据 */
 async function loadEntries() {
   isLoading.value = true;
+  // 记录当前选中条目 id，刷新后尽量恢复到该条目（避免定时刷新把选中跳回第一行）
+  const prevSelected = entries.value[selectedIndex.value] ?? null;
   try {
     if (searchQuery.value.trim()) {
       entries.value = await searchClipboard(searchQuery.value.trim());
@@ -98,12 +100,31 @@ async function loadEntries() {
       const typeFilter = activeCategory.value === 'all' ? undefined : activeCategory.value;
       entries.value = await getClipboardHistory(100, typeFilter);
     }
-    selectedIndex.value = 0;
+    restoreSelection(prevSelected?.id);
     logger.debug('clipboard', `加载 ${entries.value.length} 条记录`);
   } catch (e) {
     logger.error('clipboard', '加载剪贴板历史失败', e);
   } finally {
     isLoading.value = false;
+  }
+}
+
+/**
+ * 恢复选中项：
+ * - 有原选中 id：优先定位到该条目；找不到且索引未越界则保持索引；越界则回退到末尾
+ * - 无原选中（首次加载）：回到第一行
+ * @param prevId 刷新前选中的条目 id
+ */
+function restoreSelection(prevId?: number) {
+  if (prevId === undefined) {
+    selectedIndex.value = 0;
+    return;
+  }
+  const idx = entries.value.findIndex((e) => e.id === prevId);
+  if (idx >= 0) {
+    selectedIndex.value = idx;
+  } else if (selectedIndex.value >= entries.value.length) {
+    selectedIndex.value = Math.max(0, entries.value.length - 1);
   }
 }
 
