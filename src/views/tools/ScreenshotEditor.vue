@@ -556,6 +556,40 @@ const ocrBlocks = ref<OcrBlock[]>([]);
 /** 当前高亮选中的文字块索引 */
 const ocrSelected = ref<number | null>(null);
 
+/** OCR 结果面板宽度（默认值 + 拖拽调整范围） */
+const ocrPanelWidth = ref(280);
+const OCR_PANEL_MIN_W = 200;
+const OCR_PANEL_MAX_W = 520;
+let ocrResizing = false;
+let ocrResizeStartX = 0;
+let ocrResizeStartW = 0;
+
+/** 开始拖拽调整 OCR 面板宽度 */
+function onOcrResizeStart(e: MouseEvent) {
+  ocrResizing = true;
+  ocrResizeStartX = e.clientX;
+  ocrResizeStartW = ocrPanelWidth.value;
+  document.addEventListener('mousemove', onOcrResizeMove);
+  document.addEventListener('mouseup', onOcrResizeEnd);
+  e.preventDefault();
+}
+
+/** 拖拽中更新面板宽度（把手在面板左侧，向右拖 = 面板变宽） */
+function onOcrResizeMove(e: MouseEvent) {
+  if (!ocrResizing) return;
+  ocrPanelWidth.value = Math.min(
+    OCR_PANEL_MAX_W,
+    Math.max(OCR_PANEL_MIN_W, ocrResizeStartW + (ocrResizeStartX - e.clientX)),
+  );
+}
+
+/** 结束拖拽 */
+function onOcrResizeEnd() {
+  ocrResizing = false;
+  document.removeEventListener('mousemove', onOcrResizeMove);
+  document.removeEventListener('mouseup', onOcrResizeEnd);
+}
+
 /** 对当前编辑图片执行 OCR 文字识别 */
 async function runOcr() {
   if (isOcrBusy.value || !editFilePath.value) return;
@@ -627,6 +661,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', onWindowResize);
   if (resizeObserver) resizeObserver.disconnect();
   if (copyTimer) clearTimeout(copyTimer);
+  onOcrResizeEnd();
 });
 </script>
 
@@ -752,8 +787,9 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- OCR 结果面板 -->
-    <div v-if="ocrPanelOpen" class="ocr-panel">
+    <!-- OCR 结果面板（右侧弹出，左侧边缘可拖拽调宽） -->
+    <div v-if="ocrPanelOpen" class="ocr-panel" :style="{ width: ocrPanelWidth + 'px' }">
+      <div class="ocr-resizer" @mousedown="onOcrResizeStart" :title="$t('screenshotEditor.ocrResizeHint')" />
       <div class="ocr-header">
         <span class="ocr-title">
           <ScanText :size="11" />
@@ -778,6 +814,7 @@ onUnmounted(() => {
   height: 100vh; overflow: hidden;
   background: var(--color-bg-primary, #fff);
   border-radius: 10px;
+  position: relative;
 }
 
 /* ─── 标题栏 ─── */
@@ -877,14 +914,23 @@ onUnmounted(() => {
 .ocr-block:hover { background: rgba(0, 122, 255, 0.28); box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.6); }
 .ocr-block.active { background: rgba(0, 122, 255, 0.38); box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.8); }
 
-/* ─── OCR 结果面板 ─── */
+/* ─── OCR 结果面板（右侧弹出，可拖拽调宽） ─── */
 .ocr-panel {
-  display: flex; flex-direction: column; flex-shrink: 0;
-  max-height: 180px;
-  border-top: 1px solid var(--color-border-light, #e0e0e0);
+  position: absolute; top: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column;
+  width: 280px;
+  min-width: 200px; max-width: 520px;
+  border-left: 1px solid var(--color-border-light, #e0e0e0);
   background: var(--color-bg-secondary, #f7f7f7);
+  z-index: 20;
+  box-shadow: -4px 0 12px rgba(0,0,0,0.06);
 }
-.ocr-header { display: flex; align-items: center; gap: 6px; padding: 5px 10px; }
+.ocr-resizer {
+  position: absolute; left: -3px; top: 0; bottom: 0; width: 6px;
+  cursor: col-resize; z-index: 21;
+}
+.ocr-resizer:hover { background: rgba(0, 122, 255, 0.25); }
+.ocr-header { display: flex; align-items: center; gap: 6px; padding: 5px 10px; flex-shrink: 0; }
 .ocr-title { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--color-text-secondary, #666); flex: 1; }
 .ocr-copy {
   display: inline-flex; align-items: center; gap: 4px;
@@ -894,15 +940,15 @@ onUnmounted(() => {
 }
 .ocr-copy:hover:not(:disabled) { background: var(--color-accent, #007aff); color: #fff; border-color: var(--color-accent, #007aff); }
 .ocr-copy:disabled { opacity: 0.4; cursor: not-allowed; }
-.ocr-close { width: 18px; height: 18px; border: none; background: transparent; color: var(--color-text-tertiary, #999); cursor: pointer; font-size: 12px; }
+.ocr-close { width: 18px; height: 18px; border: none; background: transparent; color: var(--color-text-tertiary, #999); cursor: pointer; font-size: 12px; flex-shrink: 0; }
 .ocr-close:hover { color: var(--color-error, #ff3b30); }
 .ocr-status { padding: 8px 12px; font-size: 11px; color: var(--color-text-tertiary, #999); }
 .ocr-text {
-  flex: 1; min-height: 0; max-height: 120px;
+  flex: 1; min-height: 0;
   padding: 8px 12px; border: none; resize: none; outline: none;
   background: var(--color-bg-primary, #fff);
   color: var(--color-text-primary, #333);
   font-family: 'SF Mono', Menlo, monospace; font-size: 11px; line-height: 1.5;
 }
-.ocr-hint { padding: 4px 12px 6px; font-size: 9px; color: var(--color-text-tertiary, #999); }
+.ocr-hint { padding: 4px 12px 6px; font-size: 9px; color: var(--color-text-tertiary, #999); flex-shrink: 0; }
 </style>

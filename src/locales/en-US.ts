@@ -331,6 +331,7 @@ export default {
     ocrResult: 'OCR Result',
     ocrNoText: 'No text found',
     ocrClickHint: 'Click a highlighted block to copy its text',
+    ocrResizeHint: 'Drag to resize',
   },
 
   // ─── JSON Formatter ───

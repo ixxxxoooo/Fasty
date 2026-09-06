@@ -331,6 +331,7 @@ export default {
     ocrResult: 'OCR 识别结果',
     ocrNoText: '未识别到文字',
     ocrClickHint: '点击高亮文字块可复制该块文字',
+    ocrResizeHint: '拖拽调整宽度',
   },
 
   // ─── JSON 格式化 ───
