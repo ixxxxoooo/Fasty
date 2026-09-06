@@ -154,12 +154,14 @@ impl BackgroundWorkerManager {
     }
 
     /// 移除指定插件的所有后台任务
+    #[allow(dead_code)]
     pub fn remove_plugin_tasks(&mut self, plugin_id: &str) {
         self.stop_plugin_tasks(plugin_id);
         self.tasks.retain(|k, _| !k.starts_with(&format!("{}:", plugin_id)));
     }
 
     /// 获取所有运行中的后台任务列表
+    #[allow(dead_code)]
     pub fn list_tasks(&self) -> Vec<(String, String, bool)> {
         self.tasks
             .values()

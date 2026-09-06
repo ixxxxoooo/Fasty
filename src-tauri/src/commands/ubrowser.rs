@@ -21,19 +21,15 @@ pub struct UbrowserOptions {
     pub always_on_top: Option<bool>,
     /// 是否可调整大小（默认 true）
     pub resizable: Option<bool>,
-    /// User-Agent
-    pub user_agent: Option<String>,
 }
 
 /// 浏览器窗口信息
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct UbrowserInfo {
     /// 窗口 ID
     pub id: String,
     /// 当前 URL
     pub url: String,
-    /// 窗口标题
-    pub title: String,
 }
 
 /// 活跃浏览器窗口映射
@@ -58,7 +54,6 @@ pub async fn ubrowser_open(
         visible: None,
         always_on_top: None,
         resizable: None,
-        user_agent: None,
     });
 
     let window_id = format!(
@@ -169,14 +164,17 @@ pub fn ubrowser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
     window.hide().map_err(|e| format!("隐藏窗口失败: {e}"))
 }
 
-/// 列出所有活跃的浏览器窗口
+/// 列出所有活跃的浏览器窗口（返回窗口 ID + URL）
 #[tauri::command]
-pub fn ubrowser_list() -> Vec<String> {
+pub fn ubrowser_list() -> Vec<UbrowserInfo> {
     UBROWSER_WINDOWS
         .lock()
         .unwrap()
-        .keys()
-        .cloned()
+        .iter()
+        .map(|(id, url)| UbrowserInfo {
+            id: id.clone(),
+            url: url.clone(),
+        })
         .collect()
 }
 
