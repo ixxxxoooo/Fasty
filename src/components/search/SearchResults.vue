@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
-import { ref, shallowRef, watch, nextTick, type Component } from 'vue';
+import { ref, shallowRef, watch, nextTick, onUnmounted, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { AppWindow, Search } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
@@ -40,17 +40,31 @@ const emit = defineEmits<{
 /** 距底部多少像素内视为触底 */
 const SCROLL_BOTTOM_THRESHOLD = 60;
 
+/** 正在滚动状态（用于自动隐藏/显示滚动条） */
+const isScrolling = ref(false);
+let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+
 /**
- * 滚动接近底部时通知父组件加载更多
+ * 滚动接近底部时通知父组件加载更多，并更新滚动中状态
  * @param event 滚动事件
  */
 function handleScroll(event: Event) {
+  isScrolling.value = true;
+  if (scrollTimer) clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    isScrolling.value = false;
+  }, 1000);
+
   const el = event.target as HTMLElement;
   if (!el) return;
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - SCROLL_BOTTOM_THRESHOLD) {
     emit('reachBottom');
   }
 }
+
+onUnmounted(() => {
+  if (scrollTimer) clearTimeout(scrollTimer);
+});
 
 const listRef = ref<HTMLElement | null>(null);
 const itemRefs = ref<(HTMLElement | null)[]>([]);
@@ -209,7 +223,11 @@ function handleFileClick(file: FileResult) {
 </script>
 
 <template>
-  <div ref="listRef" class="search-results" @scroll="handleScroll">
+  <div
+    ref="listRef"
+    :class="cn('search-results', { 'is-scrolling': isScrolling })"
+    @scroll="handleScroll"
+  >
     <!-- 空状态：仅在非加载且无结果时显示（保留旧结果避免闪烁） -->
     <div v-if="!isLoading && results.length === 0 && fileResults.length === 0" class="empty-state">
       <Search :size="32" class="empty-icon" />
@@ -286,6 +304,38 @@ function handleFileClick(file: FileResult) {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.3s ease;
+}
+
+.search-results.is-scrolling,
+.search-results:hover {
+  scrollbar-color: rgba(140, 140, 140, 0.4) transparent;
+}
+
+/* WebKit 滚动条平滑自动隐藏 */
+.search-results::-webkit-scrollbar {
+  width: 6px;
+}
+
+.search-results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.search-results::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+  transition: background-color 0.3s ease;
+}
+
+.search-results.is-scrolling::-webkit-scrollbar-thumb,
+.search-results:hover::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 140, 0.4);
+}
+
+.search-results::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 140, 140, 0.7);
 }
 
 .section-label {

@@ -287,4 +287,29 @@ describe('SearchResults', () => {
     expect(wrapper.emitted('activateFile')).toBeTruthy();
     expect(wrapper.emitted('activateFile')![0]).toEqual([mockFileResults[0]]);
   });
+
+  /** 测试滚动条在滚动时显示并在停止后隐藏 */
+  it('滚动时应添加 is-scrolling class 并在停止后自动隐藏', async () => {
+    vi.useFakeTimers();
+    const wrapper = mountWithI18n(SearchResults, {
+      props: {
+        results: mockResults,
+        selectedIndex: 0,
+      },
+    });
+
+    const container = wrapper.find('.search-results');
+    expect(container.classes()).not.toContain('is-scrolling');
+
+    // 触发滚动事件
+    await container.trigger('scroll');
+    expect(container.classes()).toContain('is-scrolling');
+
+    // 快进 1000ms 停止滚动
+    vi.advanceTimersByTime(1000);
+    await wrapper.vm.$nextTick();
+    expect(container.classes()).not.toContain('is-scrolling');
+
+    vi.useRealTimers();
+  });
 });

@@ -2,6 +2,7 @@
 <!-- OCR 文字识别插件 — 截图/粘贴/选图一键提取文字，支持文字块高亮 -->
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { convertFileSrc } from '@tauri-apps/api/core';
@@ -14,6 +15,7 @@ import { logger } from '@/utils/logger';
 import type { OcrResult, OcrBlock } from '@/types';
 
 const { t } = useI18n();
+const route = useRoute();
 const initialCommand = inject<Ref<string>>('initialCommand');
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
@@ -301,8 +303,10 @@ let resizeObserver: ResizeObserver | null = null;
 
 onMounted(async () => {
   // 监听容器尺寸变化，更新叠加层
-  resizeObserver = new ResizeObserver(() => updateImageLayout());
-  if (imageContainerRef.value) resizeObserver.observe(imageContainerRef.value);
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => updateImageLayout());
+    if (imageContainerRef.value) resizeObserver.observe(imageContainerRef.value);
+  }
 
   // 处理快捷启动命令
   const cmd = initialCommand?.value;
@@ -310,6 +314,25 @@ onMounted(async () => {
     await captureAndRecognize();
   } else if (cmd === 'screenshot-ocr-copy') {
     await captureRecognizeAndCopy();
+  } else if (route.query.matchType === 'img') {
+    // 优先读取缓存的图片 Base64 数据
+    const cached = sessionStorage.getItem('fasty_pasted_image');
+    if (cached) {
+      sessionStorage.removeItem('fasty_pasted_image');
+      const dataUrl = cached.startsWith('data:') ? cached : `data:image/png;base64,${cached}`;
+      const rawBase64 = cached.startsWith('data:') ? cached.split(',')[1] : cached;
+      imagePath.value = `base64:${rawBase64}`;
+      imagePreviewSrc.value = dataUrl;
+      const img = new Image();
+      img.onload = () => {
+        imageWidth.value = img.naturalWidth;
+        imageHeight.value = img.naturalHeight;
+      };
+      img.src = dataUrl;
+      await doRecognize();
+    } else {
+      await pasteAndRecognize();
+    }
   }
 });
 

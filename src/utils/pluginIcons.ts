@@ -44,6 +44,7 @@ import {
   ScanLine,
   Scan,
   FileScan,
+  Pin,
 } from 'lucide-vue-next';
 
 /**
@@ -96,6 +97,7 @@ export const pluginIconMap: Record<string, Component> = {
   'scan-line': ScanLine,
   'file-scan': FileScan,
   scan: Scan,
+  pin: Pin,
 };
 
 /**

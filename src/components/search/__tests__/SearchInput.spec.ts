@@ -55,4 +55,57 @@ describe('SearchInput', () => {
 
     expect(wrapper.find('input').attributes('placeholder')).toBe('自定义占位符');
   });
+
+  /** 测试粘贴图片胶囊标签渲染与占位符切换 */
+  it('传入 pastedImage 时应显示图片徽章并切换占位提示', () => {
+    const wrapper = mountWithI18n(SearchInput, {
+      props: {
+        modelValue: '',
+        pastedImage: {
+          dataUrl: 'data:image/png;base64,mock',
+          width: 100,
+          height: 100,
+        },
+      },
+    });
+
+    expect(wrapper.find('.pasted-image-chip').exists()).toBe(true);
+    expect(wrapper.find('.chip-thumb').attributes('src')).toBe('data:image/png;base64,mock');
+    expect(wrapper.find('input').attributes('placeholder')).toContain('选择图片操作');
+  });
+
+  /** 测试点击图片胶囊移除按钮触发 clearImage */
+  it('点击图片胶囊移除按钮应派发 clearImage 事件', async () => {
+    const wrapper = mountWithI18n(SearchInput, {
+      props: {
+        modelValue: '',
+        pastedImage: {
+          dataUrl: 'data:image/png;base64,mock',
+        },
+      },
+    });
+
+    const removeBtn = wrapper.find('.chip-remove-btn');
+    expect(removeBtn.exists()).toBe(true);
+    await removeBtn.trigger('click');
+
+    expect(wrapper.emitted('clearImage')).toBeTruthy();
+  });
+
+  /** 测试输入框为空时按退格清除图片 */
+  it('输入框为空且存在图片时，按下 Backspace 应触发 clearImage', async () => {
+    const wrapper = mountWithI18n(SearchInput, {
+      props: {
+        modelValue: '',
+        pastedImage: {
+          dataUrl: 'data:image/png;base64,mock',
+        },
+      },
+    });
+
+    const input = wrapper.find('input');
+    await input.trigger('keydown', { key: 'Backspace' });
+
+    expect(wrapper.emitted('clearImage')).toBeTruthy();
+  });
 });

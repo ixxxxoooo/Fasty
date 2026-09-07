@@ -29,7 +29,11 @@
         "识别文字",
         "图片识别",
         "提取文字",
-        "text recognition"
+        "text recognition",
+        {
+          "type": "img",
+          "label": "OCR 文字识别"
+        }
       ]
     },
     {

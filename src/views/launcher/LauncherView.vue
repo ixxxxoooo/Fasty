@@ -12,11 +12,12 @@ import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles, getDefaultPluginItems } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import { readCachedDefaultItems, writeCachedDefaultItems } from '@/utils/bootCache';
-import SearchInput from '@/components/search/SearchInput.vue';
+import SearchInput, { type PastedImageData } from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
 import type { ContentMatchResult, FileResult, SearchItem, ActionItem } from '@/types';
 import { listen } from '@tauri-apps/api/event';
+import { fasty } from '@/services/fasty-api';
 
 /** 主窗标准高度 */
 const STANDARD_HEIGHT = 560;
@@ -30,6 +31,11 @@ const recentStore = useRecentStore();
 const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
 const showActionPanel = ref(false);
 const fileResults = ref<FileResult[]>([]);
+
+/** 搜索框粘贴的图片对象 */
+const pastedImage = ref<PastedImageData | null>(null);
+/** 声明了 img matcher 的插件匹配列表 */
+const imagePluginMatches = ref<ContentMatchResult[]>([]);
 
 /** 文件/图片/内容匹配结果面板 */
 const contentMatchResults = ref<ContentMatchResult[]>([]);
@@ -60,12 +66,102 @@ const LOAD_MORE_STEP = 20;
 const visibleCount = ref(DEFAULT_VISIBLE_COUNT);
 
 /**
+ * 图片专属操作列表（当搜索框存在粘贴图片时生效）
+ */
+const imageActionItems = computed<SearchItem[]>(() => {
+  if (!pastedImage.value) return [];
+
+  const items: SearchItem[] = [
+    {
+      id: 'img-action:ocr',
+      title: t('launcher.imageActionOcr'),
+      subtitle: t('launcher.imageActionOcrDesc'),
+      icon: 'scan-text',
+      item_type: 'plugin',
+      keywords: ['ocr', '文字识别', '提取文字', '识别', 'text', 'word'],
+      score: 100,
+      plugin_id: 'ocr',
+    },
+    {
+      id: 'img-action:pin',
+      title: t('launcher.imageActionPin'),
+      subtitle: t('launcher.imageActionPinDesc'),
+      icon: 'pin',
+      item_type: 'plugin',
+      keywords: ['pin', '贴图', '钉在桌面', '置顶', '悬浮'],
+      score: 90,
+      plugin_id: 'screenshot',
+    },
+    {
+      id: 'img-action:copy-base64',
+      title: t('launcher.imageActionCopyBase64'),
+      subtitle: t('launcher.imageActionCopyBase64Desc'),
+      icon: 'copy',
+      item_type: 'plugin',
+      keywords: ['base64', 'copy', '复制', '编码'],
+      score: 80,
+      plugin_id: null,
+    },
+    {
+      id: 'img-action:save',
+      title: t('launcher.imageActionSave'),
+      subtitle: t('launcher.imageActionSaveDesc'),
+      icon: 'download',
+      item_type: 'plugin',
+      keywords: ['save', '保存', '导出', 'download', '本地'],
+      score: 70,
+      plugin_id: null,
+    },
+  ];
+
+  // 动态加入已声明 img matcher 的外部/其他插件
+  for (const match of imagePluginMatches.value) {
+    if (match.plugin_id === 'ocr' || match.plugin_id === 'screenshot') continue;
+    items.push({
+      id: `img-plugin:${match.plugin_id}:${match.feature_code}`,
+      title: match.label || match.plugin_name,
+      subtitle: match.plugin_name,
+      icon: match.plugin_icon || 'image',
+      item_type: 'plugin',
+      keywords: [match.label, match.plugin_name],
+      score: 60,
+      plugin_id: match.plugin_id,
+    });
+  }
+
+  // 若用户在有图片的状态下继续键入搜索词，按关键词过滤操作项
+  const q = searchStore.query.trim().toLowerCase();
+  if (!q) return items;
+  return items.filter((item) => {
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.subtitle.toLowerCase().includes(q) ||
+      item.keywords.some((k) => k.toLowerCase().includes(q))
+    );
+  });
+});
+
+/** 清除当前粘贴的图片，恢复普通搜索模式 */
+function clearPastedImage() {
+  pastedImage.value = null;
+  imagePluginMatches.value = [];
+  searchStore.selectedIndex = -1;
+  searchStore.query = '';
+  sessionStorage.removeItem('fasty_pasted_image');
+  searchInputRef.value?.focus();
+}
+
+/**
  * 展示列表：
+ * - 粘贴图片中 → 图片专属操作推荐列表（支持搜索词过滤）
  * - 有搜索词 → 搜索结果 + 计算器推送
  * - 无搜索词 → 最近使用（倒序）置顶 + 内置插件全量（懒加载分页）
  * 数据均由后端过滤（默认插件仅内置+已启用；最近使用已剔除禁用插件），前端只负责渲染与分页
  */
 const displayResults = computed(() => {
+  if (pastedImage.value) {
+    return imageActionItems.value;
+  }
   if (hasQuery.value) {
     const push = searchStore.pushResults;
     if (push.length === 0) return searchStore.results;
@@ -109,14 +205,14 @@ watch(
 
 /** 滚动接近底部时加载更多内置插件 */
 function handleLoadMore() {
-  if (hasQuery.value) return;
+  if (hasQuery.value || pastedImage.value) return;
   if (visibleCount.value >= defaultPluginItems.value.length) return;
   visibleCount.value += LOAD_MORE_STEP;
 }
 
 /** 退出搜索回到默认列表时，重置分页与选中索引 */
 watch(hasQuery, (has) => {
-  if (!has) {
+  if (!has && !pastedImage.value) {
     visibleCount.value = DEFAULT_VISIBLE_COUNT;
     searchStore.selectedIndex = -1;
   }
@@ -169,6 +265,12 @@ const actions = computed<ActionItem[]>(() => [
  * 直接通过 Rust 后端执行，不打开插件 UI。
  */
 async function activateItem(item: SearchItem) {
+  // 图片专属操作处理
+  if (item.id.startsWith('img-action:') || item.id.startsWith('img-plugin:')) {
+    await handleImageAction(item);
+    return;
+  }
+
   logger.info('launcher', `激活项: ${item.title} (${item.item_type})`);
   void recentStore.record(item);
 
@@ -272,8 +374,146 @@ async function activateFile(file: FileResult) {
 }
 
 /**
+ * 解析粘贴的图片为 Base64 DataURL，并初始化操作推荐列表
+ * @param file 剪贴板中获取的图片文件
+ */
+async function processPastedImage(file: File) {
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    const rawBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+
+    let w = 0;
+    let h = 0;
+    await new Promise<void>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        w = img.naturalWidth;
+        h = img.naturalHeight;
+        resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = dataUrl;
+    });
+
+    pastedImage.value = {
+      dataUrl,
+      base64: rawBase64,
+      width: w,
+      height: h,
+    };
+
+    // 默认高亮第一项操作
+    searchStore.query = '';
+    searchStore.selectedIndex = 0;
+
+    // 异步查询支持 img 的所有插件
+    try {
+      imagePluginMatches.value = await matchImage();
+    } catch (e) {
+      logger.error('launcher', '获取图片匹配插件失败', e);
+      imagePluginMatches.value = [];
+    }
+  } catch (e) {
+    logger.error('launcher', '解析粘贴图片失败', e);
+  }
+}
+
+/**
+ * 执行图片相关操作
+ * @param item 选中的图片操作项
+ */
+async function handleImageAction(item: SearchItem) {
+  if (!pastedImage.value) return;
+
+  const currentImg = pastedImage.value;
+
+  if (item.id === 'img-action:ocr') {
+    // OCR 文字识别：带图片进入 OCR 插件自动识别
+    if (currentImg.base64) {
+      sessionStorage.setItem('fasty_pasted_image', currentImg.base64);
+    }
+    clearPastedImage();
+    router.push({
+      path: '/plugin/ocr',
+      query: { command: 'recognize', matchType: 'img' },
+    });
+  } else if (item.id === 'img-action:pin') {
+    // 钉在桌面（贴图）
+    try {
+      const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+      const encoded = encodeURIComponent(currentImg.dataUrl);
+      const w = Math.max(100, Math.min(600, currentImg.width || 360));
+      const h = Math.max(80, Math.min(500, currentImg.height || 240));
+      const pinId = `pin-${Date.now()}`;
+      new WebviewWindow(pinId, {
+        url: `/#/pin?type=image&content=${encoded}&w=${w}&h=${h}`,
+        title: 'Pin',
+        width: w,
+        height: h,
+        alwaysOnTop: true,
+        decorations: false,
+        transparent: true,
+        skipTaskbar: true,
+      });
+    } catch (e) {
+      logger.error('launcher', '启动钉图失败', e);
+    }
+    clearPastedImage();
+    await handleHideWindow();
+  } else if (item.id === 'img-action:copy-base64') {
+    // 复制 Base64 到剪贴板
+    try {
+      await fasty.clipboard.write(currentImg.dataUrl);
+    } catch (e) {
+      logger.error('launcher', '复制 Base64 失败', e);
+    }
+    clearPastedImage();
+    await handleHideWindow();
+  } else if (item.id === 'img-action:save') {
+    // 保存图片为文件
+    try {
+      const savePath = await fasty.showSaveDialog({
+        title: t('launcher.imageActionSave'),
+        defaultPath: `fasty-image-${Date.now()}.png`,
+        filters: [{ name: 'PNG Image', extensions: ['png'] }],
+      });
+      if (savePath) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('save_base64_image', {
+          data: currentImg.dataUrl,
+          path: savePath,
+        });
+      }
+    } catch (e) {
+      logger.error('launcher', '保存图片失败', e);
+    }
+    clearPastedImage();
+    await handleHideWindow();
+  } else if (item.id.startsWith('img-plugin:')) {
+    // 第三方插件处理
+    const parts = item.id.split(':');
+    const pluginId = parts[1];
+    const featureCode = parts[2] || '';
+    if (currentImg.base64) {
+      sessionStorage.setItem('fasty_pasted_image', currentImg.base64);
+    }
+    clearPastedImage();
+    router.push({
+      path: `/plugin/${pluginId}`,
+      query: { command: featureCode, matchType: 'img' },
+    });
+  }
+}
+
+/**
  * 处理粘贴事件 — 检测内容是否匹配插件
- * 支持文本粘贴和图片粘贴
+ * 支持文本粘贴和图片粘贴（优先提取图片并展示去向操作）
  * @param event 剪贴板事件
  */
 async function handlePaste(event: ClipboardEvent) {
@@ -283,27 +523,11 @@ async function handlePaste(event: ClipboardEvent) {
     for (let i = 0; i < items.length; i++) {
       if (items[i].type.startsWith('image/')) {
         event.preventDefault();
-        try {
-          const results = await matchImage();
-          if (results.length > 0) {
-            if (results.length === 1) {
-              // 只有一个匹配，直接进入
-              router.push({
-                path: `/plugin/${results[0].plugin_id}`,
-                query: { command: results[0].feature_code, matchType: 'img' },
-              });
-            } else {
-              // 多个匹配，显示选择面板
-              contentMatchResults.value = results;
-              matchPayload.value = '';
-              matchPayloadType.value = 'img';
-              showMatchPanel.value = true;
-            }
-          }
-        } catch (e) {
-          logger.error('launcher', '图片匹配失败', e);
+        const file = items[i].getAsFile();
+        if (file) {
+          await processPastedImage(file);
+          return;
         }
-        return;
       }
     }
   }
@@ -383,6 +607,8 @@ function selectMatchResult(result: ContentMatchResult) {
     query.initialContent = matchPayload.value;
   } else if (matchPayloadType.value === 'files' && Array.isArray(matchPayload.value)) {
     query.files = JSON.stringify(matchPayload.value);
+  } else if (matchPayloadType.value === 'img' && pastedImage.value?.base64) {
+    sessionStorage.setItem('fasty_pasted_image', pastedImage.value.base64);
   }
   router.push({ path: `/plugin/${result.plugin_id}`, query });
 }
@@ -473,7 +699,9 @@ const shortcuts = [
     skipWhen: () => showActionPanel.value,
     fireInInput: true,
     handler: () => {
-      if (searchStore.query) {
+      if (pastedImage.value) {
+        clearPastedImage();
+      } else if (searchStore.query) {
         searchStore.clearSearch();
         searchInputRef.value?.focus();
       } else {
@@ -557,15 +785,17 @@ onUnmounted(() => {
     <SearchInput
       ref="searchInputRef"
       v-model="searchStore.query"
+      :pasted-image="pastedImage"
+      @clear-image="clearPastedImage"
       @paste="handlePaste"
     />
     <!-- 搜索结果 / 最近使用列表 — 始终渲染 -->
     <SearchResults
       :results="displayResults"
-      :file-results="hasQuery ? fileResults : []"
+      :file-results="hasQuery && !pastedImage ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
       :is-loading="searchStore.isLoading"
-      :section-label="!hasQuery && recentStore.topRecent.length > 0 ? t('common.recentUsage') : undefined"
+      :section-label="pastedImage ? t('launcher.imageActionSection') : (!hasQuery && recentStore.topRecent.length > 0 ? t('common.recentUsage') : undefined)"
       :empty-text="hasQuery ? t('launcher.noMatch') : t('launcher.typeToSearch')"
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
