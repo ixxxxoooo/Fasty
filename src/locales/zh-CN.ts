@@ -925,6 +925,11 @@ console.log(hello);
     deleteConfirm: '确定删除该备忘录？',
     untitled: '无标题',
     lastEdited: '最近编辑',
+    collapseSidebar: '收起侧边栏',
+    expandSidebar: '展开侧边栏',
+    wordsCount: '{count} 字符',
+    speak: '朗读',
+    stopSpeak: '停止朗读',
   },
 
   // ─── 批量重命名 ───

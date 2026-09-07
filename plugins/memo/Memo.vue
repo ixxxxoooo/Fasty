@@ -1,12 +1,11 @@
 <!-- @author ixxxxoooo -->
-<!-- 备忘录 — 左侧列表 + 右侧编辑，支持置顶、搜索 -->
+<!-- 备忘录 — Typora 极简风格：左侧可折叠列表 + 右侧无干扰沉浸式书写 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, inject, watch, nextTick, type Ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   Plus, Trash2, Pin, Search, FileText, Volume2, VolumeX,
-  Bold, Italic, Strikethrough, Heading1, Heading2, Heading3,
-  List, ListOrdered, Quote, Code2, Undo2, Redo2, FileCode2,
+  PanelLeftClose, PanelLeftOpen,
 } from 'lucide-vue-next';
 import MarkdownIt from 'markdown-it';
 import { useEditor, EditorContent } from '@tiptap/vue-3';
@@ -31,14 +30,33 @@ const notes = ref<MemoNote[]>([]);
 const activeId = ref<string | null>(null);
 const searchQuery = ref('');
 
+/** 侧边栏折叠状态与持久化 */
+const SIDEBAR_COLLAPSED_KEY = 'fasty-memo-sidebar-collapsed';
+const isSidebarCollapsed = ref(false);
+
+try {
+  const saved = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+  if (saved !== null) {
+    isSidebarCollapsed.value = saved === 'true';
+  }
+} catch {
+  // 忽略存储异常
+}
+
+function toggleSidebar() {
+  isSidebarCollapsed.value = !isSidebarCollapsed.value;
+  try {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed.value));
+  } catch {
+    // 忽略存储异常
+  }
+}
+
 /** Markdown 渲染实例（markdown → HTML 填入 WYSIWYG 编辑器） */
 const md = new MarkdownIt({ html: true, linkify: true, typographer: true, breaks: true });
 
 /** HTML → Markdown（WYSIWYG 编辑结果存回 markdown，兼容旧数据） */
 const turndown = new Turndown({ headingStyle: 'atx', bulletListMarker: '-', codeBlockStyle: 'fenced' });
-
-/** 编辑模式：wysiwyg 所见即所得 / markdown 源码 */
-const editMode = ref<'wysiwyg' | 'markdown'>('wysiwyg');
 
 /** 防止 setContent 触发 onUpdate 回写内容 */
 let applyingExternal = false;
@@ -48,7 +66,7 @@ function renderMd(content: string): string {
   return content ? md.render(content) : '';
 }
 
-/** WYSIWYG 编辑器（Tiptap） */
+/** WYSIWYG 编辑器（Tiptap：支持 Markdown 快捷输入与快捷键，无需常驻工具栏） */
 const editor = useEditor({
   content: '',
   extensions: [
@@ -60,7 +78,7 @@ const editor = useEditor({
   onUpdate: ({ editor: ed }) => syncFromEditor(ed),
 });
 
-/** 将当前选中笔记内容推入编辑器（切换笔记 / 切回 WYSIWYG 时） */
+/** 将当前选中笔记内容推入编辑器（切换笔记时） */
 function applyNoteToEditor(note: MemoNote | null) {
   if (!note || !editor.value) return;
   applyingExternal = true;
@@ -75,16 +93,6 @@ function syncFromEditor(ed: { getHTML: () => string }) {
   if (!note) return;
   note.content = turndown.turndown(ed.getHTML() || '');
   touchNote(note);
-}
-
-/** 切换 WYSIWYG / Markdown 源码模式 */
-function toggleEditMode() {
-  if (editMode.value === 'wysiwyg') {
-    editMode.value = 'markdown';
-  } else {
-    editMode.value = 'wysiwyg';
-    nextTick(() => applyNoteToEditor(activeNote.value));
-  }
 }
 
 /** 选中笔记切换时同步编辑器内容 */
@@ -121,6 +129,12 @@ const filteredNotes = computed(() => {
     return b.updatedAt - a.updatedAt;
   });
   return list;
+});
+
+/** 统计当前正文字符数（去除多余空白字符） */
+const contentLength = computed(() => {
+  if (!activeNote.value?.content) return 0;
+  return activeNote.value.content.replace(/\s+/g, '').length;
 });
 
 /** 格式化更新时间 */
@@ -253,137 +267,120 @@ onUnmounted(async () => {
 
 <template>
   <div class="memo">
-    <!-- 左侧列表 -->
-    <aside class="sidebar">
-      <div class="sidebar-head">
-        <div class="search-wrap">
-          <Search :size="13" class="search-icon" />
-          <input v-model="searchQuery" class="search-input" :placeholder="$t('memo.searchPlaceholder')" />
-        </div>
-        <button class="add-btn" :title="$t('memo.addNew')" @click="addNote"><Plus :size="14" /></button>
-      </div>
-
-      <div class="note-list">
-        <button
-          v-for="note in filteredNotes"
-          :key="note.id"
-          :class="['note-item', { active: note.id === activeId }]"
-          @click="selectNote(note.id)"
-        >
-          <div class="note-item-top">
-            <span class="note-title">{{ note.title || $t('memo.untitled') }}</span>
-            <Pin v-if="note.pinned" :size="10" class="pin-icon" />
+    <!-- 左侧列表（可折叠） -->
+    <aside :class="['sidebar', { collapsed: isSidebarCollapsed }]">
+      <div class="sidebar-inner">
+        <div class="sidebar-head">
+          <div class="search-wrap">
+            <Search :size="13" class="search-icon" />
+            <input v-model="searchQuery" class="search-input" :placeholder="$t('memo.searchPlaceholder')" />
           </div>
-          <span class="note-preview">{{ plainPreview(note.content) }}</span>
-          <span class="note-time">{{ formatTime(note.updatedAt) }}</span>
-        </button>
-        <div v-if="!filteredNotes.length" class="empty-list">
-          {{ searchQuery ? $t('memo.noMatch') : $t('memo.emptyHint') }}
+          <button class="ghost-btn" :title="$t('memo.addNew')" @click="addNote">
+            <Plus :size="14" />
+          </button>
+          <button class="ghost-btn" :title="$t('memo.collapseSidebar')" @click="toggleSidebar">
+            <PanelLeftClose :size="14" />
+          </button>
+        </div>
+
+        <div class="note-list">
+          <button
+            v-for="note in filteredNotes"
+            :key="note.id"
+            :class="['note-item', { active: note.id === activeId }]"
+            @click="selectNote(note.id)"
+          >
+            <div class="note-item-top">
+              <span class="note-title">{{ note.title || $t('memo.untitled') }}</span>
+              <Pin v-if="note.pinned" :size="11" class="pin-icon" />
+            </div>
+            <span class="note-preview">{{ plainPreview(note.content) }}</span>
+            <span class="note-time">{{ formatTime(note.updatedAt) }}</span>
+          </button>
+          <div v-if="!filteredNotes.length" class="empty-list">
+            {{ searchQuery ? $t('memo.noMatch') : $t('memo.emptyHint') }}
+          </div>
         </div>
       </div>
     </aside>
 
-    <!-- 右侧编辑 -->
+    <!-- 右侧沉浸式编辑区（Typora 风格） -->
     <main class="editor">
       <template v-if="activeNote">
-        <div class="editor-head">
-          <input
-            v-model="activeNote.title"
-            class="title-input"
-            :placeholder="$t('memo.titlePlaceholder')"
-            @input="touchNote(activeNote)"
-          />
-          <div class="editor-actions">
+        <!-- 极简顶部辅助栏（无格式工具栏） -->
+        <header class="editor-top-bar">
+          <div class="top-bar-left">
             <button
-              class="icon-btn speak"
-              :title="isSpeaking ? ($t('memo.stopSpeak') ?? '停止朗读') : ($t('memo.speak') ?? '朗读')"
-              @click="speakNote"
-              :disabled="!activeNote?.content.trim()"
+              v-if="isSidebarCollapsed"
+              class="ghost-btn expand-btn"
+              :title="$t('memo.expandSidebar')"
+              @click="toggleSidebar"
             >
-              <VolumeX v-if="isSpeaking" :size="13" class="speaking" />
-              <Volume2 v-else :size="13" />
+              <PanelLeftOpen :size="15" />
+            </button>
+          </div>
+
+          <div class="top-bar-right">
+            <button
+              class="ghost-btn speak-btn"
+              :class="{ speaking: isSpeaking }"
+              :title="isSpeaking ? ($t('memo.stopSpeak') ?? '停止朗读') : ($t('memo.speak') ?? '朗读')"
+              :disabled="!activeNote?.content.trim()"
+              @click="speakNote"
+            >
+              <VolumeX v-if="isSpeaking" :size="14" />
+              <Volume2 v-else :size="14" />
             </button>
             <button
-              :class="['icon-btn', { pinned: activeNote.pinned }]"
+              :class="['ghost-btn pin-btn', { pinned: activeNote.pinned }]"
               :title="$t('common.pin')"
               @click="togglePin(activeNote)"
             >
-              <Pin :size="13" />
+              <Pin :size="14" />
             </button>
-            <button class="icon-btn del" :title="$t('common.delete')" @click="deleteNote(activeNote.id)">
-              <Trash2 :size="13" />
+            <button
+              class="ghost-btn del-btn"
+              :title="$t('common.delete')"
+              @click="deleteNote(activeNote.id)"
+            >
+              <Trash2 :size="14" />
             </button>
+          </div>
+        </header>
+
+        <!-- 沉浸式纸张内容区 -->
+        <div class="paper-scroll">
+          <div class="paper-content">
+            <input
+              v-model="activeNote.title"
+              class="doc-title-input"
+              :placeholder="$t('memo.titlePlaceholder')"
+              @input="touchNote(activeNote)"
+            />
+
+            <div class="typora-editor">
+              <EditorContent :editor="editor" class="wysiwyg-content" />
+            </div>
           </div>
         </div>
 
-        <!-- WYSIWYG 工具栏：所见即所得格式按钮 -->
-        <div v-if="editMode === 'wysiwyg'" class="fmt-toolbar">
-          <button class="fmt-btn" :class="{ active: editor?.isActive('bold') }" :title="$t('common.bold')" @mousedown.prevent="editor?.chain().focus().toggleBold().run()">
-            <Bold :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('italic') }" :title="$t('common.italic')" @mousedown.prevent="editor?.chain().focus().toggleItalic().run()">
-            <Italic :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('strike') }" :title="$t('common.strike')" @mousedown.prevent="editor?.chain().focus().toggleStrike().run()">
-            <Strikethrough :size="13" />
-          </button>
-          <span class="fmt-sep" />
-          <button class="fmt-btn" :class="{ active: editor?.isActive('heading', { level: 1 }) }" :title="'H1'" @mousedown.prevent="editor?.chain().focus().toggleHeading({ level: 1 }).run()">
-            <Heading1 :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('heading', { level: 2 }) }" :title="'H2'" @mousedown.prevent="editor?.chain().focus().toggleHeading({ level: 2 }).run()">
-            <Heading2 :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('heading', { level: 3 }) }" :title="'H3'" @mousedown.prevent="editor?.chain().focus().toggleHeading({ level: 3 }).run()">
-            <Heading3 :size="13" />
-          </button>
-          <span class="fmt-sep" />
-          <button class="fmt-btn" :class="{ active: editor?.isActive('bulletList') }" :title="$t('common.bulletList')" @mousedown.prevent="editor?.chain().focus().toggleBulletList().run()">
-            <List :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('orderedList') }" :title="$t('common.orderedList')" @mousedown.prevent="editor?.chain().focus().toggleOrderedList().run()">
-            <ListOrdered :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('blockquote') }" :title="$t('common.blockquote')" @mousedown.prevent="editor?.chain().focus().toggleBlockquote().run()">
-            <Quote :size="13" />
-          </button>
-          <button class="fmt-btn" :class="{ active: editor?.isActive('code') }" :title="$t('common.code')" @mousedown.prevent="editor?.chain().focus().toggleCode().run()">
-            <Code2 :size="13" />
-          </button>
-          <span class="fmt-sep" />
-          <button class="fmt-btn" :title="$t('common.undo')" @mousedown.prevent="editor?.chain().focus().undo().run()">
-            <Undo2 :size="13" />
-          </button>
-          <button class="fmt-btn" :title="$t('common.redo')" @mousedown.prevent="editor?.chain().focus().redo().run()">
-            <Redo2 :size="13" />
-          </button>
-          <span class="fmt-spacer" />
-          <button class="fmt-btn" :title="$t('memo.markdownSource')" @click="toggleEditMode">
-            <FileCode2 :size="13" />
-          </button>
-        </div>
-        <div v-else class="src-toolbar">
-          <span class="src-hint">Markdown</span>
-          <span class="fmt-spacer" />
-          <button class="fmt-btn active" :title="$t('memo.markdownSource')" @click="toggleEditMode">
-            <FileCode2 :size="13" />
-          </button>
-        </div>
-
-        <!-- 正文：WYSIWYG 所见即所得编辑 / Markdown 源码 -->
-        <div v-if="editMode === 'wysiwyg'" class="wysiwyg-body">
-          <EditorContent :editor="editor" class="wysiwyg-content" />
-        </div>
-        <textarea
-          v-else
-          v-model="activeNote.content"
-          class="content-area"
-          :placeholder="$t('memo.contentPlaceholder')"
-          @input="touchNote(activeNote)"
-        />
+        <!-- 极简底部状态栏 -->
+        <footer class="editor-footer">
+          <span class="footer-stat">{{ $t('memo.wordsCount', { count: contentLength }) }}</span>
+        </footer>
       </template>
+
+      <!-- 未选中任何备忘录时的空状态 -->
       <div v-else class="empty-editor">
-        <FileText :size="32" class="empty-icon" />
+        <button
+          v-if="isSidebarCollapsed"
+          class="ghost-btn expand-btn-floating"
+          :title="$t('memo.expandSidebar')"
+          @click="toggleSidebar"
+        >
+          <PanelLeftOpen :size="15" />
+        </button>
+        <FileText :size="36" class="empty-icon" />
         <p>{{ $t('memo.selectOrCreate') }}</p>
       </div>
     </main>
@@ -395,22 +392,85 @@ onUnmounted(async () => {
   display: flex;
   height: 100%;
   overflow: hidden;
+  background: var(--color-bg-primary);
 }
 
-/* ── 左侧列表 ── */
+/* ── 极简幽灵按钮 ── */
+.ghost-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.ghost-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.ghost-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.ghost-btn.pinned {
+  color: var(--color-accent);
+}
+
+.ghost-btn.del-btn:hover {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+}
+
+.ghost-btn.speaking {
+  color: var(--color-accent);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ── 左侧列表（平滑收起/展开） ── */
 .sidebar {
-  width: 200px;
+  width: 210px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
+  transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, border-color 0.2s ease;
+  overflow: hidden;
+}
+
+.sidebar.collapsed {
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-right-color: transparent;
+}
+
+.sidebar-inner {
+  width: 210px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar-head {
   display: flex;
-  gap: 6px;
-  padding: 8px;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--color-border-light);
 }
 
@@ -418,12 +478,17 @@ onUnmounted(async () => {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 4px 8px;
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-light);
   border-radius: var(--radius-sm);
   min-width: 0;
+  transition: border-color 0.15s ease;
+}
+
+.search-wrap:focus-within {
+  border-color: var(--color-accent);
 }
 
 .search-icon {
@@ -445,42 +510,27 @@ onUnmounted(async () => {
   color: var(--color-text-tertiary);
 }
 
-.add-btn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent);
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.add-btn:hover {
-  opacity: 0.9;
-}
-
 .note-list {
   flex: 1;
   overflow-y: auto;
-  padding: 4px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .note-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  padding: 8px;
+  padding: 8px 10px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
   text-align: left;
-  transition: background 0.1s;
+  transition: background 0.12s ease;
 }
 
 .note-item:hover {
@@ -513,205 +563,256 @@ onUnmounted(async () => {
 }
 
 .note-preview {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.4;
 }
 
 .note-time {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--color-text-tertiary);
+  opacity: 0.8;
 }
 
 .empty-list {
   text-align: center;
-  padding: 24px 8px;
+  padding: 32px 8px;
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
 
-/* ── 右侧编辑 ── */
+/* ── 右侧沉浸式编辑区（Typora 风格） ── */
 .editor {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
   overflow: hidden;
-  padding: 10px;
-  gap: 8px;
+  background: var(--color-bg-primary);
 }
 
-.editor-head {
+.editor-top-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 16px;
+  flex-shrink: 0;
 }
 
-.title-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 600;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-}
-
-.title-input:focus {
-  border-color: var(--color-accent);
-}
-
-.editor-actions {
+.top-bar-left,
+.top-bar-right {
   display: flex;
+  align-items: center;
   gap: 4px;
 }
 
-.icon-btn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-btn:hover {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-secondary);
-}
-
-.icon-btn.pinned {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.icon-btn.del:hover {
-  border-color: var(--color-error);
-  background: var(--color-error);
-  color: #fff;
-}
-
-.icon-btn.speak:disabled { opacity:0.3; cursor:not-allowed; }
-.speaking { color:var(--color-accent); animation:pulse 1s ease-in-out infinite; }
-@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
-
-/* ── WYSIWYG 工具栏 ── */
-.fmt-toolbar,
-.src-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-secondary);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-.fmt-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 26px; height: 24px;
-  border: none; background: transparent; color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm); cursor: pointer;
-}
-.fmt-btn:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
-.fmt-btn.active { background: var(--color-accent); color: #fff; }
-.fmt-sep { width: 1px; height: 16px; background: var(--color-border); margin: 0 4px; }
-.fmt-spacer { flex: 1; }
-.src-hint { font-size: 10px; color: var(--color-text-tertiary); letter-spacing: 0.5px; padding: 0 6px; }
-
-/* ── WYSIWYG 正文 ── */
-.wysiwyg-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-bg-primary);
-}
-.wysiwyg-content {
+/* 沉浸式纸张滚动容器 */
+.paper-scroll {
   flex: 1;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
+
+.paper-content {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 36px 48px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* 无边框原生大标题 */
+.doc-title-input {
+  width: 100%;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 4px 0 12px;
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+
+.doc-title-input::placeholder {
+  color: var(--color-text-tertiary);
+  opacity: 0.45;
+}
+
+/* Typora 风格正文排版 */
+.typora-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.wysiwyg-content {
+  flex: 1;
+}
+
 .wysiwyg-content :deep(.ProseMirror) {
-  min-height: 100%;
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.7;
+  min-height: 280px;
+  font-size: 14px;
+  line-height: 1.75;
   color: var(--color-text-primary);
   outline: none;
   word-break: break-word;
 }
-.wysiwyg-content :deep(.ProseMirror > *:first-child) { margin-top: 0; }
-.wysiwyg-content :deep(.ProseMirror > *:last-child) { margin-bottom: 0; }
+
+.wysiwyg-content :deep(.ProseMirror > *:first-child) {
+  margin-top: 0;
+}
+
+.wysiwyg-content :deep(.ProseMirror > *:last-child) {
+  margin-bottom: 0;
+}
+
 .wysiwyg-content :deep(.ProseMirror p.is-editor-empty:first-child::before) {
   content: attr(data-placeholder);
   float: left;
   height: 0;
   color: var(--color-text-tertiary);
+  opacity: 0.5;
   pointer-events: none;
 }
 
-/* ProseMirror 内容排版 */
-.wysiwyg-content :deep(.ProseMirror h1) { font-size: 1.5em; font-weight: 700; margin: 14px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--color-border-light); }
-.wysiwyg-content :deep(.ProseMirror h2) { font-size: 1.25em; font-weight: 600; margin: 12px 0 6px; }
-.wysiwyg-content :deep(.ProseMirror h3) { font-size: 1.1em; font-weight: 600; margin: 10px 0 4px; }
-.wysiwyg-content :deep(.ProseMirror p) { margin: 6px 0; }
+/* Typora 标题与文字排版 */
+.wysiwyg-content :deep(.ProseMirror h1) {
+  font-size: 1.65em;
+  font-weight: 600;
+  margin: 20px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.wysiwyg-content :deep(.ProseMirror h2) {
+  font-size: 1.35em;
+  font-weight: 600;
+  margin: 18px 0 8px;
+}
+
+.wysiwyg-content :deep(.ProseMirror h3) {
+  font-size: 1.15em;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
+
+.wysiwyg-content :deep(.ProseMirror p) {
+  margin: 8px 0;
+}
+
 .wysiwyg-content :deep(.ProseMirror ul),
-.wysiwyg-content :deep(.ProseMirror ol) { padding-left: 22px; margin: 6px 0; }
-.wysiwyg-content :deep(.ProseMirror li) { margin: 3px 0; }
-.wysiwyg-content :deep(.ProseMirror blockquote) { border-left: 3px solid var(--color-accent); padding: 4px 12px; margin: 8px 0; color: var(--color-text-secondary); background: var(--color-bg-secondary); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.wysiwyg-content :deep(.ProseMirror code) { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 4px; background: var(--color-bg-tertiary); border-radius: var(--radius-sm); }
-.wysiwyg-content :deep(.ProseMirror pre) { padding: 12px; border-radius: var(--radius-md); background: var(--color-bg-tertiary); overflow-x: auto; margin: 8px 0; }
-.wysiwyg-content :deep(.ProseMirror pre code) { background: transparent; padding: 0; }
-.wysiwyg-content :deep(.ProseMirror hr) { border: none; border-top: 1px solid var(--color-border-light); margin: 12px 0; }
-.wysiwyg-content :deep(.ProseMirror a) { color: var(--color-accent); text-decoration: none; }
-.wysiwyg-content :deep(.ProseMirror a:hover) { text-decoration: underline; }
-.wysiwyg-content :deep(.ProseMirror img) { max-width: 100%; border-radius: var(--radius-md); }
-.wysiwyg-content :deep(.ProseMirror strong) { font-weight: 600; }
-.wysiwyg-content :deep(.ProseMirror del) { color: var(--color-text-tertiary); }
-.wysiwyg-content :deep(.ProseMirror li > p) { margin: 0; }
+.wysiwyg-content :deep(.ProseMirror ol) {
+  padding-left: 24px;
+  margin: 8px 0;
+}
 
-.content-area {
-  flex: 1;
-  min-height: 0;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 13px;
+.wysiwyg-content :deep(.ProseMirror li) {
+  margin: 4px 0;
+}
+
+.wysiwyg-content :deep(.ProseMirror blockquote) {
+  border-left: 3.5px solid var(--color-accent);
+  padding: 6px 14px;
+  margin: 12px 0;
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.wysiwyg-content :deep(.ProseMirror code) {
   font-family: var(--font-mono);
-  line-height: 1.6;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-  resize: none;
+  font-size: 0.88em;
+  padding: 2px 6px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent);
 }
 
-.content-area:focus {
-  border-color: var(--color-accent);
+.wysiwyg-content :deep(.ProseMirror pre) {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  overflow-x: auto;
+  margin: 12px 0;
 }
 
+.wysiwyg-content :deep(.ProseMirror pre code) {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.wysiwyg-content :deep(.ProseMirror hr) {
+  border: none;
+  border-top: 1px solid var(--color-border-light);
+  margin: 20px 0;
+}
+
+.wysiwyg-content :deep(.ProseMirror a) {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.wysiwyg-content :deep(.ProseMirror a:hover) {
+  text-decoration: underline;
+}
+
+.wysiwyg-content :deep(.ProseMirror strong) {
+  font-weight: 600;
+}
+
+.wysiwyg-content :deep(.ProseMirror del) {
+  color: var(--color-text-tertiary);
+}
+
+/* ── 极简底部状态栏 ── */
+.editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 26px;
+  padding: 0 16px;
+  flex-shrink: 0;
+}
+
+.footer-stat {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  opacity: 0.6;
+  user-select: none;
+}
+
+/* ── 空状态 ── */
 .empty-editor {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   color: var(--color-text-tertiary);
   font-size: 12px;
+  position: relative;
+}
+
+.expand-btn-floating {
+  position: absolute;
+  top: 10px;
+  left: 12px;
 }
 
 .empty-icon {
-  opacity: 0.4;
+  opacity: 0.35;
 }
 </style>

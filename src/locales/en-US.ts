@@ -894,6 +894,11 @@ export default {
     deleteConfirm: 'Delete this memo?',
     untitled: 'Untitled',
     lastEdited: 'Last edited',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
+    wordsCount: '{count} characters',
+    speak: 'Read aloud',
+    stopSpeak: 'Stop reading',
   },
 
   // ─── Batch Rename ───
