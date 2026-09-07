@@ -110,6 +110,7 @@ async function getLanguageExtension(lang: string): Promise<Extension[]> {
       return [(await import('@codemirror/lang-cpp')).cpp()];
     case 'mermaid': {
       // 轻量 StreamLanguage：高亮 Mermaid 关键字与注释
+      // 注意：必须用 stream.match 消费字符；eslint prefer-regex-test 在此场景不适用
       const { StreamLanguage } = await import('@codemirror/language');
       const keywords
         = /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram-v2|stateDiagram|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|mindmap|timeline|sankey-beta|sankey|block-beta|block|radar-beta|radar|participant|actor|Note|loop|alt|opt|par|and|else|end|section|title|dateFormat|axis|curve|columns)\b/;
@@ -119,18 +120,20 @@ async function getLanguageExtension(lang: string): Promise<Extension[]> {
           token(stream) {
             if (stream.eatSpace())
               return null;
-            if (/^%%.*/.test(stream))
+            /* eslint-disable e18e/prefer-regex-test -- StringStream 需 match 才能前进 */
+            if (stream.match(/^%%.*/))
               return 'comment';
-            if (/^".*?"/.test(stream) || /^'.*?'/.test(stream))
+            if (stream.match(/^".*?"/) || stream.match(/^'.*?'/))
               return 'string';
-            if (keywords.test(stream))
+            if (stream.match(keywords))
               return 'keyword';
-            if (/^[A-Z_][\w-]*/i.test(stream))
+            if (stream.match(/^[A-Z_][\w-]*/i))
               return 'variableName';
-            if (/^[{}[\]()]/.test(stream))
+            if (stream.match(/^[{}[\]()]/))
               return 'bracket';
-            if (/^(?:-->|->|==>|--|\|)/.test(stream) || /^=+/.test(stream))
+            if (stream.match(/^(?:-->|->|==>|--|\|)/) || stream.match(/^=+/))
               return 'operator';
+            /* eslint-enable e18e/prefer-regex-test */
             stream.next();
             return null;
           },
