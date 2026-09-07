@@ -40,6 +40,10 @@ import {
   Bot,
   CalendarDays,
   Database,
+  ScanText,
+  ScanLine,
+  Scan,
+  FileScan,
 } from 'lucide-vue-next';
 
 /**
@@ -87,6 +91,11 @@ export const pluginIconMap: Record<string, Component> = {
   sparkles: Sparkles,
   bot: Bot,
   'calendar-days': CalendarDays,
+  // OCR 与扫描文字图标
+  'scan-text': ScanText,
+  'scan-line': ScanLine,
+  'file-scan': FileScan,
+  scan: Scan,
 };
 
 /**

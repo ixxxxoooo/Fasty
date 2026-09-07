@@ -3,6 +3,7 @@
   "name": "OCR 文字识别",
   "main": "OcrPlugin.vue",
   "logo": "logo.png",
+  "icon": "scan-text",
   "version": "1.0.0",
   "author": "ixxxxoooo",
   "description": "极便捷的 OCR 文字识别工具，截图/粘贴/选图一键提取文字",
