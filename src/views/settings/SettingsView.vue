@@ -19,6 +19,7 @@ import {
   MonitorSmartphone,
   Search,
   Eye,
+  EyeOff,
   Trash2,
   Power,
   CheckCircle2,
@@ -98,28 +99,29 @@ interface OfficialAiProvider {
 }
 
 const OFFICIAL_PROVIDERS: Record<string, OfficialAiProvider> = {
-  openai: {
-    id: 'openai',
-    name: 'OpenAI',
-    defaultBaseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o',
-    models: [
-      { value: 'gpt-4o', label: 'GPT-4o (旗舰通用)' },
-      { value: 'gpt-4o-mini', label: 'GPT-4o Mini (轻快首选)' },
-      { value: 'o1', label: 'o1 (深度推理思考)' },
-      { value: 'o3-mini', label: 'o3-mini (高效推理思考)' },
-      { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' },
-    ],
-    needsKey: true,
-  },
   deepseek: {
     id: 'deepseek',
     name: 'DeepSeek (深度求索)',
     defaultBaseUrl: 'https://api.deepseek.com/v1',
-    defaultModel: 'deepseek-chat',
+    defaultModel: 'deepseek-v4-pro',
     models: [
+      { value: 'deepseek-v4-pro', label: 'DeepSeek-V4 Pro (最新旗舰推理)' },
+      { value: 'deepseek-v4-flash', label: 'DeepSeek-V4 Flash (最新极速轻量)' },
       { value: 'deepseek-chat', label: 'DeepSeek-V3 (通用对话)' },
-      { value: 'deepseek-reasoner', label: 'DeepSeek-R1 (深度思考推理)' },
+      { value: 'deepseek-reasoner', label: 'DeepSeek-R1 (深度思考)' },
+    ],
+    needsKey: true,
+  },
+  openai: {
+    id: 'openai',
+    name: 'OpenAI',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-5-omni',
+    models: [
+      { value: 'gpt-5-omni', label: 'GPT-5 Omni (最新全模态旗舰)' },
+      { value: 'o3-mini', label: 'o3-mini (高效推理思考)' },
+      { value: 'gpt-4.5', label: 'GPT-4.5 (高阶知识与编码)' },
+      { value: 'gpt-4o', label: 'GPT-4o (经典全能)' },
     ],
     needsKey: true,
   },
@@ -127,11 +129,12 @@ const OFFICIAL_PROVIDERS: Record<string, OfficialAiProvider> = {
     id: 'anthropic',
     name: 'Anthropic Claude',
     defaultBaseUrl: 'https://api.anthropic.com/v1',
-    defaultModel: 'claude-3-7-sonnet-20250219',
+    defaultModel: 'claude-3-7-sonnet-latest',
     models: [
-      { value: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet (混合思考)' },
-      { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet (高智表现)' },
-      { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku (极致极速)' },
+      { value: 'claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet (最新混合思考)' },
+      { value: 'claude-3-5-sonnet-latest', label: 'Claude 3.5 Sonnet (高智表现)' },
+      { value: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku (极速响应)' },
+      { value: 'claude-3-opus-latest', label: 'Claude 3 Opus (专业长文)' },
     ],
     needsKey: true,
   },
@@ -139,12 +142,12 @@ const OFFICIAL_PROVIDERS: Record<string, OfficialAiProvider> = {
     id: 'ollama',
     name: 'Ollama (本地运行)',
     defaultBaseUrl: 'http://localhost:11434/v1',
-    defaultModel: 'deepseek-r1',
+    defaultModel: 'deepseek-v4-flash',
     models: [
-      { value: 'deepseek-r1', label: 'DeepSeek R1 (本地思考)' },
-      { value: 'llama3', label: 'Llama 3' },
-      { value: 'qwen2.5', label: 'Qwen 2.5' },
-      { value: 'mistral', label: 'Mistral' },
+      { value: 'deepseek-v4-flash', label: 'DeepSeek-V4 Flash (本地极速推理)' },
+      { value: 'llama3.3:latest', label: 'Llama 3.3' },
+      { value: 'qwen2.5:latest', label: 'Qwen 2.5' },
+      { value: 'mistral-small:latest', label: 'Mistral Small' },
     ],
     needsKey: false,
   },
@@ -153,8 +156,8 @@ const OFFICIAL_PROVIDERS: Record<string, OfficialAiProvider> = {
 /** AI 供应商下拉选项（合并官方与用户自定义服务商） */
 const aiProviderOptions = computed<AppSelectOption[]>(() => {
   const list: AppSelectOption[] = [
-    { value: 'openai', label: t('settings.ai.providers.openai') },
     { value: 'deepseek', label: t('settings.ai.providers.deepseek') },
+    { value: 'openai', label: t('settings.ai.providers.openai') },
     { value: 'anthropic', label: t('settings.ai.providers.anthropic') },
     { value: 'ollama', label: t('settings.ai.providers.ollama') },
   ];
@@ -237,10 +240,13 @@ async function handleFetchModels() {
   }
 }
 
-/** 可用模型备选项列表 */
-const availableModelOptions = computed<AppSelectOption[]>(() => {
+/** API Key 明文切换显示状态 */
+const showApiKey = ref(false);
+
+/** 推荐模型快捷标签（当前服务商前 4 个最新代表模型或拉取到的前 6 个模型） */
+const recommendedModelTags = computed<Array<{ value: string; label: string }>>(() => {
   if (fetchedModels.value.length > 0) {
-    return fetchedModels.value.map((m) => ({ value: m.id, label: m.name }));
+    return fetchedModels.value.slice(0, 6).map((m) => ({ value: m.id, label: m.name }));
   }
   if (currentOfficialProvider.value) {
     return currentOfficialProvider.value.models;
@@ -1827,10 +1833,7 @@ onUnmounted(() => {
             <div class="setting-row">
               <div class="setting-info">
                 <Power :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.enabled') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.enabledDesc') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.enabled') }}</span>
               </div>
               <label class="toggle">
                 <input
@@ -1865,10 +1868,7 @@ onUnmounted(() => {
             <div class="setting-row">
               <div class="setting-info">
                 <Cpu :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.provider') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.providerDesc') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.provider') }}</span>
               </div>
               <div class="ai-provider-action-wrap">
                 <AppSelect
@@ -1877,12 +1877,12 @@ onUnmounted(() => {
                   @change="handleAiProviderChange(String($event))"
                 />
                 <button
-                  class="btn-secondary btn-sm custom-provider-btn"
+                  type="button"
+                  class="icon-btn-secondary"
                   @click="openCustomModal()"
                   :title="$t('settings.ai.addCustomProvider')"
                 >
-                  <Plus :size="13" />
-                  <span>{{ $t('settings.ai.addCustomProvider') }}</span>
+                  <Plus :size="14" />
                 </button>
               </div>
             </div>
@@ -1914,87 +1914,101 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- API Key -->
+            <!-- API Key (支持查看明文) -->
             <div class="setting-row">
               <div class="setting-info">
                 <Key :size="16" class="setting-row-icon" />
                 <div>
                   <span class="setting-label">{{ $t('settings.ai.apiKey') }}</span>
-                  <span class="setting-desc">
-                    {{ settingsStore.aiProvider === 'ollama' ? $t('settings.ai.noKeyHint') : $t('settings.ai.apiKeyDesc') }}
+                  <span v-if="settingsStore.aiProvider === 'ollama'" class="setting-desc">
+                    {{ $t('settings.ai.noKeyHint') }}
                   </span>
                 </div>
               </div>
-              <input
-                type="password"
-                class="setting-input"
-                :value="settingsStore.aiApiKey"
-                :placeholder="$t('settings.ai.apiKeyPlaceholder')"
-                :disabled="settingsStore.aiProvider === 'ollama'"
-                @change="settingsStore.updateSetting('ai_api_key', ($event.target as HTMLInputElement).value)"
-              />
+              <div class="api-key-input-wrapper">
+                <input
+                  :type="showApiKey ? 'text' : 'password'"
+                  class="setting-input api-key-input"
+                  :value="settingsStore.aiApiKey"
+                  :placeholder="$t('settings.ai.apiKeyPlaceholder')"
+                  :disabled="settingsStore.aiProvider === 'ollama'"
+                  @input="settingsStore.updateSetting('ai_api_key', ($event.target as HTMLInputElement).value)"
+                />
+                <button
+                  v-if="settingsStore.aiProvider !== 'ollama'"
+                  type="button"
+                  class="api-key-toggle-btn"
+                  :title="showApiKey ? $t('settings.ai.hideApiKey') : $t('settings.ai.showApiKey')"
+                  @click="showApiKey = !showApiKey"
+                >
+                  <EyeOff v-if="showApiKey" :size="14" />
+                  <Eye v-else :size="14" />
+                </button>
+              </div>
             </div>
 
-            <!-- Base URL：官方服务商自动隐藏并展示官方端点提示；自定义服务商才出现输入框 -->
+            <!-- Base URL：官方服务商自动隐藏并展示轻量端点提示；自定义服务商才出现输入框 -->
             <div v-if="!isOfficialProvider" class="setting-row">
               <div class="setting-info">
                 <Link :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.baseUrl') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.baseUrlDesc') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.baseUrl') }}</span>
               </div>
               <input
                 type="text"
                 class="setting-input"
                 :value="settingsStore.aiBaseUrl"
                 :placeholder="$t('settings.ai.baseUrlPlaceholder')"
-                @change="settingsStore.updateSetting('ai_base_url', ($event.target as HTMLInputElement).value)"
+                @input="settingsStore.updateSetting('ai_base_url', ($event.target as HTMLInputElement).value)"
               />
             </div>
-            <div v-else class="official-endpoint-banner">
-              <CheckCircle2 :size="14" class="banner-icon" />
-              <span class="banner-text">
-                {{ $t('settings.ai.officialEndpointHint') }}：<code>{{ currentOfficialProvider?.defaultBaseUrl }}</code>
-              </span>
+            <div v-else class="official-endpoint-hint">
+              <CheckCircle2 :size="13" class="hint-icon" />
+              <span>官方端点: <code>{{ currentOfficialProvider?.defaultBaseUrl }}</code></span>
             </div>
 
-            <!-- 默认模型：根据服务商自动适配推荐，支持下拉选择 + 手工输入 + 实时从后端拉取 -->
-            <div class="setting-row">
+            <!-- 默认模型：手写输入框 + 拉取按钮 + 最新推荐模型药丸标签 -->
+            <div class="setting-row model-setting-row">
               <div class="setting-info">
                 <Bot :size="16" class="setting-row-icon" />
                 <div>
                   <span class="setting-label">{{ $t('settings.ai.model') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.modelDesc') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.recommendedModels') }}</span>
                 </div>
               </div>
-              <div class="model-control-group">
-                <!-- 预设/拉取到的模型下拉选择 -->
-                <AppSelect
-                  v-if="availableModelOptions.length > 0"
-                  class="model-select"
-                  :model-value="settingsStore.aiModel"
-                  :options="availableModelOptions"
-                  @change="settingsStore.updateSetting('ai_model', String($event))"
-                />
-                <!-- 自定义模型名称手动输入 -->
-                <input
-                  type="text"
-                  class="setting-input model-input"
-                  :value="settingsStore.aiModel"
-                  :placeholder="$t('settings.ai.modelPlaceholder')"
-                  @change="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
-                />
-                <!-- 拉取最新模型按钮 -->
-                <button
-                  class="btn-secondary btn-sm fetch-btn"
-                  :disabled="isFetchingModels"
-                  @click="handleFetchModels"
-                  :title="$t('settings.ai.fetchModels')"
-                >
-                  <RefreshCw :size="13" :class="{ 'spin-anim': isFetchingModels }" />
-                  <span>{{ isFetchingModels ? $t('settings.ai.fetchingModels') : $t('settings.ai.fetchModels') }}</span>
-                </button>
+              <div class="model-control-area">
+                <div class="model-input-group">
+                  <input
+                    type="text"
+                    class="setting-input model-input-text"
+                    :value="settingsStore.aiModel"
+                    :placeholder="$t('settings.ai.modelPlaceholder')"
+                    @input="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
+                  />
+                  <!-- 拉取模型图标按钮 -->
+                  <button
+                    type="button"
+                    class="icon-btn-secondary fetch-icon-btn"
+                    :disabled="isFetchingModels"
+                    :title="$t('settings.ai.fetchModels')"
+                    @click="handleFetchModels"
+                  >
+                    <RefreshCw :size="13" :class="{ 'spin-anim': isFetchingModels }" />
+                  </button>
+                </div>
+                <!-- 推荐模型标签 -->
+                <div v-if="recommendedModelTags.length > 0" class="model-tags-list">
+                  <button
+                    v-for="tag in recommendedModelTags"
+                    :key="tag.value"
+                    type="button"
+                    class="model-tag-chip"
+                    :class="{ active: settingsStore.aiModel === tag.value }"
+                    :title="tag.label"
+                    @click="settingsStore.updateSetting('ai_model', tag.value)"
+                  >
+                    {{ tag.value }}
+                  </button>
+                </div>
               </div>
             </div>
             <div v-if="fetchModelMsg" class="fetch-model-feedback">
@@ -2005,19 +2019,16 @@ onUnmounted(() => {
             <div class="setting-row">
               <div class="setting-info">
                 <Hash :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.maxTokens') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.maxTokensDesc') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.maxTokens') }}</span>
               </div>
               <input
                 type="number"
                 class="setting-input setting-input-narrow"
                 :value="settingsStore.aiMaxTokens"
                 min="256"
-                max="32768"
+                max="65536"
                 step="256"
-                @change="settingsStore.updateSetting('ai_max_tokens', ($event.target as HTMLInputElement).value)"
+                @input="settingsStore.updateSetting('ai_max_tokens', ($event.target as HTMLInputElement).value)"
               />
             </div>
 
@@ -2025,10 +2036,7 @@ onUnmounted(() => {
             <div class="setting-row">
               <div class="setting-info">
                 <Thermometer :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.temperature') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.temperatureDesc') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.temperature') }}</span>
               </div>
               <div class="temp-control">
                 <input
@@ -3958,52 +3966,155 @@ onUnmounted(() => {
   color: var(--color-error);
 }
 
-/* 官方服务商默认端点横幅 */
-.official-endpoint-banner {
+/* API Key 输入框容器（带明文查看切换按钮） */
+.api-key-input-wrapper {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
-  border: 1px dashed color-mix(in srgb, var(--color-accent) 30%, transparent);
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-
-.official-endpoint-banner code {
-  font-family: monospace;
-  font-size: 11px;
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-/* 模型选择与拉取控件组 */
-.model-control-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   flex: 1;
-  max-width: 480px;
+  max-width: 380px;
 }
 
-.model-select {
-  flex: 1;
-  min-width: 140px;
+.api-key-input {
+  width: 100%;
+  padding-right: 32px !important;
 }
 
-.model-input {
-  flex: 1;
-}
-
-.fetch-btn {
+.api-key-toggle-btn {
+  position: absolute;
+  right: 6px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  white-space: nowrap;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.api-key-toggle-btn:hover {
+  color: var(--color-text-primary);
+}
+
+/* 官方端点轻量提示 */
+.official-endpoint-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+  background: color-mix(in srgb, var(--color-bg-secondary) 80%, transparent);
+  border-radius: var(--radius-sm);
+  margin-top: -4px;
+}
+
+.official-endpoint-hint code {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--color-accent);
+}
+
+.official-endpoint-hint .hint-icon {
+  color: var(--color-success);
   flex-shrink: 0;
+}
+
+/* 模型手写与快捷标签 */
+.model-setting-row {
+  align-items: flex-start !important;
+}
+
+.model-control-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  max-width: 380px;
+}
+
+.model-input-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.model-input-text {
+  flex: 1;
+}
+
+.fetch-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.model-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.model-tag-chip {
+  padding: 2px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  line-height: 1.3;
+}
+
+.model-tag-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+.model-tag-chip.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+/* 通用轻量图标按钮 */
+.icon-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.icon-btn-secondary:hover:not(:disabled) {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  border-color: var(--color-text-tertiary);
+}
+
+.icon-btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .fetch-model-feedback {

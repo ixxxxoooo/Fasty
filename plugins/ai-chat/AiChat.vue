@@ -292,13 +292,13 @@ async function sendMessage() {
   let modelToSend = selectedModel.value || undefined;
   if (reasoningEnabled.value) {
     if (!modelToSend && aiConfig.value?.provider === 'deepseek') {
-      modelToSend = 'deepseek-reasoner';
+      modelToSend = 'deepseek-v4-pro';
     } else if (modelToSend === 'deepseek-chat') {
-      modelToSend = 'deepseek-reasoner';
+      modelToSend = 'deepseek-v4-pro';
     }
   } else {
     if (modelToSend === 'deepseek-reasoner') {
-      modelToSend = 'deepseek-chat';
+      modelToSend = 'deepseek-v4-flash';
     }
   }
 
@@ -654,45 +654,7 @@ onUnmounted(() => {
 
         <!-- ─── 对话页签 ─── -->
         <template v-if="activeTab === 'chat'">
-          <header class="main-header">
-            <div class="header-title-wrap">
-              <Bot :size="15" class="header-title-icon" />
-              <span class="header-title">{{ sessionTitle }}</span>
-            </div>
-            <div class="header-actions">
-              <!-- 模型选择 -->
-              <div class="model-picker-wrap">
-                <button class="model-btn" @click="showModelPicker = !showModelPicker" :title="$t('aiChat.switchModel')">
-                  <Bot :size="12" />
-                  <span class="model-name">{{ currentModelName }}</span>
-                  <ChevronDown :size="11" />
-                </button>
-                <div v-if="showModelPicker" class="model-dropdown">
-                  <button
-                    v-for="m in models"
-                    :key="m.id"
-                    :class="['model-option', { active: selectedModel === m.id }]"
-                    @click="selectModel(m.id)"
-                  >
-                    <span class="model-option-name">{{ m.name }}</span>
-                    <span class="model-option-provider">{{ m.provider }}</span>
-                  </button>
-                  <button
-                    :class="['model-option', { active: !selectedModel }]"
-                    @click="selectModel('')"
-                  >
-                    <span class="model-option-name">{{ $t('aiChat.defaultModel') }}</span>
-                    <span class="model-option-provider">{{ $t('aiChat.fromSettings') }}</span>
-                  </button>
-                </div>
-              </div>
-              <button class="icon-btn" @click="handleNewChat" :disabled="isStreaming" :title="$t('aiChat.newChat')">
-                <Plus :size="14" />
-              </button>
-            </div>
-          </header>
-
-          <!-- 消息列表 -->
+          <!-- 消息列表（已移除冗余顶部栏，垂直空间彻底释放） -->
           <div ref="chatContainer" class="chat-messages" @scroll="handleScroll">
             <div v-if="messages.length === 0 && !isStreaming" class="empty-state">
               <div class="empty-logo">
@@ -806,17 +768,39 @@ onUnmounted(() => {
                     <span class="pill-text">{{ $t('aiChat.reasoningMode') }}</span>
                   </button>
 
-                  <!-- 当前模型药丸（点击唤起模型选择浮窗） -->
-                  <button
-                    type="button"
-                    class="tool-pill model-pill"
-                    @click="showModelPicker = !showModelPicker"
-                    :title="$t('aiChat.switchModel')"
-                  >
-                    <Bot :size="12" class="pill-icon" />
-                    <span class="pill-text">{{ currentModelName }}</span>
-                    <ChevronDown :size="10" />
-                  </button>
+                  <!-- 当前模型药丸（点击向上唤起模型选择浮层） -->
+                  <div class="model-picker-pill-wrap">
+                    <button
+                      type="button"
+                      class="tool-pill model-pill"
+                      @click="showModelPicker = !showModelPicker"
+                      :title="$t('aiChat.switchModel')"
+                    >
+                      <Bot :size="12" class="pill-icon" />
+                      <span class="pill-text">{{ currentModelName }}</span>
+                      <ChevronDown :size="10" />
+                    </button>
+
+                    <!-- 向上展开的模型下拉菜单 -->
+                    <div v-if="showModelPicker" class="model-dropdown model-dropdown-up">
+                      <button
+                        v-for="m in models"
+                        :key="m.id"
+                        :class="['model-option', { active: selectedModel === m.id }]"
+                        @click="selectModel(m.id)"
+                      >
+                        <span class="model-option-name">{{ m.name }}</span>
+                        <span class="model-option-provider">{{ m.provider }}</span>
+                      </button>
+                      <button
+                        :class="['model-option', { active: !selectedModel }]"
+                        @click="selectModel('')"
+                      >
+                        <span class="model-option-name">{{ $t('aiChat.defaultModel') }}</span>
+                        <span class="model-option-provider">{{ $t('aiChat.fromSettings') }}</span>
+                      </button>
+                    </div>
+                  </div>
 
                   <!-- 重新生成 -->
                   <button
@@ -1222,102 +1206,49 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--color-warning) 18%, transparent);
 }
 
-/* 顶栏 */
-.main-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--color-border-light);
-  flex-shrink: 0;
-  min-height: 42px;
-}
-.header-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.header-title-icon {
-  color: var(--color-accent);
-  flex-shrink: 0;
-}
-.header-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-.icon-btn:hover:not(:disabled) {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+/* 输入卡片模型选择药丸包裹容器 */
+.model-picker-pill-wrap {
+  position: relative;
+  display: inline-flex;
 }
 
-/* 模型选择 */
-.model-picker-wrap {
-  position: relative;
-}
-.model-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-  transition: border-color 0.12s, color 0.12s;
-}
-.model-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-.model-name {
-  max-width: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .model-dropdown {
   position: absolute;
   top: 100%;
   right: 0;
   margin-top: 4px;
-  min-width: 200px;
+  min-width: 210px;
   max-height: 240px;
   overflow-y: auto;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  z-index: 100;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  z-index: 1000;
   padding: 4px;
 }
+
+/* 向上弹出的模型下拉菜单 */
+.model-dropdown-up {
+  top: auto !important;
+  bottom: calc(100% + 8px) !important;
+  left: 0 !important;
+  right: auto !important;
+  margin-top: 0 !important;
+  animation: model-dropup-in 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes model-dropup-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .model-option {
   display: flex;
   align-items: center;
@@ -1364,7 +1295,7 @@ onUnmounted(() => {
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 14px;
+  padding: 16px 20px 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
