@@ -24,6 +24,7 @@ import { defineAsyncComponent, type Component } from 'vue';
  */
 const SPECIAL_MAPPINGS: Record<string, string> = {
   'calc-pad': 'Calculator',
+  'ocr': 'OcrPlugin',
 };
 
 /**
@@ -54,18 +55,32 @@ const toolModules = import.meta.glob<{ default: Component }>(
 );
 
 /**
- * 构建 PascalCase 组件名 → 懒加载函数 的映射
- * 例: { JsonFormatter: () => import('./JsonFormatter.vue'), ... }
+ * 构建：
+ * 1. PascalCase 组件名 → 懒加载函数 的映射
+ * 2. 插件目录 ID (kebab-case) → 懒加载函数 的映射
  */
 const componentByName: Record<string, () => Promise<{ default: Component }>> = {};
+const componentByDirId: Record<string, () => Promise<{ default: Component }>> = {};
 
 for (const [path, loader] of Object.entries(toolModules)) {
-  // 从路径提取文件名: "/src/views/tools/JsonFormatter.vue" → "JsonFormatter"
-  const match = path.match(/\/([^/]+)\.vue$/);
+  // 从路径提取目录 ID 和文件名: "../../plugins/ocr/OcrPlugin.vue" → dirId: "ocr", name: "OcrPlugin"
+  const match = path.match(/\/plugins\/([^/]+)\/([^/]+)\.vue$/);
   if (!match) continue;
-  const name = match[1];
+  const dirId = match[1];
+  const name = match[2];
   if (EXCLUDED_COMPONENTS.has(name)) continue;
+
   componentByName[name] = loader;
+
+  // 建立目录 ID 到组件加载器的直接映射（优先命中与目录同名或 Plugin 命名的主组件）
+  if (
+    !componentByDirId[dirId] ||
+    name === SPECIAL_MAPPINGS[dirId] ||
+    name === kebabToPascal(dirId) ||
+    name.toLowerCase().includes('plugin')
+  ) {
+    componentByDirId[dirId] = loader;
+  }
 }
 
 /**
@@ -80,15 +95,29 @@ const componentCache: Record<string, Component> = {};
  * @returns 异步组件，未找到时返回 null
  *
  * 查找顺序：
- * 1. SPECIAL_MAPPINGS 中的特殊映射
- * 2. kebab-to-PascalCase 约定（如 json-formatter → JsonFormatter）
+ * 1. SPECIAL_MAPPINGS 中的特殊映射（如 ocr → OcrPlugin, calc-pad → Calculator）
+ * 2. 插件目录 ID 直接匹配（如 plugins/ocr/OcrPlugin.vue）
+ * 3. kebab-to-PascalCase 约定（如 json-formatter → JsonFormatter）
  */
 export function getPluginComponent(pluginId: string): Component | null {
   if (componentCache[pluginId]) return componentCache[pluginId];
 
-  // 确定 PascalCase 组件名
-  const name = SPECIAL_MAPPINGS[pluginId] ?? kebabToPascal(pluginId);
-  const loader = componentByName[name];
+  // 1. 优先从 SPECIAL_MAPPINGS 查找
+  let loader: (() => Promise<{ default: Component }>) | undefined;
+  if (SPECIAL_MAPPINGS[pluginId]) {
+    loader = componentByName[SPECIAL_MAPPINGS[pluginId]];
+  }
+
+  // 2. 其次通过插件所在目录 ID 直接匹配
+  if (!loader) {
+    loader = componentByDirId[pluginId];
+  }
+
+  // 3. 再次通过 PascalCase 约定匹配
+  if (!loader) {
+    const name = kebabToPascal(pluginId);
+    loader = componentByName[name];
+  }
 
   if (!loader) return null;
 
@@ -104,7 +133,13 @@ export function getPluginComponent(pluginId: string): Component | null {
  * @returns true 表示有对应的 Vue 组件
  */
 export function hasPluginComponent(pluginId: string): boolean {
-  const name = SPECIAL_MAPPINGS[pluginId] ?? kebabToPascal(pluginId);
+  if (SPECIAL_MAPPINGS[pluginId] && SPECIAL_MAPPINGS[pluginId] in componentByName) {
+    return true;
+  }
+  if (pluginId in componentByDirId) {
+    return true;
+  }
+  const name = kebabToPascal(pluginId);
   return name in componentByName;
 }
 
