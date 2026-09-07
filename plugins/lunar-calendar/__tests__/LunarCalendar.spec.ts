@@ -10,6 +10,7 @@ import { mountWithI18n } from '@/utils/testUtils';
 vi.mock('@/services/fasty-api', () => ({
   fasty: {
     showNotificationWithId: vi.fn().mockResolvedValue(undefined),
+    httpRequest: vi.fn().mockResolvedValue({ status: 200, body: '{"code":0,"holiday":{}}' }),
   },
 }));
 
@@ -34,7 +35,7 @@ describe('LunarCalendar', () => {
   it('点击下月应切换月份', async () => {
     const { wrapper } = mountWith();
     const before = wrapper.find('.cal-title-main').text();
-    await wrapper.findAll('.cal-nav-btn')[1].trigger('click');
+    await wrapper.findAll('.cal-nav-btn')[2].trigger('click');
     const after = wrapper.find('.cal-title-main').text();
     expect(after).not.toBe(before);
   });
@@ -59,13 +60,32 @@ describe('LunarCalendar', () => {
     expect(wrapper.find('.cal-detail').classes()).not.toContain('cal-detail--empty');
   });
 
+  /** 打开设置面板 */
+  it('点击设置按钮应显示设置面板', async () => {
+    const { wrapper } = mountWith();
+    // 头部按钮顺序: 上月(0) → 设置(1) → 下月(2)
+    await wrapper.findAll('.cal-nav-btn')[1].trigger('click');
+    expect(wrapper.find('.cal-settings').exists()).toBe(true);
+  });
+
   /** 切换提醒开关并持久化 */
   it('切换提醒开关应写入 pluginData', async () => {
     const { wrapper, pluginData } = mountWith();
-    const checkbox = wrapper.find('.cal-toggle input');
+    // 打开设置面板后找到提醒开关
+    await wrapper.findAll('.cal-nav-btn')[1].trigger('click');
+    const checkbox = wrapper.find('.remind-toggle input');
     expect((checkbox.element as HTMLInputElement).checked).toBe(true);
     await checkbox.setValue(false);
     expect(pluginData.remindEnabled).toBe(false);
+  });
+
+  /** 周起始日切换应持久化 */
+  it('切换周起始日应写入 pluginData', async () => {
+    const { wrapper, pluginData } = mountWith();
+    await wrapper.findAll('.cal-nav-btn')[1].trigger('click');
+    const mondayBtn = wrapper.findAll('.cal-seg-btn')[1];
+    await mondayBtn.trigger('click');
+    expect(pluginData.weekStart).toBe(1);
   });
 
   /** 挂载时检查今日假期（非假期不发送通知） */

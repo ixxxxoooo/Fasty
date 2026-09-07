@@ -1320,5 +1320,13 @@ console.log(hello);
     remindHint: '放假前一天与当天提醒',
     leapMonth: '闰',
     emptyDetail: '点击日期查看详情',
+    settings: '日历设置',
+    weekStart: '每周起始',
+    sunday: '周日',
+    monday: '周一',
+    weekendShade: '区分周末',
+    showLunar: '显示农历',
+    showTerm: '显示节气',
+    showFestival: '显示节日',
   },
 } as const;

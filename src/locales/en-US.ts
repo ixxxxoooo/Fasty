@@ -1289,5 +1289,13 @@ export default {
     remindHint: 'Remind one day before and on the holiday',
     leapMonth: 'Leap ',
     emptyDetail: 'Click a day to see details',
+    settings: 'Calendar Settings',
+    weekStart: 'Week starts on',
+    sunday: 'Sun',
+    monday: 'Mon',
+    weekendShade: 'Shade weekends',
+    showLunar: 'Show lunar',
+    showTerm: 'Show terms',
+    showFestival: 'Show festivals',
   },
 } as const;

@@ -1,7 +1,11 @@
 // @author ixxxxoooo
 /**
- * 日历插件的核心逻辑模块（公历/农历/节气/法定节假日/倒计时）
- * 基于 tyme4ts（MIT）实现农历与节气计算，法定节假日数据随库内置（2002-2026）。
+ * 日历插件的核心逻辑模块（公历/农历/节气/节日/倒计时）
+ *
+ * 数据来源设计（第三方插件立场，不内置逐年数据表）：
+ * - 农历换算 / 节气 / 干支 / 宜忌：tyme4ts（纯算法，任何年份可用）
+ * - 农历传统节日：固定历法规则映射（如 正月初一=春节），非逐年数据
+ * - 法定节假日（含调休）：由插件调用公共 API（timor.tech）按年拉取并传入
  */
 
 import { SolarDay, type LunarDay } from 'tyme4ts';
@@ -12,50 +16,48 @@ const ZODIAC_MAP: Record<string, string> = {
   午: '马', 未: '羊', 申: '猴', 酉: '鸡', 戌: '狗', 亥: '猪',
 };
 
-/**
- * 法定节假日扩展表 — tyme4ts 内置数据覆盖 2002-2026
- * 2027 起官方安排公布前仅收录固定节日日期（调休补班待官方公布后补充）。
- * 结构：{ year, month, day, name, work }，work=true 表示调休补班日。
- */
-export interface ExtraHoliday {
-  year: number;
-  month: number;
-  day: number;
-  name: string;
-  work: boolean;
-}
-
-/** 法定节假日扩展数据（按官方通知逐年补充） */
-export const EXTRA_HOLIDAYS: ExtraHoliday[] = [
-  // 2027（以国务院办公厅正式通知为准，此处为节日固定日期）
-  { year: 2027, month: 1, day: 1, name: '元旦', work: false },
-  { year: 2027, month: 2, day: 6, name: '春节', work: false },
-  { year: 2027, month: 4, day: 5, name: '清明节', work: false },
-  { year: 2027, month: 5, day: 1, name: '劳动节', work: false },
-  { year: 2027, month: 6, day: 9, name: '端午节', work: false },
-  { year: 2027, month: 9, day: 15, name: '中秋节', work: false },
-  { year: 2027, month: 10, day: 1, name: '国庆节', work: false },
-];
-
-/**
- * 查找扩展表中的节假日信息
- * @param year 公历年
- * @param month 公历月
- * @param day 公历日
- * @returns 扩展节假日或 null
- */
-export function findExtraHoliday(year: number, month: number, day: number): ExtraHoliday | null {
-  return (
-    EXTRA_HOLIDAYS.find(
-      (h) => h.year === year && h.month === month && h.day === day,
-    ) ?? null
-  );
-}
-
 /** 周起始日：0=周日（与中国日历习惯一致） */
 export const WEEK_START = 0;
 /** 网格总格数（6 行 × 7 列） */
 export const GRID_CELLS = 42;
+
+/**
+ * 农历传统节日规则表（固定历法规则，非逐年数据）
+ * key 格式: "月-日"，月为农历月（负数为闰月），日为农历日
+ * 除夕不在此表，按「腊月最后一天」动态判定
+ */
+const LUNAR_FESTIVAL_RULES: Record<string, string> = {
+  '1-1': '春节',
+  '1-15': '元宵节',
+  '2-2': '龙抬头',
+  '3-3': '上巳节',
+  '5-5': '端午节',
+  '7-7': '七夕节',
+  '7-15': '中元节',
+  '8-15': '中秋节',
+  '9-9': '重阳节',
+  '10-1': '寒衣节',
+  '12-8': '腊八节',
+};
+
+/**
+ * 公历传统节日规则表（固定日期，非逐年数据）
+ * key 格式: "月-日"
+ */
+const SOLAR_FESTIVAL_RULES: Record<string, string> = {
+  '1-1': '元旦',
+  '2-14': '情人节',
+  '3-8': '妇女节',
+  '3-12': '植树节',
+  '5-1': '劳动节',
+  '5-4': '青年节',
+  '6-1': '儿童节',
+  '7-1': '建党节',
+  '8-1': '建军节',
+  '9-10': '教师节',
+  '10-1': '国庆节',
+  '12-25': '圣诞节',
+};
 
 /** 单个日期格的数据 */
 export interface DayCellData {
@@ -79,7 +81,7 @@ export interface DayCellData {
   isLeap: boolean;
   /** 节气名（当天为节气时返回，否则空串） */
   term: string;
-  /** 传统节日（农历节日，如春节/端午），无则空串 */
+  /** 传统节日（公历/农历节日），无则空串 */
   festival: string;
   /** 法定节假日名（如 国庆节），无则空串 */
   holiday: string;
@@ -96,26 +98,98 @@ export interface DayCellData {
 }
 
 /**
- * 解析某一天的公历/农历/节气/节假日信息
+ * 公共 API 拉取的法定节假日条目（timor.tech 格式）
+ * holiday=true 表示放假，false 表示调休补班
+ */
+export interface ApiHolidayItem {
+  holiday: boolean;
+  name?: string;
+  date: string;
+  after?: boolean;
+  target?: string;
+}
+
+/** 法定节假日数据源（按公历日期 "YYYY-MM-DD" → 条目） */
+export type HolidayDataMap = Record<string, ApiHolidayItem>;
+
+/**
+ * 判断某天是否为腊月最后一天（除夕）
+ * @param lunar 农历日
+ * @returns 是否除夕
+ */
+function isEveDay(lunar: LunarDay): boolean {
+  const month = lunar.getLunarMonth();
+  return month.getMonthWithLeap() === 12 && lunar.getDay() === month.getDayCount();
+}
+
+/**
+ * 获取农历传统节日名（含除夕动态判定）
+ * @param lunar 农历日
+ * @returns 节日名或空串
+ */
+export function getLunarFestival(lunar: LunarDay): string {
+  const month = lunar.getLunarMonth();
+  const monthNum = month.getMonthWithLeap();
+  const dayNum = lunar.getDay();
+  if (isEveDay(lunar)) return '除夕';
+  return LUNAR_FESTIVAL_RULES[`${monthNum}-${dayNum}`] ?? '';
+}
+
+/**
+ * 获取公历传统节日名
+ * @param month 公历月
+ * @param day 公历日
+ * @returns 节日名或空串
+ */
+export function getSolarFestival(month: number, day: number): string {
+  return SOLAR_FESTIVAL_RULES[`${month}-${day}`] ?? '';
+}
+
+/**
+ * 解析某一天的公历/农历/节气/节日信息
  * @param solar SolarDay 实例
- * @param today 今日日期（2026-09-07 的 Date），用于判断 isToday
+ * @param today 今日日期（用于判断 isToday）
+ * @param holidayData 可选：公共 API 拉取的法定节假日数据（按日期索引）
  * @returns DayCellData
  */
-export function buildDayCell(solar: SolarDay, today: Date): DayCellData {
+export function buildDayCell(
+  solar: SolarDay,
+  today: Date,
+  holidayData: HolidayDataMap = {},
+): DayCellData {
   const y = solar.getYear();
   const m = solar.getMonth();
   const d = solar.getDay();
 
   const lunar: LunarDay = solar.getLunarDay();
   const lunarMonth = lunar.getLunarMonth();
-  const term = solar.getTerm();
-  const legal = solar.getLegalHoliday();
-  const extra = legal ? null : findExtraHoliday(y, m, d);
-  const holidayName = legal?.getName() ?? extra?.name ?? '';
-  const isWorkday = legal ? legal.isWork() : (extra?.work ?? false);
+  // 仅当天恰好是节气日时才显示（getTerm() 返回的是所处节气区间，需比对公历日期）
+  const termObj = solar.getTerm();
+  const termSolar = termObj?.getSolarDay();
+  const isTermToday = termSolar
+    ? termSolar.getYear() === y && termSolar.getMonth() === m && termSolar.getDay() === d
+    : false;
+  const term = isTermToday ? termObj.getName() : '';
 
-  const lunarFestival = lunar.getFestival();
-  const solarFestival = solar.getFestival();
+  // 法定节假日：优先公共 API 数据，缺失时回退 tyme4ts 内置（2002-2026）
+  const apiHoliday = holidayData[`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`];
+  let holidayName = '';
+  let isWorkday = false;
+  if (apiHoliday) {
+    holidayName = apiHoliday.name ?? '';
+    isWorkday = !apiHoliday.holiday;
+  } else {
+    const legal = solar.getLegalHoliday();
+    holidayName = legal?.getName() ?? '';
+    isWorkday = legal?.isWork() ?? false;
+  }
+
+  // 传统节日（公历节日优先，其次农历节日；节假日当日优先显示假期名）
+  const solarFestival = getSolarFestival(m, d);
+  const lunarFestival = getLunarFestival(lunar);
+  const festivalName = holidayName
+    ? ''
+    : (solarFestival || lunarFestival);
 
   // 生肖取年地支
   const branchName = lunar.getYearSixtyCycle().getEarthBranch().getName();
@@ -129,13 +203,6 @@ export function buildDayCell(solar: SolarDay, today: Date): DayCellData {
 
   const weekIndex = solar.getWeek().getIndex();
 
-  // 公历节日优先展示，其次农历节日
-  let festival = '';
-  const festivalNames: string[] = [];
-  if (solarFestival?.getName()) festivalNames.push(solarFestival.getName());
-  if (lunarFestival?.getName()) festivalNames.push(lunarFestival.getName());
-  festival = festivalNames.join('·');
-
   return {
     year: y,
     month: m,
@@ -146,8 +213,8 @@ export function buildDayCell(solar: SolarDay, today: Date): DayCellData {
     lunarDay: lunar.getName(),
     lunarMonth: lunarMonth.getName(),
     isLeap: lunarMonth.isLeap(),
-    term: term?.getName() ?? '',
-    festival,
+    term,
+    festival: festivalName,
     holiday: holidayName,
     isWorkday,
     zodiac,
@@ -162,9 +229,15 @@ export function buildDayCell(solar: SolarDay, today: Date): DayCellData {
  * @param year 公历年
  * @param month 公历月（1-12）
  * @param today 今日 Date
+ * @param holidayData 可选：公共 API 拉取的法定节假日数据
  * @returns 42 个格子数据
  */
-export function buildMonthGrid(year: number, month: number, today: Date): DayCellData[] {
+export function buildMonthGrid(
+  year: number,
+  month: number,
+  today: Date,
+  holidayData: HolidayDataMap = {},
+): DayCellData[] {
   // 当月 1 日
   const first = SolarDay.fromYmd(year, month, 1);
   // 1 日星期索引（0=周日）——决定前面补多少个上月日期
@@ -175,7 +248,7 @@ export function buildMonthGrid(year: number, month: number, today: Date): DayCel
   const cells: DayCellData[] = [];
 
   for (let i = 0; i < GRID_CELLS; i += 1) {
-    const cell = buildDayCell(cursor, today);
+    const cell = buildDayCell(cursor, today, holidayData);
     cell.inMonth = cell.month === month && cell.year === year;
     cells.push(cell);
     cursor = cursor.next(1);
@@ -187,9 +260,13 @@ export function buildMonthGrid(year: number, month: number, today: Date): DayCel
 /**
  * 获取下一个法定节假日（从今天起，含今天）
  * @param today 起始日
+ * @param holidayData 可选：公共 API 拉取的法定节假日数据
  * @returns { name, startDay, remainingDays, totalDays } 找不到返回 null
  */
-export function findNextHoliday(today: Date): {
+export function findNextHoliday(
+  today: Date,
+  holidayData: HolidayDataMap = {},
+): {
   name: string;
   startDay: number;
   startMonth: number;
@@ -200,23 +277,18 @@ export function findNextHoliday(today: Date): {
   let cursor = SolarDay.fromYmd(today.getFullYear(), today.getMonth() + 1, today.getDate());
   // 最多搜索 400 天，防止数据缺失时死循环
   for (let offset = 0; offset <= 400; offset += 1) {
-    const legal = cursor.getLegalHoliday();
-    const extra = legal ? null : findExtraHoliday(cursor.getYear(), cursor.getMonth(), cursor.getDay());
-    const isHolidayDay = legal ? !legal.isWork() : (extra?.work === false);
+    const isHolidayDay = isOffDay(cursor, holidayData);
     if (isHolidayDay) {
       // 计算连休总天数
       let total = 0;
       let probe = cursor;
       for (let step = 0; step < 30; step += 1) {
-        const pLegal = probe.getLegalHoliday();
-        const pExtra = pLegal ? null : findExtraHoliday(probe.getYear(), probe.getMonth(), probe.getDay());
-        const pIsHoliday = pLegal ? !pLegal.isWork() : (pExtra?.work === false);
-        if (!pIsHoliday) break;
+        if (!isOffDay(probe, holidayData)) break;
         total += 1;
         probe = probe.next(1);
       }
       return {
-        name: legal?.getName() ?? extra?.name ?? '',
+        name: getHolidayName(cursor, holidayData),
         startDay: cursor.getDay(),
         startMonth: cursor.getMonth(),
         startYear: cursor.getYear(),
@@ -230,69 +302,45 @@ export function findNextHoliday(today: Date): {
 }
 
 /**
+ * 判断某天是否为放假日（非补班日）
+ * @param solar SolarDay
+ * @param holidayData 法定节假日数据
+ * @returns 是否放假日
+ */
+export function isOffDay(solar: SolarDay, holidayData: HolidayDataMap = {}): boolean {
+  const y = solar.getYear();
+  const m = solar.getMonth();
+  const d = solar.getDay();
+  const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const apiHoliday = holidayData[key];
+  if (apiHoliday) {
+    return apiHoliday.holiday === true;
+  }
+  const legal = solar.getLegalHoliday();
+  return legal ? !legal.isWork() : false;
+}
+
+/**
+ * 获取某天的法定节假日名称
+ * @param solar SolarDay
+ * @param holidayData 法定节假日数据
+ * @returns 节日名或空串
+ */
+export function getHolidayName(solar: SolarDay, holidayData: HolidayDataMap = {}): string {
+  const y = solar.getYear();
+  const m = solar.getMonth();
+  const d = solar.getDay();
+  const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const apiHoliday = holidayData[key];
+  if (apiHoliday?.name) return apiHoliday.name;
+  return solar.getLegalHoliday()?.getName() ?? '';
+}
+
+/**
  * 判断某年是否为闰年
  * @param year 公历年
  * @returns 是否闰年
  */
 export function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-}
-
-/**
- * 格式化倒计时文案参数（供 i18n 使用）
- * @param days 距假期天数
- * @returns 剩余天数字符串
- */
-export function formatRemaining(days: number): string {
-  if (days <= 0) return '0';
-  return String(days);
-}
-
-/**
- * 获取某一天需要提醒的节假日（用于「假期提醒」）
- * 规则：在放假前一天与放假当天各提醒一次
- * @param day SolarDay 实例
- * @param now 当前时间（用于判断是否到达提醒时机，可注入便于测试）
- * @returns 是否需要提醒
- */
-export function shouldRemindHoliday(day: SolarDay, now: Date): boolean {
-  const legal = day.getLegalHoliday();
-  const extra = legal ? null : findExtraHoliday(day.getYear(), day.getMonth(), day.getDay());
-  if (!legal && !extra) return false;
-  // 调休补班日不提醒
-  if (legal?.isWork() || extra?.work) return false;
-
-  // 若今天就是假期，直接提醒
-  if (
-    day.getYear() === now.getFullYear() &&
-    day.getMonth() === now.getMonth() + 1 &&
-    day.getDay() === now.getDate()
-  ) {
-    return true;
-  }
-
-  // 判断「明天是假期」且今天是工作日（提前一天提醒）
-  const tomorrow = day.next(1);
-  const tLegal = tomorrow.getLegalHoliday();
-  const tExtra = tLegal ? null : findExtraHoliday(tomorrow.getYear(), tomorrow.getMonth(), tomorrow.getDay());
-  const tomorrowIsHoliday = tLegal ? !tLegal.isWork() : (tExtra?.work === false);
-  if (
-    tomorrowIsHoliday &&
-    day.getYear() === now.getFullYear() &&
-    day.getMonth() === now.getMonth() + 1 &&
-    day.getDay() === now.getDate()
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * 计算「今天」是否为需要展示的假日（公历/农历节日或法定节假日）
- * @param cell 日期格数据
- * @returns 展示用的节日文案（空表示无）
- */
-export function holidayDisplay(cell: DayCellData): string {
-  return cell.holiday || cell.festival || '';
 }
