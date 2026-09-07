@@ -103,18 +103,13 @@ describe('Memo.vue - Typora 极简风格与持久化测试', () => {
     expect(pluginData.notes?.[0].title).toBe('');
   });
 
-  it('支持切换置顶状态并自动同步存储', async () => {
-    const { wrapper, pluginData } = mountMemo([
-      { id: '1', title: '待置顶', content: '内容', pinned: false, updatedAt: Date.now() },
+  it('编辑区顶部操作栏不应存在置顶按钮（已精简移除）', async () => {
+    const { wrapper } = mountMemo([
+      { id: '1', title: '笔记', content: '内容', pinned: false, updatedAt: Date.now() },
     ]);
     await flushPromises();
 
-    const pinBtn = wrapper.find('.editor-top-bar .pin-btn');
-    await pinBtn.trigger('click');
-    await flushPromises();
-
-    expect(wrapper.find('.pin-icon').exists()).toBe(true);
-    expect(pluginData.notes?.[0].pinned).toBe(true);
+    expect(wrapper.find('.editor-top-bar .pin-btn').exists()).toBe(false);
   });
 
   it('搜索框能正确过滤笔记列表', async () => {

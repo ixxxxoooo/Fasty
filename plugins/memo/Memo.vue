@@ -4,7 +4,7 @@
 import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  Plus, Trash2, Pin, Search, FileText, Volume2, VolumeX,
+  Plus, Trash2, Search, FileText, Volume2, VolumeX,
   PanelLeftClose, PanelLeftOpen,
 } from 'lucide-vue-next';
 import MarkdownIt from 'markdown-it';
@@ -222,12 +222,6 @@ function deleteNote(id: string) {
   saveData();
 }
 
-/** 切换置顶 */
-function togglePin(note: MemoNote) {
-  note.pinned = !note.pinned;
-  note.updatedAt = Date.now();
-  saveData();
-}
 
 /** 更新备忘录字段（允许标题完全删空，绝不强制覆盖回写） */
 function touchNote(note: MemoNote) {
@@ -310,7 +304,6 @@ onUnmounted(async () => {
           >
             <div class="note-item-top">
               <span class="note-title">{{ getNoteDisplayTitle(note) }}</span>
-              <Pin v-if="note.pinned" :size="11" class="pin-icon" />
             </div>
             <span class="note-preview">{{ plainPreview(note.content) }}</span>
             <span class="note-time">{{ formatTime(note.updatedAt) }}</span>
@@ -348,13 +341,6 @@ onUnmounted(async () => {
             >
               <VolumeX v-if="isSpeaking" :size="14" />
               <Volume2 v-else :size="14" />
-            </button>
-            <button
-              :class="['ghost-btn pin-btn', { pinned: activeNote.pinned }]"
-              :title="$t('common.pin')"
-              @click="togglePin(activeNote)"
-            >
-              <Pin :size="14" />
             </button>
             <button
               class="ghost-btn del-btn"
@@ -439,9 +425,6 @@ onUnmounted(async () => {
   cursor: not-allowed;
 }
 
-.ghost-btn.pinned {
-  color: var(--color-accent);
-}
 
 .ghost-btn.del-btn:hover {
   background: color-mix(in srgb, var(--color-error) 12%, transparent);
@@ -575,10 +558,6 @@ onUnmounted(async () => {
   white-space: nowrap;
 }
 
-.pin-icon {
-  color: var(--color-accent);
-  flex-shrink: 0;
-}
 
 .note-preview {
   font-size: 11px;
