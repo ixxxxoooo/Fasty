@@ -15,8 +15,8 @@
  * - Ready: { type: 'fasty-ready' }
  */
 
-import { invoke, Channel } from '@tauri-apps/api/core';
-import { listen, emit } from '@tauri-apps/api/event';
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { emit, listen } from '@tauri-apps/api/event';
 import { logger } from '@/utils/logger';
 import { API_REGISTRY, FORWARDED_EVENTS } from './api-registry';
 
@@ -24,26 +24,26 @@ import { API_REGISTRY, FORWARDED_EVENTS } from './api-registry';
 
 /** 请求消息（插件 → 主应用） */
 interface BridgeRequest {
-  type: 'fasty-api-call';
-  id: string;
-  method: string;
-  args: unknown[];
+  type: 'fasty-api-call'
+  id: string
+  method: string
+  args: unknown[]
 }
 
 /** 响应消息（主应用 → 插件） */
 interface BridgeResponse {
-  type: 'fasty-api-response';
-  id: string;
-  success: boolean;
-  data?: unknown;
-  error?: string;
+  type: 'fasty-api-response'
+  id: string
+  success: boolean
+  data?: unknown
+  error?: string
 }
 
 /** 事件消息（主应用 → 插件） */
 interface BridgeEvent {
-  type: 'fasty-event';
-  event: string;
-  payload: unknown;
+  type: 'fasty-event'
+  event: string
+  payload: unknown
 }
 
 /** API 方法处理函数签名 */
@@ -69,9 +69,11 @@ const ALLOWED_MESSAGE_ORIGINS = new Set([
 export function clearBridgePermissionCache(pluginId?: string): void {
   if (pluginId) {
     for (const key of _bridgePermissionCache.keys()) {
-      if (key.startsWith(`${pluginId}:`)) _bridgePermissionCache.delete(key);
+      if (key.startsWith(`${pluginId}:`))
+        _bridgePermissionCache.delete(key);
     }
-  } else {
+  }
+  else {
     _bridgePermissionCache.clear();
   }
 }
@@ -138,14 +140,16 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
       // 执行调用
       if (def.invoke) {
         return invoke(def.invoke, params);
-      } else if (def.emitEvent) {
-        await emit(def.emitEvent, params);
       }
+      if (def.emitEvent) {
+        return emit(def.emitEvent, params);
+      }
+      return undefined;
     };
   }
 
   // setSubInput 特殊处理（桥接模式下只 emit，不监听）
-  handlers['setSubInput'] = async (_pid: string, args: unknown[]) => {
+  handlers.setSubInput = async (_pid: string, args: unknown[]) => {
     const [placeholder, isFocus] = args as [string?, boolean?];
     await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
   };
@@ -185,7 +189,9 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
 
   // postToIframe 辅助函数引用（在闭包中传递）
   let postToIframe: (msg: BridgeResponse | BridgeEvent) => void = () => {};
-  (handlers as any)._setPostToIframe = (fn: typeof postToIframe) => { postToIframe = fn; };
+  (handlers as any)._setPostToIframe = (fn: typeof postToIframe) => {
+    postToIframe = fn;
+  };
 
   return handlers;
 }
@@ -209,9 +215,6 @@ export function createPluginBridge(
 ): () => void {
   const handlers = buildApiHandlers(pluginId);
   const eventUnlisteners: (() => void)[] = [];
-
-  // 延迟设置 postToPlugin（定义在下方）
-  let _postToPluginReady = false;
 
   /**
    * 向插件 iframe 发送消息
@@ -256,7 +259,8 @@ export function createPluginBridge(
         success: true,
         data: result,
       });
-    } catch (e) {
+    }
+    catch (e) {
       const errorMsg = e instanceof Error ? e.message : String(e);
       logger.warn('plugin-bridge', `API 调用失败: ${method} — ${errorMsg}`);
       postToPlugin({
@@ -273,17 +277,21 @@ export function createPluginBridge(
    */
   function onMessage(event: MessageEvent): void {
     const data = event.data;
-    if (!data || typeof data !== 'object') return;
+    if (!data || typeof data !== 'object')
+      return;
 
     // 校验消息来源 origin，拒绝不可信来源
-    if (!isAllowedMessageOrigin(event.origin)) return;
+    if (!isAllowedMessageOrigin(event.origin))
+      return;
 
     // 只处理来自本 iframe 的消息
-    if (event.source !== iframe.contentWindow) return;
+    if (event.source !== iframe.contentWindow)
+      return;
 
     if (data.type === 'fasty-api-call') {
       void handleApiCall(data as BridgeRequest);
-    } else if (data.type === 'fasty-plugin-ready') {
+    }
+    else if (data.type === 'fasty-plugin-ready') {
       // SDK 就绪后再补发一次进入事件，覆盖时序竞态
       if (enterPayload) {
         postToPlugin({
@@ -328,7 +336,7 @@ export function createPluginBridge(
   // 返回清理函数
   return () => {
     window.removeEventListener('message', onMessage);
-    eventUnlisteners.forEach((fn) => fn());
+    eventUnlisteners.forEach(fn => fn());
     eventUnlisteners.length = 0;
     clearBridgePermissionCache(pluginId);
     logger.info('plugin-bridge', `插件桥接器已销毁: ${pluginId}`);

@@ -1,23 +1,21 @@
 <!-- @author ixxxxoooo -->
 <!-- Action Panel — ⌘+K 操作面板 -->
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { Search, X } from 'lucide-vue-next';
-import { cn } from '@/utils/cn';
 import type { ActionItem } from '@/types';
+import { Search, X } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
+import { cn } from '@/utils/cn';
 
 interface Props {
-  actions: ActionItem[];
-  visible: boolean;
+  actions: ActionItem[]
+  visible: boolean
 }
 
-const { t } = useI18n();
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  close: [];
-  execute: [action: ActionItem];
+  close: []
+  execute: [action: ActionItem]
 }>();
 
 const query = ref('');
@@ -28,12 +26,9 @@ const itemRefs = ref<(HTMLElement | null)[]>([]);
 /** 过滤后的操作列表 */
 const filteredActions = computed(() => {
   const q = query.value.trim().toLowerCase();
-  if (!q) return props.actions;
-  return props.actions.filter(
-    (a) =>
-      a.label.toLowerCase().includes(q) ||
-      a.group?.toLowerCase().includes(q),
-  );
+  if (!q)
+    return props.actions;
+  return props.actions.filter(a => a.label.toLowerCase().includes(q) || a.group?.toLowerCase().includes(q));
 });
 
 /** 面板显示时聚焦搜索框 */
@@ -61,7 +56,8 @@ watch(selectedIndex, async () => {
  * @param event 键盘事件
  */
 function handleKeydown(event: KeyboardEvent) {
-  if (!props.visible) return;
+  if (!props.visible)
+    return;
 
   switch (event.key) {
     case 'ArrowDown':
@@ -72,7 +68,8 @@ function handleKeydown(event: KeyboardEvent) {
       break;
     case 'ArrowUp':
       event.preventDefault();
-      if (selectedIndex.value > 0) selectedIndex.value--;
+      if (selectedIndex.value > 0)
+        selectedIndex.value--;
       break;
     case 'Enter':
       event.preventDefault();
@@ -92,10 +89,12 @@ function handleKeydown(event: KeyboardEvent) {
  * @param action 操作项
  */
 async function executeAction(action: ActionItem) {
-  if (action.disabled) return;
+  if (action.disabled)
+    return;
   try {
     await action.action();
-  } catch (e) {
+  }
+  catch (e) {
     console.error('执行操作失败:', e);
     return;
   }
@@ -106,11 +105,7 @@ async function executeAction(action: ActionItem) {
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="visible"
-      class="action-panel-overlay"
-      @click="emit('close')"
-    >
+    <div v-if="visible" class="action-panel-overlay" @click="emit('close')">
       <div class="action-panel" @click.stop @keydown="handleKeydown">
         <div class="panel-header">
           <Search :size="16" class="panel-search-icon" />
@@ -121,7 +116,7 @@ async function executeAction(action: ActionItem) {
             :placeholder="$t('actionPanel.searchPlaceholder')"
             class="panel-search-input"
             spellcheck="false"
-          />
+          >
           <button class="panel-close" @click="emit('close')">
             <X :size="16" />
           </button>
@@ -132,10 +127,12 @@ async function executeAction(action: ActionItem) {
             v-for="(action, index) in filteredActions"
             :key="action.id"
             :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
-            :class="cn('action-item', {
-              selected: index === selectedIndex,
-              disabled: action.disabled,
-            })"
+            :class="
+              cn('action-item', {
+                selected: index === selectedIndex,
+                disabled: action.disabled,
+              })
+            "
             @click="executeAction(action)"
           >
             <span class="action-label">{{ action.label }}</span>
@@ -145,7 +142,9 @@ async function executeAction(action: ActionItem) {
           </li>
         </ul>
 
-        <div v-else class="panel-empty">{{ $t('actionPanel.noMatch') }}</div>
+        <div v-else class="panel-empty">
+          {{ $t('actionPanel.noMatch') }}
+        </div>
       </div>
     </div>
   </Teleport>

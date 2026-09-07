@@ -1,10 +1,9 @@
-// @author ixxxxoooo
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
-import { ref, reactive } from 'vue';
-import TodoList from '../TodoList.vue';
-import { fasty } from '@/services/fasty-api';
+// @author ixxxxoooo
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { mountWithI18n } from '@/utils/testUtils';
+import TodoList from '../TodoList.vue';
 
 /** Mock 插件 API */
 vi.mock('@/services/fasty-api', () => ({
@@ -38,7 +37,7 @@ async function addTask(wrapper: ReturnType<typeof mountWithI18n>, text = '测试
   await flushPromises();
 }
 
-describe('TodoList', () => {
+describe('todoList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

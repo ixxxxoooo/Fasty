@@ -1,0 +1,91 @@
+// @author ixxxxoooo
+/** 图片处理 API */
+import type { ApiDefinition, SdkMethodMeta } from '../types';
+
+export const imageApi: Record<string, ApiDefinition> = {
+  'image.getInfo': {
+    invoke: 'image_get_info',
+    mapArgs: (path: string) => ({ path }),
+  },
+  'image.resize': {
+    invoke: 'image_resize',
+    mapArgs: (inputPath: string, outputPath: string, width: number, height: number, maintainAspect?: boolean) => ({
+      inputPath,
+      outputPath,
+      width,
+      height,
+      maintainAspect,
+    }),
+  },
+  'image.crop': {
+    invoke: 'image_crop',
+    mapArgs: (inputPath: string, outputPath: string, x: number, y: number, width: number, height: number) => ({
+      inputPath,
+      outputPath,
+      x,
+      y,
+      width,
+      height,
+    }),
+  },
+  'image.rotate': {
+    invoke: 'image_rotate',
+    mapArgs: (inputPath: string, outputPath: string, degrees: number) => ({ inputPath, outputPath, degrees }),
+  },
+  'image.flip': {
+    invoke: 'image_flip',
+    mapArgs: (inputPath: string, outputPath: string, horizontal: boolean) => ({ inputPath, outputPath, horizontal }),
+  },
+  'image.convert': {
+    invoke: 'image_convert',
+    mapArgs: (inputPath: string, outputPath: string, quality?: number) => ({ inputPath, outputPath, quality }),
+  },
+  'image.watermark': {
+    invoke: 'image_watermark',
+    mapArgs: (inputPath: string, outputPath: string, text: string, position?: string, opacity?: number) => ({
+      inputPath,
+      outputPath,
+      text,
+      position,
+      opacity,
+    }),
+  },
+  'image.adjust': {
+    invoke: 'image_adjust',
+    mapArgs: (inputPath: string, outputPath: string, brightness?: number, contrast?: number) => ({
+      inputPath,
+      outputPath,
+      brightness,
+      contrast,
+    }),
+  },
+  'image.blur': {
+    invoke: 'image_blur',
+    mapArgs: (inputPath: string, outputPath: string, sigma: number) => ({ inputPath, outputPath, sigma }),
+  },
+  'image.grayscale': {
+    invoke: 'image_grayscale',
+    mapArgs: (inputPath: string, outputPath: string) => ({ inputPath, outputPath }),
+  },
+};
+
+export const imageSdkMethods: SdkMethodMeta[] = [
+  { method: 'image.getInfo', path: 'image.getInfo', params: ['path'] },
+  {
+    method: 'image.resize',
+    path: 'image.resize',
+    params: ['inputPath', 'outputPath', 'width', 'height', 'maintainAspect'],
+  },
+  { method: 'image.crop', path: 'image.crop', params: ['inputPath', 'outputPath', 'x', 'y', 'width', 'height'] },
+  { method: 'image.rotate', path: 'image.rotate', params: ['inputPath', 'outputPath', 'degrees'] },
+  { method: 'image.flip', path: 'image.flip', params: ['inputPath', 'outputPath', 'horizontal'] },
+  { method: 'image.convert', path: 'image.convert', params: ['inputPath', 'outputPath', 'quality'] },
+  {
+    method: 'image.watermark',
+    path: 'image.watermark',
+    params: ['inputPath', 'outputPath', 'text', 'position', 'opacity'],
+  },
+  { method: 'image.adjust', path: 'image.adjust', params: ['inputPath', 'outputPath', 'brightness', 'contrast'] },
+  { method: 'image.blur', path: 'image.blur', params: ['inputPath', 'outputPath', 'sigma'] },
+  { method: 'image.grayscale', path: 'image.grayscale', params: ['inputPath', 'outputPath'] },
+];

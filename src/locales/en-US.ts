@@ -196,11 +196,11 @@ export default {
   // ─── Search Results ───
   searchResults: {
     typeLabels: {
-      plugin: 'Plugin',
+      'plugin': 'Plugin',
       'web-quick': 'Quick',
-      setting: 'Setting',
-      app: 'App',
-      file: 'File',
+      'setting': 'Setting',
+      'app': 'App',
+      'file': 'File',
     },
     fileSection: 'Files',
   },
@@ -236,6 +236,8 @@ export default {
       desc: 'Basic application settings',
       language: 'Language',
       languageDesc: 'Display language',
+      languageZh: 'Simplified Chinese',
+      languageEn: 'English',
       startupBehavior: 'Startup Behavior',
       startupDesc: 'Auto-hide to menu bar on launch',
     },
@@ -285,6 +287,8 @@ export default {
       selectCommandFirst: 'Shortcut recorded. It will take effect once a matching command is hit',
       pendingCommand: 'Select a command',
       notSet: 'Not set',
+      clearShortcut: 'Clear shortcut',
+      pressKeys: 'Press keys…',
     },
 
     // Plugins
@@ -349,9 +353,11 @@ export default {
       mouseThreshold: 'Long Press Threshold',
       mouseThresholdDesc: 'Right-click hold duration before Super Panel (min 50ms; middle-click triggers instantly)',
       middleClickEnabled: 'Middle Mouse Click Trigger',
-      middleClickEnabledDesc: 'Click middle mouse wheel button to trigger instantly (swallows click to preserve text selection)',
+      middleClickEnabledDesc:
+        'Click middle mouse wheel button to trigger instantly (swallows click to preserve text selection)',
       accessibilityPermission: 'Accessibility Permission',
-      accessibilityDesc: 'Global mouse gestures, text selection, and clipboard paste-at-cursor require macOS Accessibility',
+      accessibilityDesc:
+        'Global mouse gestures, text selection, and clipboard paste-at-cursor require macOS Accessibility',
       granted: 'Granted',
       requestPermission: 'Request Permission',
       checkPermission: 'Check Status',
@@ -421,7 +427,8 @@ export default {
       noKeyHint: 'Ollama does not require an API Key',
       officialEndpointHint: 'Automatically using official default endpoint, no need to configure manually',
       reasoning: 'Deep Thinking (Reasoning)',
-      reasoningDesc: 'Enable deep reasoning globally. Outputs full thought process for reasoning models (e.g. DeepSeek-R1, Claude 3.7, o1)',
+      reasoningDesc:
+        'Enable deep reasoning globally. Outputs full thought process for reasoning models (e.g. DeepSeek-R1, Claude 3.7, o1)',
       fetchModels: 'Fetch Models',
       fetchModelsSuccess: 'Fetched {count} models',
       fetchModelsFailed: 'Failed to fetch models, please check network or API Key',
@@ -439,6 +446,9 @@ export default {
       providerDefaultModel: 'Default Model',
       deleteConfirm: 'Are you sure you want to delete this custom provider?',
       noCustomProviders: 'No custom providers yet, click top right to add',
+      currentActive: 'Active',
+      defaultModelLabel: 'Default model:',
+      officialEndpoint: 'Official endpoint:',
     },
 
     // About
@@ -820,7 +830,8 @@ export default {
     aiStyleAcademic: 'Academic',
     aiStyleCasual: 'Casual',
     aiConfigTitle: 'AI Not Configured',
-    aiConfigDesc: 'No AI model or API Key configured. Go to Settings to configure your API key for multi-model translation.',
+    aiConfigDesc:
+      'No AI model or API Key configured. Go to Settings to configure your API key for multi-model translation.',
     goToSettings: 'Go to Settings',
     history: 'History',
     historyEmpty: 'No translation history',
@@ -834,6 +845,23 @@ export default {
     examples: 'Examples',
     listening: 'Speaking...',
     playAudio: 'Pronounce',
+    aiModeLabel: 'AI Mode:',
+    aiTranslateBadge: 'AI Translation',
+    aiNotConfiguredCompare: 'AI is not configured. Please set up API Key in Settings.',
+    fetchFailed: 'Failed to fetch',
+    compareEngine: 'Compare',
+    failedPrefix: 'Translation failed',
+    langShort: {
+      auto: 'Auto',
+      zh: '中',
+      en: 'EN',
+      ja: 'JA',
+      ko: 'KO',
+      fr: 'FR',
+      de: 'DE',
+      es: 'ES',
+      ru: 'RU',
+    },
     languages: {
       zhCN: 'Chinese',
       en: 'English',
@@ -888,7 +916,8 @@ export default {
     split: 'Split View',
     copyMarkdown: 'Copy Markdown',
     copyHtml: 'Copy HTML',
-    defaultContent: '# Welcome to Markdown Preview\n\nStart writing Markdown on the left to see the preview here.\n\n## Features\n\n- **Bold**, *italic*, ~~strikethrough~~\n- Lists, links, images\n- Code blocks with syntax highlighting\n- Tables and more',
+    defaultContent:
+      '# Welcome to Markdown Preview\n\nStart writing Markdown on the left to see the preview here.\n\n## Features\n\n- **Bold**, *italic*, ~~strikethrough~~\n- Lists, links, images\n- Code blocks with syntax highlighting\n- Tables and more',
   },
 
   // ─── Todo List ───
@@ -1158,7 +1187,8 @@ export default {
     save: 'Save',
     delete: 'Delete',
     urlHint: 'Use %s as search keyword placeholder',
-    usageTip: 'Usage: bind a shortcut to an entry in Settings → select/copy text → press shortcut to search. Use %s in URL for the keyword.',
+    usageTip:
+      'Usage: bind a shortcut to an entry in Settings → select/copy text → press shortcut to search. Use %s in URL for the keyword.',
     filterPlaceholder: 'Filter by name / keyword...',
     searchEngine: 'Search Engine',
     namePlaceholder: 'Name (e.g. Baidu Search)',
@@ -1225,6 +1255,12 @@ export default {
     indexSZSE: 'SZSE Component',
     indexChiNext: 'ChiNext',
     indexSTAR50: 'STAR 50',
+    alertUp: '📈 Up',
+    alertDown: '📉 Down',
+    alertTitle: '{name} {direction} alert',
+    alertBody: '{name}({code}) change {change}, current price {price}',
+    alertThresholdSet: 'Alert threshold: {threshold}% (click to clear)',
+    alertThresholdUnset: 'Set change alert (5%)',
   },
 
   // ─── Speed Test ───
@@ -1337,7 +1373,8 @@ export default {
     notEnabled: 'AI not enabled. Please enable in Settings → AI.',
     noApiKey: 'No API Key configured. Please set in Settings → AI.',
     streamError: 'Stream error',
-    tokenLimitReached: 'Maximum token limit (max_tokens) reached before a full response could be generated. Please increase Max Tokens in Settings → AI and regenerate.',
+    tokenLimitReached:
+      'Maximum token limit (max_tokens) reached before a full response could be generated. Please increase Max Tokens in Settings → AI and regenerate.',
     noContentGenerated: 'No response content was generated. Please click "Regenerate" to try again.',
     shortcutHint: 'Enter to send · Shift+Enter new line',
     copyPrompt: 'Copy prompt',

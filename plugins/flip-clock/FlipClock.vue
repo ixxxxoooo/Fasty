@@ -1,26 +1,25 @@
 <!-- @author ixxxxoooo -->
 <!-- 复古翻页时钟与日期主组件 — 支持悬浮、置顶、动态3D翻页、无标题栏与HUD操作 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, inject, type Ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import type { Ref } from 'vue';
+import type { DateDisplay } from './timeUtils';
 import { LogicalSize } from '@tauri-apps/api/dpi';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
+  Clock,
+  Maximize2,
+  Minimize2,
   Pin,
   PinOff,
   Settings as SettingsIcon,
-  X,
-  Maximize2,
-  Minimize2,
-  Clock,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-vue-next';
-import FlipCard from './components/FlipCard.vue';
-import { formatTimeDigits, formatDisplayDate, type DateDisplay } from './timeUtils';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { logger } from '@/utils/logger';
-
-const { t } = useI18n();
+import FlipCard from './components/FlipCard.vue';
+import { formatDisplayDate, formatTimeDigits } from './timeUtils';
 
 /** 宿主注入的数据容器（自动同步至 SQLite plugin_data 表） */
 const injectedPluginData = inject<Ref<Record<string, any>> | Record<string, any>>('pluginData');
@@ -63,11 +62,14 @@ const s2 = computed(() => timeDigits.value.seconds.charAt(1));
 // ─── 简易物理音频合成器：模拟机械卡片翻折咔哒声 ───
 let audioCtx: AudioContext | null = null;
 function playFlipSound() {
-  if (!soundEnabled.value) return;
+  if (!soundEnabled.value)
+    return;
   try {
     const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtxClass) return;
-    if (!audioCtx) audioCtx = new AudioCtxClass();
+    if (!AudioCtxClass)
+      return;
+    if (!audioCtx)
+      audioCtx = new AudioCtxClass();
     if (audioCtx.state === 'suspended') {
       void audioCtx.resume();
     }
@@ -88,7 +90,8 @@ function playFlipSound() {
 
     osc.start(nowTime);
     osc.stop(nowTime + 0.05);
-  } catch {
+  }
+  catch {
     // 忽略音频异常
   }
 }
@@ -101,12 +104,18 @@ watch(s2, () => {
 // ─── 数据读取与保存 ───
 function loadSavedSettings() {
   const store = getStorage();
-  if (typeof store.showSeconds === 'boolean') showSeconds.value = store.showSeconds;
-  if (typeof store.hour12 === 'boolean') hour12.value = store.hour12;
-  if (typeof store.showDate === 'boolean') showDate.value = store.showDate;
-  if (typeof store.miniMode === 'boolean') miniMode.value = store.miniMode;
-  if (typeof store.soundEnabled === 'boolean') soundEnabled.value = store.soundEnabled;
-  if (store.theme) theme.value = store.theme;
+  if (typeof store.showSeconds === 'boolean')
+    showSeconds.value = store.showSeconds;
+  if (typeof store.hour12 === 'boolean')
+    hour12.value = store.hour12;
+  if (typeof store.showDate === 'boolean')
+    showDate.value = store.showDate;
+  if (typeof store.miniMode === 'boolean')
+    miniMode.value = store.miniMode;
+  if (typeof store.soundEnabled === 'boolean')
+    soundEnabled.value = store.soundEnabled;
+  if (store.theme)
+    theme.value = store.theme;
 }
 
 function saveSettings() {
@@ -127,7 +136,8 @@ watch([showSeconds, hour12, showDate, miniMode, soundEnabled, theme], saveSettin
 async function updateWindowSize() {
   try {
     const win = getCurrentWebviewWindow();
-    if (win.label === 'launcher') return;
+    if (win.label === 'launcher')
+      return;
 
     let targetW = 540;
     let targetH = 210;
@@ -135,15 +145,19 @@ async function updateWindowSize() {
     if (miniMode.value) {
       targetH = 130;
       targetW = showSeconds.value ? 390 : 280;
-      if (hour12.value) targetW += 32;
-    } else {
+      if (hour12.value)
+        targetW += 32;
+    }
+    else {
       targetH = showDate.value ? 210 : 190;
       targetW = showSeconds.value ? 540 : 380;
-      if (hour12.value) targetW += 36;
+      if (hour12.value)
+        targetW += 36;
     }
 
     await win.setSize(new LogicalSize(targetW, targetH));
-  } catch (e) {
+  }
+  catch (e) {
     // 忽略非 Tauri 运行环境错误
   }
 }
@@ -159,7 +173,8 @@ async function togglePin() {
     const win = getCurrentWebviewWindow();
     pinned.value = !pinned.value;
     await win.setAlwaysOnTop(pinned.value);
-  } catch (e) {
+  }
+  catch (e) {
     logger.warn('flip-clock', '置顶切换失败', e);
   }
 }
@@ -170,16 +185,24 @@ async function closeClock() {
     if (win.label !== 'launcher') {
       await win.destroy();
     }
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('flip-clock', '关闭时钟窗口失败', e);
+  }
 }
 
 async function handleHeaderMouseDown(e: MouseEvent) {
-  if ((e.target as HTMLElement).closest('button, input, select, .hud-btn, .settings-modal')) return;
-  if (e.button !== 0) return;
+  if ((e.target as HTMLElement).closest('button, input, select, .hud-btn, .settings-modal'))
+    return;
+  if (e.button !== 0)
+    return;
   try {
     const win = getCurrentWebviewWindow();
     await win.startDragging();
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('flip-clock', '窗口拖拽启动失败', e);
+  }
 }
 
 function handleRootMouseLeave() {
@@ -207,11 +230,15 @@ onMounted(async () => {
       pinned.value = true;
       await win.setAlwaysOnTop(true);
     }
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('flip-clock', '初始化窗口置顶失败', e);
+  }
 });
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer);
+  if (timer)
+    clearInterval(timer);
   if (audioCtx) {
     void audioCtx.close();
     audioCtx = null;
@@ -221,7 +248,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    :class="['flip-clock-root', `theme-${theme}`, { 'is-mini': miniMode }]"
+    class="flip-clock-root" :class="[`theme-${theme}`, { 'is-mini': miniMode }]"
     data-tauri-drag-region
     @mousedown="handleHeaderMouseDown"
     @mouseenter="showHud = true"
@@ -287,11 +314,7 @@ onUnmounted(() => {
         </button>
 
         <!-- 关闭独立悬浮窗 -->
-        <button
-          class="hud-btn danger"
-          :title="$t('flipClock.close')"
-          @click.stop="closeClock"
-        >
+        <button class="hud-btn danger" :title="$t('flipClock.close')" @click.stop="closeClock">
           <X :size="13" />
         </button>
       </div>
@@ -362,50 +385,38 @@ onUnmounted(() => {
           <!-- 显示秒 -->
           <label class="setting-row">
             <span>{{ $t('flipClock.showSeconds') }}</span>
-            <input type="checkbox" v-model="showSeconds" class="toggle-checkbox" />
+            <input v-model="showSeconds" type="checkbox" class="toggle-checkbox">
           </label>
 
           <!-- 12 小时制 -->
           <label class="setting-row">
             <span>{{ $t('flipClock.hour12') }}</span>
-            <input type="checkbox" v-model="hour12" class="toggle-checkbox" />
+            <input v-model="hour12" type="checkbox" class="toggle-checkbox">
           </label>
 
           <!-- 显示日期 -->
           <label class="setting-row">
             <span>{{ $t('flipClock.showDate') }}</span>
-            <input type="checkbox" v-model="showDate" class="toggle-checkbox" />
+            <input v-model="showDate" type="checkbox" class="toggle-checkbox">
           </label>
 
           <!-- 翻页音效 -->
           <label class="setting-row">
             <span>{{ $t('flipClock.sound') }}</span>
-            <input type="checkbox" v-model="soundEnabled" class="toggle-checkbox" />
+            <input v-model="soundEnabled" type="checkbox" class="toggle-checkbox">
           </label>
 
           <!-- 外观主题选择 -->
           <div class="setting-col">
             <span class="setting-label">{{ $t('flipClock.theme') }}</span>
             <div class="theme-options">
-              <button
-                class="theme-btn"
-                :class="{ active: theme === 'classic-dark' }"
-                @click="theme = 'classic-dark'"
-              >
+              <button class="theme-btn" :class="{ active: theme === 'classic-dark' }" @click="theme = 'classic-dark'">
                 {{ $t('flipClock.themes.classicDark') }}
               </button>
-              <button
-                class="theme-btn"
-                :class="{ active: theme === 'vintage-cream' }"
-                @click="theme = 'vintage-cream'"
-              >
+              <button class="theme-btn" :class="{ active: theme === 'vintage-cream' }" @click="theme = 'vintage-cream'">
                 {{ $t('flipClock.themes.vintageCream') }}
               </button>
-              <button
-                class="theme-btn"
-                :class="{ active: theme === 'cyber-dark' }"
-                @click="theme = 'cyber-dark'"
-              >
+              <button class="theme-btn" :class="{ active: theme === 'cyber-dark' }" @click="theme = 'cyber-dark'">
                 {{ $t('flipClock.themes.cyberDark') }}
               </button>
             </div>
@@ -484,7 +495,9 @@ onUnmounted(() => {
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
 .clock-hud.hud-visible {
@@ -618,7 +631,9 @@ onUnmounted(() => {
 }
 
 @keyframes colonBlink {
-  50% { opacity: 0.25; }
+  50% {
+    opacity: 0.25;
+  }
 }
 
 /* ─── 日期展示 ─── */
@@ -854,7 +869,9 @@ onUnmounted(() => {
 /* 抽屉过渡动画 */
 .drawer-enter-active,
 .drawer-leave-active {
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+  transition:
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.22s ease;
 }
 
 .drawer-enter-from,

@@ -3,7 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use tokio::sync::Mutex;
 use tauri::Emitter;
 
 // ─────────────────────── 连接管理 ───────────────────────
@@ -61,7 +62,7 @@ pub async fn websocket_connect(
     let conn_id = gen_id("ws");
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
 
-    CONNECTIONS.lock().map_err(|e| e.to_string())?.insert(
+    CONNECTIONS.lock().await.insert(
         conn_id.clone(),
         ConnectionHandle { cancel: cancel_tx },
     );
@@ -89,7 +90,7 @@ pub async fn websocket_connect(
                 {
                     // 通过事件系统让前端可以发送消息
                     // 使用全局 channel 映射
-                    WS_SENDERS.lock().unwrap().insert(id.clone(), msg_tx);
+                    WS_SENDERS.lock().await.insert(id.clone(), msg_tx);
                 }
 
                 loop {
@@ -137,8 +138,8 @@ pub async fn websocket_connect(
                 }
 
                 // 清理
-                WS_SENDERS.lock().unwrap().remove(&id);
-                CONNECTIONS.lock().unwrap().remove(&id);
+                WS_SENDERS.lock().await.remove(&id);
+                CONNECTIONS.lock().await.remove(&id);
             }
             Err(e) => {
                 let _ = app2.emit("ws-message", WsMessage {
@@ -146,7 +147,7 @@ pub async fn websocket_connect(
                     event: "error".into(),
                     data: Some(format!("连接失败: {e}")),
                 });
-                CONNECTIONS.lock().unwrap().remove(&id);
+                CONNECTIONS.lock().await.remove(&id);
             }
         }
     });
@@ -163,7 +164,7 @@ static WS_SENDERS: std::sync::LazyLock<Arc<Mutex<HashMap<String, tokio::sync::mp
 pub async fn websocket_send(id: String, message: String) -> Result<(), String> {
     let sender = WS_SENDERS
         .lock()
-        .map_err(|e| e.to_string())?
+        .await
         .get(&id)
         .cloned()
         .ok_or_else(|| format!("WebSocket 连接不存在: {id}"))?;
@@ -172,8 +173,8 @@ pub async fn websocket_send(id: String, message: String) -> Result<(), String> {
 
 /// 关闭 WebSocket 连接
 #[tauri::command]
-pub fn websocket_close(id: String) -> Result<(), String> {
-    if let Some(handle) = CONNECTIONS.lock().map_err(|e| e.to_string())?.remove(&id) {
+pub async fn websocket_close(id: String) -> Result<(), String> {
+    if let Some(handle) = CONNECTIONS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
     Ok(())
@@ -212,7 +213,7 @@ pub async fn sse_connect(
     let conn_id = gen_id("sse");
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
 
-    CONNECTIONS.lock().map_err(|e| e.to_string())?.insert(
+    CONNECTIONS.lock().await.insert(
         conn_id.clone(),
         ConnectionHandle { cancel: cancel_tx },
     );
@@ -296,7 +297,7 @@ pub async fn sse_connect(
                     event_type: None,
                     data: None,
                 });
-                CONNECTIONS.lock().unwrap().remove(&id);
+                CONNECTIONS.lock().await.remove(&id);
             }
             Err(e) => {
                 let _ = app.emit("sse-event", SseEvent {
@@ -305,7 +306,7 @@ pub async fn sse_connect(
                     event_type: None,
                     data: Some(format!("SSE 连接失败: {e}")),
                 });
-                CONNECTIONS.lock().unwrap().remove(&id);
+                CONNECTIONS.lock().await.remove(&id);
             }
         }
     });
@@ -315,8 +316,8 @@ pub async fn sse_connect(
 
 /// 关闭 SSE 连接
 #[tauri::command]
-pub fn sse_close(id: String) -> Result<(), String> {
-    if let Some(handle) = CONNECTIONS.lock().map_err(|e| e.to_string())?.remove(&id) {
+pub async fn sse_close(id: String) -> Result<(), String> {
+    if let Some(handle) = CONNECTIONS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
     Ok(())
@@ -355,7 +356,7 @@ pub async fn stream_command(
     let stream_id = gen_id("cmd");
     let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
 
-    CONNECTIONS.lock().map_err(|e| e.to_string())?.insert(
+    CONNECTIONS.lock().await.insert(
         stream_id.clone(),
         ConnectionHandle { cancel: cancel_tx },
     );
@@ -439,7 +440,10 @@ pub async fn stream_command(
             exit_code,
         });
 
-        CONNECTIONS.lock().unwrap().remove(&id);
+        let rt = tokio::runtime::Handle::current();
+        rt.block_on(async {
+            CONNECTIONS.lock().await.remove(&id);
+        });
         let _ = cancel_rx; // 保持引用
     });
 
@@ -448,8 +452,8 @@ pub async fn stream_command(
 
 /// 终止流式命令进程
 #[tauri::command]
-pub fn stream_command_kill(id: String) -> Result<(), String> {
-    if let Some(handle) = CONNECTIONS.lock().map_err(|e| e.to_string())?.remove(&id) {
+pub async fn stream_command_kill(id: String) -> Result<(), String> {
+    if let Some(handle) = CONNECTIONS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
     Ok(())
@@ -495,7 +499,7 @@ pub async fn download_file(
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
     let paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-    DOWNLOADS.lock().map_err(|e| e.to_string())?.insert(
+    DOWNLOADS.lock().await.insert(
         dl_id.clone(),
         DownloadHandle {
             cancel: cancel_tx,
@@ -612,7 +616,7 @@ pub async fn download_file(
                     }
                 }
 
-                DOWNLOADS.lock().unwrap().remove(&id);
+                DOWNLOADS.lock().await.remove(&id);
             }
             Err(e) => {
                 let _ = app.emit("download-progress", DownloadProgress {
@@ -623,7 +627,7 @@ pub async fn download_file(
                     save_path: Some(save_path),
                     error: Some(format!("下载请求失败: {e}")),
                 });
-                DOWNLOADS.lock().unwrap().remove(&id);
+                DOWNLOADS.lock().await.remove(&id);
             }
         }
     });
@@ -633,8 +637,8 @@ pub async fn download_file(
 
 /// 暂停下载
 #[tauri::command]
-pub fn download_pause(id: String) -> Result<(), String> {
-    let downloads = DOWNLOADS.lock().map_err(|e| e.to_string())?;
+pub async fn download_pause(id: String) -> Result<(), String> {
+    let downloads = DOWNLOADS.lock().await;
     if let Some(handle) = downloads.get(&id) {
         handle.paused.store(true, std::sync::atomic::Ordering::Relaxed);
         Ok(())
@@ -645,8 +649,8 @@ pub fn download_pause(id: String) -> Result<(), String> {
 
 /// 恢复下载
 #[tauri::command]
-pub fn download_resume(id: String) -> Result<(), String> {
-    let downloads = DOWNLOADS.lock().map_err(|e| e.to_string())?;
+pub async fn download_resume(id: String) -> Result<(), String> {
+    let downloads = DOWNLOADS.lock().await;
     if let Some(handle) = downloads.get(&id) {
         handle.paused.store(false, std::sync::atomic::Ordering::Relaxed);
         Ok(())
@@ -657,8 +661,8 @@ pub fn download_resume(id: String) -> Result<(), String> {
 
 /// 取消下载
 #[tauri::command]
-pub fn download_cancel(id: String) -> Result<(), String> {
-    if let Some(handle) = DOWNLOADS.lock().map_err(|e| e.to_string())?.remove(&id) {
+pub async fn download_cancel(id: String) -> Result<(), String> {
+    if let Some(handle) = DOWNLOADS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
     Ok(())

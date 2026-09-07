@@ -1,18 +1,18 @@
+import { invoke } from '@tauri-apps/api/core';
 // @author ixxxxoooo
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { getAllSettings, setSetting, setLauncherShortcut } from '@/services/tauri';
-import { invoke } from '@tauri-apps/api/core';
+import { getAllSettings, setLauncherShortcut, setSetting } from '@/services/tauri';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface CustomAiProvider {
-  id: string;
-  name: string;
-  baseUrl: string;
-  apiKey?: string;
-  defaultModel?: string;
-  models?: string[];
+  id: string
+  name: string
+  baseUrl: string
+  apiKey?: string
+  defaultModel?: string
+  models?: string[]
 }
 
 /** 合法的主题值，防止脏数据写入 */
@@ -61,7 +61,8 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /** 从后端加载所有设置 */
   async function loadSettings() {
-    if (isLoaded.value) return;
+    if (isLoaded.value)
+      return;
     isLoading.value = true;
     try {
       const settings = await getAllSettings();
@@ -69,9 +70,11 @@ export const useSettingsStore = defineStore('settings', () => {
         applySetting(item.key, item.value);
       }
       isLoaded.value = true;
-    } catch (e) {
+    }
+    catch (e) {
       console.error('加载设置失败:', e);
-    } finally {
+    }
+    finally {
       isLoading.value = false;
     }
   }
@@ -143,7 +146,8 @@ export const useSettingsStore = defineStore('settings', () => {
           if (Array.isArray(parsed) && parsed.length > 0) {
             superPanelQuickTools.value = parsed.map(String);
           }
-        } catch {
+        }
+        catch {
           // 保持默认
         }
         break;
@@ -169,7 +173,7 @@ export const useSettingsStore = defineStore('settings', () => {
         break;
       }
       case 'ai_temperature': {
-        const temp = parseFloat(value);
+        const temp = Number.parseFloat(value);
         aiTemperature.value = Number.isFinite(temp) ? temp : 0.7;
         break;
       }
@@ -182,7 +186,8 @@ export const useSettingsStore = defineStore('settings', () => {
           if (Array.isArray(parsed)) {
             aiCustomProviders.value = parsed;
           }
-        } catch {
+        }
+        catch {
           aiCustomProviders.value = [];
         }
         break;
@@ -200,7 +205,10 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       const { emit } = await import('@tauri-apps/api/event');
       await emit('setting-changed', { key, value });
-    } catch {}
+    }
+    catch (e) {
+      console.warn('[settings] 广播设置变更事件失败:', e);
+    }
     // 剪贴板开关立即生效
     if (key === 'clipboard_enabled') {
       await invoke('set_clipboard_monitor', { enabled: value === 'true' });
@@ -216,10 +224,11 @@ export const useSettingsStore = defineStore('settings', () => {
   /** 添加或更新单个自定义服务商 */
   async function saveCustomProvider(provider: CustomAiProvider) {
     const list = [...aiCustomProviders.value];
-    const index = list.findIndex((p) => p.id === provider.id);
+    const index = list.findIndex(p => p.id === provider.id);
     if (index >= 0) {
       list[index] = { ...provider };
-    } else {
+    }
+    else {
       list.push({ ...provider });
     }
     await saveCustomProviders(list);
@@ -227,7 +236,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /** 删除自定义服务商 */
   async function deleteCustomProvider(providerId: string) {
-    const list = aiCustomProviders.value.filter((p) => p.id !== providerId);
+    const list = aiCustomProviders.value.filter(p => p.id !== providerId);
     await saveCustomProviders(list);
     if (aiProvider.value === providerId) {
       await updateSetting('ai_provider', 'openai');

@@ -1,27 +1,26 @@
 <!-- @author ixxxxoooo -->
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
+import type { MenuItem } from '@/components/plugin/PluginContextMenu.vue';
+import { invoke } from '@tauri-apps/api/core';
+import { emit, listen } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { Effect, EffectState } from '@tauri-apps/api/window';
+import { ArrowLeft, ExternalLink, MoreVertical, Pin, PinOff, Search, X } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ExternalLink, MoreVertical, Pin, PinOff, Search, X } from 'lucide-vue-next';
-import { listen, emit } from '@tauri-apps/api/event';
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { Effect, EffectState } from '@tauri-apps/api/window';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
-import { loadPluginData, usePluginAutoSave } from '@/composables/usePluginStorage';
-import { usePluginRuntimeSettings } from '@/composables/usePluginRuntimeSettings';
-import { usePluginsStore } from '@/stores/plugins';
-import { getPluginComponent } from '@/utils/pluginRegistry';
-import { logger } from '@/utils/logger';
-import { setCurrentPluginId, clearPermissionCache } from '@/services/fasty-api';
-import { hideWindow, getPluginBasePath, stopBackgroundTasks } from '@/services/tauri';
-import { invoke } from '@tauri-apps/api/core';
-import { createPluginBridge } from '@/services/plugin-bridge';
-import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
 import PluginAboutDialog from '@/components/plugin/PluginAboutDialog.vue';
-import type { MenuItem } from '@/components/plugin/PluginContextMenu.vue';
+import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
+import { formatShortcut, useKeyboard } from '@/composables/useKeyboard';
+import { usePluginRuntimeSettings } from '@/composables/usePluginRuntimeSettings';
+import { loadPluginData, usePluginAutoSave } from '@/composables/usePluginStorage';
+import { clearPermissionCache, setCurrentPluginId } from '@/services/fasty-api';
+import { createPluginBridge } from '@/services/plugin-bridge';
+import { getPluginBasePath, hideWindow, stopBackgroundTasks } from '@/services/tauri';
+import { usePluginsStore } from '@/stores/plugins';
+import { logger } from '@/utils/logger';
+import { getPluginComponent } from '@/utils/pluginRegistry';
 
 const route = useRoute();
 const router = useRouter();
@@ -35,9 +34,7 @@ const pluginId = computed(() => String(route.params.pluginId ?? ''));
 const isStandalone = ref(false);
 
 /** 当前插件 manifest 信息 */
-const currentPlugin = computed(() =>
-  pluginsStore.plugins.find((p) => p.id === pluginId.value),
-);
+const currentPlugin = computed(() => pluginsStore.plugins.find(p => p.id === pluginId.value));
 
 /** 分离窗配置 */
 const detachCfg = computed(() => currentPlugin.value?.pluginSetting?.detach);
@@ -49,9 +46,11 @@ const detachCfg = computed(() => currentPlugin.value?.pluginSetting?.detach);
  * - none：无标题栏，插件完全自定义外观
  */
 const chromeMode = computed<'default' | 'compact' | 'none'>(() => {
-  if (!isStandalone.value) return 'default';
+  if (!isStandalone.value)
+    return 'default';
   const mode = detachCfg.value?.chrome;
-  if (mode === 'compact' || mode === 'none') return mode;
+  if (mode === 'compact' || mode === 'none')
+    return mode;
   return 'default';
 });
 
@@ -68,18 +67,18 @@ provide('chromeMode', chromeMode);
  * 插件数据共享容器 —— 用于分离窗口时携带当前数据
  * 各插件组件通过 inject('pluginData') 获取并读写
  */
-const pluginData = reactive<Record<string, any>>({})
-provide('pluginData', pluginData)
+const pluginData = reactive<Record<string, any>>({});
+provide('pluginData', pluginData);
 
 /**
  * 自动持久化 pluginData 到 SQLite
  * 所有通过 inject('pluginData') 读写数据的插件自动获得持久化能力
  */
-usePluginAutoSave(() => pluginId.value, pluginData)
+usePluginAutoSave(() => pluginId.value, pluginData);
 
 /** 初始命令（通过快捷键唤醒时传入具体 command） */
 const initialCommand = computed(() => (route.query.command as string) || '');
-provide('initialCommand', initialCommand)
+provide('initialCommand', initialCommand);
 
 /** 初始内容（通过超级面板或外部跳转传入） */
 const initialContent = computed(() => (route.query.initialContent as string) || (route.query.text as string) || '');
@@ -100,8 +99,8 @@ watch(
  * 标题栏扩展区域内容 —— 插件通过 inject('headerExtra') 注入自定义内容
  * 用于把搜索框等组件放到标题栏中，节省空间
  */
-const headerExtraRef = ref<HTMLElement | null>(null)
-provide('headerExtraRef', headerExtraRef)
+const headerExtraRef = ref<HTMLElement | null>(null);
+provide('headerExtraRef', headerExtraRef);
 
 // ── 子输入框状态 ──
 const subInputVisible = ref(false);
@@ -128,9 +127,10 @@ const viewReady = ref(false);
  */
 async function setupSubInputListeners(): Promise<void> {
   const [unSet, unRemove, unSetVal, unFocus, unBlur, unSelect] = await Promise.all([
-    listen<{ placeholder?: string; isFocus?: boolean }>('sub-input-set', (event) => {
+    listen<{ placeholder?: string, isFocus?: boolean }>('sub-input-set', (event) => {
       subInputVisible.value = true;
-      if (event.payload.placeholder) subInputPlaceholder.value = event.payload.placeholder;
+      if (event.payload.placeholder)
+        subInputPlaceholder.value = event.payload.placeholder;
       if (event.payload.isFocus !== false) {
         nextTick(() => subInputRef.value?.focus());
       }
@@ -162,9 +162,7 @@ const handledEnterText = ref('');
  * 进入文本（route.query.initialContent / text）
  * 同一插件页可能被多次进入并携带不同选区文本，需响应变化重载。
  */
-const enterText = computed(
-  () => (route.query.initialContent as string) || (route.query.text as string) || '',
-);
+const enterText = computed(() => (route.query.initialContent as string) || (route.query.text as string) || '');
 
 /**
  * 同插件二次进入携带新文本：组件实例被复用，onMounted / watch(pluginId)
@@ -173,7 +171,8 @@ const enterText = computed(
  * - Vue 插件：广播新 plugin-enter，并保持 pluginData.content 同步。
  */
 watch(enterText, async (text) => {
-  if (!text || text === handledEnterText.value) return;
+  if (!text || text === handledEnterText.value)
+    return;
   handledEnterText.value = text;
 
   // 仍为插件内部手工编辑/初次装载未完成时不重复重建
@@ -183,7 +182,8 @@ watch(enterText, async (text) => {
   }
 
   // HTML 插件：桥接尚不存在说明初次 iframe 未装载完成，交由 onIframeLoad 处理
-  if (!bridgeCleanup && !pluginIframeRef.value) return;
+  if (!bridgeCleanup && !pluginIframeRef.value)
+    return;
 
   logger.info('pluginView', `带入文本变化，重建外部插件 iframe: ${pluginId.value}`);
   if (bridgeCleanup) {
@@ -200,9 +200,7 @@ watch(enterText, async (text) => {
 const isOpeningWindow = ref(false);
 
 /** 分离窗口按钮提示 */
-const detachTitle = computed(() =>
-  t('pluginView.detachWindow', { shortcut: formatShortcut('meta+d') }),
-);
+const detachTitle = computed(() => t('pluginView.detachWindow', { shortcut: formatShortcut('meta+d') }));
 
 // ── 插件上下文菜单 ──
 
@@ -285,7 +283,8 @@ async function exitToBackground() {
   if (rtSettings.exitKill.value) {
     try {
       await stopBackgroundTasks(id);
-    } catch (e) {
+    }
+    catch (e) {
       logger.warn('pluginView', `停止后台任务失败: ${id}`, e);
     }
   }
@@ -295,10 +294,12 @@ async function exitToBackground() {
     try {
       const win = getCurrentWebviewWindow();
       await win.hide();
-    } catch {
+    }
+    catch {
       // 忽略
     }
-  } else {
+  }
+  else {
     await router.replace('/');
     await hideWindow();
   }
@@ -314,7 +315,8 @@ async function stopRunning() {
   // 1. 停止后台任务
   try {
     await stopBackgroundTasks(id);
-  } catch (e) {
+  }
+  catch (e) {
     logger.warn('pluginView', `停止后台任务失败: ${id}`, e);
   }
 
@@ -330,10 +332,12 @@ async function stopRunning() {
     try {
       const win = getCurrentWebviewWindow();
       await win.destroy();
-    } catch {
+    }
+    catch {
       // 忽略
     }
-  } else {
+  }
+  else {
     await router.replace('/');
     await hideWindow();
   }
@@ -343,7 +347,8 @@ async function stopRunning() {
 async function onMenuSelect(id: string) {
   switch (id) {
     case 'detach':
-      if (!isStandalone.value) void detachToNewWindow();
+      if (!isStandalone.value)
+        void detachToNewWindow();
       break;
     case 'about':
       menuVisible.value = false;
@@ -374,7 +379,7 @@ async function onMenuSelect(id: string) {
 
 /** 当前插件名称（从 pluginsStore manifest 获取，回退到插件 ID） */
 const pluginName = computed(() => {
-  const fromStore = pluginsStore.plugins.find((p) => p.id === pluginId.value);
+  const fromStore = pluginsStore.plugins.find(p => p.id === pluginId.value);
   return fromStore?.name ?? pluginId.value;
 });
 
@@ -409,7 +414,8 @@ let bridgeCleanup: (() => void) | null = null;
  * 方案：宿主侧读取 CSS/JS，替换为 inline `<style>` / `<script>`，零外部依赖。
  */
 async function loadExternalPlugin(): Promise<void> {
-  if (!isExternalPlugin.value || !currentPlugin.value?.main) return;
+  if (!isExternalPlugin.value || !currentPlugin.value?.main)
+    return;
 
   try {
     const basePath = await getPluginBasePath(pluginId.value);
@@ -423,31 +429,32 @@ async function loadExternalPlugin(): Promise<void> {
     for (const m of linkMatches) {
       const tag = m[0];
       const hrefMatch = tag.match(/href=["']([^"']+)["']/i);
-      if (!hrefMatch) continue;
+      if (!hrefMatch)
+        continue;
       const rel = hrefMatch[1];
-      if (/^(https?:|data:|asset:|blob:)/i.test(rel)) continue;
+      if (/^(https?:|data:|asset:|blob:)/i.test(rel))
+        continue;
       try {
         const cssPath = `${basePath}/${rel.replace(/^\.\//, '')}`;
         const css = await invoke<string>('read_file', { path: cssPath, pluginId: null });
         html = html.replace(tag, `<style data-fasty-inlined="${rel}">\n${css}\n</style>`);
-      } catch (err) {
+      }
+      catch (err) {
         logger.warn('pluginView', `内联 CSS 失败: ${rel}`, err);
       }
     }
 
     // 将相对路径 script[src] 替换为内联脚本
     // 用 RegExp 构造，避免字面量 script 结束标签截断 Vue SFC
-    const scriptRe = new RegExp(
-      '<script\\b([^>]*)\\bsrc=["\']([^"\']+)["\']([^>]*)>\\s*<\\/script>',
-      'gi',
-    );
+    const scriptRe = new RegExp('<script\\b([^>]*)\\bsrc=["\']([^"\']+)["\']([^>]*)>\\s*<\\/script>', 'gi');
     const scriptMatches = [...html.matchAll(scriptRe)];
     // 从后往前替换，避免索引错位
     for (let i = scriptMatches.length - 1; i >= 0; i -= 1) {
       const m = scriptMatches[i];
       const full = m[0];
       const rel = m[2];
-      if (/^(https?:|data:|asset:|blob:)/i.test(rel)) continue;
+      if (/^(https?:|data:|asset:|blob:)/i.test(rel))
+        continue;
       try {
         const jsPath = `${basePath}/${rel.replace(/^\.\//, '')}`;
         const js = await invoke<string>('read_file', { path: jsPath, pluginId: null });
@@ -455,7 +462,8 @@ async function loadExternalPlugin(): Promise<void> {
         const closeTag = '<' + '/script>';
         const openTag = '<' + `script data-fasty-inlined="${rel}"${attrs}>`;
         html = `${html.slice(0, m.index!)}${openTag}\n${js}\n${closeTag}${html.slice(m.index! + full.length)}`;
-      } catch (err) {
+      }
+      catch (err) {
         logger.warn('pluginView', `内联 JS 失败: ${rel}`, err);
       }
     }
@@ -470,7 +478,8 @@ async function loadExternalPlugin(): Promise<void> {
 
     externalPluginHtml.value = html;
     logger.info('pluginView', `加载外部插件: ${pluginId.value} → srcdoc(inlined assets)`);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('pluginView', `加载外部插件失败: ${pluginId.value}`, e);
     externalPluginHtml.value = null;
   }
@@ -485,10 +494,7 @@ async function loadExternalPlugin(): Promise<void> {
  * 以本次进入文本为准回写 content，确保新选区文本不被历史旧值顶替。
  */
 function applyEnterTextToPluginData(): void {
-  const text =
-    (route.query.initialContent as string) ||
-    (route.query.text as string) ||
-    '';
+  const text = (route.query.initialContent as string) || (route.query.text as string) || '';
   if (text) {
     pluginData.content = text;
   }
@@ -524,7 +530,8 @@ function buildPluginEnterPayload() {
 
 /** iframe 加载完成后初始化桥接器 */
 function onIframeLoad(): void {
-  if (!pluginIframeRef.value || !isExternalPlugin.value) return;
+  if (!pluginIframeRef.value || !isExternalPlugin.value)
+    return;
 
   // 清理之前的桥接器
   if (bridgeCleanup) {
@@ -532,11 +539,7 @@ function onIframeLoad(): void {
     bridgeCleanup = null;
   }
 
-  bridgeCleanup = createPluginBridge(
-    pluginIframeRef.value,
-    pluginId.value,
-    buildPluginEnterPayload(),
-  );
+  bridgeCleanup = createPluginBridge(pluginIframeRef.value, pluginId.value, buildPluginEnterPayload());
   // 记录本次已带入的文本，后续同插件再次带入新文本时据此重建
   handledEnterText.value = enterText.value;
   logger.info('pluginView', `桥接器已建立: ${pluginId.value}`);
@@ -554,7 +557,8 @@ async function closeWindow() {
   try {
     const win = getCurrentWebviewWindow();
     await win.destroy();
-  } catch {
+  }
+  catch {
     // 忽略
   }
 }
@@ -565,7 +569,8 @@ async function togglePin() {
     const win = getCurrentWebviewWindow();
     isPinned.value = !isPinned.value;
     await win.setAlwaysOnTop(isPinned.value);
-  } catch {
+  }
+  catch {
     // 忽略
   }
 }
@@ -576,28 +581,33 @@ function detachSizeKey(pluginId: string): string {
 }
 
 /** 读取该插件上次保存的分离窗口尺寸（逻辑像素） */
-function readSavedDetachSize(pluginId: string): { width: number; height: number } | null {
+function readSavedDetachSize(pluginId: string): { width: number, height: number } | null {
   try {
     const raw = localStorage.getItem(detachSizeKey(pluginId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { width?: number; height?: number };
+    if (!raw)
+      return null;
+    const parsed = JSON.parse(raw) as { width?: number, height?: number };
     if (
-      typeof parsed.width === 'number' && parsed.width > 0 &&
-      typeof parsed.height === 'number' && parsed.height > 0
+      typeof parsed.width === 'number'
+      && parsed.width > 0
+      && typeof parsed.height === 'number'
+      && parsed.height > 0
     ) {
       return { width: parsed.width, height: parsed.height };
     }
-  } catch {
+  }
+  catch {
     // 忽略损坏数据
   }
   return null;
 }
 
 /** 保存分离窗口尺寸（逻辑像素） */
-function saveDetachSize(pluginId: string, size: { width: number; height: number }) {
+function saveDetachSize(pluginId: string, size: { width: number, height: number }) {
   try {
     localStorage.setItem(detachSizeKey(pluginId), JSON.stringify(size));
-  } catch {
+  }
+  catch {
     // 忽略
   }
 }
@@ -609,14 +619,14 @@ function saveDetachSize(pluginId: string, size: { width: number; height: number 
  * 3. 隐藏主窗口
  */
 async function detachToNewWindow() {
-  if (isOpeningWindow.value) return;
+  if (isOpeningWindow.value)
+    return;
   isOpeningWindow.value = true;
   try {
     const label = `plugin-${pluginId.value}-${Date.now()}`;
     // 将插件当前数据编码到 URL query 中，新窗口可恢复
-    const dataParam = Object.keys(pluginData).length > 0
-      ? `?data=${encodeURIComponent(JSON.stringify(pluginData))}`
-      : '';
+    const dataParam
+      = Object.keys(pluginData).length > 0 ? `?data=${encodeURIComponent(JSON.stringify(pluginData))}` : '';
     const pluginUrl = `/#/plugin/${encodeURIComponent(pluginId.value)}${dataParam}`;
     logger.info('pluginView', `分离插件到独立窗口: ${label}, url: ${pluginUrl}`);
 
@@ -686,7 +696,8 @@ async function detachToNewWindow() {
           width: Math.round(size.width / sf),
           height: Math.round(size.height / sf),
         });
-      } catch {
+      }
+      catch {
         // 忽略
       }
     });
@@ -694,9 +705,11 @@ async function detachToNewWindow() {
     // 主窗口路由回到首页，再隐藏（下次唤醒直接显示 launcher）
     await router.replace('/');
     await hideWindow();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('pluginView', '分离插件窗口异常', e);
-  } finally {
+  }
+  finally {
     isOpeningWindow.value = false;
   }
 }
@@ -708,10 +721,12 @@ useKeyboard([
     handler: (e) => {
       // 编辑器内 ESC 交给 CodeMirror 处理（关闭搜索等）
       const target = e.target as HTMLElement;
-      if (target.closest('.cm-editor')) return;
+      if (target.closest('.cm-editor'))
+        return;
       if (isStandalone.value) {
         void closeWindow();
-      } else {
+      }
+      else {
         goBack();
       }
     },
@@ -740,7 +755,8 @@ onMounted(async () => {
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
-  } catch {
+  }
+  catch {
     isStandalone.value = false;
   }
 
@@ -756,10 +772,12 @@ onMounted(async () => {
       const parsed = JSON.parse(rawData) as Record<string, any>;
       Object.assign(pluginData, parsed);
       logger.debug('pluginView', '已恢复插件数据', parsed);
-    } catch {
+    }
+    catch {
       logger.warn('pluginView', '恢复插件数据失败');
     }
-  } else {
+  }
+  else {
     // 非分离窗口：从 DB 加载持久化数据
     await loadPluginData(pluginId.value, pluginData);
   }
@@ -788,17 +806,13 @@ onMounted(async () => {
   // 声明了 autoOpen 的插件：从 Launcher 进入时自动分离为悬浮窗
   // 优先级：pluginData.miniWindow > 用户运行时设置 auto_detach > 开发者 autoOpen 配置
   // ?manage=1 表示用户从迷你窗「返回完整界面」，不再自动分离
-  const detachAutoOpen = typeof pluginData.miniWindow === 'boolean'
-    ? pluginData.miniWindow
-    : (rtSettings.autoDetach.value || (detachCfg.value?.autoOpen ?? false));
-  if (
-    !isStandalone.value &&
-    detachAutoOpen &&
-    route.query.manage !== '1'
-  ) {
+  const detachAutoOpen
+    = typeof pluginData.miniWindow === 'boolean'
+      ? pluginData.miniWindow
+      : rtSettings.autoDetach.value || (detachCfg.value?.autoOpen ?? false);
+  if (!isStandalone.value && detachAutoOpen && route.query.manage !== '1') {
     await nextTick();
     await detachToNewWindow();
-    return;
   }
 });
 
@@ -857,7 +871,7 @@ watch(subInputValue, (text) => {
 });
 
 onUnmounted(() => {
-  subInputUnlisteners.forEach((fn) => fn());
+  subInputUnlisteners.forEach(fn => fn());
   subInputUnlisteners = [];
 
   // 清理外部插件桥接器
@@ -879,8 +893,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    :class="[
-      'plugin-view',
+    class="plugin-view" :class="[
       {
         'is-standalone': isStandalone,
         'chrome-compact': compactChrome,
@@ -890,11 +903,13 @@ onUnmounted(() => {
   >
     <header v-if="!hideChrome" class="plugin-header" data-tauri-drag-region>
       <!-- 主窗口：返回按钮 -->
-      <button v-if="!isStandalone" class="header-btn" @click="goBack" :title="$t('pluginView.back')">
+      <button v-if="!isStandalone" class="header-btn" :title="$t('pluginView.back')" @click="goBack">
         <ArrowLeft :size="16" />
       </button>
 
-      <h1 class="plugin-title" data-tauri-drag-region>{{ pluginName }}</h1>
+      <h1 class="plugin-title" data-tauri-drag-region>
+        {{ pluginName }}
+      </h1>
 
       <!-- 标题栏扩展区域：子输入框 + 自定义 Teleport 内容 -->
       <div class="header-extra-container">
@@ -906,15 +921,15 @@ onUnmounted(() => {
             type="text"
             class="sub-input"
             :placeholder="subInputPlaceholder"
-          />
+          >
           <button v-if="subInputValue" class="sub-input-clear" @click="subInputValue = ''">
             <X :size="12" />
           </button>
         </div>
 
         <div
-          ref="headerExtraRef"
           id="plugin-header-extra"
+          ref="headerExtraRef"
           class="header-extra"
           :class="{ 'header-extra-compact': subInputVisible }"
         />
@@ -943,12 +958,7 @@ onUnmounted(() => {
         </button>
 
         <!-- 更多操作菜单按钮 -->
-        <button
-          ref="menuBtnRef"
-          class="header-btn"
-          :title="$t('pluginMenu.moreActions')"
-          @click="toggleMenu"
-        >
+        <button ref="menuBtnRef" class="header-btn" :title="$t('pluginMenu.moreActions')" @click="toggleMenu">
           <MoreVertical :size="compactChrome ? 12 : 14" />
         </button>
 
@@ -972,11 +982,7 @@ onUnmounted(() => {
       />
 
       <!-- 插件关于弹窗 -->
-      <PluginAboutDialog
-        :visible="aboutVisible"
-        :plugin="currentPlugin ?? null"
-        @close="aboutVisible = false"
-      />
+      <PluginAboutDialog :visible="aboutVisible" :plugin="currentPlugin ?? null" @close="aboutVisible = false" />
     </header>
 
     <!-- chrome=none 时保留 Teleport 挂载点，供插件自绘顶栏 -->
@@ -985,11 +991,7 @@ onUnmounted(() => {
     <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
       <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
       <!-- key 含带入文本：同插件二次带入新文本时强制重挂，让 onMounted 重新读取 query -->
-      <component
-        :is="pluginComponent"
-        :key="`${pluginId}|${enterText}`"
-        v-if="pluginComponent && viewReady"
-      />
+      <component :is="pluginComponent" v-if="pluginComponent && viewReady" :key="`${pluginId}|${enterText}`" />
 
       <!-- 第三方外部插件：srcdoc + base，确保相对 CSS/JS 走 asset 协议 -->
       <iframe
@@ -997,7 +999,7 @@ onUnmounted(() => {
         ref="pluginIframeRef"
         :srcdoc="externalPluginHtml"
         class="plugin-iframe"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+        sandbox="allow-scripts allow-popups allow-forms"
         @load="onIframeLoad"
       />
 
@@ -1009,7 +1011,9 @@ onUnmounted(() => {
       <!-- 未找到对应组件（仅监听就绪后判断，避免初始化瞬间误闪提示） -->
       <div v-else-if="viewReady" class="plugin-not-found">
         <p>{{ $t('pluginView.notFoundWithId', { id: pluginId }) }}</p>
-        <button class="back-link" @click="goBack">{{ $t('pluginView.backToLauncher') }}</button>
+        <button class="back-link" @click="goBack">
+          {{ $t('pluginView.backToLauncher') }}
+        </button>
       </div>
     </div>
   </div>

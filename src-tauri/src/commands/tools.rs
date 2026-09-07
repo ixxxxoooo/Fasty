@@ -6,56 +6,76 @@ use crate::services::tools_service;
 
 /// 格式化 JSON
 #[tauri::command]
-pub fn format_json(input: String, indent: Option<usize>) -> ToolResult {
-    tools_service::format_json(&input, indent.unwrap_or(2))
+pub async fn format_json(input: String, indent: Option<usize>) -> ToolResult {
+    let indent = indent.unwrap_or(2);
+    tokio::task::spawn_blocking(move || tools_service::format_json(&input, indent))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 压缩 JSON
 #[tauri::command]
-pub fn minify_json(input: String) -> ToolResult {
-    tools_service::minify_json(&input)
+pub async fn minify_json(input: String) -> ToolResult {
+    tokio::task::spawn_blocking(move || tools_service::minify_json(&input))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 时间戳转日期
 #[tauri::command]
-pub fn timestamp_to_date(timestamp: i64, format: Option<String>) -> ToolResult {
-    tools_service::timestamp_to_date(timestamp, &format.unwrap_or_else(|| "%Y-%m-%d %H:%M:%S".to_string()))
+pub async fn timestamp_to_date(timestamp: i64, format: Option<String>) -> ToolResult {
+    let format = format.unwrap_or_else(|| "%Y-%m-%d %H:%M:%S".to_string());
+    tokio::task::spawn_blocking(move || tools_service::timestamp_to_date(timestamp, &format))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 日期转时间戳
 #[tauri::command]
-pub fn date_to_timestamp(date_str: String) -> ToolResult {
-    tools_service::date_to_timestamp(&date_str)
+pub async fn date_to_timestamp(date_str: String) -> ToolResult {
+    tokio::task::spawn_blocking(move || tools_service::date_to_timestamp(&date_str))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 获取当前时间戳
 #[tauri::command]
-pub fn get_current_timestamp() -> ToolResult {
-    tools_service::get_current_timestamp()
+pub async fn get_current_timestamp() -> ToolResult {
+    tokio::task::spawn_blocking(tools_service::get_current_timestamp)
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 计算数学表达式
 #[tauri::command]
-pub fn calculate(expression: String) -> ToolResult {
-    tools_service::calculate(&expression)
+pub async fn calculate(expression: String) -> ToolResult {
+    tokio::task::spawn_blocking(move || tools_service::calculate(&expression))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// Base64 编码
 #[tauri::command]
-pub fn base64_encode(input: String) -> ToolResult {
-    tools_service::base64_encode(&input)
+pub async fn base64_encode(input: String) -> ToolResult {
+    tokio::task::spawn_blocking(move || tools_service::base64_encode(&input))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// Base64 解码
 #[tauri::command]
-pub fn base64_decode(input: String) -> ToolResult {
-    tools_service::base64_decode(&input)
+pub async fn base64_decode(input: String) -> ToolResult {
+    tokio::task::spawn_blocking(move || tools_service::base64_decode(&input))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 计算 Hash 值
 #[tauri::command]
-pub fn compute_hash(input: String, algorithm: String) -> ToolResult {
-    tools_service::compute_hash(&input, &algorithm)
+pub async fn compute_hash(input: String, algorithm: String) -> ToolResult {
+    tokio::task::spawn_blocking(move || tools_service::compute_hash(&input, &algorithm))
+        .await
+        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
 /// 翻译文本

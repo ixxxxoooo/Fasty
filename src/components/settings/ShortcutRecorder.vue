@@ -1,26 +1,26 @@
 <!-- @author ixxxxoooo -->
 <!-- 快捷键录制 — 使用 event.code 避免 Option+字母变成特殊字符；录制时挂起全局快捷键 -->
 <script setup lang="ts">
-import { ref, onUnmounted, computed } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { X } from 'lucide-vue-next';
+import { computed, onUnmounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { formatShortcut } from '@/composables/useKeyboard';
 
 const props = withDefaults(
   defineProps<{
     /** 当前快捷键（Tauri accelerator 或规范化格式） */
-    modelValue: string;
+    modelValue: string
     /** 空值占位文本 */
-    placeholder?: string;
+    placeholder?: string
     /** 是否允许清除 */
-    allowClear?: boolean;
+    allowClear?: boolean
     /** 是否禁用 */
-    disabled?: boolean;
+    disabled?: boolean
     /** 紧凑样式 */
-    compact?: boolean;
+    compact?: boolean
   }>(),
   {
-    placeholder: '录制',
     allowClear: false,
     disabled: false,
     compact: false,
@@ -28,9 +28,11 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: string): void;
-  (e: 'recording-change', value: boolean): void;
+  (e: 'update:modelValue', value: string): void
+  (e: 'recording-change', value: boolean): void
 }>();
+
+const { t } = useI18n();
 
 /** 是否正在录制 */
 const recording = ref(false);
@@ -42,23 +44,25 @@ const display = computed(() => {
   if (recording.value) {
     return pendingTokens.value.length > 0
       ? formatShortcut(pendingTokens.value.join('+'))
-      : '按下…';
+      : t('settings.shortcuts.pressKeys');
   }
-  return props.modelValue ? formatShortcut(props.modelValue) : props.placeholder;
+  return props.modelValue ? formatShortcut(props.modelValue) : (props.placeholder ?? t('settings.shortcuts.record'));
 });
 
 /** 挂起/恢复全局快捷键（避免录制时旧绑定生效） */
 async function setSuspended(suspended: boolean) {
   try {
     await invoke('set_shortcuts_suspended', { suspended });
-  } catch {
+  }
+  catch {
     // 非 Tauri 环境忽略
   }
 }
 
 /** 结束录制并清理监听 */
 function stopRecording() {
-  if (!recording.value) return;
+  if (!recording.value)
+    return;
   recording.value = false;
   pendingTokens.value = [];
   window.removeEventListener('keydown', onKeyDown, true);
@@ -79,11 +83,11 @@ function keyTokenFromEvent(event: KeyboardEvent): string | null {
     return code.slice(3);
   }
   // 数字行：Digit0-9
-  if (/^Digit[0-9]$/.test(code)) {
+  if (/^Digit\d$/.test(code)) {
     return code.slice(5);
   }
   // 小键盘数字
-  if (/^Numpad[0-9]$/.test(code)) {
+  if (/^Numpad\d$/.test(code)) {
     return code.slice(6);
   }
 
@@ -132,7 +136,7 @@ function keyTokenFromEvent(event: KeyboardEvent): string | null {
     case 'Semicolon':
       return ';';
     case 'Quote':
-      return "'";
+      return '\'';
     case 'Comma':
       return ',';
     case 'Period':
@@ -147,37 +151,49 @@ function keyTokenFromEvent(event: KeyboardEvent): string | null {
       break;
   }
 
-  if (/^F\d{1,2}$/i.test(code)) return code.toUpperCase();
+  if (/^F\d{1,2}$/i.test(code))
+    return code.toUpperCase();
 
   // 修饰键本身不算主键
   if (
-    code === 'MetaLeft' || code === 'MetaRight' ||
-    code === 'ControlLeft' || code === 'ControlRight' ||
-    code === 'AltLeft' || code === 'AltRight' ||
-    code === 'ShiftLeft' || code === 'ShiftRight'
+    code === 'MetaLeft'
+    || code === 'MetaRight'
+    || code === 'ControlLeft'
+    || code === 'ControlRight'
+    || code === 'AltLeft'
+    || code === 'AltRight'
+    || code === 'ShiftLeft'
+    || code === 'ShiftRight'
   ) {
     return null;
   }
 
   // 最后兜底：仅接受 ASCII 字母数字
   const k = event.key;
-  if (k.length === 1 && /[a-z0-9]/i.test(k)) return k.toUpperCase();
+  if (k.length === 1 && /[a-z0-9]/i.test(k))
+    return k.toUpperCase();
   return null;
 }
 
 /** 将事件按键转为 Tauri accelerator 组合 */
 function eventToCombo(event: KeyboardEvent): string | null {
   const mods: string[] = [];
-  if (event.metaKey) mods.push('Command');
-  if (event.ctrlKey) mods.push('Control');
-  if (event.altKey) mods.push('Option');
-  if (event.shiftKey) mods.push('Shift');
+  if (event.metaKey)
+    mods.push('Command');
+  if (event.ctrlKey)
+    mods.push('Control');
+  if (event.altKey)
+    mods.push('Option');
+  if (event.shiftKey)
+    mods.push('Shift');
 
   const key = keyTokenFromEvent(event);
-  if (!key) return null;
+  if (!key)
+    return null;
 
-  const hasRequiredMod = mods.some((m) => m === 'Command' || m === 'Control' || m === 'Option');
-  if (!hasRequiredMod) return null;
+  const hasRequiredMod = mods.some(m => m === 'Command' || m === 'Control' || m === 'Option');
+  if (!hasRequiredMod)
+    return null;
 
   return [...mods, key].join('+');
 }
@@ -204,10 +220,14 @@ function onKeyDown(event: KeyboardEvent) {
   }
 
   const mods: string[] = [];
-  if (event.metaKey) mods.push('Command');
-  if (event.ctrlKey) mods.push('Control');
-  if (event.altKey) mods.push('Option');
-  if (event.shiftKey) mods.push('Shift');
+  if (event.metaKey)
+    mods.push('Command');
+  if (event.ctrlKey)
+    mods.push('Control');
+  if (event.altKey)
+    mods.push('Option');
+  if (event.shiftKey)
+    mods.push('Shift');
   pendingTokens.value = mods;
 }
 
@@ -218,7 +238,8 @@ function onBlur() {
 
 /** 开始录制 — 先挂监听再挂起全局快捷键，避免 await 期间按键丢失 */
 async function startRecording() {
-  if (props.disabled || recording.value) return;
+  if (props.disabled || recording.value)
+    return;
   recording.value = true;
   pendingTokens.value = [];
   emit('recording-change', true);
@@ -230,7 +251,8 @@ async function startRecording() {
 
 /** 清除快捷键 */
 function clearShortcut() {
-  if (props.disabled) return;
+  if (props.disabled)
+    return;
   emit('update:modelValue', '');
 }
 
@@ -265,7 +287,7 @@ onUnmounted(() => {
       type="button"
       class="clear-btn"
       :disabled="disabled"
-      title="清除快捷键"
+      :title="$t('settings.shortcuts.clearShortcut')"
       @click="clearShortcut"
     >
       <X :size="11" />
@@ -288,7 +310,9 @@ onUnmounted(() => {
   border-radius: 6px;
   background: var(--color-bg-primary);
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
 }
 
 .recorder-btn:hover:not(:disabled) {

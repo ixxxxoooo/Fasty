@@ -1,47 +1,46 @@
 <!-- @author ixxxxoooo -->
 <!-- 剪贴板历史 — 搜索在标题栏、分类 + 清除同行、图片预览、钉到桌面 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, inject, Teleport } from 'vue';
-import { useI18n } from 'vue-i18n';
-import AppSelect, { type AppSelectOption } from '@/components/common/AppSelect.vue';
-import {
-  Copy,
-  Trash2,
-  Pin,
-  PinOff,
-  Eraser,
-  Check,
-  Star,
-  StarOff,
-  FileText,
-  Image,
-  File,
-  ListFilter,
-  ClipboardList,
-  Settings,
-  X,
-} from 'lucide-vue-next';
-import {
-  getClipboardHistory,
-  getClipboardFavorites,
-  searchClipboard,
-  deleteClipboardEntry,
-  clearClipboardHistory,
-  toggleClipboardPin,
-  toggleClipboardFavorite,
-  writeToClipboard,
-  writeImageFileToClipboard,
-  hideWindow,
-  simulatePaste,
-} from '@/services/tauri';
-import { fasty } from '@/services/fasty-api';
+import type { AppSelectOption } from '@/components/common/AppSelect.vue';
+import type { ClipboardCategory, ClipboardEntry } from '@/types';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
+import {
+  Check,
+  ClipboardList,
+  Copy,
+  Eraser,
+  File,
+  FileText,
+  Image,
+  ListFilter,
+  Pin,
+  Settings,
+  Star,
+  StarOff,
+  Trash2,
+  X,
+} from 'lucide-vue-next';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
+import { fasty } from '@/services/fasty-api';
+import {
+  clearClipboardHistory,
+  deleteClipboardEntry,
+  getClipboardFavorites,
+  getClipboardHistory,
+  hideWindow,
+  searchClipboard,
+  simulatePaste,
+  toggleClipboardFavorite,
+  writeImageFileToClipboard,
+  writeToClipboard,
+} from '@/services/tauri';
 import { useSettingsStore } from '@/stores/settings';
 import { logger } from '@/utils/logger';
-import type { ClipboardEntry, ClipboardCategory } from '@/types';
 
 const { t, locale } = useI18n();
 
@@ -89,7 +88,9 @@ const categories = computed(() => [
 ]);
 
 /** 同步搜索词到 pluginData */
-watch(searchQuery, (val) => { pluginData.content = val; });
+watch(searchQuery, (val) => {
+  pluginData.content = val;
+});
 
 /** 当前展示的条目列表 */
 const displayEntries = computed(() => entries.value);
@@ -105,17 +106,21 @@ async function loadEntries() {
   try {
     if (searchQuery.value.trim()) {
       entries.value = await searchClipboard(searchQuery.value.trim());
-    } else if (activeCategory.value === 'favorites') {
+    }
+    else if (activeCategory.value === 'favorites') {
       entries.value = await getClipboardFavorites();
-    } else {
+    }
+    else {
       const typeFilter = activeCategory.value === 'all' ? undefined : activeCategory.value;
       entries.value = await getClipboardHistory(100, typeFilter);
     }
     restoreSelection(prevSelected?.id);
     logger.debug('clipboard', `加载 ${entries.value.length} 条记录`);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('clipboard', '加载剪贴板历史失败', e);
-  } finally {
+  }
+  finally {
     isLoading.value = false;
   }
 }
@@ -131,10 +136,11 @@ function restoreSelection(prevId?: number) {
     selectedIndex.value = 0;
     return;
   }
-  const idx = entries.value.findIndex((e) => e.id === prevId);
+  const idx = entries.value.findIndex(e => e.id === prevId);
   if (idx >= 0) {
     selectedIndex.value = idx;
-  } else if (selectedIndex.value >= entries.value.length) {
+  }
+  else if (selectedIndex.value >= entries.value.length) {
     selectedIndex.value = Math.max(0, entries.value.length - 1);
   }
 }
@@ -149,21 +155,25 @@ async function copyEntry(entry: ClipboardEntry, opts?: { silent?: boolean }): Pr
   try {
     if (isImageFileEntry(entry)) {
       await writeImageFileToClipboard(entry.content.trim());
-    } else if (entry.content.startsWith('data:image/')) {
+    }
+    else if (entry.content.startsWith('data:image/')) {
       // 兼容旧版 base64 条目：走截图模块的 copy 命令
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('copy_image_to_clipboard', { data: entry.content });
-    } else {
+    }
+    else {
       await writeToClipboard(entry.content);
     }
     if (!opts?.silent) {
       copiedId.value = entry.id;
-      if (copyTimer) clearTimeout(copyTimer);
+      if (copyTimer)
+        clearTimeout(copyTimer);
       copyTimer = setTimeout(() => (copiedId.value = null), 1500);
     }
     logger.debug('clipboard', `已复制: ${entry.content.slice(0, 30)}...`);
     return true;
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('clipboard', '复制失败', e);
     return false;
   }
@@ -176,7 +186,8 @@ async function copyEntry(entry: ClipboardEntry, opts?: { silent?: boolean }): Pr
  */
 function handleEntryClick(entry: ClipboardEntry, index: number) {
   selectedIndex.value = index;
-  if (clickDelayTimer) clearTimeout(clickDelayTimer);
+  if (clickDelayTimer)
+    clearTimeout(clickDelayTimer);
   clickDelayTimer = setTimeout(() => {
     clickDelayTimer = null;
     void copyEntry(entry);
@@ -217,19 +228,22 @@ async function pasteAndFill(entry: ClipboardEntry) {
         logger.warn('clipboard', status.hint);
         await requestAccessibilityPermission();
       }
-    } catch {
+    }
+    catch {
       // 非 Tauri / 旧构建忽略
     }
 
     // 1. 静默写入剪贴板（避免 copiedId 重渲染干扰）
     const ok = await copyEntry(entry, { silent: true });
-    if (!ok) return;
+    if (!ok)
+      return;
     // 2. 隐藏 Launcher 窗口（视觉上立刻交还）
     await hideWindow();
     // 3. 同步失焦 + 等待焦点切回后模拟 Cmd+V（250ms）
     await simulatePaste(250);
     logger.info('clipboard', `已自动填充: ${entry.content.slice(0, 30)}...`);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('clipboard', '填充失败', e);
   }
 }
@@ -238,11 +252,12 @@ async function pasteAndFill(entry: ClipboardEntry) {
 async function deleteEntry(id: number) {
   try {
     await deleteClipboardEntry(id);
-    entries.value = entries.value.filter((e) => e.id !== id);
+    entries.value = entries.value.filter(e => e.id !== id);
     if (selectedIndex.value >= entries.value.length) {
       selectedIndex.value = Math.max(0, entries.value.length - 1);
     }
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('clipboard', '删除失败', e);
   }
 }
@@ -252,7 +267,8 @@ async function clearAll() {
   try {
     await clearClipboardHistory();
     await loadEntries();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('clipboard', '清空失败', e);
   }
 }
@@ -263,12 +279,15 @@ async function toggleFavorite(id: number) {
     await toggleClipboardFavorite(id);
     if (activeCategory.value === 'favorites') {
       // 收藏分类下：取消收藏立即从列表移除
-      entries.value = entries.value.filter((e) => e.id !== id);
-    } else {
-      const entry = entries.value.find((e) => e.id === id);
-      if (entry) entry.is_favorited = !entry.is_favorited;
+      entries.value = entries.value.filter(e => e.id !== id);
     }
-  } catch (e) {
+    else {
+      const entry = entries.value.find(e => e.id === id);
+      if (entry)
+        entry.is_favorited = !entry.is_favorited;
+    }
+  }
+  catch (e) {
     logger.error('clipboard', '切换收藏失败', e);
   }
 }
@@ -291,7 +310,8 @@ async function pinToDesktop(entry: ClipboardEntry) {
     if (isImage) {
       winWidth = 400;
       winHeight = 300;
-    } else {
+    }
+    else {
       const lineCount = entry.content.split('\n').length;
       const maxLineLen = Math.max(...entry.content.split('\n').map(l => l.length));
       winWidth = Math.min(600, Math.max(280, maxLineLen * 8 + 40));
@@ -299,10 +319,12 @@ async function pinToDesktop(entry: ClipboardEntry) {
     }
 
     // 序列化数据到 URL query
-    const dataParam = encodeURIComponent(JSON.stringify({
-      content: entry.content,
-      type: entry.content_type,
-    }));
+    const dataParam = encodeURIComponent(
+      JSON.stringify({
+        content: entry.content,
+        type: entry.content_type,
+      }),
+    );
     const pinUrl = `/#/pin?data=${dataParam}`;
 
     const win = new WebviewWindow(label, {
@@ -328,7 +350,8 @@ async function pinToDesktop(entry: ClipboardEntry) {
     });
 
     logger.info('clipboard', `已钉到桌面: ${label}`);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('clipboard', '钉到桌面失败', e);
   }
 }
@@ -343,37 +366,45 @@ function switchCategory(category: ClipboardCategory) {
 
 /** 搜索防抖 */
 function handleSearchInput() {
-  if (searchTimer) clearTimeout(searchTimer);
+  if (searchTimer)
+    clearTimeout(searchTimer);
   searchTimer = setTimeout(() => void loadEntries(), 200);
 }
 
 /** 判断是否为落盘图片路径条目 */
 function isImageFileEntry(entry: ClipboardEntry): boolean {
-  if (entry.content_type !== 'image') return false;
+  if (entry.content_type !== 'image')
+    return false;
   const c = entry.content.trim();
   return c.startsWith('/') && !c.startsWith('data:');
 }
 
 /** 判断内容是否为图片（落盘路径 / base64 / URL） */
 function isImageContent(entry: ClipboardEntry): boolean {
-  if (entry.content_type === 'image') return true;
+  if (entry.content_type === 'image')
+    return true;
   const content = entry.content.trim();
-  return content.startsWith('data:image/') ||
-    /^https?:\/\/.+\.(png|jpg|jpeg|gif|webp|svg|bmp|ico)(\?.*)?$/i.test(content);
+  return (
+    content.startsWith('data:image/') || /^https?:\/\/.+\.(png|jpg|jpeg|gif|webp|svg|bmp|ico)(\?.*)?$/i.test(content)
+  );
 }
 
 /** 图片预览 src：路径走 asset 协议，旧 base64 原样使用 */
 function imagePreviewSrc(entry: ClipboardEntry): string {
   const c = entry.content.trim();
-  if (c.startsWith('data:image/') || c.startsWith('http')) return c;
-  if (c.startsWith('/')) return convertFileSrc(c);
+  if (c.startsWith('data:image/') || c.startsWith('http'))
+    return c;
+  if (c.startsWith('/'))
+    return convertFileSrc(c);
   return c;
 }
 
 /** 判断内容是否为文件路径（非剪贴板图片） */
 function isFilePath(entry: ClipboardEntry): boolean {
-  if (entry.content_type === 'image') return false;
-  if (entry.content_type === 'file') return true;
+  if (entry.content_type === 'image')
+    return false;
+  if (entry.content_type === 'file')
+    return true;
   const content = entry.content.trim();
   return content.startsWith('/') && !content.includes('\n') && content.length < 500;
 }
@@ -387,15 +418,22 @@ function getFileName(path: string): string {
 /** 格式化时间显示 */
 function formatTime(dateStr: string): string {
   const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return dateStr;
+  if (isNaN(date.getTime()))
+    return dateStr;
   const now = new Date();
   const diff = now.getTime() - date.getTime();
-  if (diff < 60000) return t('clipboard.justNow');
-  if (diff < 3600000) return t('clipboard.minutesAgo', { n: Math.floor(diff / 60000) });
-  if (diff < 86400000) return t('clipboard.hoursAgo', { n: Math.floor(diff / 3600000) });
+  if (diff < 60000)
+    return t('clipboard.justNow');
+  if (diff < 3600000)
+    return t('clipboard.minutesAgo', { n: Math.floor(diff / 60000) });
+  if (diff < 86400000)
+    return t('clipboard.hoursAgo', { n: Math.floor(diff / 3600000) });
   const dateLocale = locale.value.startsWith('zh') ? 'zh-CN' : 'en-US';
   return date.toLocaleDateString(dateLocale, {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -414,7 +452,7 @@ function contentTypeLabel(type: string): string {
 
 /** 截断长文本 */
 function truncate(text: string, maxLen = 120): string {
-  return text.length <= maxLen ? text : text.slice(0, maxLen) + '...';
+  return text.length <= maxLen ? text : `${text.slice(0, maxLen)}...`;
 }
 
 /** 选中项变化时滚动到可见区域 */
@@ -427,37 +465,62 @@ watch(selectedIndex, async () => {
 /** 键盘快捷键 */
 useKeyboard([
   {
-    key: 'ArrowDown', fireInInput: true,
+    key: 'ArrowDown',
+    fireInInput: true,
     handler: () => {
-      if (selectedIndex.value < displayEntries.value.length - 1) selectedIndex.value++;
+      if (selectedIndex.value < displayEntries.value.length - 1)
+        selectedIndex.value++;
     },
   },
   {
-    key: 'ArrowUp', fireInInput: true,
+    key: 'ArrowUp',
+    fireInInput: true,
     handler: () => {
-      if (selectedIndex.value > 0) selectedIndex.value--;
+      if (selectedIndex.value > 0)
+        selectedIndex.value--;
     },
   },
   {
-    key: 'Enter', meta: true, fireInInput: true,
-    handler: () => { if (selectedEntry.value) void pasteAndFill(selectedEntry.value); },
+    key: 'Enter',
+    meta: true,
+    fireInInput: true,
+    handler: () => {
+      if (selectedEntry.value)
+        void pasteAndFill(selectedEntry.value);
+    },
   },
   {
     // 回车 = 复制并直接插入到光标位置（与双击一致）
-    key: 'Enter', fireInInput: true,
-    handler: () => { if (selectedEntry.value) void pasteAndFill(selectedEntry.value); },
+    key: 'Enter',
+    fireInInput: true,
+    handler: () => {
+      if (selectedEntry.value)
+        void pasteAndFill(selectedEntry.value);
+    },
   },
   {
     key: 'Delete',
-    handler: () => { if (selectedEntry.value) void deleteEntry(selectedEntry.value.id); },
+    handler: () => {
+      if (selectedEntry.value)
+        void deleteEntry(selectedEntry.value.id);
+    },
   },
   {
-    key: 'f', meta: true, fireInInput: true,
-    handler: () => { if (selectedEntry.value) void toggleFavorite(selectedEntry.value.id); },
+    key: 'f',
+    meta: true,
+    fireInInput: true,
+    handler: () => {
+      if (selectedEntry.value)
+        void toggleFavorite(selectedEntry.value.id);
+    },
   },
   {
-    key: 'Escape', fireInInput: true,
-    handler: () => { if (showSettingsPanel.value) showSettingsPanel.value = false; },
+    key: 'Escape',
+    fireInInput: true,
+    handler: () => {
+      if (showSettingsPanel.value)
+        showSettingsPanel.value = false;
+    },
   },
 ]);
 
@@ -468,7 +531,8 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null;
 const initialCommand = inject<import('vue').ComputedRef<string>>('initialCommand');
 
 onMounted(async () => {
-  if (pluginData.content) searchQuery.value = pluginData.content;
+  if (pluginData.content)
+    searchQuery.value = pluginData.content;
 
   // 使用子输入框
   subInputUnlisten = await fasty.setSubInput(
@@ -493,24 +557,30 @@ onMounted(async () => {
 
   await loadEntries();
   refreshTimer = setInterval(() => {
-    if (!searchQuery.value.trim()) void loadEntries();
+    if (!searchQuery.value.trim())
+      void loadEntries();
   }, 3000);
 });
 
 onUnmounted(() => {
-  if (subInputUnlisten) subInputUnlisten();
+  if (subInputUnlisten)
+    subInputUnlisten();
   void fasty.removeSubInput();
-  if (copyTimer) clearTimeout(copyTimer);
-  if (clickDelayTimer) clearTimeout(clickDelayTimer);
-  if (searchTimer) clearTimeout(searchTimer);
-  if (refreshTimer) clearInterval(refreshTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
+  if (clickDelayTimer)
+    clearTimeout(clickDelayTimer);
+  if (searchTimer)
+    clearTimeout(searchTimer);
+  if (refreshTimer)
+    clearInterval(refreshTimer);
 });
 </script>
 
 <template>
   <div class="clipboard-history">
     <!-- 设置按钮 Teleport 到标题栏 -->
-    <Teleport :to="headerExtraEl!" v-if="headerExtraEl">
+    <Teleport v-if="headerExtraEl" :to="headerExtraEl!">
       <div class="header-extra-inner">
         <button
           class="header-settings-btn"
@@ -528,7 +598,9 @@ onUnmounted(() => {
       <div v-if="showSettingsPanel" class="settings-overlay" @click.self="showSettingsPanel = false">
         <div class="settings-panel">
           <div class="settings-panel-header">
-            <h3 class="settings-panel-title">{{ $t('clipboard.settingsPanel.title') }}</h3>
+            <h3 class="settings-panel-title">
+              {{ $t('clipboard.settingsPanel.title') }}
+            </h3>
             <button class="settings-panel-close" :title="$t('common.close')" @click="showSettingsPanel = false">
               <X :size="14" />
             </button>
@@ -547,8 +619,13 @@ onUnmounted(() => {
                 <input
                   type="checkbox"
                   :checked="settingsStore.clipboardEnabled"
-                  @change="settingsStore.updateSetting('clipboard_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
-                />
+                  @change="
+                    settingsStore.updateSetting(
+                      'clipboard_enabled',
+                      ($event.target as HTMLInputElement).checked ? 'true' : 'false',
+                    )
+                  "
+                >
                 <span class="toggle-slider" />
               </label>
             </div>
@@ -568,7 +645,7 @@ onUnmounted(() => {
                     name="clip-retention"
                     :checked="settingsStore.clipboardRetention === 'count'"
                     @change="settingsStore.updateSetting('clipboard_retention', 'count')"
-                  />
+                  >
                   {{ $t('clipboard.settingsPanel.countLimit') }}
                 </label>
                 <label class="radio-opt">
@@ -577,7 +654,7 @@ onUnmounted(() => {
                     name="clip-retention"
                     :checked="settingsStore.clipboardRetention === 'days'"
                     @change="settingsStore.updateSetting('clipboard_retention', 'days')"
-                  />
+                  >
                   {{ $t('clipboard.settingsPanel.last30DaysShort') }}
                 </label>
               </div>
@@ -618,7 +695,7 @@ onUnmounted(() => {
         <button
           v-for="cat in categories"
           :key="cat.key"
-          :class="['category-tab', { active: activeCategory === cat.key }]"
+          class="category-tab" :class="[{ active: activeCategory === cat.key }]"
           @click="switchCategory(cat.key)"
         >
           <component :is="cat.icon" :size="13" />
@@ -636,14 +713,22 @@ onUnmounted(() => {
     </div>
 
     <!-- 加载中 -->
-    <div v-if="isLoading && entries.length === 0" class="empty-state">{{ $t('common.loading') }}</div>
+    <div v-if="isLoading && entries.length === 0" class="empty-state">
+      {{ $t('common.loading') }}
+    </div>
 
     <!-- 空状态 -->
     <div v-else-if="displayEntries.length === 0" class="empty-state">
       <div class="empty-content">
-        <p v-if="activeCategory === 'favorites' && !searchQuery">{{ $t('clipboard.noFavorites') }}</p>
-        <p v-else>{{ searchQuery ? $t('clipboard.noMatch') : $t('clipboard.noHistory') }}</p>
-        <p v-if="!searchQuery" class="empty-hint">{{ $t('clipboard.emptyHint') }}</p>
+        <p v-if="activeCategory === 'favorites' && !searchQuery">
+          {{ $t('clipboard.noFavorites') }}
+        </p>
+        <p v-else>
+          {{ searchQuery ? $t('clipboard.noMatch') : $t('clipboard.noHistory') }}
+        </p>
+        <p v-if="!searchQuery" class="empty-hint">
+          {{ $t('clipboard.emptyHint') }}
+        </p>
       </div>
     </div>
 
@@ -653,11 +738,13 @@ onUnmounted(() => {
         v-for="(entry, index) in displayEntries"
         :key="entry.id"
         :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
-        :class="['entry-item', {
-          pinned: entry.is_pinned,
-          favorited: entry.is_favorited,
-          selected: index === selectedIndex,
-        }]"
+        class="entry-item" :class="[
+          {
+            pinned: entry.is_pinned,
+            favorited: entry.is_favorited,
+            selected: index === selectedIndex,
+          },
+        ]"
         @click="handleEntryClick(entry, index)"
         @dblclick="handleEntryDblClick(entry, index)"
         @mousedown.prevent
@@ -666,7 +753,7 @@ onUnmounted(() => {
         <div class="entry-content">
           <!-- 图片预览 -->
           <div v-if="isImageContent(entry)" class="entry-image-preview">
-            <img :src="imagePreviewSrc(entry)" :alt="$t('clipboard.imagePreview')" class="preview-img" />
+            <img :src="imagePreviewSrc(entry)" :alt="$t('clipboard.imagePreview')" class="preview-img">
           </div>
 
           <!-- 文件路径展示 -->
@@ -679,7 +766,9 @@ onUnmounted(() => {
           </div>
 
           <!-- 普通文本 -->
-          <p v-else class="entry-text">{{ truncate(entry.content) }}</p>
+          <p v-else class="entry-text">
+            {{ truncate(entry.content) }}
+          </p>
 
           <!-- 元信息 -->
           <div class="entry-meta">
@@ -695,7 +784,11 @@ onUnmounted(() => {
 
         <!-- 操作按钮 -->
         <div class="entry-actions">
-          <button class="action-btn" :title="entry.is_favorited ? $t('common.unfavorite') : $t('common.favorite')" @click.stop="toggleFavorite(entry.id)">
+          <button
+            class="action-btn"
+            :title="entry.is_favorited ? $t('common.unfavorite') : $t('common.favorite')"
+            @click.stop="toggleFavorite(entry.id)"
+          >
             <StarOff v-if="entry.is_favorited" :size="14" class="fav-icon" />
             <Star v-else :size="14" />
           </button>
@@ -717,11 +810,10 @@ onUnmounted(() => {
     <div class="status-bar">
       <span class="status-item">{{ $t('clipboard.recordCount', { n: displayEntries.length }) }}</span>
       <span class="status-hint">
-        <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }}
-        <kbd>↵</kbd> {{ $t('clipboard.statusCopy') }}
-        <kbd>{{ $t('clipboard.statusEnter') }} / {{ $t('clipboard.statusDblClick') }}</kbd> {{ $t('clipboard.statusPaste') }}
-        <kbd>⌘F</kbd> {{ $t('clipboard.statusFavorite') }}
-        <kbd>⌫</kbd> {{ $t('clipboard.statusDelete') }}
+        <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }} <kbd>↵</kbd> {{ $t('clipboard.statusCopy') }}
+        <kbd>{{ $t('clipboard.statusEnter') }} / {{ $t('clipboard.statusDblClick') }}</kbd>
+        {{ $t('clipboard.statusPaste') }} <kbd>⌘F</kbd> {{ $t('clipboard.statusFavorite') }} <kbd>⌫</kbd>
+        {{ $t('clipboard.statusDelete') }}
       </span>
     </div>
   </div>
@@ -836,8 +928,13 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   font-size: 14px;
 }
-.empty-content { text-align: center; }
-.empty-hint { margin-top: 8px; font-size: 12px; }
+.empty-content {
+  text-align: center;
+}
+.empty-hint {
+  margin-top: 8px;
+  font-size: 12px;
+}
 
 /* ─── 条目列表 ─── */
 .entry-list {
@@ -855,10 +952,18 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background 0.1s;
 }
-.entry-item:hover { background: var(--color-bg-secondary); }
-.entry-item.selected { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
-.entry-item.pinned { border-left: 2px solid var(--color-accent); }
-.entry-item.favorited { border-left: 2px solid var(--color-warning); }
+.entry-item:hover {
+  background: var(--color-bg-secondary);
+}
+.entry-item.selected {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.entry-item.pinned {
+  border-left: 2px solid var(--color-accent);
+}
+.entry-item.favorited {
+  border-left: 2px solid var(--color-warning);
+}
 
 .entry-content {
   flex: 1;
@@ -979,8 +1084,12 @@ onUnmounted(() => {
   background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
 }
-.fav-icon { color: var(--color-warning); }
-.copied-icon { color: var(--color-success); }
+.fav-icon {
+  color: var(--color-warning);
+}
+.copied-icon {
+  color: var(--color-success);
+}
 
 /* ─── 底部状态栏 ─── */
 .status-bar {
@@ -993,7 +1102,9 @@ onUnmounted(() => {
   font-size: 11px;
   flex-shrink: 0;
 }
-.status-item { color: var(--color-text-tertiary); }
+.status-item {
+  color: var(--color-text-tertiary);
+}
 .status-hint {
   display: flex;
   gap: 8px;
@@ -1064,7 +1175,9 @@ onUnmounted(() => {
   gap: 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 50%, transparent);
 }
-.setting-row:last-child { border-bottom: none; }
+.setting-row:last-child {
+  border-bottom: none;
+}
 .setting-info {
   display: flex;
   align-items: center;
@@ -1125,7 +1238,11 @@ onUnmounted(() => {
   cursor: pointer;
   flex-shrink: 0;
 }
-.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
 .toggle-slider {
   position: absolute;
   inset: 0;

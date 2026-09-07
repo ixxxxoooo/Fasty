@@ -1,97 +1,116 @@
 <!-- @author ixxxxoooo -->
 <!-- CodeMirror 6 封装组件 — 高性能代码编辑器，支持语法高亮、深浅主题 -->
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
-import { EditorView, keymap, placeholder as cmPlaceholder, lineNumbers } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
-import { json } from '@codemirror/lang-json';
-import { javascript } from '@codemirror/lang-javascript';
-import { html } from '@codemirror/lang-html';
-import { css } from '@codemirror/lang-css';
-import { xml } from '@codemirror/lang-xml';
-import { markdown } from '@codemirror/lang-markdown';
-import { python } from '@codemirror/lang-python';
-import { java } from '@codemirror/lang-java';
-import { sql, MySQL, MariaSQL, PostgreSQL, SQLite, MSSQL, StandardSQL } from '@codemirror/lang-sql';
-import { rust } from '@codemirror/lang-rust';
-import { cpp } from '@codemirror/lang-cpp';
-import { oneDark } from '@codemirror/theme-one-dark';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { syntaxHighlighting, defaultHighlightStyle, foldGutter, bracketMatching } from '@codemirror/language';
+import type { Extension } from '@codemirror/state';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { bracketMatching, defaultHighlightStyle, foldGutter, syntaxHighlighting } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { EditorState } from '@codemirror/state';
+import { oneDark } from '@codemirror/theme-one-dark';
+import { placeholder as cmPlaceholder, EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-const props = withDefaults(defineProps<{
-  /** 编辑器内容（v-model） */
-  modelValue: string;
-  /** 语言类型 */
-  language?: string;
-  /**
-   * SQL 方言（仅 language=sql 时生效）
-   * mysql | mariadb | postgresql | sqlite | mssql | standard
-   */
-  sqlDialect?: string;
-  /** 占位提示文本 */
-  placeholder?: string;
-  /** 是否只读 */
-  readonly?: boolean;
-  /** 是否显示行号 */
-  showLineNumbers?: boolean;
-  /** 是否深色主题 */
-  dark?: boolean;
-  /** 最小高度 */
-  minHeight?: string;
-}>(), {
-  language: 'json',
-  sqlDialect: 'standard',
-  placeholder: '',
-  readonly: false,
-  showLineNumbers: true,
-  dark: false,
-  minHeight: '100px',
-});
+const props = withDefaults(
+  defineProps<{
+    /** 编辑器内容（v-model） */
+    modelValue: string
+    /** 语言类型 */
+    language?: string
+    /**
+     * SQL 方言（仅 language=sql 时生效）
+     * mysql | mariadb | postgresql | sqlite | mssql | standard
+     */
+    sqlDialect?: string
+    /** 占位提示文本 */
+    placeholder?: string
+    /** 是否只读 */
+    readonly?: boolean
+    /** 是否显示行号 */
+    showLineNumbers?: boolean
+    /** 是否深色主题 */
+    dark?: boolean
+    /** 最小高度 */
+    minHeight?: string
+  }>(),
+  {
+    language: 'json',
+    sqlDialect: 'standard',
+    placeholder: '',
+    readonly: false,
+    showLineNumbers: true,
+    dark: false,
+    minHeight: '100px',
+  },
+);
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: string): void;
-  (e: 'change', value: string): void;
+  (e: 'update:modelValue', value: string): void
+  (e: 'change', value: string): void
 }>();
 
 const containerRef = ref<HTMLDivElement>();
 let view: EditorView | null = null;
 let isUpdatingFromProp = false;
+/** 编辑器重建序号，用于忽略过期的异步语言包加载 */
+let editorGeneration = 0;
+
+type SqlLangModule = typeof import('@codemirror/lang-sql');
 
 /**
  * 解析 CodeMirror SQL 方言对象
+ * @param mod SQL 语言包模块
  * @param key 方言键
  */
-function resolveSqlDialect(key: string) {
-  const map: Record<string, typeof StandardSQL> = {
-    mysql: MySQL,
-    mariadb: MariaSQL,
-    postgresql: PostgreSQL,
-    postgres: PostgreSQL,
-    sqlite: SQLite,
-    mssql: MSSQL,
-    standard: StandardSQL,
+function resolveSqlDialect(mod: SqlLangModule, key: string) {
+  const map: Record<string, SqlLangModule['StandardSQL']> = {
+    mysql: mod.MySQL,
+    mariadb: mod.MariaSQL,
+    postgresql: mod.PostgreSQL,
+    postgres: mod.PostgreSQL,
+    sqlite: mod.SQLite,
+    mssql: mod.MSSQL,
+    standard: mod.StandardSQL,
   };
-  return map[key] ?? StandardSQL;
+  return map[key] ?? mod.StandardSQL;
 }
 
 /**
- * 根据语言类型获取对应的 CodeMirror 语言扩展
+ * 根据语言类型动态加载对应的 CodeMirror 语言扩展
  * @param lang 语言标识
  * @returns 语言扩展或空数组
  */
-function getLanguageExtension(lang: string) {
-  if (lang === 'sql') {
-    return [sql({ dialect: resolveSqlDialect(props.sqlDialect) })];
+async function getLanguageExtension(lang: string): Promise<Extension[]> {
+  switch (lang) {
+    case 'javascript':
+    case 'typescript':
+      return [(await import('@codemirror/lang-javascript')).javascript()];
+    case 'json':
+      return [(await import('@codemirror/lang-json')).json()];
+    case 'html':
+      return [(await import('@codemirror/lang-html')).html()];
+    case 'css':
+      return [(await import('@codemirror/lang-css')).css()];
+    case 'xml':
+      return [(await import('@codemirror/lang-xml')).xml()];
+    case 'markdown':
+      return [(await import('@codemirror/lang-markdown')).markdown()];
+    case 'python':
+      return [(await import('@codemirror/lang-python')).python()];
+    case 'java':
+      return [(await import('@codemirror/lang-java')).java()];
+    case 'sql': {
+      const mod = await import('@codemirror/lang-sql');
+      return [mod.sql({ dialect: resolveSqlDialect(mod, props.sqlDialect) })];
+    }
+    case 'rust':
+      return [(await import('@codemirror/lang-rust')).rust()];
+    case 'cpp':
+    case 'c':
+      return [(await import('@codemirror/lang-cpp')).cpp()];
+    default:
+      return [];
   }
-  const map: Record<string, () => ReturnType<typeof json>> = {
-    json, javascript, typescript: javascript, html, css, xml,
-    markdown, python, java, rust, cpp, c: cpp,
-  };
-  const factory = map[lang];
-  return factory ? [factory()] : [];
 }
 
 /**
@@ -146,21 +165,17 @@ function getThemeExtensions(isDark: boolean) {
 
 /**
  * 构建 CodeMirror 扩展数组
+ * @param langExtensions 动态加载的语言扩展
  * @returns 扩展数组
  */
-function buildExtensions() {
-  const extensions = [
+function buildExtensions(langExtensions: Extension[]) {
+  const extensions: Extension[] = [
     history(),
     bracketMatching(),
     closeBrackets(),
     highlightSelectionMatches(),
     foldGutter(),
-    keymap.of([
-      ...defaultKeymap,
-      ...historyKeymap,
-      ...closeBracketsKeymap,
-      ...searchKeymap,
-    ]),
+    keymap.of([...defaultKeymap, ...historyKeymap, ...closeBracketsKeymap, ...searchKeymap]),
     EditorView.updateListener.of((update) => {
       if (update.docChanged && !isUpdatingFromProp) {
         const value = update.state.doc.toString();
@@ -168,7 +183,7 @@ function buildExtensions() {
         emit('change', value);
       }
     }),
-    ...getLanguageExtension(props.language),
+    ...langExtensions,
     ...getThemeExtensions(props.dark),
   ];
 
@@ -186,10 +201,17 @@ function buildExtensions() {
 }
 
 /**
- * 创建编辑器实例
+ * 创建编辑器实例（语言包按需动态加载）
  */
-function createEditor() {
-  if (!containerRef.value) return;
+async function createEditor() {
+  if (!containerRef.value)
+    return;
+
+  const generation = ++editorGeneration;
+  const langExtensions = await getLanguageExtension(props.language);
+  if (generation !== editorGeneration || !containerRef.value)
+    return;
+
   if (view) {
     view.destroy();
     view = null;
@@ -198,31 +220,33 @@ function createEditor() {
   view = new EditorView({
     state: EditorState.create({
       doc: props.modelValue,
-      extensions: buildExtensions(),
+      extensions: buildExtensions(langExtensions),
     }),
     parent: containerRef.value,
   });
 }
 
 /** 外部 modelValue 变化时同步到编辑器 */
-watch(() => props.modelValue, (newVal) => {
-  if (!view) return;
-  const current = view.state.doc.toString();
-  if (current !== newVal) {
-    isUpdatingFromProp = true;
-    view.dispatch({
-      changes: { from: 0, to: current.length, insert: newVal },
-    });
-    isUpdatingFromProp = false;
-  }
-});
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    if (!view)
+      return;
+    const current = view.state.doc.toString();
+    if (current !== newVal) {
+      isUpdatingFromProp = true;
+      view.dispatch({
+        changes: { from: 0, to: current.length, insert: newVal },
+      });
+      isUpdatingFromProp = false;
+    }
+  },
+);
 
 /** 语言、SQL 方言、主题、只读变化时重建编辑器 */
-watch(
-  [() => props.language, () => props.sqlDialect, () => props.dark, () => props.readonly],
-  () => {
+watch([() => props.language, () => props.sqlDialect, () => props.dark, () => props.readonly], async () => {
   const currentDoc = view?.state.doc.toString() ?? props.modelValue;
-  createEditor();
+  await createEditor();
   if (view && currentDoc !== props.modelValue) {
     isUpdatingFromProp = true;
     view.dispatch({
@@ -233,7 +257,7 @@ watch(
 });
 
 onMounted(() => {
-  nextTick(() => createEditor());
+  nextTick(() => void createEditor());
 });
 
 onUnmounted(() => {
@@ -253,11 +277,7 @@ defineExpose({ getView });
 </script>
 
 <template>
-  <div
-    ref="containerRef"
-    class="code-editor"
-    :style="{ minHeight }"
-  />
+  <div ref="containerRef" class="code-editor" :style="{ minHeight }" />
 </template>
 
 <style scoped>

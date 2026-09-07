@@ -13,7 +13,7 @@ use tauri::AppHandle;
 use tauri::Manager;
 
 /// 只读连接池大小
-const READ_POOL_SIZE: usize = 3;
+const READ_POOL_SIZE: usize = 6;
 
 /// 全局写连接（独占写入）
 static WRITE_CONN: OnceLock<Mutex<Connection>> = OnceLock::new();
@@ -117,7 +117,19 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
     migrate_clipboard_table(conn)?;
     // 迁移完成后创建依赖迁移字段的索引
     create_post_migration_indexes(conn)?;
+    init_clipboard_fts(conn)?;
     Ok(())
+}
+
+/// 创建剪贴板 FTS5 全文索引表（外部内容表，rowid 映射 clipboard_history.id）
+fn init_clipboard_fts(conn: &Connection) -> SqliteResult<()> {
+    conn.execute_batch(
+        "CREATE VIRTUAL TABLE IF NOT EXISTS clipboard_fts USING fts5(
+            content,
+            content_rowid='id',
+            tokenize='unicode61'
+        );",
+    )
 }
 
 /// 迁移 plugins 表结构（兼容旧版本）
@@ -244,7 +256,7 @@ pub fn init_database_at_path(db_path: &Path) -> SqliteResult<()> {
 
 /// 在应用数据目录初始化数据库
 ///
-/// 连接策略：读写分离 — 1 个写连接（Mutex）+ 3 个只读连接（轮询池）。
+/// 连接策略：读写分离 — 1 个写连接（Mutex）+ 6 个只读连接（轮询池）。
 /// WAL 模式支持 1 Writer + N Reader 并发；写操作独占写锁，读操作从
 /// 只读连接池轮询获取，互不阻塞。
 pub fn init_database(app_handle: &AppHandle) -> SqliteResult<()> {

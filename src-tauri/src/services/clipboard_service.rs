@@ -36,6 +36,9 @@ static CHANGE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 /// 应用句柄（用于 emit clipboard-change）
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 
+/// 轮询间隔阶梯（ms）：无变化时逐步退避，检测到变化后恢复首档
+const POLL_INTERVALS: [u64; 4] = [300, 500, 800, 1000];
+
 /// 文本单条最大字符数
 const MAX_TEXT_CHARS: usize = 500_000;
 /// 落盘 PNG 最大字节数（25MB，磁盘存图可远大于 base64-in-DB）
@@ -54,6 +57,18 @@ fn hash_fingerprint(text: &str) -> String {
     let mut hasher = DefaultHasher::new();
     text.hash(&mut hasher);
     format!("{:x}", hasher.finish())
+}
+
+/// 无变化时将轮询间隔退到下一档（最大 1000ms）
+fn backoff_poll_interval(current_ms: u64) -> u64 {
+    if let Some(idx) = POLL_INTERVALS.iter().position(|&v| v == current_ms) {
+        POLL_INTERVALS
+            .get(idx + 1)
+            .copied()
+            .unwrap_or(POLL_INTERVALS[POLL_INTERVALS.len() - 1])
+    } else {
+        POLL_INTERVALS[0]
+    }
 }
 
 /// 注册 AppHandle 供监听线程发事件
@@ -180,14 +195,17 @@ pub fn start_monitor() {
             }
         };
 
+        let mut poll_interval_ms = POLL_INTERVALS[0];
+
         loop {
             if !MONITOR_RUNNING.load(Ordering::SeqCst) {
                 info!("[clipboard] 监听线程收到停止信号");
                 break;
             }
 
-            // 先读文本并计算哈希，无变化则跳过后续（含昂贵的图片读取）
-            let poll_hash = match board.get_text() {
+            // 只读一次文本，缓存结果供后续处理，避免同一轮重复访问剪贴板
+            let text_result = board.get_text();
+            let poll_hash = match &text_result {
                 Ok(text) => hash_fingerprint(text.trim()),
                 Err(arboard::Error::ContentNotAvailable) => hash_fingerprint(""),
                 Err(e) => {
@@ -199,14 +217,16 @@ pub fn start_monitor() {
             {
                 let last = last_poll_text_hash().lock().unwrap();
                 if *last == poll_hash {
-                    thread::sleep(Duration::from_millis(300));
+                    poll_interval_ms = backoff_poll_interval(poll_interval_ms);
+                    thread::sleep(Duration::from_millis(poll_interval_ms));
                     continue;
                 }
             }
-            *last_poll_text_hash().lock().unwrap() = poll_hash.clone();
+            *last_poll_text_hash().lock().unwrap() = poll_hash;
+            poll_interval_ms = POLL_INTERVALS[0];
 
             let mut handled = false;
-            match board.get_text() {
+            match text_result {
                 Ok(text) => {
                     let trimmed = text.trim().to_string();
                     if !trimmed.is_empty() {
@@ -272,7 +292,7 @@ pub fn start_monitor() {
                 }
             }
 
-            thread::sleep(Duration::from_millis(300));
+            thread::sleep(Duration::from_millis(poll_interval_ms));
         }
     });
 }
@@ -296,6 +316,31 @@ fn history_limit_setting() -> i64 {
         .and_then(|v| v.parse::<i64>().ok())
         .filter(|n| *n > 0)
         .unwrap_or(100)
+}
+
+/// 删除 FTS5 索引条目
+fn delete_fts_entry(id: i64) {
+    let _ = database::execute("DELETE FROM clipboard_fts WHERE rowid = ?1", &[&id]);
+}
+
+/// 批量删除 FTS5 索引条目
+fn delete_fts_entries(ids: &[i64]) {
+    for id in ids {
+        delete_fts_entry(*id);
+    }
+}
+
+/// 将用户查询格式化为 FTS5 MATCH 表达式（前缀匹配）
+fn format_fts_query(query: &str) -> String {
+    query
+        .split_whitespace()
+        .filter(|t| !t.is_empty())
+        .map(|token| {
+            let escaped = token.replace('"', "\"\"");
+            format!("\"{escaped}\"*")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// 清理策略：count=按数量 / days=保留近 30 天
@@ -328,6 +373,9 @@ fn enforce_days_retention(days: i64) {
     if doomed.is_empty() {
         return;
     }
+
+    let ids: Vec<i64> = doomed.iter().map(|(id, _, _)| *id).collect();
+    delete_fts_entries(&ids);
 
     let _ = database::execute(
         "DELETE FROM clipboard_history
@@ -368,6 +416,9 @@ fn enforce_history_limit() {
         |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )
     .unwrap_or_default();
+
+    let ids: Vec<i64> = doomed.iter().map(|(id, _, _)| *id).collect();
+    delete_fts_entries(&ids);
 
     let _ = database::execute(
         "DELETE FROM clipboard_history
@@ -456,6 +507,20 @@ pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) ->
         &[&content, &content_type, &source_app],
     );
 
+    // 文本条目同步写入 FTS5 索引（仅新记录，不做历史数据回填）
+    if content_type == "text" {
+        if let Ok(Some(id)) = database::query_single_with_write(
+            "SELECT last_insert_rowid()",
+            &[],
+            |row| row.get::<_, i64>(0),
+        ) {
+            let _ = database::execute(
+                "INSERT INTO clipboard_fts(rowid, content) VALUES (?1, ?2)",
+                &[&id, &content],
+            );
+        }
+    }
+
     enforce_history_policy();
 
     database::query_single(
@@ -484,10 +549,19 @@ pub fn delete_entry(id: i64) {
         }
     }
     let _ = database::execute("DELETE FROM clipboard_history WHERE id = ?1", &[&id]);
+    delete_fts_entry(id);
 }
 
 /// 清空剪贴板历史（保留置顶和收藏项）
 pub fn clear_history() {
+    let doomed_ids: Vec<i64> = database::query(
+        "SELECT id FROM clipboard_history
+         WHERE is_pinned = 0 AND is_favorited = 0",
+        &[],
+        |row| row.get(0),
+    )
+    .unwrap_or_default();
+
     let doomed: Vec<String> = database::query(
         "SELECT content FROM clipboard_history
          WHERE is_pinned = 0 AND is_favorited = 0 AND content_type = 'image'",
@@ -495,6 +569,8 @@ pub fn clear_history() {
         |row| row.get(0),
     )
     .unwrap_or_default();
+
+    delete_fts_entries(&doomed_ids);
 
     let _ = database::execute(
         "DELETE FROM clipboard_history WHERE is_pinned = 0 AND is_favorited = 0",
@@ -524,20 +600,25 @@ pub fn toggle_favorite(id: i64) {
     );
 }
 
-/// 搜索剪贴板历史（跳过图片路径噪声）
+/// 搜索剪贴板历史（FTS5 全文检索，跳过图片）
 pub fn search_history(query: &str, limit: i64) -> Vec<ClipboardEntry> {
     if query.trim().is_empty() {
         return get_history(limit, None);
     }
 
-    let pattern = format!("%{}%", query);
+    let fts_query = format_fts_query(query.trim());
+    if fts_query.is_empty() {
+        return get_history(limit, None);
+    }
+
     database::query(
-        "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
-         FROM clipboard_history
-         WHERE content LIKE ?1 AND content_type != 'image'
-         ORDER BY is_pinned DESC, created_at DESC
+        "SELECT ch.id, ch.content, ch.content_type, ch.source_app, ch.is_pinned, ch.is_favorited, ch.created_at
+         FROM clipboard_history ch
+         JOIN clipboard_fts cf ON ch.id = cf.rowid
+         WHERE cf MATCH ?1 AND ch.content_type != 'image'
+         ORDER BY ch.is_pinned DESC, ch.created_at DESC
          LIMIT ?2",
-        &[&pattern.as_str(), &limit],
+        &[&fts_query.as_str(), &limit],
         map_clipboard_row,
     )
     .unwrap_or_default()

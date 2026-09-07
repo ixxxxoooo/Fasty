@@ -1,24 +1,14 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { Search, X } from 'lucide-vue-next';
+import { onMounted, ref } from 'vue';
 import { cn } from '@/utils/cn';
 
 export interface PastedImageData {
-  dataUrl: string;
-  base64?: string;
-  width?: number;
-  height?: number;
-}
-
-const { t } = useI18n();
-const model = defineModel<string>({ default: '' });
-
-interface Props {
-  placeholder?: string;
-  autofocus?: boolean;
-  pastedImage?: PastedImageData | null;
+  dataUrl: string
+  base64?: string
+  width?: number
+  height?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -27,12 +17,20 @@ const props = withDefaults(defineProps<Props>(), {
   pastedImage: null,
 });
 
-const inputRef = ref<HTMLInputElement | null>(null);
-
 const emit = defineEmits<{
-  paste: [event: ClipboardEvent];
-  clearImage: [];
+  paste: [event: ClipboardEvent]
+  clearImage: []
 }>();
+
+const model = defineModel<string>({ default: '' });
+
+interface Props {
+  placeholder?: string
+  autofocus?: boolean
+  pastedImage?: PastedImageData | null
+}
+
+const inputRef = ref<HTMLInputElement | null>(null);
 
 /**
  * 监听按键：输入为空且按退格时快速清除已粘贴图片
@@ -63,14 +61,9 @@ defineExpose({
 
     <!-- 粘贴的图片胶囊标签 -->
     <div v-if="props.pastedImage" class="pasted-image-chip">
-      <img :src="props.pastedImage.dataUrl" class="chip-thumb" alt="image" />
+      <img :src="props.pastedImage.dataUrl" class="chip-thumb" alt="image">
       <span class="chip-label">{{ $t('launcher.pastedImageChip') }}</span>
-      <button
-        type="button"
-        class="chip-remove-btn"
-        :title="$t('launcher.clearImage')"
-        @click.stop="emit('clearImage')"
-      >
+      <button type="button" class="chip-remove-btn" :title="$t('launcher.clearImage')" @click.stop="emit('clearImage')">
         <X :size="12" />
       </button>
     </div>
@@ -79,13 +72,16 @@ defineExpose({
       ref="inputRef"
       v-model="model"
       type="text"
-      :placeholder="props.placeholder || (props.pastedImage ? $t('launcher.imageSearchPlaceholder') : $t('launcher.searchPlaceholder'))"
+      :placeholder="
+        props.placeholder
+          || (props.pastedImage ? $t('launcher.imageSearchPlaceholder') : $t('launcher.searchPlaceholder'))
+      "
       :class="cn('search-input')"
       spellcheck="false"
       autocomplete="off"
       @keydown="handleKeyDown"
       @paste="emit('paste', $event)"
-    />
+    >
   </div>
 </template>
 

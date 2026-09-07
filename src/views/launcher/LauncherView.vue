@@ -1,23 +1,32 @@
 <!-- @author ixxxxoooo -->
 <!-- Launcher 主页面 — 搜索入口与结果导航 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import type { PastedImageData } from '@/components/search/SearchInput.vue';
+import type { ActionItem, ContentMatchResult, FileResult, SearchItem } from '@/types';
+import { listen } from '@tauri-apps/api/event';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { useSearchStore } from '@/stores/search';
-import { useSettingsStore } from '@/stores/settings';
+import ActionPanel from '@/components/action-panel/ActionPanel.vue';
+import SearchInput from '@/components/search/SearchInput.vue';
+import SearchResults from '@/components/search/SearchResults.vue';
+import { formatShortcut, useKeyboard } from '@/composables/useKeyboard';
+import { fasty } from '@/services/fasty-api';
+import {
+  getDefaultPluginItems,
+  hideWindow,
+  matchContentAll,
+  matchFiles,
+  matchImage,
+  openApp,
+  searchFiles,
+} from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
-import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
-import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles, getDefaultPluginItems } from '@/services/tauri';
-import { logger } from '@/utils/logger';
+import { useSearchStore } from '@/stores/search';
+import { useSettingsStore } from '@/stores/settings';
 import { readCachedDefaultItems, writeCachedDefaultItems } from '@/utils/bootCache';
-import SearchInput, { type PastedImageData } from '@/components/search/SearchInput.vue';
-import SearchResults from '@/components/search/SearchResults.vue';
-import ActionPanel from '@/components/action-panel/ActionPanel.vue';
-import type { ContentMatchResult, FileResult, SearchItem, ActionItem } from '@/types';
-import { listen } from '@tauri-apps/api/event';
-import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 
 /** 主窗标准高度 */
 const STANDARD_HEIGHT = 560;
@@ -69,7 +78,8 @@ const visibleCount = ref(DEFAULT_VISIBLE_COUNT);
  * 图片专属操作列表（当搜索框存在粘贴图片时生效）
  */
 const imageActionItems = computed<SearchItem[]>(() => {
-  if (!pastedImage.value) return [];
+  if (!pastedImage.value)
+    return [];
 
   const items: SearchItem[] = [
     {
@@ -116,7 +126,8 @@ const imageActionItems = computed<SearchItem[]>(() => {
 
   // 动态加入已声明 img matcher 的外部/其他插件
   for (const match of imagePluginMatches.value) {
-    if (match.plugin_id === 'ocr' || match.plugin_id === 'screenshot') continue;
+    if (match.plugin_id === 'ocr' || match.plugin_id === 'screenshot')
+      continue;
     items.push({
       id: `img-plugin:${match.plugin_id}:${match.feature_code}`,
       title: match.label || match.plugin_name,
@@ -131,12 +142,13 @@ const imageActionItems = computed<SearchItem[]>(() => {
 
   // 若用户在有图片的状态下继续键入搜索词，按关键词过滤操作项
   const q = searchStore.query.trim().toLowerCase();
-  if (!q) return items;
+  if (!q)
+    return items;
   return items.filter((item) => {
     return (
-      item.title.toLowerCase().includes(q) ||
-      item.subtitle.toLowerCase().includes(q) ||
-      item.keywords.some((k) => k.toLowerCase().includes(q))
+      item.title.toLowerCase().includes(q)
+      || item.subtitle.toLowerCase().includes(q)
+      || item.keywords.some(k => k.toLowerCase().includes(q))
     );
   });
 });
@@ -164,16 +176,17 @@ const displayResults = computed(() => {
   }
   if (hasQuery.value) {
     const push = searchStore.pushResults;
-    if (push.length === 0) return searchStore.results;
+    if (push.length === 0)
+      return searchStore.results;
     return [...push, ...searchStore.results];
   }
-  const recent = recentStore.topRecent.map((item) => ({
+  const recent = recentStore.topRecent.map(item => ({
     ...item,
     subtitle: item.subtitle || t('common.recentUsage'),
   }));
   // 内置插件中去重最近使用已有的条目，避免重复显示
-  const recentIds = new Set(recent.map((i) => i.id));
-  const builtins = defaultPluginItems.value.filter((i) => !recentIds.has(i.id));
+  const recentIds = new Set(recent.map(i => i.id));
+  const builtins = defaultPluginItems.value.filter(i => !recentIds.has(i.id));
   return [...recent, ...builtins.slice(0, visibleCount.value)];
 });
 
@@ -186,7 +199,8 @@ async function loadDefaultPluginItems() {
     const items = await getDefaultPluginItems();
     defaultPluginItems.value = items;
     writeCachedDefaultItems(items);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('launcher', '加载默认插件列表失败', e);
     // 保留缓存，避免清空成白屏空列表
     if (defaultPluginItems.value.length === 0) {
@@ -197,7 +211,7 @@ async function loadDefaultPluginItems() {
 
 /** 插件启用/禁用状态变化后，重新拉取后端过滤结果 */
 watch(
-  () => pluginsStore.plugins.map((p) => `${p.id}:${p.enabled}`).join(','),
+  () => pluginsStore.plugins.map(p => `${p.id}:${p.enabled}`).join(','),
   () => {
     void loadDefaultPluginItems();
   },
@@ -205,8 +219,10 @@ watch(
 
 /** 滚动接近底部时加载更多内置插件 */
 function handleLoadMore() {
-  if (hasQuery.value || pastedImage.value) return;
-  if (visibleCount.value >= defaultPluginItems.value.length) return;
+  if (hasQuery.value || pastedImage.value)
+    return;
+  if (visibleCount.value >= defaultPluginItems.value.length)
+    return;
   visibleCount.value += LOAD_MORE_STEP;
 }
 
@@ -279,13 +295,12 @@ async function activateItem(item: SearchItem) {
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       // 计算结果取 "= xxx" 后面的值
-      const text = item.id === '__calc_result__'
-        ? item.title.replace(/^=\s*/, '')
-        : item.title.replace(/\.\.\.$/,'');
+      const text = item.id === '__calc_result__' ? item.title.replace(/^=\s*/, '') : item.title.replace(/\.\.\.$/, '');
       await invoke('write_to_clipboard', { content: text, contentType: 'text' });
       logger.info('launcher', `已复制推送结果: ${text}`);
       await handleHideWindow();
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', '复制推送结果失败', e);
     }
     return;
@@ -295,24 +310,28 @@ async function activateItem(item: SearchItem) {
     try {
       await openApp(item.subtitle);
       await handleHideWindow();
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', '打开应用失败', e);
     }
-  } else if (item.item_type === 'web-quick' || (item.plugin_id === 'web-launcher' && item.id.includes(':'))) {
+  }
+  else if (item.item_type === 'web-quick' || (item.plugin_id === 'web-launcher' && item.id.includes(':'))) {
     // 网页快开条目：隐藏窗口后直接打开；输入框里「bd hello」会把 hello 作为关键字
     const parts = item.id.split(':');
     const featureId = parts.length > 1 ? parts[1] : '';
-    if (!featureId) return;
+    if (!featureId)
+      return;
 
     const rawQuery = searchStore.query.trim();
     let payload = '';
-    const kw = (item.keywords || []).find((k) => k.length <= 8) || '';
+    const kw = (item.keywords || []).find(k => k.length <= 8) || '';
     if (kw) {
       const lower = rawQuery.toLowerCase();
       const kwLower = kw.toLowerCase();
-      if (lower.startsWith(kwLower + ' ')) {
+      if (lower.startsWith(`${kwLower} `)) {
         payload = rawQuery.slice(kw.length).trim();
-      } else if (lower.startsWith(featureId.toLowerCase() + ' ')) {
+      }
+      else if (lower.startsWith(`${featureId.toLowerCase()} `)) {
         payload = rawQuery.slice(featureId.length).trim();
       }
     }
@@ -324,10 +343,12 @@ async function activateItem(item: SearchItem) {
         featureId,
         query: payload || null,
       });
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', `网页快开失败: ${featureId}`, e);
     }
-  } else if (item.plugin_id) {
+  }
+  else if (item.plugin_id) {
     // 提取命令名称：多命令插件的 id 格式为 "pluginId:commandName"
     const parts = item.id.split(':');
     const commandName = parts.length > 1 ? parts[1] : '';
@@ -345,15 +366,18 @@ async function activateItem(item: SearchItem) {
           pluginId: item.plugin_id,
           commandName,
         });
-      } catch (e) {
+      }
+      catch (e) {
         logger.error('launcher', `mainHide 命令执行失败: ${commandName}`, e);
       }
-    } else {
+    }
+    else {
       // 普通命令：跳转到插件页面，传递命令参数
       const query = commandName ? { command: commandName } : {};
       router.push({ path: `/plugin/${item.plugin_id}`, query });
     }
-  } else if (item.item_type === 'setting') {
+  }
+  else if (item.item_type === 'setting') {
     router.push('/settings');
   }
 }
@@ -368,7 +392,8 @@ async function activateFile(file: FileResult) {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('shell_open_path', { path: file.path });
     await handleHideWindow();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('launcher', '打开文件失败', e);
   }
 }
@@ -415,11 +440,13 @@ async function processPastedImage(file: File) {
     // 异步查询支持 img 的所有插件
     try {
       imagePluginMatches.value = await matchImage();
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', '获取图片匹配插件失败', e);
       imagePluginMatches.value = [];
     }
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('launcher', '解析粘贴图片失败', e);
   }
 }
@@ -429,7 +456,8 @@ async function processPastedImage(file: File) {
  * @param item 选中的图片操作项
  */
 async function handleImageAction(item: SearchItem) {
-  if (!pastedImage.value) return;
+  if (!pastedImage.value)
+    return;
 
   const currentImg = pastedImage.value;
 
@@ -443,7 +471,8 @@ async function handleImageAction(item: SearchItem) {
       path: '/plugin/ocr',
       query: { command: 'recognize', matchType: 'img' },
     });
-  } else if (item.id === 'img-action:pin') {
+  }
+  else if (item.id === 'img-action:pin') {
     // 钉在桌面（贴图）
     try {
       const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
@@ -461,21 +490,25 @@ async function handleImageAction(item: SearchItem) {
         transparent: true,
         skipTaskbar: true,
       });
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', '启动钉图失败', e);
     }
     clearPastedImage();
     await handleHideWindow();
-  } else if (item.id === 'img-action:copy-base64') {
+  }
+  else if (item.id === 'img-action:copy-base64') {
     // 复制 Base64 到剪贴板
     try {
       await fasty.clipboard.write(currentImg.dataUrl);
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', '复制 Base64 失败', e);
     }
     clearPastedImage();
     await handleHideWindow();
-  } else if (item.id === 'img-action:save') {
+  }
+  else if (item.id === 'img-action:save') {
     // 保存图片为文件
     try {
       const savePath = await fasty.showSaveDialog({
@@ -490,12 +523,14 @@ async function handleImageAction(item: SearchItem) {
           path: savePath,
         });
       }
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('launcher', '保存图片失败', e);
     }
     clearPastedImage();
     await handleHideWindow();
-  } else if (item.id.startsWith('img-plugin:')) {
+  }
+  else if (item.id.startsWith('img-plugin:')) {
     // 第三方插件处理
     const parts = item.id.split(':');
     const pluginId = parts[1];
@@ -534,7 +569,8 @@ async function handlePaste(event: ClipboardEvent) {
 
   // 文本粘贴匹配
   const text = event.clipboardData?.getData('text/plain')?.trim();
-  if (!text) return;
+  if (!text)
+    return;
 
   try {
     // 使用新的 matchContentAll 获取所有匹配结果
@@ -551,14 +587,16 @@ async function handlePaste(event: ClipboardEvent) {
             matchType: results[0].match_type,
           },
         });
-      } else {
+      }
+      else {
         contentMatchResults.value = results;
         matchPayload.value = text;
         matchPayloadType.value = 'text';
         showMatchPanel.value = true;
       }
     }
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('launcher', '内容匹配失败', e);
   }
 }
@@ -568,7 +606,8 @@ async function handlePaste(event: ClipboardEvent) {
  * @param paths 拖入的文件路径列表
  */
 async function handleFileDrop(paths: string[]) {
-  if (paths.length === 0) return;
+  if (paths.length === 0)
+    return;
   logger.info('launcher', `文件拖入: ${paths.length} 个文件`);
   isDragOver.value = false;
 
@@ -584,16 +623,19 @@ async function handleFileDrop(paths: string[]) {
             files: JSON.stringify(paths),
           },
         });
-      } else {
+      }
+      else {
         contentMatchResults.value = results;
         matchPayload.value = paths;
         matchPayloadType.value = 'files';
         showMatchPanel.value = true;
       }
-    } else {
+    }
+    else {
       logger.info('launcher', '没有插件匹配拖入的文件');
     }
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('launcher', '文件匹配失败', e);
   }
 }
@@ -611,9 +653,11 @@ function selectMatchResult(result: ContentMatchResult) {
   if (matchPayloadType.value === 'text' && typeof matchPayload.value === 'string') {
     query.initialContent = matchPayload.value;
     query.text = matchPayload.value;
-  } else if (matchPayloadType.value === 'files' && Array.isArray(matchPayload.value)) {
+  }
+  else if (matchPayloadType.value === 'files' && Array.isArray(matchPayload.value)) {
     query.files = JSON.stringify(matchPayload.value);
-  } else if (matchPayloadType.value === 'img' && pastedImage.value?.base64) {
+  }
+  else if (matchPayloadType.value === 'img' && pastedImage.value?.base64) {
     sessionStorage.setItem('fasty_pasted_image', pastedImage.value.base64);
   }
   router.push({ path: `/plugin/${result.plugin_id}`, query });
@@ -631,7 +675,8 @@ function closeMatchPanel() {
 async function handleHideWindow() {
   try {
     await hideWindow();
-  } catch {
+  }
+  catch {
     // 非 Tauri 环境忽略
   }
 }
@@ -640,12 +685,14 @@ async function handleHideWindow() {
 watch(
   () => searchStore.query,
   (q) => {
-    if (fileSearchTimer) clearTimeout(fileSearchTimer);
+    if (fileSearchTimer)
+      clearTimeout(fileSearchTimer);
     const seq = ++fileSearchSeq;
     fileSearchTimer = setTimeout(async () => {
       const trimmed = q.trim();
       if (!fileSearchEnabled.value || trimmed.length < FILE_SEARCH_MIN_CHARS) {
-        if (seq === fileSearchSeq) fileResults.value = [];
+        if (seq === fileSearchSeq)
+          fileResults.value = [];
         return;
       }
       try {
@@ -655,7 +702,8 @@ watch(
           fileResults.value = res;
           logger.debug('launcher', `文件搜索: ${res.length} 条结果`);
         }
-      } catch (e) {
+      }
+      catch (e) {
         if (seq === fileSearchSeq) {
           logger.error('launcher', '文件搜索失败', e);
           fileResults.value = [];
@@ -667,7 +715,8 @@ watch(
 
 /** 关闭文件搜索时立即清空旧结果 */
 watch(fileSearchEnabled, (enabled) => {
-  if (!enabled) fileResults.value = [];
+  if (!enabled)
+    fileResults.value = [];
 });
 
 /** 构建键盘快捷键列表 */
@@ -677,8 +726,10 @@ const shortcuts = [
     skipWhen: () => showActionPanel.value,
     handler: () => {
       const max = displayResults.value.length - 1;
-      if (max < 0) return;
-      if (searchStore.selectedIndex < max) searchStore.selectedIndex++;
+      if (max < 0)
+        return;
+      if (searchStore.selectedIndex < max)
+        searchStore.selectedIndex++;
     },
     fireInInput: true,
   },
@@ -686,7 +737,8 @@ const shortcuts = [
     key: 'ArrowUp',
     skipWhen: () => showActionPanel.value,
     handler: () => {
-      if (searchStore.selectedIndex > 0) searchStore.selectedIndex--;
+      if (searchStore.selectedIndex > 0)
+        searchStore.selectedIndex--;
     },
     fireInInput: true,
   },
@@ -707,10 +759,12 @@ const shortcuts = [
     handler: () => {
       if (pastedImage.value) {
         clearPastedImage();
-      } else if (searchStore.query) {
+      }
+      else if (searchStore.query) {
         searchStore.clearSearch();
         searchInputRef.value?.focus();
-      } else {
+      }
+      else {
         void handleHideWindow();
       }
     },
@@ -753,8 +807,20 @@ onMounted(async () => {
   try {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('set_expend_height', { height: STANDARD_HEIGHT });
-  } catch {
+  }
+  catch {
     // 非 Tauri 忽略
+  }
+
+  // 监听插件索引就绪事件（启动时插件管理器异步初始化完成后触发）
+  try {
+    const unlistenIndex = await listen('plugin-index-ready', () => {
+      void loadDefaultPluginItems();
+    });
+    dragUnlisteners.push(unlistenIndex);
+  }
+  catch {
+    // 非 Tauri 环境忽略
   }
 
   // 监听 Tauri 文件拖入事件
@@ -773,7 +839,8 @@ onMounted(async () => {
     });
     // 在 onUnmounted 中会一并清理（因为组件会被完全卸载）
     dragUnlisteners.push(unlisten, unlistenHover, unlistenLeave);
-  } catch {
+  }
+  catch {
     // 非 Tauri 环境忽略
   }
 });
@@ -782,7 +849,8 @@ onMounted(async () => {
 const dragUnlisteners: (() => void)[] = [];
 
 onUnmounted(() => {
-  if (fileSearchTimer) clearTimeout(fileSearchTimer);
+  if (fileSearchTimer)
+    clearTimeout(fileSearchTimer);
   dragUnlisteners.forEach(fn => fn());
 });
 </script>
@@ -802,7 +870,13 @@ onUnmounted(() => {
       :file-results="hasQuery && !pastedImage ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
       :is-loading="searchStore.isLoading"
-      :section-label="pastedImage ? t('launcher.imageActionSection') : (!hasQuery && recentStore.topRecent.length > 0 ? t('common.recentUsage') : undefined)"
+      :section-label="
+        pastedImage
+          ? t('launcher.imageActionSection')
+          : !hasQuery && recentStore.topRecent.length > 0
+            ? t('common.recentUsage')
+            : undefined
+      "
       :empty-text="hasQuery ? t('launcher.noMatch') : t('launcher.typeToSearch')"
       @select="(index) => (searchStore.selectedIndex = index)"
       @activate="activateItem"
@@ -815,7 +889,9 @@ onUnmounted(() => {
       <div class="match-panel" @click.stop>
         <div class="match-panel-header">
           <span class="match-panel-title">{{ t('launcher.selectPlugin', '选择要使用的功能') }}</span>
-          <button class="match-panel-close" @click="closeMatchPanel">&times;</button>
+          <button class="match-panel-close" @click="closeMatchPanel">
+            &times;
+          </button>
         </div>
         <div class="match-panel-list">
           <button
@@ -841,11 +917,7 @@ onUnmounted(() => {
 
     <!-- 超级面板已迁移到独立窗口 SuperPanelView.vue -->
 
-    <ActionPanel
-      :actions="actions"
-      :visible="showActionPanel"
-      @close="showActionPanel = false"
-    />
+    <ActionPanel :actions="actions" :visible="showActionPanel" @close="showActionPanel = false" />
   </div>
 </template>
 

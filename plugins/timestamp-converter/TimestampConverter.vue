@@ -1,11 +1,11 @@
 <!-- @author ixxxxoooo -->
 <!-- 时间戳转换 — 单输入多格式输出，参考 uTools 风格 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { ArrowDownToLine, Check, Clock, Copy } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
-import { Copy, Check, Clock, ArrowDownToLine } from 'lucide-vue-next';
 import { detectInputType, parseTimestampInput } from '@/utils/time';
 
 const route = useRoute();
@@ -23,7 +23,9 @@ let copyTimer: ReturnType<typeof setTimeout> | null = null;
 const now = ref(new Date());
 
 /** 同步 input 到 pluginData */
-watch(input, (val) => { pluginData.content = val; });
+watch(input, (val) => {
+  pluginData.content = val;
+});
 
 /** 输入类型 */
 const inputType = computed(() => detectInputType(input.value));
@@ -85,9 +87,12 @@ function formatRelative(date: Date): string {
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   let text: string;
-  if (days > 0) text = t('timestamp.relativeDays', { n: days });
-  else if (hours > 0) text = t('timestamp.relativeHours', { n: hours });
-  else if (minutes > 0) text = t('timestamp.relativeMinutes', { n: minutes });
+  if (days > 0)
+    text = t('timestamp.relativeDays', { n: days });
+  else if (hours > 0)
+    text = t('timestamp.relativeHours', { n: hours });
+  else if (minutes > 0)
+    text = t('timestamp.relativeMinutes', { n: minutes });
   else text = t('timestamp.relativeSeconds', { n: seconds });
   return isPast ? t('timestamp.relativePast', { time: text }) : t('timestamp.relativeFuture', { time: text });
 }
@@ -95,7 +100,8 @@ function formatRelative(date: Date): string {
 /** 转换结果列表 */
 const formatResults = computed(() => {
   const date = parsedDate.value;
-  if (!date) return [];
+  if (!date)
+    return [];
   const tz = getTimezoneLabel(date);
 
   return [
@@ -122,9 +128,7 @@ const formatResults = computed(() => {
     {
       key: 'utc',
       label: t('timestamp.utcTime'),
-      value: formatDateTime(
-        new Date(date.getTime() + date.getTimezoneOffset() * 60000),
-      ),
+      value: formatDateTime(new Date(date.getTime() + date.getTimezoneOffset() * 60000)),
     },
     {
       key: 'iso',
@@ -147,11 +151,13 @@ const formatResults = computed(() => {
 async function copyText(text: string, key: string) {
   try {
     await fasty.clipboard.write(text);
-  } catch {
+  }
+  catch {
     return;
   }
   copiedKey.value = key;
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedKey.value = ''), 1500);
 }
 
@@ -164,10 +170,11 @@ function fillCurrentTimestamp() {
 function loadInitialContent() {
   if (pluginData.content) {
     input.value = pluginData.content;
-  } else {
-    const initial =
-      (typeof route.query.initialContent === 'string' ? route.query.initialContent : '') ||
-      (typeof route.query.text === 'string' ? route.query.text : '');
+  }
+  else {
+    const initial
+      = (typeof route.query.initialContent === 'string' ? route.query.initialContent : '')
+        || (typeof route.query.text === 'string' ? route.query.text : '');
     if (initial) {
       input.value = initial;
     }
@@ -176,12 +183,16 @@ function loadInitialContent() {
 
 onMounted(() => {
   loadInitialContent();
-  timer = setInterval(() => { now.value = new Date(); }, 1000);
+  timer = setInterval(() => {
+    now.value = new Date();
+  }, 1000);
 });
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer);
-  if (copyTimer) clearTimeout(copyTimer);
+  if (timer)
+    clearInterval(timer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
 });
 </script>
 
@@ -190,12 +201,7 @@ onUnmounted(() => {
     <!-- 输入区域 -->
     <div class="input-section">
       <div class="input-wrapper">
-        <input
-          v-model="input"
-          type="text"
-          class="ts-input"
-          :placeholder="$t('timestamp.inputPlaceholder')"
-        />
+        <input v-model="input" type="text" class="ts-input" :placeholder="$t('timestamp.inputPlaceholder')">
         <span v-if="inputType !== 'empty'" class="input-badge">
           {{ inputType === 'timestamp' ? $t('timestamp.badgeTimestamp') : $t('timestamp.badgeDate') }}
         </span>
@@ -204,11 +210,7 @@ onUnmounted(() => {
 
     <!-- 转换结果 -->
     <div v-if="formatResults.length > 0" class="results-section">
-      <div
-        v-for="(item, idx) in formatResults"
-        :key="item.key"
-        class="result-card"
-      >
+      <div v-for="item in formatResults" :key="item.key" class="result-card">
         <div class="result-body">
           <span class="result-label">{{ item.label }}</span>
           <code class="result-value">{{ item.value }}</code>

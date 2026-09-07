@@ -1,7 +1,9 @@
 // @author ixxxxoooo
 //! 插件管理相关 Tauri 命令
 
-use crate::models::{ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, SearchItem};
+use crate::models::{
+    ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, PluginListItem, SearchItem,
+};
 use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
 use crate::services::search_engine::SearchEngine;
 
@@ -10,10 +12,26 @@ use crate::services::search_engine::SearchEngine;
 /// # 返回值
 /// 插件信息列表
 #[tauri::command]
-pub fn get_plugins() -> Vec<PluginInfo> {
-    let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
-    pm.get_plugin_list()
+pub async fn get_plugins() -> Vec<PluginInfo> {
+    tokio::task::spawn_blocking(|| {
+        let pm = get_plugin_manager();
+        let pm = pm.lock().expect("插件管理器锁被污染");
+        pm.get_plugin_list()
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// 获取精简插件列表（不含完整 manifest）
+#[tauri::command]
+pub async fn get_plugins_lite() -> Vec<PluginListItem> {
+    tokio::task::spawn_blocking(|| {
+        let pm = get_plugin_manager();
+        let pm = pm.lock().expect("插件管理器锁被污染");
+        pm.get_plugin_list_lite()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// 获取启动器默认插件列表（内置 + 已启用）
@@ -267,10 +285,14 @@ pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
 /// # 返回值
 /// 所有匹配结果列表
 #[tauri::command]
-pub fn match_content_all(text: String) -> Vec<ContentMatchResult> {
-    let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
-    pm.match_content_all(&text)
+pub async fn match_content_all(text: String) -> Vec<ContentMatchResult> {
+    tokio::task::spawn_blocking(move || {
+        let pm = get_plugin_manager();
+        let pm = pm.lock().expect("插件管理器锁被污染");
+        pm.match_content_all(&text)
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// 匹配文件列表（files 类型匹配 — 用于文件拖入搜索框触发）

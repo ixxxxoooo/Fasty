@@ -1,12 +1,10 @@
 <!-- @author ixxxxoooo -->
 <!-- UUID 生成器 — 批量生成 UUID，支持大小写和格式切换 -->
 <script setup lang="ts">
-import { ref, onMounted, inject } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { Check, Copy, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { inject, onMounted, ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
-import { Copy, Check, RefreshCw, Trash2 } from 'lucide-vue-next';
 
-const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const count = ref(5);
@@ -38,7 +36,8 @@ function generate() {
 function copyText(text: string, field: string) {
   fasty.clipboard.write(text);
   copiedField.value = field;
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
 }
 
@@ -56,27 +55,31 @@ onMounted(() => {
     <div class="controls">
       <div class="control-group">
         <label class="ctrl-label">{{ $t('uuid.count') }}</label>
-        <input v-model.number="count" type="number" min="1" max="100" class="ctrl-input" @change="generate" />
+        <input v-model.number="count" type="number" min="1" max="100" class="ctrl-input" @change="generate">
       </div>
       <div class="control-group">
         <label class="toggle-label">
-          <input type="checkbox" v-model="uppercase" @change="generate" />
+          <input v-model="uppercase" type="checkbox" @change="generate">
           <span>{{ $t('uuid.uppercase') }}</span>
         </label>
       </div>
       <div class="control-group">
         <label class="toggle-label">
-          <input type="checkbox" v-model="withHyphens" @change="generate" />
+          <input v-model="withHyphens" type="checkbox" @change="generate">
           <span>{{ $t('uuid.hyphens') }}</span>
         </label>
       </div>
       <div class="control-spacer" />
-      <button class="tool-btn" @click="generate" :title="$t('uuid.regenerate')"><RefreshCw :size="14" /></button>
-      <button class="tool-btn" @click="copyAll" :title="$t('uuid.copyAll')">
+      <button class="tool-btn" :title="$t('uuid.regenerate')" @click="generate">
+        <RefreshCw :size="14" />
+      </button>
+      <button class="tool-btn" :title="$t('uuid.copyAll')" @click="copyAll">
         <Check v-if="copiedField === 'all'" :size="14" class="copied" />
         <Copy v-else :size="14" />
       </button>
-      <button class="tool-btn" @click="uuids = []" :title="$t('common.clear')"><Trash2 :size="14" /></button>
+      <button class="tool-btn" :title="$t('common.clear')" @click="uuids = []">
+        <Trash2 :size="14" />
+      </button>
     </div>
 
     <div class="uuid-list">
@@ -88,28 +91,126 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="uuids.length === 0" class="empty-state">{{ $t('uuid.emptyHint') }}</div>
+    <div v-if="uuids.length === 0" class="empty-state">
+      {{ $t('uuid.emptyHint') }}
+    </div>
   </div>
 </template>
 
 <style scoped>
-.uuid-gen { display:flex; flex-direction:column; height:100%; padding:12px; gap:10px; }
-.controls { display:flex; align-items:center; gap:10px; flex-shrink:0; flex-wrap:wrap; }
-.control-group { display:flex; align-items:center; gap:4px; }
-.ctrl-label { font-size:12px; color:var(--color-text-secondary); }
-.ctrl-input { width:60px; padding:4px 8px; border:1px solid var(--color-border); border-radius:var(--radius-sm); font-size:12px; color:var(--color-text-primary); background:var(--color-bg-primary); outline:none; }
-.ctrl-input:focus { border-color:var(--color-accent); }
-.toggle-label { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--color-text-secondary); cursor:pointer; }
-.control-spacer { flex:1; }
-.tool-btn { display:flex; align-items:center; justify-content:center; width:28px; height:28px; border:none; background:transparent; color:var(--color-text-tertiary); border-radius:var(--radius-sm); cursor:pointer; }
-.tool-btn:hover { background:var(--color-bg-tertiary); color:var(--color-text-primary); }
-.uuid-list { flex:1; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
-.uuid-row { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:var(--radius-sm); cursor:pointer; transition:background 0.1s; }
-.uuid-row:hover { background:var(--color-bg-secondary); }
-.uuid-index { font-size:10px; color:var(--color-text-tertiary); width:20px; text-align:right; }
-.uuid-value { flex:1; font-size:13px; font-family:var(--font-mono); color:var(--color-text-primary); user-select:all; }
-.copy-hint { color:var(--color-text-tertiary); opacity:0; flex-shrink:0; }
-.uuid-row:hover .copy-hint { opacity:1; }
-.copied { color:var(--color-success); flex-shrink:0; }
-.empty-state { flex:1; display:flex; align-items:center; justify-content:center; color:var(--color-text-tertiary); font-size:13px; }
+.uuid-gen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px;
+  gap: 10px;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ctrl-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.ctrl-input {
+  width: 60px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  outline: none;
+}
+.ctrl-input:focus {
+  border-color: var(--color-accent);
+}
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.control-spacer {
+  flex: 1;
+}
+.tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.tool-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.uuid-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+.uuid-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.uuid-row:hover {
+  background: var(--color-bg-secondary);
+}
+.uuid-index {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  width: 20px;
+  text-align: right;
+}
+.uuid-value {
+  flex: 1;
+  font-size: 13px;
+  font-family: var(--font-mono);
+  color: var(--color-text-primary);
+  user-select: all;
+}
+.copy-hint {
+  color: var(--color-text-tertiary);
+  opacity: 0;
+  flex-shrink: 0;
+}
+.uuid-row:hover .copy-hint {
+  opacity: 1;
+}
+.copied {
+  color: var(--color-success);
+  flex-shrink: 0;
+}
+.empty-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
 </style>

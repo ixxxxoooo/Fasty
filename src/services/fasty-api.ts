@@ -11,14 +11,9 @@
  * - 未声明权限时抛出 PermissionDeniedError
  */
 
-import { invoke, Channel } from '@tauri-apps/api/core';
-import { listen, emit } from '@tauri-apps/api/event';
-import type {
-  PluginEnterAction,
-  MainPushResult,
-  SubInputChangeDetail,
-  ClipboardEntry,
-} from '@/types';
+import type { ClipboardEntry, MainPushResult, PluginEnterAction, SubInputChangeDetail } from '@/types';
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { emit, listen } from '@tauri-apps/api/event';
 import { logger } from '@/utils/logger';
 import { API_REGISTRY } from './api-registry';
 
@@ -75,9 +70,11 @@ function callerPluginId(): string | null {
 export function clearPermissionCache(pluginId?: string): void {
   if (pluginId) {
     for (const key of _permissionCache.keys()) {
-      if (key.startsWith(`${pluginId}:`)) _permissionCache.delete(key);
+      if (key.startsWith(`${pluginId}:`))
+        _permissionCache.delete(key);
     }
-  } else {
+  }
+  else {
     _permissionCache.clear();
   }
 }
@@ -88,7 +85,8 @@ export function clearPermissionCache(pluginId?: string): void {
  * @throws PermissionDeniedError 权限不足时抛出
  */
 async function requirePermission(permission: string): Promise<void> {
-  if (!_currentPluginId) return; // 非插件上下文（Launcher/Settings）不限制
+  if (!_currentPluginId)
+    return; // 非插件上下文（Launcher/Settings）不限制
 
   const cacheKey = `${_currentPluginId}:${permission}`;
   if (_permissionCache.has(cacheKey)) {
@@ -119,7 +117,8 @@ async function requirePermission(permission: string): Promise<void> {
  */
 function createApiCaller(methodName: string): (...args: any[]) => Promise<any> {
   const def = API_REGISTRY[methodName];
-  if (!def) throw new Error(`API "${methodName}" 未在注册表中定义`);
+  if (!def)
+    throw new Error(`API "${methodName}" 未在注册表中定义`);
 
   return async (...args: unknown[]) => {
     // 权限检查
@@ -137,9 +136,11 @@ function createApiCaller(methodName: string): (...args: any[]) => Promise<any> {
     // 执行
     if (def.invoke) {
       return invoke(def.invoke, params);
-    } else if (def.emitEvent) {
+    }
+    if (def.emitEvent) {
       return emit(def.emitEvent, params);
     }
+    return undefined;
   };
 }
 
@@ -152,7 +153,8 @@ for (const methodName of Object.keys(API_REGISTRY)) {
 /** 按方法名获取自动生成的 API 调用函数 */
 function api(method: string): (...args: any[]) => Promise<any> {
   const fn = _apiCallers.get(method);
-  if (!fn) throw new Error(`API "${method}" 未注册`);
+  if (!fn)
+    throw new Error(`API "${method}" 未注册`);
   return fn;
 }
 
@@ -185,16 +187,13 @@ async function setSubInput(
  * @returns 取消监听函数
  */
 async function onMainPush(
-  callback: (action: { code: string; type: string; payload: string }) => MainPushResult[],
+  callback: (action: { code: string, type: string, payload: string }) => MainPushResult[],
   onSelect: (action: PluginEnterAction) => boolean | void,
 ): Promise<UnlistenFn> {
-  const unlisten = await listen<{ code: string; type: string; payload: string }>(
-    'main-push-request',
-    (event) => {
-      const results = callback(event.payload);
-      void emit('main-push-response', { results });
-    },
-  );
+  const unlisten = await listen<{ code: string, type: string, payload: string }>('main-push-request', (event) => {
+    const results = callback(event.payload);
+    void emit('main-push-response', { results });
+  });
 
   const unlisten2 = await listen<PluginEnterAction>('main-push-select', (event) => {
     const shouldEnter = onSelect(event.payload);
@@ -211,33 +210,33 @@ async function onMainPush(
 
 /** AI 流式事件类型 */
 export interface AiStreamChunk {
-  type: 'delta' | 'tool_call' | 'done' | 'error';
-  content?: string;
-  reasoning_content?: string;
-  tool_call?: { id: string; call_type: string; function: { name: string; arguments: string } };
-  request_id?: string;
-  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
-  finish_reason?: string;
-  error?: string;
+  type: 'delta' | 'tool_call' | 'done' | 'error'
+  content?: string
+  reasoning_content?: string
+  tool_call?: { id: string, call_type: string, function: { name: string, arguments: string } }
+  request_id?: string
+  usage?: { prompt_tokens?: number, completion_tokens?: number, total_tokens?: number }
+  finish_reason?: string
+  error?: string
 }
 
 /** AI 工具定义 */
 export interface AiToolDef {
-  type: 'function';
+  type: 'function'
   function: {
-    name: string;
-    description: string;
-    parameters: Record<string, unknown>;
-  };
+    name: string
+    description: string
+    parameters: Record<string, unknown>
+  }
 }
 
 /** AI 消息类型 */
 export interface AiMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  content?: string;
-  reasoning_content?: string;
-  tool_calls?: Array<{ id: string; call_type: string; function: { name: string; arguments: string } }>;
-  tool_call_id?: string;
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content?: string
+  reasoning_content?: string
+  tool_calls?: Array<{ id: string, call_type: string, function: { name: string, arguments: string } }>
+  tool_call_id?: string
 }
 
 /** Function Calling 工具处理器映射 */
@@ -245,17 +244,17 @@ export type ToolHandlers = Record<string, (args: Record<string, unknown>) => Pro
 
 /** 可中止的 AI 流式请求 */
 export interface AiAbortable extends Promise<void> {
-  abort(): void;
+  abort: () => void
 }
 
 /** AI 对话选项 */
 export interface AiChatOptions {
-  messages: AiMessage[];
-  model?: string;
-  tools?: AiToolDef[];
-  toolHandlers?: ToolHandlers;
-  maxTokens?: number;
-  temperature?: number;
+  messages: AiMessage[]
+  model?: string
+  tools?: AiToolDef[]
+  toolHandlers?: ToolHandlers
+  maxTokens?: number
+  temperature?: number
 }
 
 /**
@@ -270,10 +269,7 @@ export interface AiChatOptions {
  * @param onChunk 流式事件回调
  * @returns 可中止的 Promise
  */
-function aiChatStream(
-  options: AiChatOptions,
-  onChunk: (chunk: AiStreamChunk) => void,
-): AiAbortable {
+function aiChatStream(options: AiChatOptions, onChunk: (chunk: AiStreamChunk) => void): AiAbortable {
   let requestId: string | null = null;
   let aborted = false;
 
@@ -289,8 +285,7 @@ function aiChatStream(
 
     while (round < MAX_TOOL_ROUNDS && !aborted) {
       round++;
-      const pendingToolCalls: Array<{ id: string; name: string; arguments: string }> = [];
-      let streamDone = false;
+      const pendingToolCalls: Array<{ id: string, name: string, arguments: string }> = [];
 
       // 创建 Tauri Channel
       await new Promise<void>((resolve, reject) => {
@@ -304,17 +299,19 @@ function aiChatStream(
               arguments: event.tool_call.function.arguments,
             });
             onChunk(event);
-          } else if (event.type === 'done') {
-            streamDone = true;
+          }
+          else if (event.type === 'done') {
             // 如果没有 tool_calls 或没有 handlers，直接完成
             if (pendingToolCalls.length === 0 || !options.toolHandlers) {
               onChunk(event);
             }
             resolve();
-          } else if (event.type === 'error') {
+          }
+          else if (event.type === 'error') {
             onChunk(event);
             reject(new Error(event.error || '流式错误'));
-          } else {
+          }
+          else {
             onChunk(event);
           }
         };
@@ -327,9 +324,11 @@ function aiChatStream(
           maxTokens: options.maxTokens,
           temperature: options.temperature,
           onEvent: channel,
-        }).then(id => {
-          requestId = id;
-        }).catch(reject);
+        })
+          .then((id) => {
+            requestId = id;
+          })
+          .catch(reject);
       });
 
       // 如果有 tool_calls 且有 handlers，执行工具并继续
@@ -347,7 +346,8 @@ function aiChatStream(
 
         // 逐个执行工具
         for (const tc of pendingToolCalls) {
-          if (aborted) break;
+          if (aborted)
+            break;
           const handler = options.toolHandlers[tc.name];
           if (handler) {
             try {
@@ -358,14 +358,16 @@ function aiChatStream(
                 content: typeof result === 'string' ? result : JSON.stringify(result),
                 tool_call_id: tc.id,
               });
-            } catch (e) {
+            }
+            catch (e) {
               chatMessages.push({
                 role: 'tool',
                 content: `工具执行失败: ${e instanceof Error ? e.message : String(e)}`,
                 tool_call_id: tc.id,
               });
             }
-          } else {
+          }
+          else {
             chatMessages.push({
               role: 'tool',
               content: `未找到工具处理器: ${tc.name}`,
@@ -403,17 +405,15 @@ async function registerTool(
   handler: (input: Record<string, unknown>) => Promise<unknown>,
 ): Promise<void> {
   await emit('ai-tool-register', { name: toolName });
-  await listen<{ input: Record<string, unknown>; requestId: string }>(
-    `ai-tool-call-${toolName}`,
-    async (event) => {
-      try {
-        const result = await handler(event.payload.input);
-        await emit(`ai-tool-result-${event.payload.requestId}`, { success: true, data: result });
-      } catch (e) {
-        await emit(`ai-tool-result-${event.payload.requestId}`, { success: false, error: String(e) });
-      }
-    },
-  );
+  await listen<{ input: Record<string, unknown>, requestId: string }>(`ai-tool-call-${toolName}`, async (event) => {
+    try {
+      const result = await handler(event.payload.input);
+      await emit(`ai-tool-result-${event.payload.requestId}`, { success: true, data: result });
+    }
+    catch (e) {
+      await emit(`ai-tool-result-${event.payload.requestId}`, { success: false, error: String(e) });
+    }
+  });
 }
 
 // ─────────────────────── 事件监听 API（手写保留） ───────────────────────
@@ -423,9 +423,7 @@ async function registerTool(
  * @param callback 进入回调，接收完整的 PluginEnterAction
  * @returns 取消监听函数
  */
-async function onPluginEnter(
-  callback: (action: PluginEnterAction) => void,
-): Promise<UnlistenFn> {
+async function onPluginEnter(callback: (action: PluginEnterAction) => void): Promise<UnlistenFn> {
   return listen<PluginEnterAction>('plugin-enter', (event) => {
     callback(event.payload);
   });
@@ -439,8 +437,10 @@ async function onPluginOut(callback: (payload: { pluginId: string }) => void): P
 }
 
 /** 监听插件分离事件 */
-async function onPluginDetach(callback: (payload: { pluginId: string; windowLabel: string }) => void): Promise<UnlistenFn> {
-  return listen<{ pluginId: string; windowLabel: string }>('plugin-detach', (event) => {
+async function onPluginDetach(
+  callback: (payload: { pluginId: string, windowLabel: string }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ pluginId: string, windowLabel: string }>('plugin-detach', (event) => {
     callback(event.payload);
   });
 }
@@ -460,8 +460,10 @@ async function onClipboardChange(callback: (entry: ClipboardEntry) => void): Pro
 }
 
 /** 监听插件间跳转事件 */
-async function onPluginRedirect(callback: (payload: { pluginId: string; payload?: unknown }) => void): Promise<UnlistenFn> {
-  return listen<{ pluginId: string; payload?: unknown }>('plugin-redirect', (event) => {
+async function onPluginRedirect(
+  callback: (payload: { pluginId: string, payload?: unknown }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ pluginId: string, payload?: unknown }>('plugin-redirect', (event) => {
     callback(event.payload);
   });
 }
@@ -492,105 +494,105 @@ export const fasty = {
   // ─── 从注册表自动派生的 API ───
 
   // Shell / 系统
-  shellOpenPath:          api('shell.openPath'),
-  shellShowInFolder:      api('shell.showInFolder'),
-  shellOpenUrl:           api('shell.openUrl'),
-  shellTrashItem:         api('shell.trashItem'),
-  shellBeep:              api('shellBeep'),
-  showNotification:       api('showNotification'),
-  getPath:                api('getPath'),
-  getFileIcon:            api('getFileIcon'),
-  getPlatform:            api('getPlatform'),
-  getAppVersion:          api('getAppVersion'),
-  readCurrentFolderPath:  api('readCurrentFolderPath'),
-  readCurrentBrowserUrl:  api('readCurrentBrowserUrl'),
+  shellOpenPath: api('shell.openPath'),
+  shellShowInFolder: api('shell.showInFolder'),
+  shellOpenUrl: api('shell.openUrl'),
+  shellTrashItem: api('shell.trashItem'),
+  shellBeep: api('shellBeep'),
+  showNotification: api('showNotification'),
+  getPath: api('getPath'),
+  getFileIcon: api('getFileIcon'),
+  getPlatform: api('getPlatform'),
+  getAppVersion: api('getAppVersion'),
+  readCurrentFolderPath: api('readCurrentFolderPath'),
+  readCurrentBrowserUrl: api('readCurrentBrowserUrl'),
 
   // 窗口
-  showMainWindow:         api('showMainWindow'),
-  hideMainWindow:         api('hideMainWindow'),
-  setWindowSize:          api('setWindowSize'),
-  setWindowAlwaysOnTop:   api('setWindowAlwaysOnTop'),
-  getWindowType:          api('getWindowType'),
-  showOpenDialog:         api('showOpenDialog'),
-  showSaveDialog:         api('showSaveDialog'),
-  isDarkMode:             api('isDarkMode'),
-  setExpendHeight:        api('setExpendHeight'),
+  showMainWindow: api('showMainWindow'),
+  hideMainWindow: api('hideMainWindow'),
+  setWindowSize: api('setWindowSize'),
+  setWindowAlwaysOnTop: api('setWindowAlwaysOnTop'),
+  getWindowType: api('getWindowType'),
+  showOpenDialog: api('showOpenDialog'),
+  showSaveDialog: api('showSaveDialog'),
+  isDarkMode: api('isDarkMode'),
+  setExpendHeight: api('setExpendHeight'),
 
   // 输入
-  pasteText:              api('pasteText'),
-  pasteFile:              api('pasteFile'),
-  typeString:             api('typeString'),
-  simulatePaste:          api('simulatePaste'),
+  pasteText: api('pasteText'),
+  pasteFile: api('pasteFile'),
+  typeString: api('typeString'),
+  simulatePaste: api('simulatePaste'),
 
   // 数据存储（嵌套对象）
   db: {
-    put:    api('db.put'),
-    get:    api('db.get'),
+    put: api('db.put'),
+    get: api('db.get'),
     remove: api('db.remove'),
-    list:   api('db.list'),
-    clear:  api('db.clear'),
+    list: api('db.list'),
+    clear: api('db.clear'),
   },
 
   // 剪贴板（嵌套对象）
   clipboard: {
-    getHistory:      api('clipboard.getHistory'),
-    getFavorites:    api('clipboard.getFavorites'),
-    write:           api('clipboard.write'),
-    search:          api('clipboard.search'),
-    add:             api('clipboard.add'),
-    remove:          api('clipboard.remove'),
-    clear:           api('clipboard.clear'),
-    togglePin:       api('clipboard.togglePin'),
-    toggleFavorite:  api('clipboard.toggleFavorite'),
-    readImage:       api('clipboard.readImage'),
+    getHistory: api('clipboard.getHistory'),
+    getFavorites: api('clipboard.getFavorites'),
+    write: api('clipboard.write'),
+    search: api('clipboard.search'),
+    add: api('clipboard.add'),
+    remove: api('clipboard.remove'),
+    clear: api('clipboard.clear'),
+    togglePin: api('clipboard.togglePin'),
+    toggleFavorite: api('clipboard.toggleFavorite'),
+    readImage: api('clipboard.readImage'),
   },
 
   // 屏幕
-  getPrimaryDisplay:      api('getPrimaryDisplay'),
-  getAllDisplays:          api('getAllDisplays'),
-  getCursorPosition:      api('getCursorPosition'),
-  screenCapture:          api('screenCapture'),
-  screenColorPick:        api('screenColorPick'),
+  getPrimaryDisplay: api('getPrimaryDisplay'),
+  getAllDisplays: api('getAllDisplays'),
+  getCursorPosition: api('getCursorPosition'),
+  screenCapture: api('screenCapture'),
+  screenColorPick: api('screenColorPick'),
 
   // 文件系统（嵌套对象）
   fs: {
-    readFile:     api('fs.readFile'),
-    writeFile:    api('fs.writeFile'),
-    readDir:      api('fs.readDir'),
-    fileExists:   api('fs.fileExists'),
+    readFile: api('fs.readFile'),
+    writeFile: api('fs.writeFile'),
+    readDir: api('fs.readDir'),
+    fileExists: api('fs.fileExists'),
     fileMetadata: api('fs.fileMetadata'),
-    rename:       api('fs.rename'),
-    copy:         api('fs.copy'),
-    delete:       api('fs.delete'),
-    mkdir:        api('fs.mkdir'),
-    writeBinary:  api('fs.writeBinary'),
+    rename: api('fs.rename'),
+    copy: api('fs.copy'),
+    delete: api('fs.delete'),
+    mkdir: api('fs.mkdir'),
+    writeBinary: api('fs.writeBinary'),
   },
 
   // 拖拽
-  startDrag:              api('startDrag'),
+  startDrag: api('startDrag'),
 
   // 插件间通信
-  redirect:               api('redirect'),
-  setFeature:             api('setFeature'),
-  removeFeature:          api('removeFeature'),
+  redirect: api('redirect'),
+  setFeature: api('setFeature'),
+  removeFeature: api('removeFeature'),
 
   // HTTP / 进程
-  httpRequest:            api('httpRequest'),
-  execCommand:            api('execCommand'),
-  spawnProcess:           api('spawnProcess'),
-  killProcess:            api('killProcess'),
+  httpRequest: api('httpRequest'),
+  execCommand: api('execCommand'),
+  spawnProcess: api('spawnProcess'),
+  killProcess: api('killProcess'),
 
   // 后台任务
   registerBackgroundTask: api('registerBackgroundTask'),
-  startBackgroundTasks:   api('startBackgroundTasks'),
-  stopBackgroundTasks:    api('stopBackgroundTasks'),
+  startBackgroundTasks: api('startBackgroundTasks'),
+  stopBackgroundTasks: api('stopBackgroundTasks'),
 
   // 工具 API
   tools: {
-    formatJson:   api('tools.formatJson'),
+    formatJson: api('tools.formatJson'),
     base64Encode: api('tools.base64Encode'),
     base64Decode: api('tools.base64Decode'),
-    computeHash:  api('tools.computeHash'),
+    computeHash: api('tools.computeHash'),
   },
 
   // ─── v11 新增底层能力 ───
@@ -602,16 +604,16 @@ export const fasty = {
   // (嵌套到 clipboard 对象中)
 
   // 系统硬件信息
-  getDiskInfo:            api('getDiskInfo'),
-  getBatteryInfo:         api('getBatteryInfo'),
+  getDiskInfo: api('getDiskInfo'),
+  getBatteryInfo: api('getBatteryInfo'),
 
   // 通知增强
   showNotificationWithId: api('showNotificationWithId'),
 
   // TTS 朗读
   tts: {
-    speak:     api('tts.speak'),
-    stop:      api('tts.stop'),
+    speak: api('tts.speak'),
+    stop: api('tts.stop'),
     getVoices: api('tts.getVoices'),
   },
 
@@ -621,30 +623,30 @@ export const fasty = {
   },
 
   // 插件级全局快捷键
-  registerGlobalShortcut:   api('registerGlobalShortcut'),
+  registerGlobalShortcut: api('registerGlobalShortcut'),
   unregisterGlobalShortcut: api('unregisterGlobalShortcut'),
 
   // WebSocket
   ws: {
     connect: api('ws.connect'),
-    send:    api('ws.send'),
-    close:   api('ws.close'),
+    send: api('ws.send'),
+    close: api('ws.close'),
   },
 
   // SSE
   sse: {
     connect: api('sse.connect'),
-    close:   api('sse.close'),
+    close: api('sse.close'),
   },
 
   // 流式命令
-  streamCommand:     api('streamCommand'),
+  streamCommand: api('streamCommand'),
   streamCommandKill: api('streamCommandKill'),
 
   // 下载管理
   download: {
-    file:   api('download.file'),
-    pause:  api('download.pause'),
+    file: api('download.file'),
+    pause: api('download.pause'),
     resume: api('download.resume'),
     cancel: api('download.cancel'),
   },
@@ -652,33 +654,33 @@ export const fasty = {
   // 测速（流式下载/上传测带宽）
   speedTest: {
     download: api('speedTest.download'),
-    upload:   api('speedTest.upload'),
+    upload: api('speedTest.upload'),
   },
 
   // 图片处理
   image: {
-    getInfo:   api('image.getInfo'),
-    resize:    api('image.resize'),
-    crop:      api('image.crop'),
-    rotate:    api('image.rotate'),
-    flip:      api('image.flip'),
-    convert:   api('image.convert'),
+    getInfo: api('image.getInfo'),
+    resize: api('image.resize'),
+    crop: api('image.crop'),
+    rotate: api('image.rotate'),
+    flip: api('image.flip'),
+    convert: api('image.convert'),
     watermark: api('image.watermark'),
-    adjust:    api('image.adjust'),
-    blur:      api('image.blur'),
+    adjust: api('image.adjust'),
+    blur: api('image.blur'),
     grayscale: api('image.grayscale'),
   },
 
   // 内置浏览器
   ubrowser: {
-    open:          api('ubrowser.open'),
-    navigate:      api('ubrowser.navigate'),
-    close:         api('ubrowser.close'),
-    setSize:       api('ubrowser.setSize'),
-    eval:          api('ubrowser.eval'),
-    show:          api('ubrowser.show'),
-    hide:          api('ubrowser.hide'),
-    list:          api('ubrowser.list'),
+    open: api('ubrowser.open'),
+    navigate: api('ubrowser.navigate'),
+    close: api('ubrowser.close'),
+    setSize: api('ubrowser.setSize'),
+    eval: api('ubrowser.eval'),
+    show: api('ubrowser.show'),
+    hide: api('ubrowser.hide'),
+    list: api('ubrowser.list'),
     setAlwaysOnTop: api('ubrowser.setAlwaysOnTop'),
   },
 
@@ -686,11 +688,11 @@ export const fasty = {
 
   // 子输入框
   setSubInput,
-  removeSubInput:         api('removeSubInput'),
-  setSubInputValue:       api('setSubInputValue'),
-  subInputFocus:          api('subInputFocus'),
-  subInputBlur:           api('subInputBlur'),
-  subInputSelect:         api('subInputSelect'),
+  removeSubInput: api('removeSubInput'),
+  setSubInputValue: api('setSubInputValue'),
+  subInputFocus: api('subInputFocus'),
+  subInputBlur: api('subInputBlur'),
+  subInputSelect: api('subInputSelect'),
 
   // 搜索框推送
   onMainPush,
@@ -698,15 +700,15 @@ export const fasty = {
   // AI
   ai: {
     /** 非流式 AI 对话 */
-    chat:       api('ai.chat'),
+    chat: api('ai.chat'),
     /** 流式 AI 对话（回调逐 chunk 返回） */
     chatStream: aiChatStream,
     /** 获取可用模型列表 */
-    getModels:  api('ai.getModels'),
+    getModels: api('ai.getModels'),
     /** 获取 AI 配置（脱敏） */
-    getConfig:  api('ai.getConfig'),
+    getConfig: api('ai.getConfig'),
     /** 中止流式请求 */
-    abort:      api('ai.abort'),
+    abort: api('ai.abort'),
     /** AI 绘画（图像生成） */
     imageGenerate: api('ai.imageGenerate'),
   },

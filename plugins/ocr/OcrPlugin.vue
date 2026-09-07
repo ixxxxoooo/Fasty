@@ -1,23 +1,19 @@
 <!-- @author ixxxxoooo -->
 <!-- OCR 文字识别插件 — 截图/粘贴/选图一键提取文字，支持文字块高亮 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, inject, nextTick, type Ref } from 'vue';
-import { useRoute } from 'vue-router';
+import type { Ref } from 'vue';
+import type { OcrBlock, OcrResult } from '@/types';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { Check, ClipboardPaste, Copy, FolderOpen, Languages, Loader2, Scan, ScanText, Trash2 } from 'lucide-vue-next';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { invoke } from '@tauri-apps/api/core';
-import { convertFileSrc } from '@tauri-apps/api/core';
-import {
-  ScanText, Scan, ClipboardPaste, FolderOpen, Copy, Check,
-  Loader2, Languages, Trash2, ImageIcon, X,
-} from 'lucide-vue-next';
+import { useRoute } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import type { OcrResult, OcrBlock } from '@/types';
 
 const { t } = useI18n();
 const route = useRoute();
 const initialCommand = inject<Ref<string>>('initialCommand');
-const pluginData = inject<Record<string, string>>('pluginData', {});
 
 // ─── 状态 ───
 
@@ -64,7 +60,8 @@ const fullText = computed(() => ocrResult.value?.text || '');
 const blocks = computed(() => ocrResult.value?.blocks || []);
 /** 选中文字块的合并文本 */
 const selectedText = computed(() => {
-  if (selectedBlocks.value.size === 0) return fullText.value;
+  if (selectedBlocks.value.size === 0)
+    return fullText.value;
   return Array.from(selectedBlocks.value)
     .sort((a, b) => a - b)
     .map(i => blocks.value[i]?.text || '')
@@ -89,17 +86,19 @@ async function captureAndRecognize() {
     const deadline = Date.now() + 500;
     while (Date.now() < deadline) {
       const visible = await win.isVisible().catch(() => false);
-      if (!visible) break;
+      if (!visible)
+        break;
       await new Promise(r => setTimeout(r, 16));
     }
     // 区域截图
-    const res = await invoke<{ path: string; width: number; height: number }>('capture_area');
+    const res = await invoke<{ path: string, width: number, height: number }>('capture_area');
     // 恢复窗口
     await win.show();
     await win.setFocus();
     // 设置图片并开始识别
     await setImageAndRecognize(res.path, res.width, res.height);
-  } catch (e: any) {
+  }
+  catch (e: any) {
     if (!String(e).includes('取消')) {
       errorMsg.value = String(e);
       logger.error('ocr', '截图识别失败', e);
@@ -108,8 +107,12 @@ async function captureAndRecognize() {
     try {
       const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       await getCurrentWebviewWindow().show();
-    } catch {}
-  } finally {
+    }
+    catch (e) {
+      logger.warn('ocr', '恢复窗口显示失败', e);
+    }
+  }
+  finally {
     isCapturing.value = false;
   }
 }
@@ -136,7 +139,8 @@ async function pasteAndRecognize() {
     };
     img.src = imagePreviewSrc.value;
     await doRecognize();
-  } catch (e: any) {
+  }
+  catch (e: any) {
     errorMsg.value = String(e);
     logger.error('ocr', '剪贴板识别失败', e);
   }
@@ -152,12 +156,14 @@ async function pickFileAndRecognize() {
       filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'webp', 'tiff', 'gif'] }],
       multiple: false,
     });
-    if (!result || result.length === 0) return;
+    if (!result || result.length === 0)
+      return;
     const filePath = result[0];
     // 获取图片尺寸（后端返回元组 [width, height]）
     const [w, h] = await invoke<[number, number]>('get_image_dimensions', { path: filePath });
     await setImageAndRecognize(filePath, w, h);
-  } catch (e: any) {
+  }
+  catch (e: any) {
     errorMsg.value = String(e);
     logger.error('ocr', '选择文件识别失败', e);
   }
@@ -176,7 +182,8 @@ async function setImageAndRecognize(path: string, width: number, height: number)
 // ─── 执行 OCR 识别 ───
 
 async function doRecognize() {
-  if (!imagePath.value) return;
+  if (!imagePath.value)
+    return;
   isRecognizing.value = true;
   ocrResult.value = null;
   errorMsg.value = '';
@@ -193,11 +200,13 @@ async function doRecognize() {
       errorMsg.value = t('ocr.noTextFound');
     }
     logger.info('ocr', `识别完成，${result?.blocks?.length || 0} 个文字块，耗时 ${recognizeTime.value}ms`);
-  } catch (e: any) {
+  }
+  catch (e: any) {
     recognizeTime.value = Math.round(performance.now() - startTime);
     errorMsg.value = String(e);
     logger.error('ocr', 'OCR 识别失败', e);
-  } finally {
+  }
+  finally {
     isRecognizing.value = false;
     // 更新图片渲染尺寸
     await nextTick();
@@ -209,13 +218,16 @@ async function doRecognize() {
 
 async function copyText(text?: string) {
   const content = text || selectedText.value;
-  if (!content) return;
+  if (!content)
+    return;
   try {
     await fasty.clipboard.write(content);
     copiedHint.value = true;
-    if (copyTimer) clearTimeout(copyTimer);
+    if (copyTimer)
+      clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copiedHint.value = false), 1500);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('ocr', '复制失败', e);
   }
 }
@@ -232,7 +244,8 @@ async function captureRecognizeAndCopy() {
 // ─── 翻译识别结果 ───
 
 async function translateResult() {
-  if (!fullText.value) return;
+  if (!fullText.value)
+    return;
   try {
     // 通过事件通知 launcher 切换到翻译插件
     const { emitTo } = await import('@tauri-apps/api/event');
@@ -240,7 +253,8 @@ async function translateResult() {
       pluginId: 'translator',
       query: { text: selectedText.value, from: 'ocr' },
     });
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('ocr', '跳转翻译失败', e);
   }
 }
@@ -261,14 +275,16 @@ function clearResult() {
 
 function toggleBlockSelection(idx: number) {
   const s = new Set(selectedBlocks.value);
-  if (s.has(idx)) s.delete(idx);
+  if (s.has(idx))
+    s.delete(idx);
   else s.add(idx);
   selectedBlocks.value = s;
 }
 
 function copyBlock(idx: number) {
   const block = blocks.value[idx];
-  if (block) void copyText(block.text);
+  if (block)
+    void copyText(block.text);
 }
 
 // ─── 图片叠加层尺寸计算 ───
@@ -276,7 +292,8 @@ function copyBlock(idx: number) {
 function updateImageLayout() {
   const img = imageRef.value;
   const container = imageContainerRef.value;
-  if (!img || !container) return;
+  if (!img || !container)
+    return;
   renderedWidth.value = img.clientWidth;
   renderedHeight.value = img.clientHeight;
   // 计算图片在容器中的偏移（居中对齐）
@@ -286,7 +303,8 @@ function updateImageLayout() {
 
 /** 计算文字块在预览区域中的 CSS 定位 */
 function blockStyle(block: OcrBlock) {
-  if (!imageWidth.value || !imageHeight.value) return {};
+  if (!imageWidth.value || !imageHeight.value)
+    return {};
   const scaleX = renderedWidth.value / imageWidth.value;
   const scaleY = renderedHeight.value / imageHeight.value;
   return {
@@ -305,16 +323,19 @@ onMounted(async () => {
   // 监听容器尺寸变化，更新叠加层
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => updateImageLayout());
-    if (imageContainerRef.value) resizeObserver.observe(imageContainerRef.value);
+    if (imageContainerRef.value)
+      resizeObserver.observe(imageContainerRef.value);
   }
 
   // 处理快捷启动命令
   const cmd = initialCommand?.value;
   if (cmd === 'screenshot-ocr') {
     await captureAndRecognize();
-  } else if (cmd === 'screenshot-ocr-copy') {
+  }
+  else if (cmd === 'screenshot-ocr-copy') {
     await captureRecognizeAndCopy();
-  } else if (route.query.matchType === 'img') {
+  }
+  else if (route.query.matchType === 'img') {
     // 优先读取缓存的图片 Base64 数据
     const cached = sessionStorage.getItem('fasty_pasted_image');
     if (cached) {
@@ -330,7 +351,8 @@ onMounted(async () => {
       };
       img.src = dataUrl;
       await doRecognize();
-    } else {
+    }
+    else {
       await pasteAndRecognize();
     }
   }
@@ -338,7 +360,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   resizeObserver?.disconnect();
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
 });
 </script>
 
@@ -346,20 +369,20 @@ onUnmounted(() => {
   <div class="ocr-plugin">
     <!-- 顶部操作栏 -->
     <div class="toolbar">
-      <button class="tool-btn primary" @click="captureAndRecognize" :disabled="isCapturing || isRecognizing">
+      <button class="tool-btn primary" :disabled="isCapturing || isRecognizing" @click="captureAndRecognize">
         <Scan :size="15" />
         <span>{{ $t('ocr.captureOcr') }}</span>
       </button>
-      <button class="tool-btn" @click="pasteAndRecognize" :disabled="isRecognizing">
+      <button class="tool-btn" :disabled="isRecognizing" @click="pasteAndRecognize">
         <ClipboardPaste :size="15" />
         <span>{{ $t('ocr.pasteOcr') }}</span>
       </button>
-      <button class="tool-btn" @click="pickFileAndRecognize" :disabled="isRecognizing">
+      <button class="tool-btn" :disabled="isRecognizing" @click="pickFileAndRecognize">
         <FolderOpen :size="15" />
         <span>{{ $t('ocr.fileOcr') }}</span>
       </button>
       <div class="toolbar-spacer" />
-      <button v-if="hasImage" class="tool-btn-icon" @click="clearResult" :title="$t('ocr.clear')">
+      <button v-if="hasImage" class="tool-btn-icon" :title="$t('ocr.clear')" @click="clearResult">
         <Trash2 :size="14" />
       </button>
     </div>
@@ -367,30 +390,26 @@ onUnmounted(() => {
     <!-- 主体区域 -->
     <div class="main-body">
       <!-- 左侧：图片预览 + 文字块高亮 -->
-      <div class="preview-panel" ref="imageContainerRef">
+      <div ref="imageContainerRef" class="preview-panel">
         <template v-if="hasImage">
           <!-- 图片 -->
-          <img
-            ref="imageRef"
-            :src="imagePreviewSrc"
-            class="preview-img"
-            @load="updateImageLayout"
-            draggable="false"
-          />
+          <img ref="imageRef" :src="imagePreviewSrc" class="preview-img" draggable="false" @load="updateImageLayout">
           <!-- 文字块叠加层 -->
           <div
             v-for="(block, idx) in blocks"
             :key="idx"
-            :class="['ocr-block-overlay', {
-              hovered: hoveredBlockIdx === idx,
-              selected: selectedBlocks.has(idx),
-            }]"
+            class="ocr-block-overlay" :class="[
+              {
+                hovered: hoveredBlockIdx === idx,
+                selected: selectedBlocks.has(idx),
+              },
+            ]"
             :style="blockStyle(block)"
+            :title="block.text"
             @mouseenter="hoveredBlockIdx = idx"
             @mouseleave="hoveredBlockIdx = -1"
             @click.stop="toggleBlockSelection(idx)"
             @dblclick.stop="copyBlock(idx)"
-            :title="block.text"
           />
           <!-- 加载遮罩 -->
           <div v-if="isRecognizing" class="recognizing-overlay">
@@ -402,8 +421,12 @@ onUnmounted(() => {
         <!-- 空状态 -->
         <div v-else class="preview-empty">
           <ScanText :size="36" class="empty-icon" />
-          <p class="empty-title">{{ $t('ocr.emptyTitle') }}</p>
-          <p class="empty-hint">{{ $t('ocr.emptyHint') }}</p>
+          <p class="empty-title">
+            {{ $t('ocr.emptyTitle') }}
+          </p>
+          <p class="empty-hint">
+            {{ $t('ocr.emptyHint') }}
+          </p>
         </div>
       </div>
 
@@ -415,13 +438,13 @@ onUnmounted(() => {
             <span class="result-title">{{ $t('ocr.resultTitle') }}</span>
             <span v-if="recognizeTime > 0" class="result-time">{{ recognizeTime }}ms</span>
           </div>
-          <div class="result-actions" v-if="hasResult">
-            <button class="action-btn" @click="copyText()" :title="$t('common.copy')">
+          <div v-if="hasResult" class="result-actions">
+            <button class="action-btn" :title="$t('common.copy')" @click="copyText()">
               <Check v-if="copiedHint" :size="12" class="copied-icon" />
               <Copy v-else :size="12" />
               <span>{{ copiedHint ? $t('ocr.copied') : $t('common.copy') }}</span>
             </button>
-            <button class="action-btn" @click="translateResult" :title="$t('ocr.translate')">
+            <button class="action-btn" :title="$t('ocr.translate')" @click="translateResult">
               <Languages :size="12" />
               <span>{{ $t('ocr.translate') }}</span>
             </button>
@@ -466,10 +489,10 @@ onUnmounted(() => {
 
     <!-- 底部状态栏 -->
     <div class="status-bar">
-      <span class="status-hint" v-if="hasResult">
+      <span v-if="hasResult" class="status-hint">
         {{ $t('ocr.clickBlockHint') }}
       </span>
-      <span class="status-hint" v-else>
+      <span v-else class="status-hint">
         {{ $t('ocr.statusHint') }}
       </span>
     </div>
@@ -522,7 +545,9 @@ onUnmounted(() => {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.toolbar-spacer { flex: 1; }
+.toolbar-spacer {
+  flex: 1;
+}
 .tool-btn-icon {
   display: flex;
   align-items: center;
@@ -615,9 +640,19 @@ onUnmounted(() => {
   padding: 20px;
   text-align: center;
 }
-.empty-icon { opacity: 0.3; }
-.empty-title { font-size: 14px; font-weight: 500; margin: 0; }
-.empty-hint { font-size: 11px; margin: 0; opacity: 0.7; }
+.empty-icon {
+  opacity: 0.3;
+}
+.empty-title {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+.empty-hint {
+  font-size: 11px;
+  margin: 0;
+  opacity: 0.7;
+}
 
 /* ─── 右侧结果面板 ─── */
 .result-panel {
@@ -674,7 +709,9 @@ onUnmounted(() => {
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
-.copied-icon { color: var(--color-success); }
+.copied-icon {
+  color: var(--color-success);
+}
 
 /* 结果文本区域 */
 .result-text {
@@ -745,6 +782,12 @@ onUnmounted(() => {
 }
 
 /* ─── 动画 ─── */
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 </style>

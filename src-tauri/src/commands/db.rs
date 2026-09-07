@@ -29,15 +29,7 @@ fn verify_caller(caller_plugin_id: Option<&str>, target_plugin_id: &str) -> Resu
     }
 }
 
-/// 存储键值对（插件隔离）
-///
-/// @param caller_plugin_id 调用方插件 ID（由前端注入）
-/// @param plugin_id 目标插件 ID
-/// @param key 键
-/// @param value 值（JSON 字符串）
-#[tauri::command]
-pub fn db_put(caller_plugin_id: Option<String>, plugin_id: String, key: String, value: String) -> Result<(), String> {
-    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+fn db_put_blocking(plugin_id: &str, key: &str, value: &str) -> Result<(), String> {
     database::execute(
         "INSERT OR REPLACE INTO plugin_data (plugin_id, key, value, updated_at)
          VALUES (?1, ?2, ?3, datetime('now'))",
@@ -47,34 +39,19 @@ pub fn db_put(caller_plugin_id: Option<String>, plugin_id: String, key: String, 
     Ok(())
 }
 
-/// 读取键值对
-///
-/// @param caller_plugin_id 调用方插件 ID（由前端注入）
-/// @param plugin_id 目标插件 ID
-/// @param key 键
-/// @returns 值（JSON 字符串），不存在返回 None
-#[tauri::command]
-pub fn db_get(caller_plugin_id: Option<String>, plugin_id: String, key: String) -> Result<Option<String>, String> {
-    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+fn db_get_blocking(plugin_id: &str, key: &str) -> Result<Option<String>, String> {
     Ok(
-    database::query_single(
-        "SELECT value FROM plugin_data WHERE plugin_id = ?1 AND key = ?2",
-        &[&plugin_id, &key],
-        |row| row.get(0),
-    )
-    .ok()
-    .flatten()
+        database::query_single(
+            "SELECT value FROM plugin_data WHERE plugin_id = ?1 AND key = ?2",
+            &[&plugin_id, &key],
+            |row| row.get(0),
+        )
+        .ok()
+        .flatten(),
     )
 }
 
-/// 删除键值对
-///
-/// @param caller_plugin_id 调用方插件 ID（由前端注入）
-/// @param plugin_id 目标插件 ID
-/// @param key 键
-#[tauri::command]
-pub fn db_remove(caller_plugin_id: Option<String>, plugin_id: String, key: String) -> Result<(), String> {
-    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+fn db_remove_blocking(plugin_id: &str, key: &str) -> Result<(), String> {
     database::execute(
         "DELETE FROM plugin_data WHERE plugin_id = ?1 AND key = ?2",
         &[&plugin_id, &key],
@@ -83,17 +60,8 @@ pub fn db_remove(caller_plugin_id: Option<String>, plugin_id: String, key: Strin
     Ok(())
 }
 
-/// 列出插件的所有键（支持前缀筛选）
-///
-/// @param caller_plugin_id 调用方插件 ID（由前端注入）
-/// @param plugin_id 目标插件 ID
-/// @param prefix 可选键前缀
-/// @returns 键值对列表
-#[tauri::command]
-pub fn db_list(caller_plugin_id: Option<String>, plugin_id: String, prefix: Option<String>) -> Result<Vec<PluginDataItem>, String> {
-    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
-    Ok(
-    match prefix {
+fn db_list_blocking(plugin_id: &str, prefix: Option<String>) -> Result<Vec<PluginDataItem>, String> {
+    Ok(match prefix {
         Some(pfx) => {
             let pattern = format!("{}%", pfx);
             database::query(
@@ -125,17 +93,10 @@ pub fn db_list(caller_plugin_id: Option<String>, plugin_id: String, prefix: Opti
             },
         )
         .unwrap_or_default(),
-    }
-    )
+    })
 }
 
-/// 清空插件所有数据
-///
-/// @param caller_plugin_id 调用方插件 ID（由前端注入）
-/// @param plugin_id 目标插件 ID
-#[tauri::command]
-pub fn db_clear(caller_plugin_id: Option<String>, plugin_id: String) -> Result<(), String> {
-    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+fn db_clear_blocking(plugin_id: &str) -> Result<(), String> {
     database::execute(
         "DELETE FROM plugin_data WHERE plugin_id = ?1",
         &[&plugin_id],
@@ -144,21 +105,165 @@ pub fn db_clear(caller_plugin_id: Option<String>, plugin_id: String) -> Result<(
     Ok(())
 }
 
+/// 存储键值对（同步内部 API，供 Rust 模块与单元测试直接调用）
+pub(crate) fn db_put_sync(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    key: String,
+    value: String,
+) -> Result<(), String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    db_put_blocking(&plugin_id, &key, &value)
+}
+
+/// 读取键值对（同步内部 API）
+pub(crate) fn db_get_sync(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    key: String,
+) -> Result<Option<String>, String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    db_get_blocking(&plugin_id, &key)
+}
+
+/// 删除键值对（同步内部 API）
+pub(crate) fn db_remove_sync(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    key: String,
+) -> Result<(), String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    db_remove_blocking(&plugin_id, &key)
+}
+
+/// 列出插件的所有键（同步内部 API）
+pub(crate) fn db_list_sync(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    prefix: Option<String>,
+) -> Result<Vec<PluginDataItem>, String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    db_list_blocking(&plugin_id, prefix)
+}
+
+/// 清空插件所有数据（同步内部 API）
+pub(crate) fn db_clear_sync(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+) -> Result<(), String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    db_clear_blocking(&plugin_id)
+}
+
+/// 存储键值对（插件隔离）
+///
+/// @param caller_plugin_id 调用方插件 ID（由前端注入）
+/// @param plugin_id 目标插件 ID
+/// @param key 键
+/// @param value 值（JSON 字符串）
+#[tauri::command]
+pub async fn db_put(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    key: String,
+    value: String,
+) -> Result<(), String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    tokio::task::spawn_blocking(move || db_put_blocking(&plugin_id, &key, &value))
+        .await
+        .map_err(|e| format!("线程异常: {e}"))?
+}
+
+/// 读取键值对
+///
+/// @param caller_plugin_id 调用方插件 ID（由前端注入）
+/// @param plugin_id 目标插件 ID
+/// @param key 键
+/// @returns 值（JSON 字符串），不存在返回 None
+#[tauri::command]
+pub async fn db_get(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    key: String,
+) -> Result<Option<String>, String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    tokio::task::spawn_blocking(move || db_get_blocking(&plugin_id, &key))
+        .await
+        .map_err(|e| format!("线程异常: {e}"))?
+}
+
+/// 删除键值对
+///
+/// @param caller_plugin_id 调用方插件 ID（由前端注入）
+/// @param plugin_id 目标插件 ID
+/// @param key 键
+#[tauri::command]
+pub async fn db_remove(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    key: String,
+) -> Result<(), String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    tokio::task::spawn_blocking(move || db_remove_blocking(&plugin_id, &key))
+        .await
+        .map_err(|e| format!("线程异常: {e}"))?
+}
+
+/// 列出插件的所有键（支持前缀筛选）
+///
+/// @param caller_plugin_id 调用方插件 ID（由前端注入）
+/// @param plugin_id 目标插件 ID
+/// @param prefix 可选键前缀
+/// @returns 键值对列表
+#[tauri::command]
+pub async fn db_list(
+    caller_plugin_id: Option<String>,
+    plugin_id: String,
+    prefix: Option<String>,
+) -> Result<Vec<PluginDataItem>, String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    tokio::task::spawn_blocking(move || db_list_blocking(&plugin_id, prefix))
+        .await
+        .map_err(|e| format!("线程异常: {e}"))?
+}
+
+/// 清空插件所有数据
+///
+/// @param caller_plugin_id 调用方插件 ID（由前端注入）
+/// @param plugin_id 目标插件 ID
+#[tauri::command]
+pub async fn db_clear(caller_plugin_id: Option<String>, plugin_id: String) -> Result<(), String> {
+    verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
+    tokio::task::spawn_blocking(move || db_clear_blocking(&plugin_id))
+        .await
+        .map_err(|e| format!("线程异常: {e}"))?
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        db_clear_sync as db_clear, db_get_sync as db_get, db_list_sync as db_list,
+        db_put_sync as db_put, db_remove_sync as db_remove,
+    };
+    use crate::storage::database;
+    use std::sync::Mutex;
 
     /// 系统调用者（None = 放行）
     const SYS: Option<String> = None;
 
-    fn setup() {
+    /// 串行化所有 DB 测试，避免并发竞态（共享测试数据库 + 同一 plugin_id）
+    static TEST_MUTEX: Mutex<()> = Mutex::new(());
+
+    fn setup() -> std::sync::MutexGuard<'static, ()> {
+        let guard = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         database::ensure_test_db();
         let _ = database::execute("DELETE FROM plugin_data WHERE plugin_id = 'test-plugin'", &[]);
+        guard
     }
 
     #[test]
     fn test_db_put_and_get() {
-        setup();
+        let _g = setup();
         db_put(SYS, "test-plugin".into(), "key1".into(), r#"{"name":"test"}"#.into()).unwrap();
         let value = db_get(SYS, "test-plugin".into(), "key1".into()).unwrap();
         assert_eq!(value.as_deref(), Some(r#"{"name":"test"}"#));
@@ -166,7 +271,7 @@ mod tests {
 
     #[test]
     fn test_db_put_overwrite() {
-        setup();
+        let _g = setup();
         db_put(SYS, "test-plugin".into(), "overwrite".into(), "v1".into()).unwrap();
         db_put(SYS, "test-plugin".into(), "overwrite".into(), "v2".into()).unwrap();
         let value = db_get(SYS, "test-plugin".into(), "overwrite".into()).unwrap();
@@ -175,14 +280,14 @@ mod tests {
 
     #[test]
     fn test_db_get_nonexistent() {
-        setup();
+        let _g = setup();
         let value = db_get(SYS, "test-plugin".into(), "nonexistent_key_xyz".into()).unwrap();
         assert!(value.is_none());
     }
 
     #[test]
     fn test_db_remove() {
-        setup();
+        let _g = setup();
         db_put(SYS, "test-plugin".into(), "remove-me".into(), "val".into()).unwrap();
         db_remove(SYS, "test-plugin".into(), "remove-me".into()).unwrap();
         let value = db_get(SYS, "test-plugin".into(), "remove-me".into()).unwrap();
@@ -191,7 +296,7 @@ mod tests {
 
     #[test]
     fn test_db_list() {
-        setup();
+        let _g = setup();
         db_put(SYS, "test-plugin".into(), "prefix:a".into(), "1".into()).unwrap();
         db_put(SYS, "test-plugin".into(), "prefix:b".into(), "2".into()).unwrap();
         db_put(SYS, "test-plugin".into(), "other".into(), "3".into()).unwrap();
@@ -205,7 +310,7 @@ mod tests {
 
     #[test]
     fn test_db_clear() {
-        setup();
+        let _g = setup();
         db_put(SYS, "test-plugin".into(), "c1".into(), "v1".into()).unwrap();
         db_put(SYS, "test-plugin".into(), "c2".into(), "v2".into()).unwrap();
         db_clear(SYS, "test-plugin".into()).unwrap();
@@ -215,7 +320,7 @@ mod tests {
 
     #[test]
     fn test_db_isolation() {
-        setup();
+        let _g = setup();
         let _ = database::execute("DELETE FROM plugin_data WHERE plugin_id = 'plugin-b'", &[]);
         db_put(SYS, "test-plugin".into(), "shared-key".into(), "val-a".into()).unwrap();
         db_put(SYS, "plugin-b".into(), "shared-key".into(), "val-b".into()).unwrap();
@@ -230,7 +335,7 @@ mod tests {
 
     #[test]
     fn test_db_caller_isolation() {
-        setup();
+        let _g = setup();
         // 插件 A 写自己的数据 → OK
         db_put(Some("test-plugin".into()), "test-plugin".into(), "k".into(), "v".into()).unwrap();
         // 插件 A 读自己的数据 → OK

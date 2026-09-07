@@ -1,32 +1,28 @@
 <!-- @author ixxxxoooo -->
 <!-- 文本对比工具 — 左右分栏 CodeMirror 编辑器 + 差异高亮 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from 'vue';
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { cpp } from '@codemirror/lang-cpp';
+import { css } from '@codemirror/lang-css';
+import { html } from '@codemirror/lang-html';
+import { java } from '@codemirror/lang-java';
+import { javascript } from '@codemirror/lang-javascript';
+import { json } from '@codemirror/lang-json';
+import { markdown } from '@codemirror/lang-markdown';
+import { python } from '@codemirror/lang-python';
+import { rust } from '@codemirror/lang-rust';
+import { sql } from '@codemirror/lang-sql';
+import { xml } from '@codemirror/lang-xml';
+import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { EditorState } from '@codemirror/state';
+import { oneDark } from '@codemirror/theme-one-dark';
+import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { ArrowLeftRight, Check, Copy, Trash2 } from 'lucide-vue-next';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty } from '@/services/fasty-api';
-import { Copy, Trash2, Check, ArrowLeftRight, RefreshCw } from 'lucide-vue-next';
-import { EditorView, keymap, lineNumbers } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
-import { json } from '@codemirror/lang-json';
-import { javascript } from '@codemirror/lang-javascript';
-import { html } from '@codemirror/lang-html';
-import { css } from '@codemirror/lang-css';
-import { xml } from '@codemirror/lang-xml';
-import { markdown } from '@codemirror/lang-markdown';
-import { python } from '@codemirror/lang-python';
-import { java } from '@codemirror/lang-java';
-import { sql } from '@codemirror/lang-sql';
-import { rust } from '@codemirror/lang-rust';
-import { cpp } from '@codemirror/lang-cpp';
-import { oneDark } from '@codemirror/theme-one-dark';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import {
-  syntaxHighlighting,
-  defaultHighlightStyle,
-  bracketMatching,
-} from '@codemirror/language';
-import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 
 /** 插件数据共享 */
 const pluginData = inject<Record<string, string>>('pluginData', {});
@@ -66,8 +62,12 @@ const languages = computed(() => [
 ]);
 
 /** 同步到 pluginData */
-watch(leftText, (val) => { pluginData.leftText = val; });
-watch(rightText, (val) => { pluginData.rightText = val; });
+watch(leftText, (val) => {
+  pluginData.leftText = val;
+});
+watch(rightText, (val) => {
+  pluginData.rightText = val;
+});
 
 /**
  * 简单行级 Diff 算法 — 返回差异行索引
@@ -75,7 +75,7 @@ watch(rightText, (val) => { pluginData.rightText = val; });
  * @param b 右侧文本行
  * @returns 左右各自的差异行号集合
  */
-function computeDiffLines(a: string[], b: string[]): { leftDiff: Set<number>; rightDiff: Set<number> } {
+function computeDiffLines(a: string[], b: string[]): { leftDiff: Set<number>, rightDiff: Set<number> } {
   const leftDiff = new Set<number>();
   const rightDiff = new Set<number>();
 
@@ -90,30 +90,41 @@ function computeDiffLines(a: string[], b: string[]): { leftDiff: Set<number>; ri
   }
 
   // 回溯找差异行
-  let i = m, j = n;
+  let i = m;
+  let j = n;
   const matchedLeft = new Set<number>();
   const matchedRight = new Set<number>();
   while (i > 0 && j > 0) {
     if (a[i - 1] === b[j - 1]) {
       matchedLeft.add(i - 1);
       matchedRight.add(j - 1);
-      i--; j--;
-    } else if (dp[i - 1][j] >= dp[i][j - 1]) {
       i--;
-    } else {
+      j--;
+    }
+    else if (dp[i - 1][j] >= dp[i][j - 1]) {
+      i--;
+    }
+    else {
       j--;
     }
   }
 
-  for (let k = 0; k < m; k++) { if (!matchedLeft.has(k)) leftDiff.add(k + 1); }
-  for (let k = 0; k < n; k++) { if (!matchedRight.has(k)) rightDiff.add(k + 1); }
+  for (let k = 0; k < m; k++) {
+    if (!matchedLeft.has(k))
+      leftDiff.add(k + 1);
+  }
+  for (let k = 0; k < n; k++) {
+    if (!matchedRight.has(k))
+      rightDiff.add(k + 1);
+  }
 
   return { leftDiff, rightDiff };
 }
 
 /** Diff 结果 */
 const diffResult = computed(() => {
-  if (!leftText.value && !rightText.value) return null;
+  if (!leftText.value && !rightText.value)
+    return null;
   const leftLines = leftText.value.split('\n');
   const rightLines = rightText.value.split('\n');
   return computeDiffLines(leftLines, rightLines);
@@ -121,7 +132,8 @@ const diffResult = computed(() => {
 
 /** 差异统计 */
 const diffStats = computed(() => {
-  if (!diffResult.value) return { added: 0, removed: 0, same: false };
+  if (!diffResult.value)
+    return { added: 0, removed: 0, same: false };
   return {
     added: diffResult.value.rightDiff.size,
     removed: diffResult.value.leftDiff.size,
@@ -136,7 +148,17 @@ const diffStats = computed(() => {
  */
 function getLanguageExtension(lang: string) {
   const map: Record<string, () => ReturnType<typeof json>> = {
-    json, javascript, html, css, xml, markdown, python, java, sql, rust, cpp,
+    json,
+    javascript,
+    html,
+    css,
+    xml,
+    markdown,
+    python,
+    java,
+    sql,
+    rust,
+    cpp,
   };
   return map[lang] ? [map[lang]()] : [];
 }
@@ -171,7 +193,8 @@ function buildExtensions(side: 'left' | 'right') {
       '.cm-scroller': { overflow: 'auto' },
     }),
     EditorView.updateListener.of((update) => {
-      if (!update.docChanged) return;
+      if (!update.docChanged)
+        return;
       const val = update.state.doc.toString();
       if (side === 'left' && !isUpdatingLeft) {
         leftText.value = val;
@@ -189,10 +212,12 @@ function buildExtensions(side: 'left' | 'right') {
  */
 function createEditor(side: 'left' | 'right') {
   const container = side === 'left' ? leftRef.value : rightRef.value;
-  if (!container) return;
+  if (!container)
+    return;
 
   const existing = side === 'left' ? leftView : rightView;
-  if (existing) existing.destroy();
+  if (existing)
+    existing.destroy();
 
   const view = new EditorView({
     state: EditorState.create({
@@ -202,7 +227,8 @@ function createEditor(side: 'left' | 'right') {
     parent: container,
   });
 
-  if (side === 'left') leftView = view;
+  if (side === 'left')
+    leftView = view;
   else rightView = view;
 }
 
@@ -210,10 +236,11 @@ function createEditor(side: 'left' | 'right') {
  * 应用差异高亮（通过 CSS class 标记差异行的行号背景）
  */
 function applyDiffHighlight() {
-  if (!diffResult.value) return;
+  if (!diffResult.value)
+    return;
 
   // 清除已有的高亮
-  document.querySelectorAll('.diff-line-added, .diff-line-removed').forEach(el => {
+  document.querySelectorAll('.diff-line-added, .diff-line-removed').forEach((el) => {
     el.classList.remove('diff-line-added', 'diff-line-removed');
   });
 
@@ -223,9 +250,15 @@ function applyDiffHighlight() {
       try {
         const line = leftView.state.doc.line(lineNo);
         const dom = leftView.domAtPos(line.from);
-        const lineEl = (dom.node as HTMLElement).closest?.('.cm-line') ?? (dom.node as HTMLElement).parentElement?.closest?.('.cm-line');
-        if (lineEl) lineEl.classList.add('diff-line-removed');
-      } catch { /* 行号越界忽略 */ }
+        const lineEl
+          = (dom.node as HTMLElement).closest?.('.cm-line')
+            ?? (dom.node as HTMLElement).parentElement?.closest?.('.cm-line');
+        if (lineEl)
+          lineEl.classList.add('diff-line-removed');
+      }
+      catch {
+        /* 行号越界忽略 */
+      }
     }
   }
 
@@ -235,9 +268,15 @@ function applyDiffHighlight() {
       try {
         const line = rightView.state.doc.line(lineNo);
         const dom = rightView.domAtPos(line.from);
-        const lineEl = (dom.node as HTMLElement).closest?.('.cm-line') ?? (dom.node as HTMLElement).parentElement?.closest?.('.cm-line');
-        if (lineEl) lineEl.classList.add('diff-line-added');
-      } catch { /* 行号越界忽略 */ }
+        const lineEl
+          = (dom.node as HTMLElement).closest?.('.cm-line')
+            ?? (dom.node as HTMLElement).parentElement?.closest?.('.cm-line');
+        if (lineEl)
+          lineEl.classList.add('diff-line-added');
+      }
+      catch {
+        /* 行号越界忽略 */
+      }
     }
   }
 }
@@ -245,16 +284,20 @@ function applyDiffHighlight() {
 /** 同步外部值到编辑器 */
 function syncToEditor(side: 'left' | 'right', value: string) {
   const view = side === 'left' ? leftView : rightView;
-  if (!view) return;
+  if (!view)
+    return;
   const current = view.state.doc.toString();
-  if (current === value) return;
+  if (current === value)
+    return;
 
-  if (side === 'left') isUpdatingLeft = true;
+  if (side === 'left')
+    isUpdatingLeft = true;
   else isUpdatingRight = true;
 
   view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
 
-  if (side === 'left') isUpdatingLeft = false;
+  if (side === 'left')
+    isUpdatingLeft = false;
   else isUpdatingRight = false;
 }
 
@@ -295,9 +338,13 @@ async function copyDiffResult() {
   try {
     await fasty.clipboard.write(lines.join('\n'));
     copied.value = true;
-    if (copyTimer) clearTimeout(copyTimer);
+    if (copyTimer)
+      clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copied.value = false), 1500);
-  } catch { /* 忽略 */ }
+  }
+  catch {
+    /* 忽略 */
+  }
 }
 
 /** 监听 diff 变化应用高亮 */
@@ -314,8 +361,10 @@ watch([language, isDark], () => {
 
 onMounted(() => {
   // 从 pluginData 恢复
-  if (pluginData.leftText) leftText.value = pluginData.leftText;
-  if (pluginData.rightText) rightText.value = pluginData.rightText;
+  if (pluginData.leftText)
+    leftText.value = pluginData.leftText;
+  if (pluginData.rightText)
+    rightText.value = pluginData.rightText;
 
   nextTick(() => {
     createEditor('left');
@@ -333,7 +382,8 @@ onUnmounted(() => {
   leftView?.destroy();
   rightView?.destroy();
   themeObserver?.disconnect();
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
 });
 </script>
 
@@ -373,12 +423,16 @@ onUnmounted(() => {
     <!-- 编辑器区域 -->
     <div class="editors-container">
       <div class="editor-panel">
-        <div class="panel-label">{{ $t('textDiff.original') }}</div>
+        <div class="panel-label">
+          {{ $t('textDiff.original') }}
+        </div>
         <div ref="leftRef" class="editor-wrapper" />
       </div>
       <div class="editor-divider" />
       <div class="editor-panel">
-        <div class="panel-label">{{ $t('textDiff.modifiedText') }}</div>
+        <div class="panel-label">
+          {{ $t('textDiff.modifiedText') }}
+        </div>
         <div ref="rightRef" class="editor-wrapper" />
       </div>
     </div>

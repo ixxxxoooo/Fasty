@@ -22,6 +22,7 @@ use commands::input::{paste_file, paste_text, type_string};
 use commands::plugin::{
     check_plugin_permission, disable_plugin, enable_plugin, execute_main_hide_command,
     get_active_window_info, get_default_plugin_items, get_plugin_base_path, get_plugins,
+    get_plugins_lite,
     get_recent_usage, get_selected_text,
     install_third_party_plugin, list_background_tasks, match_active_window, match_content, match_content_all,
     match_files, match_image, pick_plugin_directory, register_background_task, reinstall_plugin,
@@ -377,12 +378,19 @@ pub fn run() {
                 Box::new(e) as Box<dyn std::error::Error>
             })?;
 
-            // 初始化插件管理器并注册搜索索引
-            init_plugin_manager();
-
-            // 后台初始化：Worker / 网页快开索引 / 全局快捷键 / 自启动插件（异步，不阻塞 setup）
+            // 后台初始化：插件管理器 / Worker / 网页快开索引 / 全局快捷键 / 自启动插件
+            // 全部异步执行，launcher 窗口先展示（利用 bootCache 缓存默认列表）
             let app_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                // 插件管理器初始化（含磁盘扫描 + DB upsert + 搜索索引注册）
+                // 放在 spawn_blocking 中避免阻塞 tokio 异步线程
+                let app_handle_inner = app_handle.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    init_plugin_manager();
+                    // 通知前端插件索引已就绪，可以刷新默认列表
+                    let _ = app_handle_inner.emit("plugin-index-ready", ());
+                }).await;
+
                 services::background_worker::init_background_workers(app_handle.clone());
                 services::web_quick::sync_search_index();
                 shortcut_service::init_global_shortcuts(&app_handle);
@@ -553,6 +561,7 @@ pub fn run() {
             smart_preview_detect,
             // ═══ 插件管理 (20) ═══
             get_plugins,
+            get_plugins_lite,
             get_default_plugin_items,
             get_recent_usage,
             enable_plugin,

@@ -196,11 +196,11 @@ export default {
   // ─── 搜索结果 ───
   searchResults: {
     typeLabels: {
-      plugin: '插件',
+      'plugin': '插件',
       'web-quick': '快开',
-      setting: '设置',
-      app: '应用',
-      file: '文件',
+      'setting': '设置',
+      'app': '应用',
+      'file': '文件',
     },
     fileSection: '文件',
   },
@@ -236,6 +236,8 @@ export default {
       desc: '基本应用设置',
       language: '语言',
       languageDesc: '界面显示语言',
+      languageZh: '简体中文',
+      languageEn: 'English',
       startupBehavior: '启动行为',
       startupDesc: '应用启动后自动隐藏到菜单栏',
     },
@@ -285,6 +287,8 @@ export default {
       selectCommandFirst: '已录制快捷键，输入关键字命中命令后即可生效',
       pendingCommand: '请选择命令',
       notSet: '未设置',
+      clearShortcut: '清除快捷键',
+      pressKeys: '按下…',
     },
 
     // 插件
@@ -439,6 +443,9 @@ export default {
       providerDefaultModel: '默认模型',
       deleteConfirm: '确定要删除该自定义服务商吗？',
       noCustomProviders: '暂无自定义服务商，点击右上角添加',
+      currentActive: '当前使用',
+      defaultModelLabel: '默认模型:',
+      officialEndpoint: '官方端点:',
     },
 
     // 关于
@@ -834,6 +841,23 @@ export default {
     examples: '双语例句',
     listening: '朗读中...',
     playAudio: '发音',
+    aiModeLabel: 'AI 模式：',
+    aiTranslateBadge: 'AI 翻译',
+    aiNotConfiguredCompare: '【AI 暂未配置 API Key，请在设置中配置】',
+    fetchFailed: '获取失败',
+    compareEngine: '多源对照',
+    failedPrefix: '翻译失败',
+    langShort: {
+      auto: '自动',
+      zh: '中',
+      en: '英',
+      ja: '日',
+      ko: '韩',
+      fr: '法',
+      de: '德',
+      es: '西',
+      ru: '俄',
+    },
     languages: {
       zhCN: '中文',
       en: '英语',
@@ -1189,7 +1213,8 @@ console.log(hello);
     save: '保存',
     delete: '删除',
     urlHint: '使用 %s 作为搜索关键字占位符',
-    usageTip: '用法：在设置里把快捷键绑到「百度搜索」等条目 → 选中/复制文字 → 按快捷键即可搜索。URL 中用 %s 表示关键字。',
+    usageTip:
+      '用法：在设置里把快捷键绑到「百度搜索」等条目 → 选中/复制文字 → 按快捷键即可搜索。URL 中用 %s 表示关键字。',
     filterPlaceholder: '筛选名称 / 关键字...',
     searchEngine: '搜索引擎',
     namePlaceholder: '名称（如：百度搜索）',
@@ -1256,6 +1281,12 @@ console.log(hello);
     indexSZSE: '深证成指',
     indexChiNext: '创业板指',
     indexSTAR50: '科创50',
+    alertUp: '📈 涨',
+    alertDown: '📉 跌',
+    alertTitle: '{name} {direction}幅告警',
+    alertBody: '{name}({code}) 涨跌幅 {change}，当前价 {price}',
+    alertThresholdSet: '告警阈值: {threshold}%（点击清除）',
+    alertThresholdUnset: '设置涨跌幅告警(5%)',
   },
 
   // ─── 测网速 ───
@@ -1368,7 +1399,8 @@ console.log(hello);
     notEnabled: 'AI 未启用，请前往 设置 → AI 开启',
     noApiKey: '未配置 API Key，请前往 设置 → AI 填写',
     streamError: '流式输出错误',
-    tokenLimitReached: '已达到最大 Token 上限（max_tokens），未能输出完整回复。建议在「设置 → AI」中调大最大 Token 数后重新生成。',
+    tokenLimitReached:
+      '已达到最大 Token 上限（max_tokens），未能输出完整回复。建议在「设置 → AI」中调大最大 Token 数后重新生成。',
     noContentGenerated: '未能生成回复内容，请点击「重新生成」重试。',
     shortcutHint: 'Enter 发送 · Shift+Enter 换行',
     copyPrompt: '复制提示词',

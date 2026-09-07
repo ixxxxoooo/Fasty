@@ -1,0 +1,107 @@
+<!-- @author ixxxxoooo -->
+<script setup lang="ts">
+import { Info } from 'lucide-vue-next';
+</script>
+
+<template>
+  <section class="settings-section">
+    <div class="section-header">
+      <Info :size="20" class="section-header-icon" />
+      <div>
+        <h2 class="section-title">
+          {{ $t('settings.about.title') }}
+        </h2>
+        <p class="section-desc">
+          {{ $t('settings.about.desc') }}
+        </p>
+      </div>
+    </div>
+
+    <div class="about-card">
+      <img class="about-logo" src="/fasty-logo.png" alt="Fasty" draggable="false">
+      <div class="about-info">
+        <h3 class="about-name">
+          Fasty
+        </h3>
+        <p class="about-version">
+          {{ $t('common.version') }} 0.1.0
+        </p>
+        <p class="about-desc">
+          {{ $t('settings.about.intro') }}
+        </p>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="about-row">
+        <span class="detail-label">{{ $t('common.author') }}</span>
+        <span class="detail-value">ixxxxoooo</span>
+      </div>
+      <div class="about-row">
+        <span class="detail-label">{{ $t('settings.about.license') }}</span>
+        <span class="detail-value">MIT</span>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+@import './settings-section-shared.css';
+/* ─── 关于页 ─── */
+.about-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+}
+.about-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.about-info {
+  flex: 1;
+}
+.about-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+.about-version {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  margin-top: 2px;
+}
+.about-desc {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-top: 6px;
+}
+
+.about-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 50%, transparent);
+  font-size: 13px;
+}
+.about-row:last-child {
+  border-bottom: none;
+}
+
+.detail-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.detail-value {
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+</style>

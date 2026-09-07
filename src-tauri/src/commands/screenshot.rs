@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::commands::db::{db_list, db_put, db_remove};
+use crate::commands::db::{db_list_sync, db_put_sync, db_remove_sync};
 
 /// 插件 ID
 const PLUGIN_ID: &str = "screenshot";
@@ -126,7 +126,7 @@ fn save_history_record(path: &str) -> Result<(u32, u32), String> {
 
     let value =
         serde_json::to_string(&record).map_err(|e| format!("序列化历史记录失败: {e}"))?;
-    db_put(
+    db_put_sync(
         None, // 内部系统调用
         PLUGIN_ID.to_string(),
         format!("{HISTORY_PREFIX}{id}"),
@@ -253,11 +253,12 @@ pub fn copy_image_to_clipboard(data: String) -> Result<(), String> {
 #[tauri::command]
 pub fn get_screenshot_history(limit: Option<usize>) -> Vec<ScreenshotRecord> {
     let max = limit.unwrap_or(50);
-    let items = db_list(
+    let items = db_list_sync(
         None, // 内部系统调用
         PLUGIN_ID.to_string(),
         Some(HISTORY_PREFIX.to_string()),
-    ).unwrap_or_default();
+    )
+    .unwrap_or_default();
 
     let mut records: Vec<ScreenshotRecord> = items
         .into_iter()
@@ -275,11 +276,12 @@ pub fn get_screenshot_history(limit: Option<usize>) -> Vec<ScreenshotRecord> {
 #[tauri::command]
 pub fn delete_screenshot(id: String) -> Result<(), String> {
     let key = format!("{HISTORY_PREFIX}{id}");
-    let items = db_list(
+    let items = db_list_sync(
         None, // 内部系统调用
         PLUGIN_ID.to_string(),
         Some(HISTORY_PREFIX.to_string()),
-    ).unwrap_or_default();
+    )
+    .unwrap_or_default();
 
     if let Some(item) = items.into_iter().find(|i| i.key == key) {
         if let Ok(record) = serde_json::from_str::<ScreenshotRecord>(&item.value) {
@@ -289,7 +291,7 @@ pub fn delete_screenshot(id: String) -> Result<(), String> {
         }
     }
 
-    db_remove(None, PLUGIN_ID.to_string(), key)
+    db_remove_sync(None, PLUGIN_ID.to_string(), key)
 }
 
 /// 打开截图编辑器窗口（唯一权威路径，供 mainHide 与插件 UI 共用）

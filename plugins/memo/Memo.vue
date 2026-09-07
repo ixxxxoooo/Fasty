@@ -1,28 +1,25 @@
 <!-- @author ixxxxoooo -->
 <!-- 备忘录 — Typora 极简风格：左侧可折叠列表 + 右侧无干扰沉浸式书写 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import {
-  Plus, Trash2, Search, FileText, Volume2, VolumeX,
-  PanelLeftClose, PanelLeftOpen,
-} from 'lucide-vue-next';
-import MarkdownIt from 'markdown-it';
-import { useEditor, EditorContent } from '@tiptap/vue-3';
-import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import StarterKit from '@tiptap/starter-kit';
+import { EditorContent, useEditor } from '@tiptap/vue-3';
+import { FileText, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2, Volume2, VolumeX } from 'lucide-vue-next';
 import Turndown from 'turndown';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { getMarkdownIt } from '@/composables/useMarkdown';
 import { fasty } from '@/services/fasty-api';
 
 const { t, locale } = useI18n();
 
 /** 单条备忘录 */
 interface MemoNote {
-  id: string;
-  title: string;
-  content: string;
-  pinned: boolean;
-  updatedAt: number;
+  id: string
+  title: string
+  content: string
+  pinned: boolean
+  updatedAt: number
 }
 
 const rawPluginData = inject<any>('pluginData');
@@ -32,7 +29,8 @@ const searchQuery = ref('');
 
 /** 获取宿主注入的插件存储容器（兼容普通 reactive 对象与 Ref） */
 function getStorage(): Record<string, any> | null {
-  if (!rawPluginData) return null;
+  if (!rawPluginData)
+    return null;
   return ('value' in rawPluginData ? rawPluginData.value : rawPluginData) ?? null;
 }
 
@@ -45,7 +43,8 @@ try {
   if (saved !== null) {
     isSidebarCollapsed.value = saved === 'true';
   }
-} catch {
+}
+catch {
   // 忽略存储异常
 }
 
@@ -53,13 +52,14 @@ function toggleSidebar() {
   isSidebarCollapsed.value = !isSidebarCollapsed.value;
   try {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed.value));
-  } catch {
+  }
+  catch {
     // 忽略存储异常
   }
 }
 
-/** Markdown 渲染实例（markdown → HTML 填入 WYSIWYG 编辑器） */
-const md = new MarkdownIt({ html: true, linkify: true, typographer: true, breaks: true });
+/** Markdown 渲染实例（统一使用 useMarkdown 提供的安全实例） */
+const md = getMarkdownIt();
 
 /** HTML → Markdown（WYSIWYG 编辑结果存回 markdown，兼容旧数据） */
 const turndown = new Turndown({ headingStyle: 'atx', bulletListMarker: '-', codeBlockStyle: 'fenced' });
@@ -86,7 +86,8 @@ const editor = useEditor({
 
 /** 将当前选中笔记内容推入编辑器（切换笔记时） */
 function applyNoteToEditor(note: MemoNote | null) {
-  if (!note || !editor.value) return;
+  if (!note || !editor.value)
+    return;
   applyingExternal = true;
   editor.value.commands.setContent(renderMd(note.content));
   applyingExternal = false;
@@ -94,9 +95,11 @@ function applyNoteToEditor(note: MemoNote | null) {
 
 /** 编辑器内容同步回当前笔记（存为 Markdown） */
 function syncFromEditor(ed: { getHTML: () => string }) {
-  if (applyingExternal) return;
+  if (applyingExternal)
+    return;
   const note = activeNote.value;
-  if (!note) return;
+  if (!note)
+    return;
   note.content = turndown.turndown(ed.getHTML() || '');
   touchNote(note);
 }
@@ -130,16 +133,16 @@ const activeNote = computed(() => notes.value.find(n => n.id === activeId.value)
 /** 剥离常见 Markdown 标记，得到可读纯文本（供标题派生 / 列表预览） */
 function stripMarkdown(text: string): string {
   let s = text;
-  s = s.replace(/^#{1,6}\s+/gm, '');          // ATX 标题
-  s = s.replace(/^>\s?/gm, '');               // 引用
-  s = s.replace(/^[-*+]\s+/gm, '');           // 无序列表项
-  s = s.replace(/^\d+\.\s+/gm, '');           // 有序列表项
-  s = s.replace(/\*\*(.+?)\*\*/g, '$1');      // 粗体
-  s = s.replace(/\*(.+?)\*/g, '$1');          // 斜体
-  s = s.replace(/`(.+?)`/g, '$1');            // 行内代码
-  s = s.replace(/\[(.+?)\]\(.*?\)/g, '$1');   // 链接
-  s = s.replace(/!\[.*?\]\(.*?\)/g, '');      // 图片
-  s = s.replace(/[#*`_~|>]/g, '').trim();     // 兜底剥残留符号
+  s = s.replace(/^#{1,6}\s+/gm, ''); // ATX 标题
+  s = s.replace(/^>\s?/gm, ''); // 引用
+  s = s.replace(/^[-*+]\s+/gm, ''); // 无序列表项
+  s = s.replace(/^\d+\.\s+/gm, ''); // 有序列表项
+  s = s.replace(/\*\*(.+?)\*\*/g, '$1'); // 粗体
+  s = s.replace(/\*(.+?)\*/g, '$1'); // 斜体
+  s = s.replace(/`(.+?)`/g, '$1'); // 行内代码
+  s = s.replace(/\[(.+?)\]\(.*?\)/g, '$1'); // 链接
+  s = s.replace(/!\[.*?\]\(.*?\)/g, ''); // 图片
+  s = s.replace(/[#*`_~|>]/g, '').trim(); // 兜底剥残留符号
   return s;
 }
 
@@ -153,7 +156,8 @@ function deriveTitle(content: string): string {
 /** 获取列表项展示标题（优先用户输入的标题，其次正文首行摘要，最后兜底“无标题”） */
 function getNoteDisplayTitle(note: MemoNote): string {
   const custom = note.title?.trim();
-  if (custom) return custom;
+  if (custom)
+    return custom;
   return deriveTitle(note.content) || t('memo.untitled');
 }
 
@@ -162,14 +166,16 @@ const filteredNotes = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   let list = [...notes.value];
   if (q) {
-    list = list.filter(n =>
-      (n.title && n.title.toLowerCase().includes(q)) ||
-      (n.content && n.content.toLowerCase().includes(q)) ||
-      getNoteDisplayTitle(n).toLowerCase().includes(q),
+    list = list.filter(
+      n =>
+        (n.title && n.title.toLowerCase().includes(q))
+        || (n.content && n.content.toLowerCase().includes(q))
+        || getNoteDisplayTitle(n).toLowerCase().includes(q),
     );
   }
   list.sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (a.pinned !== b.pinned)
+      return a.pinned ? -1 : 1;
     return b.updatedAt - a.updatedAt;
   });
   return list;
@@ -177,7 +183,8 @@ const filteredNotes = computed(() => {
 
 /** 统计当前正文字符数（去除多余空白字符） */
 const contentLength = computed(() => {
-  if (!activeNote.value?.content) return 0;
+  if (!activeNote.value?.content)
+    return 0;
   return activeNote.value.content.replace(/\s+/g, '').length;
 });
 
@@ -222,7 +229,6 @@ function deleteNote(id: string) {
   saveData();
 }
 
-
 /** 更新备忘录字段（允许标题完全删空，绝不强制覆盖回写） */
 function touchNote(note: MemoNote) {
   note.updatedAt = Date.now();
@@ -240,7 +246,8 @@ const isSpeaking = ref(false);
 /** 朗读当前备忘录内容（剥离 Markdown 标记后朗读纯文本） */
 async function speakNote() {
   const note = activeNote.value;
-  if (!note || !note.content.trim()) return;
+  if (!note || !note.content.trim())
+    return;
   if (isSpeaking.value) {
     await fasty.tts.stop();
     isSpeaking.value = false;
@@ -249,9 +256,11 @@ async function speakNote() {
   try {
     isSpeaking.value = true;
     await fasty.tts.speak(stripMarkdown(note.content));
-  } catch {
+  }
+  catch {
     // 忽略
-  } finally {
+  }
+  finally {
     isSpeaking.value = false;
   }
 }
@@ -280,12 +289,12 @@ onUnmounted(async () => {
 <template>
   <div class="memo">
     <!-- 左侧列表（可折叠） -->
-    <aside :class="['sidebar', { collapsed: isSidebarCollapsed }]">
+    <aside class="sidebar" :class="[{ collapsed: isSidebarCollapsed }]">
       <div class="sidebar-inner">
         <div class="sidebar-head">
           <div class="search-wrap">
             <Search :size="13" class="search-icon" />
-            <input v-model="searchQuery" class="search-input" :placeholder="$t('memo.searchPlaceholder')" />
+            <input v-model="searchQuery" class="search-input" :placeholder="$t('memo.searchPlaceholder')">
           </div>
           <button class="ghost-btn" :title="$t('memo.addNew')" @click="addNote">
             <Plus :size="14" />
@@ -299,7 +308,7 @@ onUnmounted(async () => {
           <button
             v-for="note in filteredNotes"
             :key="note.id"
-            :class="['note-item', { active: note.id === activeId }]"
+            class="note-item" :class="[{ active: note.id === activeId }]"
             @click="selectNote(note.id)"
           >
             <div class="note-item-top">
@@ -342,11 +351,7 @@ onUnmounted(async () => {
               <VolumeX v-if="isSpeaking" :size="14" />
               <Volume2 v-else :size="14" />
             </button>
-            <button
-              class="ghost-btn del-btn"
-              :title="$t('common.delete')"
-              @click="deleteNote(activeNote.id)"
-            >
+            <button class="ghost-btn del-btn" :title="$t('common.delete')" @click="deleteNote(activeNote.id)">
               <Trash2 :size="14" />
             </button>
           </div>
@@ -360,7 +365,7 @@ onUnmounted(async () => {
               class="doc-title-input"
               :placeholder="$t('memo.titlePlaceholder')"
               @input="touchNote(activeNote)"
-            />
+            >
 
             <div class="typora-editor">
               <EditorContent :editor="editor" class="wysiwyg-content" />
@@ -425,7 +430,6 @@ onUnmounted(async () => {
   cursor: not-allowed;
 }
 
-
 .ghost-btn.del-btn:hover {
   background: color-mix(in srgb, var(--color-error) 12%, transparent);
   color: var(--color-error);
@@ -437,8 +441,13 @@ onUnmounted(async () => {
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 
 /* ── 左侧列表（平滑收起/展开） ── */
@@ -449,7 +458,10 @@ onUnmounted(async () => {
   flex-direction: column;
   border-right: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
-  transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, border-color 0.2s ease;
+  transition:
+    width 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.2s ease,
+    border-color 0.2s ease;
   overflow: hidden;
 }
 
@@ -557,7 +569,6 @@ onUnmounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 
 .note-preview {
   font-size: 11px;

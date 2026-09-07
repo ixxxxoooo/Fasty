@@ -1,32 +1,32 @@
 <!-- @author ixxxxoooo -->
 <!-- 翻译助手全新升级 — 多源翻译（MyMemory / AI四种风格 / 权威词典 / 多源对照）+ 英文发音修复 + 历史记录 + macOS 现代化卡片 UI -->
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, inject, computed } from 'vue';
-import { useI18n } from 'vue-i18n';
-import AppSelect from '@/components/common/AppSelect.vue';
-import { useRoute, useRouter } from 'vue-router';
-import { fasty } from '@/services/fasty-api';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Copy,
-  Check,
   ArrowLeftRight,
+  BookOpen,
+  Bot,
+  Check,
+  ClipboardPaste,
+  Columns2,
+  Copy,
+  Globe,
+  History,
   Loader2,
+  Settings as SettingsIcon,
+  Sparkles,
   Trash2,
   Volume2,
   VolumeX,
-  Bot,
-  Globe,
-  BookOpen,
-  Columns2,
-  History,
   X,
-  Sparkles,
-  ClipboardPaste,
-  Settings as SettingsIcon,
 } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import AppSelect from '@/components/common/AppSelect.vue';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { resolveEffectiveLanguages, swapLanguages, hasChinese } from './langUtils';
+import { hasChinese, resolveEffectiveLanguages, swapLanguages } from './langUtils';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -40,14 +40,10 @@ const sourceLang = ref('auto');
 const targetLang = ref('en');
 
 /** 源语言下拉选项 */
-const sourceLangOptions = computed(() =>
-  languages.value.map((l) => ({ value: l.code, label: l.label })),
-);
+const sourceLangOptions = computed(() => languages.value.map(l => ({ value: l.code, label: l.label })));
 /** 目标语言下拉选项（不含自动检测） */
 const targetLangOptions = computed(() =>
-  languages.value
-    .filter((l) => l.code !== 'auto')
-    .map((l) => ({ value: l.code, label: l.label })),
+  languages.value.filter(l => l.code !== 'auto').map(l => ({ value: l.code, label: l.label })),
 );
 const isTranslating = ref(false);
 const copiedField = ref('');
@@ -80,30 +76,30 @@ const compareAiResult = ref('');
 
 // ─── 权威词典状态 ───
 interface DictEntry {
-  word: string;
-  phonetic?: string;
-  audioUk?: string;
-  audioUs?: string;
+  word: string
+  phonetic?: string
+  audioUk?: string
+  audioUs?: string
   meanings: Array<{
-    partOfSpeech: string;
+    partOfSpeech: string
     definitions: Array<{
-      definition: string;
-      example?: string;
-    }>;
-  }>;
+      definition: string
+      example?: string
+    }>
+  }>
 }
 const dictEntry = ref<DictEntry | null>(null);
 const isDictLoading = ref(false);
 
 // ─── 历史记录 ───
 interface HistoryItem {
-  id: string;
-  sourceText: string;
-  resultText: string;
-  from: string;
-  to: string;
-  engine: string;
-  timestamp: number;
+  id: string
+  sourceText: string
+  resultText: string
+  from: string
+  to: string
+  engine: string
+  timestamp: number
 }
 const historyList = ref<HistoryItem[]>([]);
 const showHistoryDrawer = ref(false);
@@ -114,37 +110,35 @@ const speakingField = ref<'input' | 'result' | 'compareFree' | 'compareAi' | nul
 
 // ─── 语言定义 ───
 const languages = computed(() => [
-  { code: 'auto', label: t('translator.autoDetect'), short: '自动' },
-  { code: 'zh-CN', label: t('translator.languages.zhCN'), short: '中' },
-  { code: 'en', label: t('translator.languages.en'), short: '英' },
-  { code: 'ja', label: t('translator.languages.ja'), short: '日' },
-  { code: 'ko', label: t('translator.languages.ko'), short: '韩' },
-  { code: 'fr', label: t('translator.languages.fr'), short: '法' },
-  { code: 'de', label: t('translator.languages.de'), short: '德' },
-  { code: 'es', label: t('translator.languages.es'), short: '西' },
-  { code: 'ru', label: t('translator.languages.ru'), short: '俄' },
+  { code: 'auto', label: t('translator.autoDetect'), short: t('translator.langShort.auto') },
+  { code: 'zh-CN', label: t('translator.languages.zhCN'), short: t('translator.langShort.zh') },
+  { code: 'en', label: t('translator.languages.en'), short: t('translator.langShort.en') },
+  { code: 'ja', label: t('translator.languages.ja'), short: t('translator.langShort.ja') },
+  { code: 'ko', label: t('translator.languages.ko'), short: t('translator.langShort.ko') },
+  { code: 'fr', label: t('translator.languages.fr'), short: t('translator.langShort.fr') },
+  { code: 'de', label: t('translator.languages.de'), short: t('translator.langShort.de') },
+  { code: 'es', label: t('translator.languages.es'), short: t('translator.langShort.es') },
+  { code: 'ru', label: t('translator.languages.ru'), short: t('translator.langShort.ru') },
 ]);
 
 /** 常用快速语言胶囊 */
-const quickLangs = [
-  { code: 'zh-CN', label: '中' },
-  { code: 'en', label: '英' },
-  { code: 'ja', label: '日' },
-  { code: 'ko', label: '韩' },
-  { code: 'fr', label: '法' },
-  { code: 'de', label: '德' },
-];
+const quickLangs = computed(() => [
+  { code: 'zh-CN', label: t('translator.langShort.zh') },
+  { code: 'en', label: t('translator.langShort.en') },
+  { code: 'ja', label: t('translator.langShort.ja') },
+  { code: 'ko', label: t('translator.langShort.ko') },
+  { code: 'fr', label: t('translator.langShort.fr') },
+  { code: 'de', label: t('translator.langShort.de') },
+]);
 
 /** 是否为单个英文单词 */
 const isSingleEnglishWord = computed(() => {
   const trimmed = input.value.trim();
-  return /^[a-zA-Z\s'-]{1,40}$/.test(trimmed) && trimmed.split(/\s+/).length <= 2;
+  return /^[a-z\s'-]{1,40}$/i.test(trimmed) && trimmed.split(/\s+/).length <= 2;
 });
 
 /** 实际生效的源语言与目标语言 */
-const effectiveLanguages = computed(() =>
-  resolveEffectiveLanguages(sourceLang.value, targetLang.value, input.value),
-);
+const effectiveLanguages = computed(() => resolveEffectiveLanguages(sourceLang.value, targetLang.value, input.value));
 
 const effectiveSource = computed(() => effectiveLanguages.value.source);
 const effectiveTarget = computed(() => effectiveLanguages.value.target);
@@ -153,7 +147,8 @@ const effectiveTarget = computed(() => effectiveLanguages.value.target);
 
 watch(input, (v) => {
   pluginData.content = v;
-  if (translateTimer) clearTimeout(translateTimer);
+  if (translateTimer)
+    clearTimeout(translateTimer);
   if (!v.trim()) {
     result.value = '';
     compareFreeResult.value = '';
@@ -167,7 +162,8 @@ watch(input, (v) => {
 // 切换引擎、AI 风格或语言时重新翻译
 watch([engine, aiStyle, sourceLang, targetLang], () => {
   if (input.value.trim()) {
-    if (translateTimer) clearTimeout(translateTimer);
+    if (translateTimer)
+      clearTimeout(translateTimer);
     void triggerTranslationFlow();
   }
 });
@@ -176,26 +172,31 @@ watch([engine, aiStyle, sourceLang, targetLang], () => {
 
 async function triggerTranslationFlow() {
   const text = input.value.trim();
-  if (!text) return;
+  if (!text)
+    return;
 
   const reqId = ++currentRequestId;
 
   // 1. 如果是单词且在词典或免费模式下，后台自动检索英汉词典补充音标
   if (isSingleEnglishWord.value) {
     void fetchDictionary(text);
-  } else {
+  }
+  else {
     dictEntry.value = null;
   }
 
   // 2. 根据当前引擎模式执行翻译
   if (engine.value === 'compare') {
     await doCompareTranslate(text, reqId);
-  } else if (engine.value === 'ai') {
+  }
+  else if (engine.value === 'ai') {
     await doAiOnlyTranslate(text, reqId);
-  } else if (engine.value === 'dict') {
+  }
+  else if (engine.value === 'dict') {
     // 词典模式下同步获取翻译
     await doFreeTranslate(text, reqId);
-  } else {
+  }
+  else {
     // 默认免费 MyMemory 引擎
     await doFreeTranslate(text, reqId);
   }
@@ -210,14 +211,18 @@ async function doFreeTranslate(text: string, reqId?: number) {
       from: effectiveSource.value,
       to: effectiveTarget.value,
     });
-    if (reqId && reqId !== currentRequestId) return;
+    if (reqId && reqId !== currentRequestId)
+      return;
     result.value = translated;
     saveToHistory(text, translated, 'MyMemory');
-  } catch (e) {
-    if (reqId && reqId !== currentRequestId) return;
+  }
+  catch (e) {
+    if (reqId && reqId !== currentRequestId)
+      return;
     logger.error('translator', 'MyMemory 翻译失败', e);
     result.value = t('translator.translateFailed', { error: String(e) });
-  } finally {
+  }
+  finally {
     if (!reqId || reqId === currentRequestId) {
       isTranslating.value = false;
     }
@@ -236,14 +241,18 @@ async function doAiOnlyTranslate(text: string, reqId?: number) {
   isTranslating.value = true;
   try {
     const translated = await requestAiTranslation(text, aiStyle.value);
-    if (reqId && reqId !== currentRequestId) return;
+    if (reqId && reqId !== currentRequestId)
+      return;
     result.value = translated;
     saveToHistory(text, translated, `AI (${aiStyle.value})`);
-  } catch (e) {
-    if (reqId && reqId !== currentRequestId) return;
+  }
+  catch (e) {
+    if (reqId && reqId !== currentRequestId)
+      return;
     logger.error('translator', 'AI 翻译失败', e);
     result.value = t('translator.translateFailed', { error: String(e) });
-  } finally {
+  }
+  finally {
     if (!reqId || reqId === currentRequestId) {
       isTranslating.value = false;
     }
@@ -262,17 +271,19 @@ async function doCompareTranslate(text: string, reqId?: number) {
 
     const aiPromise = aiAvailable.value
       ? requestAiTranslation(text, aiStyle.value)
-      : Promise.resolve('【AI 暂未配置 API Key，请在设置中配置】');
+      : Promise.resolve(t('translator.aiNotConfiguredCompare'));
 
     const [freeRes, aiRes] = await Promise.allSettled([freePromise, aiPromise]);
-    if (reqId && reqId !== currentRequestId) return;
+    if (reqId && reqId !== currentRequestId)
+      return;
 
-    compareFreeResult.value = freeRes.status === 'fulfilled' ? freeRes.value : '获取失败';
-    compareAiResult.value = aiRes.status === 'fulfilled' ? aiRes.value : '获取失败';
+    compareFreeResult.value = freeRes.status === 'fulfilled' ? freeRes.value : t('translator.fetchFailed');
+    compareAiResult.value = aiRes.status === 'fulfilled' ? aiRes.value : t('translator.fetchFailed');
     result.value = compareFreeResult.value;
 
-    saveToHistory(text, `${compareFreeResult.value} | ${compareAiResult.value}`, '多源对照');
-  } finally {
+    saveToHistory(text, `${compareFreeResult.value} | ${compareAiResult.value}`, t('translator.compareEngine'));
+  }
+  finally {
     if (!reqId || reqId === currentRequestId) {
       isTranslating.value = false;
     }
@@ -282,28 +293,30 @@ async function doCompareTranslate(text: string, reqId?: number) {
 /** 调用底层 AI 进行专业翻译 */
 async function requestAiTranslation(text: string, style: AiStyle): Promise<string> {
   const langNames: Record<string, string> = {
-    auto: '',
+    'auto': '',
     'zh-CN': 'Simplified Chinese (简体中文)',
-    en: 'English (US)',
-    ja: 'Japanese (日本語)',
-    ko: 'Korean (한국어)',
-    fr: 'French (Français)',
-    de: 'German (Deutsch)',
-    es: 'Spanish (Español)',
-    ru: 'Russian (Русский)',
+    'en': 'English (US)',
+    'ja': 'Japanese (日本語)',
+    'ko': 'Korean (한국어)',
+    'fr': 'French (Français)',
+    'de': 'German (Deutsch)',
+    'es': 'Spanish (Español)',
+    'ru': 'Russian (Русский)',
   };
   const targetName = langNames[effectiveTarget.value] || effectiveTarget.value;
 
   let promptInstruction = `Translate the following text into ${targetName}.`;
   if (style === 'polish') {
     promptInstruction = `Translate and polish the following text into ${targetName}, making it elegant, natural, and fluent for native speakers.`;
-  } else if (style === 'academic') {
+  }
+  else if (style === 'academic') {
     promptInstruction = `Translate the following text into ${targetName} using formal, precise academic and scientific prose.`;
-  } else if (style === 'casual') {
+  }
+  else if (style === 'casual') {
     promptInstruction = `Translate the following text into ${targetName} using natural, colloquial, everyday conversational style.`;
   }
 
-  const reply = await invoke<{ role: string; content: string | null }>('ai_chat', {
+  const reply = await invoke<{ role: string, content: string | null }>('ai_chat', {
     messages: [
       {
         role: 'system',
@@ -336,9 +349,12 @@ async function fetchDictionary(word: string) {
       let usAudio = '';
       if (Array.isArray(item.phonetics)) {
         for (const p of item.phonetics) {
-          if (p.audio?.includes('-uk')) ukAudio = p.audio;
-          if (p.audio?.includes('-us')) usAudio = p.audio;
-          if (!ukAudio && p.audio) ukAudio = p.audio;
+          if (p.audio?.includes('-uk'))
+            ukAudio = p.audio;
+          if (p.audio?.includes('-us'))
+            usAudio = p.audio;
+          if (!ukAudio && p.audio)
+            ukAudio = p.audio;
         }
       }
 
@@ -356,20 +372,24 @@ async function fetchDictionary(word: string) {
         })),
       };
     }
-  } catch {
+  }
+  catch {
     dictEntry.value = null;
-  } finally {
+  }
+  finally {
     isDictLoading.value = false;
   }
 }
 
 /** 播放音频链接 */
 function playAudioUrl(url?: string) {
-  if (!url) return;
+  if (!url)
+    return;
   try {
     const audio = new Audio(url);
     audio.play();
-  } catch (err) {
+  }
+  catch (err) {
     logger.warn('translator', '音频播放失败', err);
   }
 }
@@ -379,13 +399,14 @@ function playAudioUrl(url?: string) {
 async function checkAiAvailability() {
   try {
     const config = await invoke<{
-      has_api_key?: boolean;
-      api_key_masked?: string;
-      provider?: string;
-      enabled?: boolean;
+      has_api_key?: boolean
+      api_key_masked?: string
+      provider?: string
+      enabled?: boolean
     }>('ai_get_config');
     aiAvailable.value = Boolean(config?.has_api_key && config?.enabled !== false);
-  } catch {
+  }
+  catch {
     aiAvailable.value = false;
   }
 }
@@ -407,7 +428,8 @@ async function goToSettings() {
     const { emit } = await import('@tauri-apps/api/event');
     await emit('super-panel-navigate', { pluginId: 'settings', query: { tab: 'ai' } });
     await router.push('/settings');
-  } catch {
+  }
+  catch {
     await router.push('/settings');
   }
 }
@@ -415,11 +437,15 @@ async function goToSettings() {
 // ─── TTS 朗读与英文发音修复 ───
 
 async function speakText(text: string, field: 'input' | 'result' | 'compareFree' | 'compareAi') {
-  if (!text.trim()) return;
+  if (!text.trim())
+    return;
   if (isSpeaking.value && speakingField.value === field) {
     try {
       await fasty.tts.stop();
-    } catch {}
+    }
+    catch (e) {
+      logger.warn('translator', '停止 TTS 朗读失败', e);
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -435,7 +461,8 @@ async function speakText(text: string, field: 'input' | 'result' | 'compareFree'
   try {
     // 优先调用 Rust 原生 TTS（Samantha 对应标准美式英语，Tingting 对应普通话）
     await fasty.tts.speak(text, 180, isEn ? 'Samantha' : 'Tingting');
-  } catch (e) {
+  }
+  catch (e) {
     logger.warn('translator', '原生 TTS 朗读异常，启用浏览器 SpeechSynthesis 备用方案', e);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const utterance = new SpeechSynthesisUtterance(text);
@@ -452,14 +479,18 @@ async function speakText(text: string, field: 'input' | 'result' | 'compareFree'
       window.speechSynthesis.speak(utterance);
       return;
     }
-  } finally {
+  }
+  finally {
     // 保护超时：原生 say 命令在朗读完毕后自动复位状态
-    setTimeout(() => {
-      if (speakingField.value === field) {
-        isSpeaking.value = false;
-        speakingField.value = null;
-      }
-    }, Math.min(Math.max(text.length * 90, 1500), 12000));
+    setTimeout(
+      () => {
+        if (speakingField.value === field) {
+          isSpeaking.value = false;
+          speakingField.value = null;
+        }
+      },
+      Math.min(Math.max(text.length * 90, 1500), 12000),
+    );
   }
 }
 
@@ -471,11 +502,15 @@ function loadHistory() {
     if (raw) {
       historyList.value = JSON.parse(raw);
     }
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('translator', '加载翻译历史失败', e);
+  }
 }
 
 function saveToHistory(src: string, res: string, eng: string) {
-  if (!src.trim() || !res.trim() || res.startsWith('翻译失败')) return;
+  if (!src.trim() || !res.trim() || res.startsWith(t('translator.failedPrefix')))
+    return;
   const item: HistoryItem = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     sourceText: src.slice(0, 300),
@@ -486,17 +521,23 @@ function saveToHistory(src: string, res: string, eng: string) {
     timestamp: Date.now(),
   };
   // 去重并限制最多保存 20 条
-  historyList.value = [item, ...historyList.value.filter((h) => h.sourceText !== item.sourceText)].slice(0, 20);
+  historyList.value = [item, ...historyList.value.filter(h => h.sourceText !== item.sourceText)].slice(0, 20);
   try {
     localStorage.setItem('fasty_translation_history', JSON.stringify(historyList.value));
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('translator', '保存翻译历史失败', e);
+  }
 }
 
 function clearHistory() {
   historyList.value = [];
   try {
     localStorage.removeItem('fasty_translation_history');
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('translator', '清空翻译历史失败', e);
+  }
 }
 
 function restoreHistory(item: HistoryItem) {
@@ -510,14 +551,19 @@ function restoreHistory(item: HistoryItem) {
 async function pasteFromClipboard() {
   try {
     const text = await navigator.clipboard.readText();
-    if (text) input.value = text;
-  } catch {}
+    if (text)
+      input.value = text;
+  }
+  catch (e) {
+    logger.warn('translator', '读取剪贴板失败', e);
+  }
 }
 
 function copyText(text: string, field: string) {
   fasty.clipboard.write(text);
   copiedField.value = field;
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
 }
 
@@ -537,11 +583,8 @@ function swapLangs() {
 }
 
 function applyIncomingContent() {
-  const incoming =
-    (route?.query?.text as string) ||
-    (route?.query?.initialContent as string) ||
-    pluginData.content ||
-    '';
+  const incoming
+    = (route?.query?.text as string) || (route?.query?.initialContent as string) || pluginData.content || '';
   if (incoming && incoming !== input.value) {
     input.value = incoming;
   }
@@ -580,7 +623,7 @@ onUnmounted(async () => {
       <div class="lang-selector-group">
         <AppSelect v-model="sourceLang" :options="sourceLangOptions" size="sm" />
 
-        <button class="icon-action-btn swap-btn" @click="swapLangs" :title="$t('translator.swap')">
+        <button class="icon-action-btn swap-btn" :title="$t('translator.swap')" @click="swapLangs">
           <ArrowLeftRight :size="13" />
         </button>
 
@@ -590,18 +633,18 @@ onUnmounted(async () => {
       <!-- 引擎分段选项卡 -->
       <div class="engine-segmented-control">
         <button
-          :class="['engine-tab', { active: engine === 'free' }]"
-          @click="selectEngine('free')"
+          class="engine-tab" :class="[{ active: engine === 'free' }]"
           :title="$t('translator.engineFree')"
+          @click="selectEngine('free')"
         >
           <Globe :size="12" />
           <span>MyMemory</span>
         </button>
 
         <button
-          :class="['engine-tab', { active: engine === 'ai', 'is-warn': !aiAvailable }]"
-          @click="selectEngine('ai')"
+          class="engine-tab" :class="[{ 'active': engine === 'ai', 'is-warn': !aiAvailable }]"
           :title="aiAvailable ? $t('translator.engineAi') : $t('translator.aiNotConfigured')"
+          @click="selectEngine('ai')"
         >
           <Bot :size="12" />
           <span>{{ $t('translator.engineAi') }}</span>
@@ -609,18 +652,18 @@ onUnmounted(async () => {
         </button>
 
         <button
-          :class="['engine-tab', { active: engine === 'compare' }]"
-          @click="selectEngine('compare')"
+          class="engine-tab" :class="[{ active: engine === 'compare' }]"
           :title="$t('translator.engineCompare')"
+          @click="selectEngine('compare')"
         >
           <Columns2 :size="12" />
           <span>{{ $t('translator.engineCompare') }}</span>
         </button>
 
         <button
-          :class="['engine-tab', { active: engine === 'dict' }]"
-          @click="selectEngine('dict')"
+          class="engine-tab" :class="[{ active: engine === 'dict' }]"
           :title="$t('translator.engineDict')"
+          @click="selectEngine('dict')"
         >
           <BookOpen :size="12" />
           <span>{{ $t('translator.engineDict') }}</span>
@@ -630,13 +673,20 @@ onUnmounted(async () => {
       <!-- 右侧工具 -->
       <div class="top-actions">
         <button
-          :class="['icon-action-btn', { active: showHistoryDrawer }]"
-          @click="showHistoryDrawer = !showHistoryDrawer"
+          class="icon-action-btn" :class="[{ active: showHistoryDrawer }]"
           :title="$t('translator.history')"
+          @click="showHistoryDrawer = !showHistoryDrawer"
         >
           <History :size="14" />
         </button>
-        <button class="icon-action-btn" @click="input = ''; result = ''" :title="$t('translator.clear')">
+        <button
+          class="icon-action-btn"
+          :title="$t('translator.clear')"
+          @click="
+            input = '';
+            result = '';
+          "
+        >
           <Trash2 :size="14" />
         </button>
       </div>
@@ -644,30 +694,18 @@ onUnmounted(async () => {
 
     <!-- ── AI 风格细选栏（当且仅当处于 AI 模式或对照模式） ── -->
     <div v-if="engine === 'ai' || engine === 'compare'" class="ai-style-bar">
-      <span class="style-label"><Sparkles :size="11" /> AI 模式：</span>
+      <span class="style-label"><Sparkles :size="11" /> {{ $t('translator.aiModeLabel') }}</span>
       <div class="style-chips">
-        <button
-          :class="['chip-btn', { active: aiStyle === 'direct' }]"
-          @click="aiStyle = 'direct'"
-        >
+        <button class="chip-btn" :class="[{ active: aiStyle === 'direct' }]" @click="aiStyle = 'direct'">
           {{ $t('translator.aiStyleDirect') }}
         </button>
-        <button
-          :class="['chip-btn', { active: aiStyle === 'polish' }]"
-          @click="aiStyle = 'polish'"
-        >
+        <button class="chip-btn" :class="[{ active: aiStyle === 'polish' }]" @click="aiStyle = 'polish'">
           {{ $t('translator.aiStylePolish') }}
         </button>
-        <button
-          :class="['chip-btn', { active: aiStyle === 'academic' }]"
-          @click="aiStyle = 'academic'"
-        >
+        <button class="chip-btn" :class="[{ active: aiStyle === 'academic' }]" @click="aiStyle = 'academic'">
           {{ $t('translator.aiStyleAcademic') }}
         </button>
-        <button
-          :class="['chip-btn', { active: aiStyle === 'casual' }]"
-          @click="aiStyle = 'casual'"
-        >
+        <button class="chip-btn" :class="[{ active: aiStyle === 'casual' }]" @click="aiStyle = 'casual'">
           {{ $t('translator.aiStyleCasual') }}
         </button>
       </div>
@@ -680,7 +718,7 @@ onUnmounted(async () => {
         <button
           v-for="ql in quickLangs"
           :key="ql.code"
-          :class="['strip-capsule', { active: targetLang === ql.code }]"
+          class="strip-capsule" :class="[{ active: targetLang === ql.code }]"
           @click="targetLang = ql.code"
         >
           {{ ql.label }}
@@ -692,25 +730,20 @@ onUnmounted(async () => {
     <main class="t-main-layout">
       <!-- 输入面板卡片 -->
       <div class="t-card input-card">
-        <textarea
-          v-model="input"
-          class="t-textarea"
-          :placeholder="$t('translator.inputPlaceholder')"
-          autofocus
-        />
+        <textarea v-model="input" class="t-textarea" :placeholder="$t('translator.inputPlaceholder')" autofocus />
         <div class="t-card-footer">
           <div class="footer-left">
             <button
               class="footer-btn"
-              @click="speakText(input, 'input')"
               :disabled="!input.trim()"
               :title="$t('translator.speak')"
+              @click="speakText(input, 'input')"
             >
               <VolumeX v-if="speakingField === 'input'" :size="13" class="pulse-icon" />
               <Volume2 v-else :size="13" />
               <span>{{ speakingField === 'input' ? $t('translator.listening') : $t('translator.speak') }}</span>
             </button>
-            <button class="footer-btn" @click="pasteFromClipboard" :title="$t('translator.paste')">
+            <button class="footer-btn" :title="$t('translator.paste')" @click="pasteFromClipboard">
               <ClipboardPaste :size="13" />
               <span>{{ $t('translator.paste') }}</span>
             </button>
@@ -730,19 +763,21 @@ onUnmounted(async () => {
         <!-- MyMemory 栏 -->
         <div class="t-card compare-card">
           <div class="t-card-header">
-            <div class="source-tag free"><Globe :size="11" /> MyMemory</div>
+            <div class="source-tag free">
+              <Globe :size="11" /> MyMemory
+            </div>
             <div class="header-tools">
               <button
                 class="card-action-btn"
-                @click="speakText(compareFreeResult, 'compareFree')"
                 :disabled="!compareFreeResult"
+                @click="speakText(compareFreeResult, 'compareFree')"
               >
                 <Volume2 :size="12" />
               </button>
               <button
                 class="card-action-btn"
-                @click="copyText(compareFreeResult, 'compareFree')"
                 :disabled="!compareFreeResult"
+                @click="copyText(compareFreeResult, 'compareFree')"
               >
                 <Check v-if="copiedField === 'compareFree'" :size="12" class="text-success" />
                 <Copy v-else :size="12" />
@@ -754,26 +789,30 @@ onUnmounted(async () => {
               <Loader2 :size="14" class="spin" />
               <span>{{ $t('translator.translating') }}</span>
             </div>
-            <p v-else class="result-text">{{ compareFreeResult || $t('translator.resultPlaceholder') }}</p>
+            <p v-else class="result-text">
+              {{ compareFreeResult || $t('translator.resultPlaceholder') }}
+            </p>
           </div>
         </div>
 
         <!-- AI 栏 -->
         <div class="t-card compare-card">
           <div class="t-card-header">
-            <div class="source-tag ai"><Bot :size="11" /> AI ({{ aiStyle }})</div>
+            <div class="source-tag ai">
+              <Bot :size="11" /> AI ({{ aiStyle }})
+            </div>
             <div class="header-tools">
               <button
                 class="card-action-btn"
-                @click="speakText(compareAiResult, 'compareAi')"
                 :disabled="!compareAiResult"
+                @click="speakText(compareAiResult, 'compareAi')"
               >
                 <Volume2 :size="12" />
               </button>
               <button
                 class="card-action-btn"
-                @click="copyText(compareAiResult, 'compareAi')"
                 :disabled="!compareAiResult"
+                @click="copyText(compareAiResult, 'compareAi')"
               >
                 <Check v-if="copiedField === 'compareAi'" :size="12" class="text-success" />
                 <Copy v-else :size="12" />
@@ -785,7 +824,9 @@ onUnmounted(async () => {
               <Loader2 :size="14" class="spin" />
               <span>{{ $t('translator.translating') }}</span>
             </div>
-            <p v-else class="result-text">{{ compareAiResult || $t('translator.resultPlaceholder') }}</p>
+            <p v-else class="result-text">
+              {{ compareAiResult || $t('translator.resultPlaceholder') }}
+            </p>
           </div>
         </div>
       </div>
@@ -795,11 +836,10 @@ onUnmounted(async () => {
         <div class="t-card-header">
           <div class="badge-group">
             <span v-if="engine === 'ai'" class="engine-badge ai">
-              <Bot :size="11" /> AI 翻译 · {{ $t(`translator.aiStyle${aiStyle.charAt(0).toUpperCase() + aiStyle.slice(1)}`) }}
+              <Bot :size="11" /> {{ $t('translator.aiTranslateBadge') }} ·
+              {{ $t(`translator.aiStyle${aiStyle.charAt(0).toUpperCase() + aiStyle.slice(1)}`) }}
             </span>
-            <span v-else class="engine-badge free">
-              <Globe :size="11" /> MyMemory
-            </span>
+            <span v-else class="engine-badge free"> <Globe :size="11" /> MyMemory </span>
             <span v-if="isTranslating" class="translating-indicator">
               <Loader2 :size="12" class="spin" /> {{ $t('translator.translating') }}
             </span>
@@ -808,22 +848,22 @@ onUnmounted(async () => {
           <div class="header-tools">
             <button
               class="card-action-btn"
-              @click="speakText(result, 'result')"
               :disabled="!result.trim()"
               :title="$t('translator.speak')"
+              @click="speakText(result, 'result')"
             >
               <VolumeX v-if="speakingField === 'result'" :size="13" class="pulse-icon" />
               <Volume2 v-else :size="13" />
             </button>
             <button
               class="card-action-btn copy-main-btn"
-              @click="copyText(result, 'result')"
               :disabled="!result"
               :title="$t('translator.copy')"
+              @click="copyText(result, 'result')"
             >
               <Check v-if="copiedField === 'result'" :size="13" class="text-success" />
               <Copy v-else :size="13" />
-              <span>{{ copiedField === 'result' ? '已复制' : $t('translator.copy') }}</span>
+              <span>{{ copiedField === 'result' ? $t('common.copied') : $t('translator.copy') }}</span>
             </button>
           </div>
         </div>
@@ -843,18 +883,10 @@ onUnmounted(async () => {
               <span v-if="dictEntry.phonetic" class="dict-phonetic">{{ dictEntry.phonetic }}</span>
             </div>
             <div class="dict-audios">
-              <button
-                v-if="dictEntry.audioUk"
-                class="audio-pill"
-                @click="playAudioUrl(dictEntry.audioUk)"
-              >
+              <button v-if="dictEntry.audioUk" class="audio-pill" @click="playAudioUrl(dictEntry.audioUk)">
                 <Volume2 :size="11" /> {{ $t('translator.phoneticUk') }}
               </button>
-              <button
-                v-if="dictEntry.audioUs"
-                class="audio-pill"
-                @click="playAudioUrl(dictEntry.audioUs)"
-              >
+              <button v-if="dictEntry.audioUs" class="audio-pill" @click="playAudioUrl(dictEntry.audioUs)">
                 <Volume2 :size="11" /> {{ $t('translator.phoneticUs') }}
               </button>
             </div>
@@ -865,8 +897,12 @@ onUnmounted(async () => {
               <span class="pos-badge">{{ m.partOfSpeech }}</span>
               <div class="defs-list">
                 <div v-for="(def, dIdx) in m.definitions" :key="dIdx" class="def-entry">
-                  <p class="def-desc">{{ def.definition }}</p>
-                  <p v-if="def.example" class="def-example">“{{ def.example }}”</p>
+                  <p class="def-desc">
+                    {{ def.definition }}
+                  </p>
+                  <p v-if="def.example" class="def-example">
+                    “{{ def.example }}”
+                  </p>
                 </div>
               </div>
             </div>
@@ -882,10 +918,16 @@ onUnmounted(async () => {
           <div class="modal-icon-wrap">
             <Bot :size="24" />
           </div>
-          <h4 class="modal-title">{{ $t('translator.aiConfigTitle') }}</h4>
-          <p class="modal-desc">{{ $t('translator.aiConfigDesc') }}</p>
+          <h4 class="modal-title">
+            {{ $t('translator.aiConfigTitle') }}
+          </h4>
+          <p class="modal-desc">
+            {{ $t('translator.aiConfigDesc') }}
+          </p>
           <div class="modal-actions">
-            <button class="modal-cancel-btn" @click="showAiConfigDialog = false">取消</button>
+            <button class="modal-cancel-btn" @click="showAiConfigDialog = false">
+              {{ $t('common.cancel') }}
+            </button>
             <button class="modal-primary-btn" @click="goToSettings">
               <SettingsIcon :size="13" />
               <span>{{ $t('translator.goToSettings') }}</span>
@@ -917,14 +959,13 @@ onUnmounted(async () => {
           <div v-if="!historyList.length" class="history-empty">
             <span>{{ $t('translator.historyEmpty') }}</span>
           </div>
-          <div
-            v-for="h in historyList"
-            :key="h.id"
-            class="history-card"
-            @click="restoreHistory(h)"
-          >
-            <div class="h-src">{{ h.sourceText }}</div>
-            <div class="h-res">{{ h.resultText }}</div>
+          <div v-for="h in historyList" :key="h.id" class="history-card" @click="restoreHistory(h)">
+            <div class="h-src">
+              {{ h.sourceText }}
+            </div>
+            <div class="h-res">
+              {{ h.resultText }}
+            </div>
             <div class="h-meta">
               <span class="h-engine">{{ h.engine }}</span>
               <span class="h-time">{{ new Date(h.timestamp).toLocaleTimeString() }}</span>
@@ -1432,14 +1473,21 @@ onUnmounted(async () => {
   animation: pulse 1s ease-in-out infinite;
 }
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 .spin {
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 .text-success {
   color: var(--color-success, #10b981);

@@ -1,15 +1,12 @@
 <!-- @author ixxxxoooo -->
 <!-- 股票盯盘插件 — 管理模式（主窗口）+ 迷你模式（分离小窗） -->
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, inject, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { fasty } from '@/services/fasty-api';
 import { emit } from '@tauri-apps/api/event';
-import {
-  Plus, Trash2, RefreshCw, Settings2,
-  TrendingUp, Maximize2, Bell,
-} from 'lucide-vue-next';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { Bell, Maximize2, Plus, RefreshCw, Settings2, Trash2, TrendingUp } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 // ─────────────────────── 类型定义 ───────────────────────
@@ -17,41 +14,41 @@ import { logger } from '@/utils/logger';
 /** 自选股配置 */
 interface StockItem {
   /** 股票代码（如 600519） */
-  code: string;
+  code: string
   /** 市场标识: 1=沪, 0=深/创 */
-  market: number;
+  market: number
   /** 股票名称 */
-  name: string;
+  name: string
   /** 是否为内置指数（默认不可删除，但用户可选择删除） */
-  builtin?: boolean;
+  builtin?: boolean
   /** 涨跌幅告警阈值（百分比，正值表示涨幅超此值告警） */
-  alertThreshold?: number;
+  alertThreshold?: number
   /** 是否已触发过告警（防止重复通知） */
-  alerted?: boolean;
+  alerted?: boolean
 }
 
 /** 股票实时行情 */
 interface StockQuote {
-  code: string;
-  name: string;
-  price: number;
-  change: number;
-  changePercent: number;
-  open: number;
-  high: number;
-  low: number;
-  preClose: number;
-  volume: string;
+  code: string
+  name: string
+  price: number
+  change: number
+  changePercent: number
+  open: number
+  high: number
+  low: number
+  preClose: number
+  volume: string
   /** 是否已获取到数据 */
-  loaded: boolean;
+  loaded: boolean
 }
 
 /** 搜索建议项 */
 interface SuggestItem {
-  code: string;
-  name: string;
-  market: number;
-  type: string;
+  code: string
+  name: string
+  market: number
+  type: string
 }
 
 // ─────────────────────── 常量 ───────────────────────
@@ -74,8 +71,6 @@ function getDefaultIndices(): StockItem[] {
 }
 
 const pluginData = inject<Record<string, any>>('pluginData', {});
-const headerExtraRef = inject<import('vue').Ref<HTMLElement | null>>('headerExtraRef');
-const headerExtraEl = computed(() => headerExtraRef?.value ?? null);
 const isMounted = ref(false);
 
 /** 是否为独立小窗模式 */
@@ -118,7 +113,8 @@ const initialized = ref(false);
 const isTradingHours = computed(() => {
   const now = new Date();
   const day = now.getDay();
-  if (day === 0 || day === 6) return false;
+  if (day === 0 || day === 6)
+    return false;
   const t = now.getHours() * 60 + now.getMinutes();
   // 9:15-11:30 集合竞价+上午盘, 13:00-15:00 下午盘
   return (t >= 555 && t <= 690) || (t >= 780 && t <= 900);
@@ -129,18 +125,17 @@ const isTradingHours = computed(() => {
  * - 交易时段：用户配置值（默认 5s）
  * - 非交易时段：60s（节省流量和 API 调用）
  */
-const actualInterval = computed(() => isTradingHours.value ? refreshInterval.value : 60);
+const actualInterval = computed(() => (isTradingHours.value ? refreshInterval.value : 60));
 
 /** 小窗透明度 CSS */
-const opacityStyle = computed(() => isStandalone.value
-  ? { opacity: opacity.value / 100 }
-  : {},
-);
+const opacityStyle = computed(() => (isStandalone.value ? { opacity: opacity.value / 100 } : {}));
 
 /** 刷新状态文案 */
 const refreshStatusText = computed(() => {
-  if (isRefreshing.value) return t('stock.refreshing');
-  if (countdown.value > 0) return t('stock.refreshCountdown', { countdown: countdown.value });
+  if (isRefreshing.value)
+    return t('stock.refreshing');
+  if (countdown.value > 0)
+    return t('stock.refreshCountdown', { countdown: countdown.value });
   return t('stock.refreshEvery', { interval: actualInterval.value });
 });
 
@@ -153,7 +148,8 @@ const refreshStatusText = computed(() => {
 function restoreFromPluginData() {
   if (pluginData.stocks && Array.isArray(pluginData.stocks) && pluginData.stocks.length > 0) {
     stocks.value = pluginData.stocks;
-  } else {
+  }
+  else {
     // 首次使用：填充默认四大指数
     stocks.value = [...getDefaultIndices()];
   }
@@ -171,7 +167,8 @@ function restoreFromPluginData() {
 
 /** 保存数据到 pluginData（自动持久化） */
 function syncToPluginData() {
-  if (!initialized.value) return;
+  if (!initialized.value)
+    return;
   pluginData.stocks = stocks.value;
   pluginData.refreshInterval = refreshInterval.value;
   pluginData.opacity = opacity.value;
@@ -196,7 +193,8 @@ watch([stocks, refreshInterval, opacity, miniWindow], syncToPluginData, { deep: 
  *   f12=代码, f14=名称, f15=最高, f16=最低, f17=今开, f18=昨收
  */
 async function fetchQuotes() {
-  if (stocks.value.length === 0) return;
+  if (stocks.value.length === 0)
+    return;
   isRefreshing.value = true;
   try {
     const secids = stocks.value.map(s => `${s.market}.${s.code}`).join(',');
@@ -227,38 +225,51 @@ async function fetchQuotes() {
     lastRefreshTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
     // 检查价格告警
     await checkPriceAlerts();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('stock-ticker', '获取行情失败', e);
-  } finally {
+  }
+  finally {
     isRefreshing.value = false;
   }
 }
 
 /** 格式化成交量 */
 function formatVolume(vol: number | null): string {
-  if (!vol) return '--';
-  if (vol >= 10000_0000) return (vol / 10000_0000).toFixed(2) + t('stock.volumeYi');
-  if (vol >= 10000) return (vol / 10000).toFixed(1) + t('stock.volumeWan');
+  if (!vol)
+    return '--';
+  if (vol >= 10000_0000)
+    return (vol / 10000_0000).toFixed(2) + t('stock.volumeYi');
+  if (vol >= 10000)
+    return (vol / 10000).toFixed(1) + t('stock.volumeWan');
   return String(vol);
 }
 
 /** 检查价格告警并发送通知 */
 async function checkPriceAlerts() {
   for (const stock of stocks.value) {
-    if (!stock.alertThreshold || stock.alerted) continue;
+    if (!stock.alertThreshold || stock.alerted)
+      continue;
     const q = quotes[stock.code];
-    if (!q?.loaded) continue;
+    if (!q?.loaded)
+      continue;
     const absPct = Math.abs(q.changePercent);
     if (absPct >= stock.alertThreshold) {
       try {
-        const direction = q.changePercent > 0 ? '📈 涨' : '📉 跌';
+        const direction = q.changePercent > 0 ? t('stock.alertUp') : t('stock.alertDown');
         await fasty.showNotificationWithId(
-          `${q.name} ${direction}幅告警`,
-          `${q.name}(${stock.code}) 涨跌幅 ${formatChange(q.changePercent)}，当前价 ${formatPrice(q.price)}`,
+          t('stock.alertTitle', { name: q.name, direction }),
+          t('stock.alertBody', {
+            name: q.name,
+            code: stock.code,
+            change: formatChange(q.changePercent),
+            price: formatPrice(q.price),
+          }),
           `stock-alert-${stock.code}`,
         );
         stock.alerted = true;
-      } catch {
+      }
+      catch {
         // 忽略通知错误
       }
     }
@@ -274,7 +285,10 @@ function setAlertThreshold(idx: number, threshold: number | undefined) {
 /** 搜索股票（东方财富搜索 API） */
 async function searchStock() {
   const q = searchQuery.value.trim();
-  if (!q) { searchResults.value = []; return; }
+  if (!q) {
+    searchResults.value = [];
+    return;
+  }
   try {
     const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(q)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=8`;
     const resp = await fasty.httpRequest({ url, method: 'GET', timeout: 8000 });
@@ -295,14 +309,16 @@ async function searchStock() {
       }
       searchResults.value = list;
     }
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('stock-ticker', '搜索股票失败', e);
   }
 }
 
 /** 防抖搜索 */
 function onSearchInput() {
-  if (searchTimer) clearTimeout(searchTimer);
+  if (searchTimer)
+    clearTimeout(searchTimer);
   searchTimer = setTimeout(searchStock, 300);
 }
 
@@ -310,7 +326,8 @@ function onSearchInput() {
 
 /** 添加自选股 */
 function addStock(item: SuggestItem) {
-  if (stocks.value.some(s => s.code === item.code && s.market === item.market)) return;
+  if (stocks.value.some(s => s.code === item.code && s.market === item.market))
+    return;
   stocks.value.push({ code: item.code, market: item.market, name: item.name });
   searchQuery.value = '';
   searchResults.value = [];
@@ -321,7 +338,8 @@ function addStock(item: SuggestItem) {
 /** 删除自选股 */
 function removeStock(idx: number) {
   const removed = stocks.value.splice(idx, 1);
-  if (removed.length > 0) delete quotes[removed[0].code];
+  if (removed.length > 0)
+    delete quotes[removed[0].code];
 }
 
 /** 检查股票是否已在自选列表中 */
@@ -348,19 +366,27 @@ function startAutoRefresh() {
 
   // 倒计时显示定时器（每秒 -1）
   countdownTimer = setInterval(() => {
-    if (countdown.value > 0) countdown.value--;
+    if (countdown.value > 0)
+      countdown.value--;
   }, 1000);
 }
 
 function stopAutoRefresh() {
-  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
-  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
   countdown.value = 0;
 }
 
 /** 刷新间隔或交易时段变化时重启定时器 */
 watch(actualInterval, () => {
-  if (stocks.value.length > 0) startAutoRefresh();
+  if (stocks.value.length > 0)
+    startAutoRefresh();
 });
 
 // ─────────────────────── 返回主窗口 ───────────────────────
@@ -377,7 +403,8 @@ async function returnToMainWindow() {
     await fasty.showMainWindow();
     const win = getCurrentWebviewWindow();
     await win.close();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('stock-ticker', '返回主窗口失败', e);
   }
 }
@@ -386,14 +413,17 @@ async function returnToMainWindow() {
 
 /** 涨跌颜色（A 股：红涨绿跌） */
 function changeColor(pct: number): string {
-  if (pct > 0) return '#ee3b3b';
-  if (pct < 0) return '#00b578';
+  if (pct > 0)
+    return '#ee3b3b';
+  if (pct < 0)
+    return '#00b578';
   return 'var(--color-text-secondary)';
 }
 
 /** 涨跌幅文本 */
 function formatChange(pct: number): string {
-  if (pct > 0) return `+${pct.toFixed(2)}%`;
+  if (pct > 0)
+    return `+${pct.toFixed(2)}%`;
   return `${pct.toFixed(2)}%`;
 }
 
@@ -409,7 +439,8 @@ onMounted(async () => {
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
-  } catch {
+  }
+  catch {
     isStandalone.value = false;
   }
 
@@ -434,8 +465,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopAutoRefresh();
-  if (searchTimer) clearTimeout(searchTimer);
-  if (subInputUnlisten) subInputUnlisten();
+  if (searchTimer)
+    clearTimeout(searchTimer);
+  if (subInputUnlisten)
+    subInputUnlisten();
   void fasty.removeSubInput();
 });
 </script>
@@ -458,11 +491,7 @@ onUnmounted(() => {
 
     <!-- 股票列表 -->
     <div class="mini-list">
-      <div
-        v-for="stock in stocks"
-        :key="`${stock.market}.${stock.code}`"
-        class="mini-item"
-      >
+      <div v-for="stock in stocks" :key="`${stock.market}.${stock.code}`" class="mini-item">
         <span class="mini-name">{{ quotes[stock.code]?.name ?? stock.name }}</span>
         <template v-if="quotes[stock.code]?.loaded">
           <span class="mini-price" :style="{ color: changeColor(quotes[stock.code].changePercent) }">
@@ -472,11 +501,12 @@ onUnmounted(() => {
             class="mini-change"
             :style="{
               color: changeColor(quotes[stock.code].changePercent),
-              background: quotes[stock.code].changePercent > 0
-                ? 'rgba(238,59,59,0.12)'
-                : quotes[stock.code].changePercent < 0
-                  ? 'rgba(0,181,120,0.12)'
-                  : 'var(--color-bg-secondary)'
+              background:
+                quotes[stock.code].changePercent > 0
+                  ? 'rgba(238,59,59,0.12)'
+                  : quotes[stock.code].changePercent < 0
+                    ? 'rgba(0,181,120,0.12)'
+                    : 'var(--color-bg-secondary)',
             }"
           >
             {{ formatChange(quotes[stock.code].changePercent) }}
@@ -488,7 +518,9 @@ onUnmounted(() => {
         </template>
       </div>
 
-      <div v-if="stocks.length === 0" class="mini-empty">{{ $t('stock.noWatchlist') }}</div>
+      <div v-if="stocks.length === 0" class="mini-empty">
+        {{ $t('stock.noWatchlist') }}
+      </div>
     </div>
 
     <!-- 底部状态 -->
@@ -516,7 +548,9 @@ onUnmounted(() => {
             <span class="search-name">{{ item.name }}</span>
           </div>
           <span class="search-type">{{ item.type }}</span>
-          <span class="search-market">{{ item.market === 1 ? $t('stock.marketShanghai') : $t('stock.marketShenzhen') }}</span>
+          <span class="search-market">{{
+            item.market === 1 ? $t('stock.marketShanghai') : $t('stock.marketShenzhen')
+          }}</span>
           <span v-if="isStockAdded(item.code, item.market)" class="added-label">{{ $t('stock.added') }}</span>
           <Plus v-else :size="14" class="add-icon" />
         </div>
@@ -532,7 +566,12 @@ onUnmounted(() => {
         <button class="lh-btn" :title="$t('stock.manualRefresh')" @click="fetchQuotes">
           <RefreshCw :size="13" :class="{ spin: isRefreshing }" />
         </button>
-        <button class="lh-btn" :class="{ active: showSettings }" :title="$t('stock.settings')" @click="showSettings = !showSettings">
+        <button
+          class="lh-btn"
+          :class="{ active: showSettings }"
+          :title="$t('stock.settings')"
+          @click="showSettings = !showSettings"
+        >
           <Settings2 :size="13" />
         </button>
       </div>
@@ -541,31 +580,19 @@ onUnmounted(() => {
       <div v-if="showSettings" class="settings-panel">
         <div class="setting-row">
           <span class="setting-label">{{ $t('stock.refreshInterval') }}</span>
-          <input
-            v-model.number="refreshInterval"
-            type="number"
-            min="3"
-            max="60"
-            class="setting-input"
-          />
+          <input v-model.number="refreshInterval" type="number" min="3" max="60" class="setting-input">
           <span class="setting-unit">{{ $t('stock.seconds') }}</span>
           <span class="setting-note">{{ $t('stock.nonTradingNote') }}</span>
         </div>
         <div class="setting-row">
           <span class="setting-label">{{ $t('stock.windowOpacity') }}</span>
-          <input
-            v-model.number="opacity"
-            type="range"
-            min="30"
-            max="100"
-            class="setting-slider"
-          />
+          <input v-model.number="opacity" type="range" min="30" max="100" class="setting-slider">
           <span class="setting-val">{{ opacity }}%</span>
         </div>
         <div class="setting-row">
           <span class="setting-label">{{ $t('stock.miniWindow') }}</span>
           <label class="setting-toggle">
-            <input type="checkbox" v-model="miniWindow" />
+            <input v-model="miniWindow" type="checkbox">
             <span class="setting-note">{{ $t('stock.miniWindowHint') }}</span>
           </label>
         </div>
@@ -579,15 +606,11 @@ onUnmounted(() => {
         <span class="th-name">{{ $t('stock.name') }}</span>
         <span class="th-price">{{ $t('stock.currentPrice') }}</span>
         <span class="th-change">{{ $t('stock.changePercent') }}</span>
-        <span class="th-op"></span>
+        <span class="th-op" />
       </div>
 
       <!-- 数据行 -->
-      <div
-        v-for="(stock, idx) in stocks"
-        :key="`${stock.market}.${stock.code}`"
-        class="stock-row"
-      >
+      <div v-for="(stock, idx) in stocks" :key="`${stock.market}.${stock.code}`" class="stock-row">
         <div class="sr-name">
           <div class="sr-name-row">
             <span class="sr-stockname">{{ quotes[stock.code]?.name ?? stock.name }}</span>
@@ -606,8 +629,12 @@ onUnmounted(() => {
           :style="{
             color: quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : '',
             background: quotes[stock.code]?.loaded
-              ? (quotes[stock.code].changePercent > 0 ? 'rgba(238,59,59,0.1)' : quotes[stock.code].changePercent < 0 ? 'rgba(0,181,120,0.1)' : '')
-              : ''
+              ? quotes[stock.code].changePercent > 0
+                ? 'rgba(238,59,59,0.1)'
+                : quotes[stock.code].changePercent < 0
+                  ? 'rgba(0,181,120,0.1)'
+                  : ''
+              : '',
           }"
         >
           {{ quotes[stock.code]?.loaded ? formatChange(quotes[stock.code].changePercent) : '--%' }}
@@ -618,7 +645,11 @@ onUnmounted(() => {
         <button
           class="sr-alert"
           :class="{ active: stock.alertThreshold }"
-          :title="stock.alertThreshold ? `告警阈值: ${stock.alertThreshold}%（点击清除）` : '设置涨跌幅告警(5%)'"
+          :title="
+            stock.alertThreshold
+              ? $t('stock.alertThresholdSet', { threshold: stock.alertThreshold })
+              : $t('stock.alertThresholdUnset')
+          "
           @click="setAlertThreshold(idx, stock.alertThreshold ? undefined : 5)"
         >
           <Bell :size="12" />
@@ -626,9 +657,11 @@ onUnmounted(() => {
       </div>
 
       <div v-if="stocks.length === 0" class="empty-state">
-        <TrendingUp :size="32" style="color:var(--color-text-tertiary)" />
+        <TrendingUp :size="32" style="color: var(--color-text-tertiary)" />
         <p>{{ $t('stock.emptySearchHint') }}</p>
-        <p class="empty-hint">{{ $t('stock.emptyDetachHint') }}</p>
+        <p class="empty-hint">
+          {{ $t('stock.emptyDetachHint') }}
+        </p>
       </div>
     </div>
 
@@ -710,7 +743,9 @@ onUnmounted(() => {
   border-radius: 4px;
   line-height: 1.4;
 }
-.mini-item:hover { background: var(--color-bg-secondary); }
+.mini-item:hover {
+  background: var(--color-bg-secondary);
+}
 .mini-name {
   flex: 1;
   font-size: 11px;
@@ -736,7 +771,9 @@ onUnmounted(() => {
   padding: 1px 4px;
   border-radius: 3px;
 }
-.loading-placeholder { color: var(--color-text-tertiary) !important; }
+.loading-placeholder {
+  color: var(--color-text-tertiary) !important;
+}
 
 .mini-empty {
   text-align: center;
@@ -760,8 +797,14 @@ onUnmounted(() => {
   font-size: 9px;
   font-weight: 500;
 }
-.mini-status.trading { color: #ee3b3b; background: rgba(238,59,59,0.1); }
-.mini-status.closed { color: var(--color-text-tertiary); background: var(--color-bg-secondary); }
+.mini-status.trading {
+  color: #ee3b3b;
+  background: rgba(238, 59, 59, 0.1);
+}
+.mini-status.closed {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-secondary);
+}
 .mini-update-time {
   margin-left: auto;
   font-size: 9px;
@@ -792,7 +835,7 @@ onUnmounted(() => {
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   max-height: 240px;
   overflow-y: auto;
 }
@@ -803,18 +846,56 @@ onUnmounted(() => {
   padding: 8px 12px;
   cursor: pointer;
 }
-.search-item:hover { background: var(--color-bg-secondary); }
-.search-item.is-added { opacity: 0.5; cursor: default; }
-.search-item-left { flex: 1; display: flex; gap: 8px; align-items: baseline; }
-.search-code { font-size: 13px; font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
-.search-name { font-size: 12px; color: var(--color-text-secondary); }
-.search-type { font-size: 10px; color: var(--color-text-tertiary); }
-.search-market { font-size: 10px; padding: 1px 5px; background: var(--color-bg-secondary); border-radius: 3px; color: var(--color-text-tertiary); }
-.add-icon { color: var(--color-accent); flex-shrink: 0; }
-.added-label { font-size: 10px; color: var(--color-text-tertiary); }
+.search-item:hover {
+  background: var(--color-bg-secondary);
+}
+.search-item.is-added {
+  opacity: 0.5;
+  cursor: default;
+}
+.search-item-left {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.search-code {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.search-name {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.search-type {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+.search-market {
+  font-size: 10px;
+  padding: 1px 5px;
+  background: var(--color-bg-secondary);
+  border-radius: 3px;
+  color: var(--color-text-tertiary);
+}
+.add-icon {
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+.added-label {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
 
 /* 列表 */
-.stock-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.stock-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
 .list-header {
   display: flex;
   align-items: center;
@@ -823,8 +904,15 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--color-border-light);
   flex-shrink: 0;
 }
-.lh-title { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
-.lh-count { font-size: 11px; color: var(--color-text-tertiary); }
+.lh-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.lh-count {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
 .lh-refresh-status {
   margin-left: auto;
   font-size: 10px;
@@ -832,15 +920,25 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 .lh-btn {
-  width: 26px; height: 26px;
-  border: 1px solid var(--color-border); background: var(--color-bg-primary);
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
   color: var(--color-text-secondary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.lh-btn:hover { background: var(--color-bg-secondary); }
-.lh-btn.active { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
+.lh-btn:hover {
+  background: var(--color-bg-secondary);
+}
+.lh-btn.active {
+  background: var(--color-accent);
+  color: #fff;
+  border-color: var(--color-accent);
+}
 
 /* 设置面板 */
 .settings-panel {
@@ -858,7 +956,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
 }
-.setting-label { font-size: 12px; color: var(--color-text-secondary); min-width: 80px; }
+.setting-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  min-width: 80px;
+}
 .setting-input {
   width: 52px;
   padding: 3px 6px;
@@ -869,12 +971,34 @@ onUnmounted(() => {
   font-size: 12px;
   text-align: center;
 }
-.setting-unit { font-size: 12px; color: var(--color-text-tertiary); }
-.setting-note { font-size: 10px; color: var(--color-text-quaternary, var(--color-text-tertiary)); }
-.setting-slider { flex: 1; accent-color: var(--color-accent); }
-.setting-val { font-size: 11px; color: var(--color-text-tertiary); min-width: 32px; text-align: right; }
-.setting-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.setting-toggle input { accent-color: var(--color-accent); cursor: pointer; }
+.setting-unit {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+.setting-note {
+  font-size: 10px;
+  color: var(--color-text-quaternary, var(--color-text-tertiary));
+}
+.setting-slider {
+  flex: 1;
+  accent-color: var(--color-accent);
+}
+.setting-val {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  min-width: 32px;
+  text-align: right;
+}
+.setting-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.setting-toggle input {
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
 .setting-hint {
   font-size: 11px;
   color: var(--color-text-tertiary);
@@ -891,10 +1015,20 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
-.th-name { flex: 1; }
-.th-price { width: 70px; text-align: right; }
-.th-change { width: 72px; text-align: right; }
-.th-op { width: 28px; }
+.th-name {
+  flex: 1;
+}
+.th-price {
+  width: 70px;
+  text-align: right;
+}
+.th-change {
+  width: 72px;
+  text-align: right;
+}
+.th-op {
+  width: 28px;
+}
 
 /* 数据行 */
 .stock-row {
@@ -903,21 +1037,43 @@ onUnmounted(() => {
   padding: 8px 4px;
   border-bottom: 1px solid var(--color-border-light);
 }
-.stock-row:last-child { border-bottom: none; }
-.stock-row:hover { background: var(--color-bg-secondary); border-radius: var(--radius-sm); }
-.sr-name { flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.sr-name-row { display: flex; align-items: center; gap: 4px; }
-.sr-stockname { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+.stock-row:last-child {
+  border-bottom: none;
+}
+.stock-row:hover {
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+}
+.sr-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sr-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sr-stockname {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
 .sr-tag {
   font-size: 9px;
   padding: 0 4px;
   border-radius: 3px;
-  background: rgba(59,130,246,0.1);
+  background: rgba(59, 130, 246, 0.1);
   color: #3b82f6;
   font-weight: 500;
   line-height: 16px;
 }
-.sr-code { font-size: 10px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.sr-code {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
 .sr-price {
   width: 70px;
   text-align: right;
@@ -936,21 +1092,50 @@ onUnmounted(() => {
   margin-left: 8px;
 }
 .sr-del {
-  width: 24px; height: 24px;
-  border: none; background: transparent;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--radius-sm);
   opacity: 0;
   margin-left: 4px;
 }
-.stock-row:hover .sr-del { opacity: 1; }
-.sr-del:hover { background: rgba(238,59,59,0.1); color: #ee3b3b; }
-.sr-alert { width: 24px; height: 24px; border: none; background: transparent; color: var(--color-text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); opacity: 0; }
-.stock-row:hover .sr-alert { opacity: 1; }
-.sr-alert.active { opacity: 1; color: #f59e0b; }
-.sr-alert:hover { background: rgba(245,158,11,0.1); color: #f59e0b; }
+.stock-row:hover .sr-del {
+  opacity: 1;
+}
+.sr-del:hover {
+  background: rgba(238, 59, 59, 0.1);
+  color: #ee3b3b;
+}
+.sr-alert {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+}
+.stock-row:hover .sr-alert {
+  opacity: 1;
+}
+.sr-alert.active {
+  opacity: 1;
+  color: #f59e0b;
+}
+.sr-alert:hover {
+  background: rgba(245, 158, 11, 0.1);
+  color: #f59e0b;
+}
 
 /* 空状态 */
 .empty-state {
@@ -963,7 +1148,10 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   font-size: 13px;
 }
-.empty-hint { font-size: 11px; color: var(--color-text-quaternary, var(--color-text-tertiary)); }
+.empty-hint {
+  font-size: 11px;
+  color: var(--color-text-quaternary, var(--color-text-tertiary));
+}
 
 /* 底部 */
 .manage-footer {
@@ -980,12 +1168,31 @@ onUnmounted(() => {
   font-size: 11px;
   font-weight: 500;
 }
-.status.trading { color: #ee3b3b; background: rgba(238,59,59,0.08); }
-.status.closed { color: var(--color-text-tertiary); background: var(--color-bg-secondary); }
-.last-refresh { font-size: 11px; color: var(--color-text-tertiary); }
-.interval-hint { font-size: 10px; color: var(--color-text-quaternary, var(--color-text-tertiary)); margin-left: auto; }
+.status.trading {
+  color: #ee3b3b;
+  background: rgba(238, 59, 59, 0.08);
+}
+.status.closed {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-secondary);
+}
+.last-refresh {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.interval-hint {
+  font-size: 10px;
+  color: var(--color-text-quaternary, var(--color-text-tertiary));
+  margin-left: auto;
+}
 
 /* 通用 */
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 </style>

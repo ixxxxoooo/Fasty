@@ -275,6 +275,26 @@ impl SearchEngine {
         self.rebuild_prefix_index();
     }
 
+    /// 批量注册插件到搜索索引（启动时使用，仅在最后重建一次前缀索引）
+    ///
+    /// # 参数
+    /// - `manifests`: 插件配置列表
+    pub fn register_plugins_batch(&mut self, manifests: &[PluginManifest]) {
+        log::info!("批量注册 {} 个插件到搜索索引", manifests.len());
+        for manifest in manifests {
+            // 先移除旧条目（不触发索引重建）
+            self.items
+                .retain(|idx| idx.item.plugin_id.as_deref() != Some(&manifest.id));
+
+            for item in Self::plugin_manifest_to_items(manifest) {
+                self.items.push(Self::make_indexed(item));
+            }
+        }
+        // 最后统一重建一次前缀索引
+        self.rebuild_prefix_index();
+        log::info!("批量搜索索引注册完成");
+    }
+
     /// 从搜索索引移除指定插件
     ///
     /// # 参数

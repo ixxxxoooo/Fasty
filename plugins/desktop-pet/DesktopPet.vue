@@ -1,15 +1,15 @@
 <!-- @author ixxxxoooo -->
 <!-- 桌面宠物 — 可爱猫耳萌宠女孩，透明异形，全区域可拖动 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, inject, type Ref } from 'vue';
-import { useI18n } from 'vue-i18n';
+import type { Ref } from 'vue';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { X, Pin, PinOff } from 'lucide-vue-next';
+import { Pin, PinOff, X } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
-const isStandalone = inject('isStandalone', ref(false)) as Ref<boolean>;
 
 type Mood = 'idle' | 'happy' | 'sleep' | 'wave';
 
@@ -24,28 +24,38 @@ let idleTimer: ReturnType<typeof setInterval> | null = null;
 
 const moodLabel = computed(() => {
   switch (mood.value) {
-    case 'happy': return t('desktopPet.moodHappy');
-    case 'sleep': return t('desktopPet.moodSleep');
-    case 'wave': return t('desktopPet.moodWave');
-    default: return t('desktopPet.moodIdle');
+    case 'happy':
+      return t('desktopPet.moodHappy');
+    case 'sleep':
+      return t('desktopPet.moodSleep');
+    case 'wave':
+      return t('desktopPet.moodWave');
+    default:
+      return t('desktopPet.moodIdle');
   }
 });
 
 function loadData() {
-  if (pluginData?.value?.petName) petName.value = pluginData.value.petName;
-  if (typeof pluginData?.value?.love === 'number') love.value = pluginData.value.love;
+  if (pluginData?.value?.petName)
+    petName.value = pluginData.value.petName;
+  if (typeof pluginData?.value?.love === 'number')
+    love.value = pluginData.value.love;
 }
 
 function saveData() {
-  if (!pluginData?.value) return;
+  if (!pluginData?.value)
+    return;
   pluginData.value.petName = petName.value;
   pluginData.value.love = love.value;
 }
 
 function setMood(next: Mood, ms = 1800) {
   mood.value = next;
-  if (moodTimer) clearTimeout(moodTimer);
-  moodTimer = setTimeout(() => { mood.value = 'idle'; }, ms);
+  if (moodTimer)
+    clearTimeout(moodTimer);
+  moodTimer = setTimeout(() => {
+    mood.value = 'idle';
+  }, ms);
 }
 
 function petClick() {
@@ -54,15 +64,20 @@ function petClick() {
   setMood(love.value % 5 === 0 ? 'wave' : 'happy', 1600);
 }
 
-function onPetEnter() { showHud.value = true; }
-function onPetLeave() { showHud.value = false; }
+function onPetEnter() {
+  showHud.value = true;
+}
+function onPetLeave() {
+  showHud.value = false;
+}
 
 async function togglePin() {
   try {
     const win = getCurrentWebviewWindow();
     pinned.value = !pinned.value;
     await win.setAlwaysOnTop(pinned.value);
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('desktop-pet', '置顶失败', e);
   }
 }
@@ -70,32 +85,45 @@ async function togglePin() {
 async function closePet() {
   try {
     const win = getCurrentWebviewWindow();
-    if (win.label !== 'launcher') await win.destroy();
-  } catch {}
+    if (win.label !== 'launcher')
+      await win.destroy();
+  }
+  catch (e) {
+    logger.warn('desktop-pet', '关闭宠物窗口失败', e);
+  }
 }
 
 onMounted(async () => {
   loadData();
-  if (!petName.value) petName.value = t('desktopPet.defaultName');
+  if (!petName.value)
+    petName.value = t('desktopPet.defaultName');
   try {
     const win = getCurrentWebviewWindow();
     if (win.label !== 'launcher') {
       pinned.value = true;
       await win.setAlwaysOnTop(true);
     }
-  } catch {}
+  }
+  catch (e) {
+    logger.warn('desktop-pet', '初始化窗口置顶失败', e);
+  }
 
   idleTimer = setInterval(() => {
-    if (mood.value !== 'idle') return;
+    if (mood.value !== 'idle')
+      return;
     const r = Math.random();
-    if (r > 0.82) setMood('wave', 1400);
-    else if (r > 0.7) setMood('sleep', 3200);
+    if (r > 0.82)
+      setMood('wave', 1400);
+    else if (r > 0.7)
+      setMood('sleep', 3200);
   }, 8000);
 });
 
 onUnmounted(() => {
-  if (moodTimer) clearTimeout(moodTimer);
-  if (idleTimer) clearInterval(idleTimer);
+  if (moodTimer)
+    clearTimeout(moodTimer);
+  if (idleTimer)
+    clearInterval(idleTimer);
 });
 </script>
 
@@ -121,36 +149,38 @@ onUnmounted(() => {
     </div>
 
     <!-- 气泡 -->
-    <div class="bubble">{{ moodLabel }}</div>
+    <div class="bubble">
+      {{ moodLabel }}
+    </div>
 
     <!-- 萌宠女孩本体 -->
     <div class="girl" data-tauri-drag-region>
       <!-- 猫耳 -->
-      <div class="ear left"></div>
-      <div class="ear right"></div>
+      <div class="ear left" />
+      <div class="ear right" />
       <!-- 头发 -->
-      <div class="hair-left"></div>
-      <div class="hair-right"></div>
+      <div class="hair-left" />
+      <div class="hair-right" />
       <!-- 头 -->
       <div class="head">
         <!-- 眼睛 -->
         <div class="eye left" :class="{ blink: mood === 'sleep' }">
-          <div class="pupil"></div>
-          <div class="shine"></div>
+          <div class="pupil" />
+          <div class="shine" />
         </div>
         <div class="eye right" :class="{ blink: mood === 'sleep' }">
-          <div class="pupil"></div>
-          <div class="shine"></div>
+          <div class="pupil" />
+          <div class="shine" />
         </div>
         <!-- 腮红 -->
-        <div class="blush left"></div>
-        <div class="blush right"></div>
+        <div class="blush left" />
+        <div class="blush right" />
         <!-- 嘴巴 -->
-        <div class="mouth" :class="mood"></div>
+        <div class="mouth" :class="mood" />
       </div>
       <!-- 身体 -->
       <div class="body">
-        <div class="dress"></div>
+        <div class="dress" />
       </div>
     </div>
   </div>
@@ -171,7 +201,9 @@ onUnmounted(() => {
   cursor: grab;
   padding-bottom: 4px;
 }
-.pet-stage:active { cursor: grabbing; }
+.pet-stage:active {
+  cursor: grabbing;
+}
 
 /* HUD 操作条 */
 .pet-hud {
@@ -184,7 +216,7 @@ onUnmounted(() => {
   gap: 3px;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(0,0,0,0.65);
+  background: rgba(0, 0, 0, 0.65);
   color: #fff;
   opacity: 0;
   pointer-events: none;
@@ -192,31 +224,42 @@ onUnmounted(() => {
   z-index: 10;
   white-space: nowrap;
 }
-.pet-hud.show { opacity: 1; pointer-events: auto; }
+.pet-hud.show {
+  opacity: 1;
+  pointer-events: auto;
+}
 .hud-name {
   font-size: 9px;
   font-weight: 600;
 }
 .hud-btn {
-  width: 16px; height: 16px;
-  border: none; border-radius: 50%;
-  background: rgba(255,255,255,0.18);
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
   color: #fff;
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
-.hud-btn:hover { background: rgba(255,255,255,0.35); }
-.hud-btn.danger:hover { background: #e11d48; }
+.hud-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+.hud-btn.danger:hover {
+  background: #e11d48;
+}
 
 /* 气泡 */
 .bubble {
   margin-bottom: 2px;
   padding: 2px 8px;
   border-radius: 10px;
-  background: rgba(255,255,255,0.92);
+  background: rgba(255, 255, 255, 0.92);
   font-size: 10px;
   color: #e85d8a;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   pointer-events: none;
   z-index: 2;
 }
@@ -227,11 +270,18 @@ onUnmounted(() => {
   width: 120px;
   height: 130px;
   animation: breathe 3s ease-in-out infinite;
-  filter: drop-shadow(0 6px 12px rgba(0,0,0,0.18));
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.18));
 }
-.mood-happy .girl { animation: bounce 0.5s ease; }
-.mood-wave .girl { animation: tilt 0.6s ease; }
-.mood-sleep .girl { animation: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.14)) brightness(0.96); }
+.mood-happy .girl {
+  animation: bounce 0.5s ease;
+}
+.mood-wave .girl {
+  animation: tilt 0.6s ease;
+}
+.mood-sleep .girl {
+  animation: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14)) brightness(0.96);
+}
 
 /* 猫耳 */
 .ear {
@@ -261,7 +311,8 @@ onUnmounted(() => {
 }
 
 /* 头发 */
-.hair-left, .hair-right {
+.hair-left,
+.hair-right {
   position: absolute;
   top: 28px;
   width: 18px;
@@ -270,8 +321,12 @@ onUnmounted(() => {
   border-radius: 0 0 50% 50%;
   z-index: 3;
 }
-.hair-left { left: 10px; }
-.hair-right { right: 10px; }
+.hair-left {
+  left: 10px;
+}
+.hair-right {
+  right: 10px;
+}
 
 /* 头 */
 .head {
@@ -312,8 +367,12 @@ onUnmounted(() => {
   z-index: 6;
   overflow: hidden;
 }
-.eye.left { left: 18px; }
-.eye.right { right: 18px; }
+.eye.left {
+  left: 18px;
+}
+.eye.right {
+  right: 18px;
+}
 .pupil {
   position: absolute;
   left: 50%;
@@ -342,7 +401,9 @@ onUnmounted(() => {
   background: #3a2a22;
 }
 .eye.blink .pupil,
-.eye.blink .shine { display: none; }
+.eye.blink .shine {
+  display: none;
+}
 
 /* 腮红 */
 .blush {
@@ -355,8 +416,12 @@ onUnmounted(() => {
   filter: blur(1px);
   z-index: 6;
 }
-.blush.left { left: 10px; }
-.blush.right { right: 10px; }
+.blush.left {
+  left: 10px;
+}
+.blush.right {
+  right: 10px;
+}
 
 /* 嘴巴 */
 .mouth {
@@ -371,7 +436,8 @@ onUnmounted(() => {
   transform: translateX(-50%);
   z-index: 6;
 }
-.mouth.happy, .mouth.wave {
+.mouth.happy,
+.mouth.wave {
   width: 14px;
   height: 7px;
   background: #d4766a;
@@ -423,17 +489,35 @@ onUnmounted(() => {
 }
 
 @keyframes breathe {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-2px) scale(1.015); }
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.015);
+  }
 }
 @keyframes bounce {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.06) translateY(-5px); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.06) translateY(-5px);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 @keyframes tilt {
-  0%, 100% { transform: rotate(0); }
-  30% { transform: rotate(-6deg); }
-  60% { transform: rotate(6deg); }
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-6deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
 }
 </style>
