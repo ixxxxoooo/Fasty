@@ -434,8 +434,8 @@ watch(showSettings, (open) => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 10px 12px;
-  gap: 8px;
+  padding: 12px 14px;
+  gap: 10px;
   overflow: hidden;
 }
 
@@ -476,9 +476,10 @@ watch(showSettings, (open) => {
   gap: 8px;
 }
 .cal-title-main {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--color-text-primary);
+  letter-spacing: -0.01em;
 }
 .cal-today-btn {
   padding: 2px 8px;
@@ -587,9 +588,10 @@ watch(showSettings, (open) => {
 }
 .cal-week-cell {
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--color-text-tertiary);
-  padding: 2px 0;
+  padding: 4px 0;
 }
 .cal-week-cell.cal-weekend { color: var(--color-accent); }
 
@@ -643,24 +645,24 @@ watch(showSettings, (open) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: 12px;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
 .cal-cell-lunar {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
-  line-height: 1;
+  line-height: 1.15;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .cal-cell-tag {
-  font-size: 9px;
-  line-height: 1;
+  font-size: 10px;
+  line-height: 1.1;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -677,11 +679,11 @@ watch(showSettings, (open) => {
 .cal-detail {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  font-size: 11px;
+  font-size: 12px;
   flex-shrink: 0;
 }
 .cal-detail--empty {
@@ -696,13 +698,13 @@ watch(showSettings, (open) => {
   justify-content: space-between;
   gap: 8px;
 }
-.cal-detail-date { font-size: 12px; font-weight: 600; color: var(--color-text-primary); }
-.cal-detail-lunar { font-size: 10px; font-weight: 400; color: var(--color-text-tertiary); margin-left: 6px; }
+.cal-detail-date { font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
+.cal-detail-lunar { font-size: 12px; font-weight: 400; color: var(--color-text-tertiary); margin-left: 6px; }
 .cal-detail-badges { display: flex; gap: 4px; }
 .cal-badge {
-  font-size: 9px;
-  padding: 1px 5px;
-  border-radius: 3px;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
 }
@@ -714,7 +716,7 @@ watch(showSettings, (open) => {
 
 .cal-yjh { display: flex; flex-direction: column; gap: 3px; }
 .cal-yjh-row { display: flex; align-items: flex-start; gap: 6px; }
-.cal-yjh-label { flex-shrink: 0; font-size: 10px; font-weight: 600; }
+.cal-yjh-label { flex-shrink: 0; font-size: 11px; font-weight: 600; }
 .cal-yjh-label.good { color: #34c759; }
 .cal-yjh-label.bad { color: var(--color-error); }
 .cal-yjh-value { color: var(--color-text-secondary); }
