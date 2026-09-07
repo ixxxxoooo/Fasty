@@ -750,7 +750,8 @@ async function handleRecentClick(item: RecentUsageItem) {
     return;
   }
   const pid = item.plugin_id || item.id.replace(/^plugin:/, '');
-  await launchQuickTool(pid);
+  // 最近使用进入插件时同样携带划词文本（与快捷工具宫格一致），避免选中文字丢失
+  await launchQuickTool(pid, selectedText.value ? { text: selectedText.value } : undefined);
 }
 
 /** 关闭超级面板窗口 */
