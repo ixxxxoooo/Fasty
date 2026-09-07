@@ -17,7 +17,7 @@ import { getPluginComponent } from '@/utils/pluginRegistry';
 import { logger } from '@/utils/logger';
 import { setCurrentPluginId, clearPermissionCache } from '@/services/fasty-api';
 import { hideWindow, getPluginBasePath, stopBackgroundTasks } from '@/services/tauri';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import { createPluginBridge } from '@/services/plugin-bridge';
 import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
 import PluginAboutDialog from '@/components/plugin/PluginAboutDialog.vue';
@@ -361,10 +361,11 @@ const pluginIframeRef = ref<HTMLIFrameElement | null>(null);
 let bridgeCleanup: (() => void) | null = null;
 
 /**
- * 加载外部插件：读取 HTML 并注入 `<base>`，用 srcdoc 渲染
+ * 加载外部插件：将相对路径 CSS/JS 内联进 HTML，再用 srcdoc 渲染
  *
- * 原因：Tauri `asset://` / `https://asset.localhost` 下，相对路径 CSS/JS
- * 常解析到 origin 根路径导致 404；无样式时 SVG 会以默认巨大尺寸渲染。
+ * 根因：Tauri asset / srcdoc 场景下，相对路径资源经常无法正确解析，
+ * 导致样式丢失（如字数统计巨型图标、指标区变成裸文本列表）。
+ * 方案：宿主侧读取 CSS/JS，替换为 inline `<style>` / `<script>`，零外部依赖。
  */
 async function loadExternalPlugin(): Promise<void> {
   if (!isExternalPlugin.value || !currentPlugin.value?.main) return;
@@ -373,17 +374,52 @@ async function loadExternalPlugin(): Promise<void> {
     const basePath = await getPluginBasePath(pluginId.value);
     const entryPath = `${basePath}/${currentPlugin.value.main}`;
 
-    // 目录型 base：用同目录下占位文件的 asset URL 截掉文件名
-    const baseHref = convertFileSrc(`${basePath}/__fasty_base__`).replace(/__fasty_base__$/, '');
-
-    // 宿主侧读取（pluginId 为空跳过权限校验）
     let html = await invoke<string>('read_file', { path: entryPath, pluginId: null });
 
-    if (!/<base\s/i.test(html)) {
-      html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseHref}">`);
+    // 将 <link rel="stylesheet" href="xxx.css"> 替换为内联 style
+    const linkRe = /<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi;
+    const linkMatches = [...html.matchAll(linkRe)];
+    for (const m of linkMatches) {
+      const tag = m[0];
+      const hrefMatch = tag.match(/href=["']([^"']+)["']/i);
+      if (!hrefMatch) continue;
+      const rel = hrefMatch[1];
+      if (/^(https?:|data:|asset:|blob:)/i.test(rel)) continue;
+      try {
+        const cssPath = `${basePath}/${rel.replace(/^\.\//, '')}`;
+        const css = await invoke<string>('read_file', { path: cssPath, pluginId: null });
+        html = html.replace(tag, `<style data-fasty-inlined="${rel}">\n${css}\n</style>`);
+      } catch (err) {
+        logger.warn('pluginView', `内联 CSS 失败: ${rel}`, err);
+      }
     }
 
-    // SVG 尺寸兜底，避免 CSS 仍失败时出现巨型图标
+    // 将相对路径 script[src] 替换为内联脚本
+    // 用 RegExp 构造，避免字面量 script 结束标签截断 Vue SFC
+    const scriptRe = new RegExp(
+      '<script\\b([^>]*)\\bsrc=["\']([^"\']+)["\']([^>]*)>\\s*<\\/script>',
+      'gi',
+    );
+    const scriptMatches = [...html.matchAll(scriptRe)];
+    // 从后往前替换，避免索引错位
+    for (let i = scriptMatches.length - 1; i >= 0; i -= 1) {
+      const m = scriptMatches[i];
+      const full = m[0];
+      const rel = m[2];
+      if (/^(https?:|data:|asset:|blob:)/i.test(rel)) continue;
+      try {
+        const jsPath = `${basePath}/${rel.replace(/^\.\//, '')}`;
+        const js = await invoke<string>('read_file', { path: jsPath, pluginId: null });
+        const attrs = `${m[1] || ''}${m[3] || ''}`.replace(/\s*src=["'][^"']+["']/i, '');
+        const closeTag = '<' + '/script>';
+        const openTag = '<' + `script data-fasty-inlined="${rel}"${attrs}>`;
+        html = `${html.slice(0, m.index!)}${openTag}\n${js}\n${closeTag}${html.slice(m.index! + full.length)}`;
+      } catch (err) {
+        logger.warn('pluginView', `内联 JS 失败: ${rel}`, err);
+      }
+    }
+
+    // SVG 尺寸兜底
     if (!html.includes('data-fasty-svg-fallback')) {
       html = html.replace(
         /<\/head>/i,
@@ -392,7 +428,7 @@ async function loadExternalPlugin(): Promise<void> {
     }
 
     externalPluginHtml.value = html;
-    logger.info('pluginView', `加载外部插件: ${pluginId.value} → srcdoc(base=${baseHref})`);
+    logger.info('pluginView', `加载外部插件: ${pluginId.value} → srcdoc(inlined assets)`);
   } catch (e) {
     logger.error('pluginView', `加载外部插件失败: ${pluginId.value}`, e);
     externalPluginHtml.value = null;
