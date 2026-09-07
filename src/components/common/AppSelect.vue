@@ -68,21 +68,30 @@ const isSm = computed(() => props.size === 'sm');
 let outsideHandler: ((e: PointerEvent) => void) | null = null;
 let posHandler: (() => void) | null = null;
 
-/** 计算浮层定位（固定定位相对视口；底部放不下则向上弹出） */
+/** 计算浮层定位（固定定位相对视口；底部放不下则向上弹出；宽度随内容扩展） */
 function positionMenu() {
   const el = triggerRef.value;
   if (!el) return;
   const rect = el.getBoundingClientRect();
   const estHeight = Math.min(props.options.length * 30 + 10, 240);
+
+  // 按最长选项估算内容宽度（中文按全角近似），并与触发器取较大值
+  const longest = props.options.reduce((max, o) => Math.max(max, String(o.label).length), 0);
+  const contentWidth = Math.ceil(longest * (isSm.value ? 7.5 : 8.5) + 48);
+  const width = Math.min(
+    Math.max(rect.width, contentWidth, isSm.value ? 96 : 120),
+    Math.max(120, window.innerWidth - 16),
+  );
+
   let top = rect.bottom + 4;
   if (top + estHeight > window.innerHeight - 8 && rect.top > estHeight + 8) {
     top = rect.top - 4 - estHeight;
   }
   let left = Math.max(8, rect.left);
-  if (left + rect.width > window.innerWidth - 8) {
-    left = window.innerWidth - rect.width - 8;
+  if (left + width > window.innerWidth - 8) {
+    left = Math.max(8, window.innerWidth - width - 8);
   }
-  menuPos.value = { top, left, width: rect.width };
+  menuPos.value = { top, left, width };
 }
 
 /** 打开/关闭菜单 */
@@ -251,8 +260,9 @@ defineExpose({});
 .app-select {
   position: relative;
   display: inline-flex;
-  flex-shrink: 0;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .app-select__trigger {
@@ -287,7 +297,7 @@ defineExpose({});
 
 .app-select--sm .app-select__trigger {
   padding: 4px 8px;
-  min-width: 0;
+  min-width: 96px;
   font-size: 12px;
 }
 
@@ -295,6 +305,9 @@ defineExpose({});
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
 }
 
 .app-select__trigger--empty .app-select__label {
@@ -362,6 +375,8 @@ defineExpose({});
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
 }
 
 .app-select-dropdown__option--active .app-select-dropdown__option-label {

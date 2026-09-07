@@ -312,6 +312,11 @@ onMounted(async () => {
   gap: 8px;
 }
 
+.service-row :deep(.app-select) {
+  flex: 1;
+  min-width: 0;
+}
+
 .service-sel {
   flex: 1;
   padding: 5px 8px;
