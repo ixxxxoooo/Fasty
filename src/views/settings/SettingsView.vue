@@ -2636,6 +2636,7 @@ onUnmounted(() => {
 .setting-label {
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .setting-desc {
   font-size: 12px;
@@ -4008,23 +4009,17 @@ onUnmounted(() => {
   align-items: flex-start !important;
 }
 
-.model-control-area {
+.model-input-group {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 6px;
   flex: 1;
   max-width: 380px;
 }
 
-.model-input-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
 .model-input-text {
   flex: 1;
+  min-width: 0;
 }
 
 .fetch-icon-btn {
@@ -4035,36 +4030,6 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.model-tags-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.model-tag-chip {
-  padding: 2px 7px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-bg-secondary);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-  transition: all 0.12s ease;
-  line-height: 1.3;
-}
-
-.model-tag-chip:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
-
-.model-tag-chip.active {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: #ffffff;
 }
 
 /* 通用轻量图标按钮 */
