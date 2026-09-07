@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   filterCommandsByKeyword,
   resolveBestCommandMatch,
+  fuzzyScore,
   type SearchableCommand,
 } from '../shortcutBinding';
 
@@ -33,18 +34,40 @@ const commands: SearchableCommand[] = [
     commandName: 'history',
     title: '剪贴板历史',
     pluginName: '剪贴板',
-    keywords: ['clipboard', '剪贴板历史'],
+    keywords: ['剪贴板历史', '剪贴板', '剪切板', '剪切', 'clipboard', '粘贴板'],
   },
 ];
+
+describe('fuzzyScore', () => {
+  it('完全相等应得最高分', () => {
+    expect(fuzzyScore('剪贴板', '剪贴板')).toBe(100);
+  });
+
+  it('子串包含应高分命中', () => {
+    expect(fuzzyScore('json', 'JSON 格式化')).toBeGreaterThanOrEqual(80);
+  });
+
+  it('「剪切」应对「剪贴板」模糊命中', () => {
+    expect(fuzzyScore('剪切', '剪贴板')).toBeGreaterThan(0);
+  });
+});
 
 describe('filterCommandsByKeyword', () => {
   it('空关键字应返回空列表', () => {
     expect(filterCommandsByKeyword('  ', commands)).toEqual([]);
   });
 
-  it('应按标题/关键字模糊过滤', () => {
+  it('应按标题/关键字模糊过滤并按相关度排序', () => {
     const hits = filterCommandsByKeyword('json', commands);
-    expect(hits.map((c) => c.commandName).sort()).toEqual(['format', 'minify']);
+    expect(hits.map((c) => c.commandName)).toContain('format');
+    expect(hits.map((c) => c.commandName)).toContain('minify');
+    // format 有精确关键字 json，应排在前面
+    expect(hits[0].commandName).toBe('format');
+  });
+
+  it('输入「剪切」应匹配剪贴板相关命令', () => {
+    const hits = filterCommandsByKeyword('剪切', commands);
+    expect(hits.some((c) => c.commandName === 'history')).toBe(true);
   });
 });
 
@@ -55,7 +78,6 @@ describe('resolveBestCommandMatch', () => {
   });
 
   it('多个模糊命中时应采用唯一精确关键字', () => {
-    // "json" 模糊命中 format + minify，但仅 format 的 cmds 精确等于 json
     const best = resolveBestCommandMatch('json', commands);
     expect(best?.pluginId).toBe('json-formatter');
     expect(best?.commandName).toBe('format');
@@ -66,8 +88,12 @@ describe('resolveBestCommandMatch', () => {
     expect(best?.commandName).toBe('baidu');
   });
 
+  it('输入「剪切」且仅剪贴板命中时应自动绑定', () => {
+    const best = resolveBestCommandMatch('剪切', commands);
+    expect(best?.commandName).toBe('history');
+  });
+
   it('歧义模糊命中且无精确项时应返回 null', () => {
-    // 人为制造：两个都包含 "JSON" 且都无精确等于输入的关键字
     const ambiguous: SearchableCommand[] = [
       {
         pluginId: 'a',

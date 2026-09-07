@@ -994,11 +994,12 @@ onUnmounted(() => {
               {{ $t('settings.shortcuts.bindingDesc') }}
             </p>
 
-            <div v-if="shortcutBindings.length > 0" class="hk-table">
+            <div v-if="shortcutBindings.length > 0" class="hk-table bindings-table">
               <div
                 v-for="binding in shortcutBindings"
                 :key="binding.id"
                 class="hk-row binding"
+                :class="{ 'dropdown-open': focusedBindingId === binding.id }"
               >
                 <ShortcutRecorder
                   compact
@@ -1020,8 +1021,8 @@ onUnmounted(() => {
                   />
                   <!-- 已绑定命令时显示标签 -->
                   <span v-if="binding.matchLabel && !binding.keyword" class="binding-match-tag">{{ binding.matchLabel }}</span>
-                  <!-- 有快捷键但未绑命令时显示提示 -->
-                  <span v-if="binding.shortcut && !binding.pluginId" class="binding-pending-hint">
+                  <!-- 有快捷键但未绑命令时显示提示（下拉展开时隐藏避免挤压） -->
+                  <span v-if="binding.shortcut && !binding.pluginId && focusedBindingId !== binding.id" class="binding-pending-hint">
                     <AlertTriangle :size="11" />
                     {{ $t('settings.shortcuts.pendingCommand') }}
                   </span>
@@ -2088,6 +2089,10 @@ onUnmounted(() => {
   overflow: hidden;
   background: var(--color-bg-secondary);
 }
+/* 绑定表需露出绝对定位下拉，不能裁切 */
+.hk-table.bindings-table {
+  overflow: visible;
+}
 .hk-row {
   display: flex;
   align-items: center;
@@ -2101,6 +2106,13 @@ onUnmounted(() => {
 }
 .hk-row.binding {
   gap: 6px;
+  position: relative;
+  overflow: visible;
+  z-index: 1;
+}
+/* 当前展开下拉的行抬高层级，避免被后续行盖住 */
+.hk-row.binding.dropdown-open {
+  z-index: 50;
 }
 .hk-name {
   flex: 1;
@@ -2129,6 +2141,7 @@ onUnmounted(() => {
   flex: 1;
   position: relative;
   min-width: 0;
+  overflow: visible;
 }
 .hk-keyword-input {
   width: 100%;
@@ -2182,25 +2195,31 @@ onUnmounted(() => {
 
 .keyword-dropdown {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 4px);
   left: 0;
   right: 0;
+  min-width: 220px;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  z-index: 100;
-  max-height: 160px;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  z-index: 200;
+  max-height: 240px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 .keyword-match {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 12px;
   cursor: pointer;
   transition: background 0.1s;
+  white-space: nowrap;
+  line-height: 1.4;
+  min-height: 32px;
+  box-sizing: border-box;
 }
 .keyword-match:hover,
 .keyword-match.active {

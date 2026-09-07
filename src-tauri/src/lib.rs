@@ -1,6 +1,6 @@
 // @author ixxxxoooo
 //! Fasty 后端入口 — 模块导出与 Tauri 应用初始化
-//! 包含系统托盘、窗口管理（失焦隐藏 + 位置持久化）、插件扫描
+//! 包含系统托盘、窗口管理（失焦隐藏 + 跟随鼠标所在显示器）、插件扫描
 
 mod commands;
 mod models;
@@ -75,20 +75,140 @@ pub(crate) fn toggle_window(app: &tauri::AppHandle) {
     }
 }
 
-/// 显示 launcher 窗口（恢复上次保存的位置与尺寸）
+/// 显示 launcher 窗口（跟随鼠标所在显示器；同屏可保留上次位置）
 pub(crate) fn show_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
         restore_and_show(&window);
     }
 }
 
-/// 恢复窗口并显示（恢复上次保存的位置，首次启动时居中）
-fn restore_and_show(window: &tauri::WebviewWindow) {
+/// 判断物理坐标点是否落在显示器矩形内（半开区间 [x, x+w) × [y, y+h)）
+fn point_in_monitor(px: i32, py: i32, mon_x: i32, mon_y: i32, mon_w: u32, mon_h: u32) -> bool {
+    px >= mon_x
+        && py >= mon_y
+        && px < mon_x.saturating_add(mon_w as i32)
+        && py < mon_y.saturating_add(mon_h as i32)
+}
+
+/// 计算 launcher 在目标显示器上的物理像素位置
+///
+/// - 保存位置已在目标显示器上 → 沿用（保留用户拖动习惯）
+/// - 否则 → 在该显示器居中
+fn calc_launcher_position(
+    mon_x: i32,
+    mon_y: i32,
+    mon_w: u32,
+    mon_h: u32,
+    win_w: u32,
+    win_h: u32,
+    saved: Option<(i32, i32)>,
+) -> (i32, i32) {
+    if let Some((sx, sy)) = saved {
+        if point_in_monitor(sx, sy, mon_x, mon_y, mon_w, mon_h) {
+            return (sx, sy);
+        }
+    }
+    let x = mon_x + (mon_w as i32 - win_w as i32) / 2;
+    let y = mon_y + (mon_h as i32 - win_h as i32) / 2;
+    (x, y)
+}
+
+/// 将窗口放到鼠标当前所在的显示器上
+///
+/// 多屏下唤醒时跟随光标所在屏；同屏则尽量恢复上次拖动位置。
+fn position_on_cursor_monitor(window: &tauri::WebviewWindow) {
     use services::settings_service::get_setting;
 
+    let saved = match (
+        get_setting("window_x").and_then(|v| v.parse::<i32>().ok()),
+        get_setting("window_y").and_then(|v| v.parse::<i32>().ok()),
+    ) {
+        (Some(x), Some(y)) => Some((x, y)),
+        _ => None,
+    };
+
+    let win_size = window.outer_size().unwrap_or(tauri::PhysicalSize {
+        width: 780,
+        height: 560,
+    });
+
+    let monitors = match window.available_monitors() {
+        Ok(list) if !list.is_empty() => list,
+        _ => {
+            // 拿不到显示器列表时回退：有保存位置则用，否则系统居中
+            if let Some((x, y)) = saved {
+                let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+                    x,
+                    y,
+                }));
+            } else {
+                let _ = window.center();
+            }
+            return;
+        }
+    };
+
+    // 优先用光标所在屏；失败则主屏 / 第一块屏
+    let target = window
+        .cursor_position()
+        .ok()
+        .and_then(|cursor| {
+            monitors.iter().find(|m| {
+                let p = m.position();
+                let s = m.size();
+                point_in_monitor(
+                    cursor.x.round() as i32,
+                    cursor.y.round() as i32,
+                    p.x,
+                    p.y,
+                    s.width,
+                    s.height,
+                )
+            })
+        })
+        .or_else(|| {
+            window
+                .primary_monitor()
+                .ok()
+                .flatten()
+                .and_then(|primary| {
+                    let name = primary.name();
+                    monitors
+                        .iter()
+                        .find(|m| m.name() == name)
+                        .or(monitors.first())
+                })
+        })
+        .or(monitors.first());
+
+    let Some(monitor) = target else {
+        let _ = window.center();
+        return;
+    };
+
+    let mon_pos = monitor.position();
+    let mon_size = monitor.size();
+    let (x, y) = calc_launcher_position(
+        mon_pos.x,
+        mon_pos.y,
+        mon_size.width,
+        mon_size.height,
+        win_size.width,
+        win_size.height,
+        saved,
+    );
+
+    let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
+}
+
+/// 恢复窗口并显示（跟随鼠标所在显示器；同屏保留上次位置）
+fn restore_and_show(window: &tauri::WebviewWindow) {
     // 固定高度，宽度保留当前值（用户可能调过宽度）
     let scale = window.scale_factor().unwrap_or(1.0);
-    let cur = window.outer_size().unwrap_or(tauri::PhysicalSize { width: 780, height: 560 });
+    let cur = window.outer_size().unwrap_or(tauri::PhysicalSize {
+        width: 780,
+        height: 560,
+    });
     let logical_w = ((cur.width as f64) / scale).max(580.0);
     let logical_h: f64 = 560.0;
 
@@ -97,20 +217,7 @@ fn restore_and_show(window: &tauri::WebviewWindow) {
         height: logical_h,
     }));
 
-    // 尝试从数据库恢复上次保存的位置
-    let saved_x = get_setting("window_x").and_then(|v| v.parse::<i32>().ok());
-    let saved_y = get_setting("window_y").and_then(|v| v.parse::<i32>().ok());
-
-    if let (Some(x), Some(y)) = (saved_x, saved_y) {
-        // 恢复到上次保存的位置（物理像素坐标）
-        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
-            x,
-            y,
-        }));
-    } else {
-        // 首次启动，没有保存过位置 → 居中
-        let _ = window.center();
-    }
+    position_on_cursor_monitor(window);
 
     let _ = window.show();
     let _ = window.set_focus();
@@ -597,4 +704,41 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{calc_launcher_position, point_in_monitor};
+
+    #[test]
+    fn test_point_in_monitor_bounds() {
+        // 主屏 1920x1080 @ (0,0)
+        assert!(point_in_monitor(0, 0, 0, 0, 1920, 1080));
+        assert!(point_in_monitor(1919, 1079, 0, 0, 1920, 1080));
+        assert!(!point_in_monitor(1920, 0, 0, 0, 1920, 1080));
+        assert!(!point_in_monitor(-1, 100, 0, 0, 1920, 1080));
+        // 副屏在右侧
+        assert!(point_in_monitor(2000, 100, 1920, 0, 1920, 1080));
+        assert!(!point_in_monitor(100, 100, 1920, 0, 1920, 1080));
+    }
+
+    #[test]
+    fn test_calc_launcher_position_same_monitor_keeps_saved() {
+        let (x, y) = calc_launcher_position(0, 0, 1920, 1080, 780, 560, Some((100, 200)));
+        assert_eq!((x, y), (100, 200));
+    }
+
+    #[test]
+    fn test_calc_launcher_position_other_monitor_centers() {
+        // 保存位置在主屏，目标是副屏 → 副屏居中
+        let (x, y) = calc_launcher_position(1920, 0, 1920, 1080, 780, 560, Some((100, 200)));
+        assert_eq!(x, 1920 + (1920 - 780) / 2);
+        assert_eq!(y, 0 + (1080 - 560) / 2);
+    }
+
+    #[test]
+    fn test_calc_launcher_position_no_saved_centers() {
+        let (x, y) = calc_launcher_position(0, 0, 1920, 1080, 780, 560, None);
+        assert_eq!((x, y), ((1920 - 780) / 2, (1080 - 560) / 2));
+    }
 }
