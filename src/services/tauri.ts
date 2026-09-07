@@ -357,14 +357,33 @@ export async function smartPreviewDetect(text: string): Promise<SmartPreview[]> 
   return invoke('smart_preview_detect', { text });
 }
 
+/** 辅助功能权限诊断 */
+export interface AccessibilityStatus {
+  trusted: boolean;
+  executable_path: string;
+  is_app_bundle: boolean;
+  bundle_id: string | null;
+  hint: string;
+}
+
 /** 检查辅助功能权限 */
 export async function checkAccessibilityPermission(): Promise<boolean> {
   return invoke('check_accessibility_permission');
 }
 
+/** 获取辅助功能权限诊断详情 */
+export async function getAccessibilityStatus(): Promise<AccessibilityStatus> {
+  return invoke('get_accessibility_status');
+}
+
 /** 请求辅助功能权限 */
 export async function requestAccessibilityPermission(): Promise<boolean> {
   return invoke('request_accessibility_permission');
+}
+
+/** 打开系统辅助功能设置页 */
+export async function openAccessibilitySettings(): Promise<void> {
+  return invoke('open_accessibility_settings');
 }
 
 /** 获取超级面板鼠标触发状态 */

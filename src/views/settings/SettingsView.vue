@@ -4,7 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter, useRoute } from 'vue-router';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
   ArrowLeft,
   Settings,
@@ -42,6 +42,7 @@ import {
   Check,
   ArrowUp,
   ArrowDown,
+  AppWindow,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import {
@@ -53,10 +54,13 @@ import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
 import {
   pickPluginDirectory, getPluginShortcuts, setPluginShortcut,
-  checkAccessibilityPermission, requestAccessibilityPermission,
+  requestAccessibilityPermission,
+  getAccessibilityStatus, openAccessibilitySettings,
   getSuperPanelMouseEnabled, setSuperPanelMouseEnabled,
   getSuperPanelMouseThreshold, setSuperPanelMouseThreshold,
   getSuperPanelMiddleClickEnabled, setSuperPanelMiddleClickEnabled,
+  hideWindow,
+  type AccessibilityStatus,
 } from '@/services/tauri';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import ShortcutRecorder from '@/components/settings/ShortcutRecorder.vue';
@@ -64,6 +68,7 @@ import AppSelect, { type AppSelectOption } from '@/components/common/AppSelect.v
 import type { PluginInfo } from '@/types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
+import { Effect, EffectState } from '@tauri-apps/api/window';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -469,8 +474,16 @@ function getPluginIcon(iconName: string): Component {
   return getPluginIconComponent(iconName);
 }
 
-/** 返回 Launcher */
-function goBack() {
+/** 返回 Launcher；分离窗则关闭自身 */
+async function goBack() {
+  if (isStandalone.value) {
+    try {
+      await getCurrentWebviewWindow().close();
+    } catch {
+      window.close();
+    }
+    return;
+  }
   router.push('/');
 }
 
@@ -591,6 +604,12 @@ const superPanelMouseEnabled = ref(true);
 const superPanelMouseThreshold = ref(450);
 const superPanelMiddleClickEnabled = ref(false);
 const accessibilityGranted = ref(true);
+/** 辅助功能诊断详情（路径不一致时用于提示） */
+const accessibilityStatus = ref<AccessibilityStatus | null>(null);
+
+/** 是否为设置分离独立窗口 */
+const isStandalone = ref(false);
+let isOpeningDetach = false;
 
 /** 加载超级面板配置 */
 async function loadSuperPanelConfig() {
@@ -598,7 +617,7 @@ async function loadSuperPanelConfig() {
     superPanelMouseEnabled.value = await getSuperPanelMouseEnabled();
     superPanelMouseThreshold.value = await getSuperPanelMouseThreshold();
     superPanelMiddleClickEnabled.value = await getSuperPanelMiddleClickEnabled();
-    accessibilityGranted.value = await checkAccessibilityPermission();
+    await refreshAccessibilityStatus();
   } catch (e) {
     console.error('加载超级面板配置失败:', e);
   }
@@ -639,17 +658,82 @@ async function handleRequestAccessibility() {
   try {
     const granted = await requestAccessibilityPermission();
     accessibilityGranted.value = granted;
+    await refreshAccessibilityStatus();
   } catch (e) {
     console.error('请求辅助功能权限失败:', e);
   }
 }
 
-/** 刷新权限状态 */
+/** 刷新权限状态（含可执行路径诊断） */
 async function refreshAccessibilityStatus() {
   try {
-    accessibilityGranted.value = await checkAccessibilityPermission();
+    const status = await getAccessibilityStatus();
+    accessibilityStatus.value = status;
+    accessibilityGranted.value = status.trusted;
   } catch (e) {
     console.error('检查权限失败:', e);
+  }
+}
+
+/** 打开系统辅助功能设置 */
+async function handleOpenAccessibilitySettings() {
+  try {
+    await openAccessibilitySettings();
+  } catch (e) {
+    console.error('打开辅助功能设置失败:', e);
+  }
+}
+
+/**
+ * 将设置页分离为独立窗口
+ */
+async function detachSettingsWindow() {
+  if (isStandalone.value || isOpeningDetach) return;
+  isOpeningDetach = true;
+  try {
+    const label = `settings-${Date.now()}`;
+    const tab = activeSection.value;
+    const settingsUrl = `/#/settings?tab=${encodeURIComponent(tab)}`;
+
+    const mainWin = getCurrentWebviewWindow();
+    const scaleFactor = await mainWin.scaleFactor();
+    const mainPos = await mainWin.outerPosition();
+    const mainSize = await mainWin.outerSize();
+    const logicalW = Math.round(mainSize.width / scaleFactor);
+    const logicalH = Math.round(mainSize.height / scaleFactor);
+    const logicalX = Math.round(mainPos.x / scaleFactor);
+    const logicalY = Math.round(mainPos.y / scaleFactor);
+
+    const win = new WebviewWindow(label, {
+      url: settingsUrl,
+      title: t('settings.title'),
+      width: Math.max(720, logicalW),
+      height: Math.max(520, logicalH),
+      minWidth: 640,
+      minHeight: 420,
+      resizable: true,
+      x: logicalX + 12,
+      y: logicalY - 12,
+      decorations: false,
+      transparent: true,
+      shadow: true,
+      visible: true,
+      windowEffects: {
+        effects: [Effect.HudWindow],
+        radius: 16,
+        state: EffectState.Active,
+      },
+    });
+    win.once('tauri://created', () => {
+      void hideWindow();
+    });
+    win.once('tauri://error', (err) => {
+      console.error('设置分离窗口创建失败:', err);
+    });
+  } catch (e) {
+    console.error('分离设置窗口失败:', e);
+  } finally {
+    isOpeningDetach = false;
   }
 }
 
@@ -783,12 +867,25 @@ async function handleSetSuperPanelShortcut(shortcut: string) {
 
 /* handleSetPluginShortcut 已合并到 saveBindingShortcut */
 
-/** Esc 返回 */
+/** Esc 返回；⌘D 分离设置窗 */
 useKeyboard([
-  { key: 'Escape', handler: () => goBack(), fireInInput: true },
+  { key: 'Escape', handler: () => { void goBack(); }, fireInInput: true },
+  {
+    key: 'd',
+    meta: true,
+    handler: () => { void detachSettingsWindow(); },
+    fireInInput: true,
+  },
 ]);
 
 onMounted(async () => {
+  try {
+    const win = getCurrentWebviewWindow();
+    isStandalone.value = win.label.startsWith('settings-');
+  } catch {
+    isStandalone.value = false;
+  }
+
   // 先加载设置与插件列表，再解析绑定显示名，避免竞态导致命名变成 command_name
   await Promise.all([
     settingsStore.loadSettings(),
@@ -829,6 +926,14 @@ onUnmounted(() => {
         <ArrowLeft :size="16" />
       </button>
       <h1 class="settings-title" data-tauri-drag-region>{{ $t('settings.title') }}</h1>
+      <button
+        v-if="!isStandalone"
+        class="detach-btn"
+        :title="$t('settings.detachWindow', { shortcut: formatShortcut('meta+d') })"
+        @click="detachSettingsWindow"
+      >
+        <AppWindow :size="15" />
+      </button>
     </header>
 
     <div class="settings-body">
@@ -1164,8 +1269,8 @@ onUnmounted(() => {
               </label>
             </div>
 
-            <!-- 辅助功能权限状态 -->
-            <div class="setting-row" v-if="superPanelMouseEnabled || superPanelMiddleClickEnabled">
+            <!-- 辅助功能权限状态（始终显示，便于排查授权） -->
+            <div class="setting-row permission-row">
               <div class="setting-info">
                 <Shield :size="16" class="setting-row-icon" />
                 <div>
@@ -1184,8 +1289,20 @@ onUnmounted(() => {
                   <button class="permission-btn-secondary" @click="refreshAccessibilityStatus">
                     {{ $t('settings.superPanel.checkPermission') }}
                   </button>
+                  <button class="permission-btn-secondary" @click="handleOpenAccessibilitySettings">
+                    {{ $t('settings.superPanel.openSystemSettings') }}
+                  </button>
                 </div>
               </div>
+            </div>
+            <!-- 未授权时展示当前进程路径，说明与 .app 勾选不是同一身份 -->
+            <div
+              v-if="accessibilityStatus && !accessibilityStatus.trusted"
+              class="a11y-hint"
+            >
+              <p class="a11y-hint-title">{{ $t('settings.superPanel.a11yMismatchTitle') }}</p>
+              <code class="a11y-path">{{ accessibilityStatus.executable_path }}</code>
+              <p class="a11y-hint-body">{{ accessibilityStatus.hint }}</p>
             </div>
           </div>
 
@@ -1864,6 +1981,55 @@ onUnmounted(() => {
   font-size: 14px;
   font-weight: 600;
   user-select: none;
+  flex: 1;
+}
+
+.detach-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.1s;
+  flex-shrink: 0;
+}
+.detach-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-accent);
+}
+
+.a11y-hint {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-warning, #e6a23c) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning, #e6a23c) 8%, var(--color-bg-primary));
+}
+.a11y-hint-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 6px;
+}
+.a11y-path {
+  display: block;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+  word-break: break-all;
+  margin-bottom: 6px;
+}
+.a11y-hint-body {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
 }
 
 /* ─── 布局 ─── */

@@ -34,9 +34,9 @@ use commands::speedtest::{speed_test_download, speed_test_upload};
 use commands::search::{search, search_files};
 use commands::settings::{get_all_settings, get_setting, reset_setting, set_setting};
 use commands::shortcuts::{
-    check_accessibility_permission, get_finder_selection, get_launcher_shortcut, get_plugin_shortcuts,
+    check_accessibility_permission, get_accessibility_status, get_finder_selection, get_launcher_shortcut, get_plugin_shortcuts,
     get_super_panel_middle_click_enabled, get_super_panel_mouse_enabled, get_super_panel_mouse_threshold,
-    get_super_panel_shortcut, is_shortcuts_suspended, paste_and_replace_text,
+    get_super_panel_shortcut, is_shortcuts_suspended, open_accessibility_settings, paste_and_replace_text,
     register_plugin_global_shortcut, request_accessibility_permission, set_launcher_shortcut,
     set_plugin_shortcut, set_shortcuts_suspended, set_super_panel_middle_click_enabled,
     set_super_panel_mouse_enabled, set_super_panel_mouse_threshold, set_super_panel_shortcut,
@@ -547,7 +547,9 @@ pub fn run() {
             get_finder_selection,
             trigger_super_panel,
             check_accessibility_permission,
+            get_accessibility_status,
             request_accessibility_permission,
+            open_accessibility_settings,
             smart_preview_detect,
             // ═══ 插件管理 (20) ═══
             get_plugins,

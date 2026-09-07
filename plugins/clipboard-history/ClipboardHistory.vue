@@ -33,8 +33,6 @@ import {
   writeImageFileToClipboard,
   hideWindow,
   simulatePaste,
-  checkAccessibilityPermission,
-  requestAccessibilityPermission,
 } from '@/services/tauri';
 import { fasty } from '@/services/fasty-api';
 import { convertFileSrc } from '@tauri-apps/api/core';
@@ -213,9 +211,10 @@ async function pasteAndFill(entry: ClipboardEntry) {
   try {
     // 0. 无辅助功能权限时主动弹系统授权框（模拟按键必需）
     try {
-      const trusted = await checkAccessibilityPermission();
-      if (!trusted) {
-        logger.warn('clipboard', '未授予辅助功能权限，尝试弹出授权提示');
+      const { getAccessibilityStatus, requestAccessibilityPermission } = await import('@/services/tauri');
+      const status = await getAccessibilityStatus();
+      if (!status.trusted) {
+        logger.warn('clipboard', status.hint);
         await requestAccessibilityPermission();
       }
     } catch {

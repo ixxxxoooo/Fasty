@@ -176,13 +176,9 @@ pub fn simulate_paste(delay_ms: Option<u64>) -> Result<(), String> {
 
     #[cfg(target_os = "macos")]
     {
-        let trusted = macos_accessibility_client::accessibility::application_is_trusted();
-        if !trusted {
-            log::warn!(
-                "[paste] 未授予辅助功能权限，模拟粘贴可能失败。请在 系统设置 → 隐私与安全性 → 辅助功能 中勾选 Fasty"
-            );
-        } else {
-            log::debug!("[paste] 辅助功能权限已授予");
+        let status = crate::services::accessibility::get_accessibility_status();
+        if !status.trusted {
+            log::warn!("[paste] {}", status.hint);
         }
     }
 
@@ -223,35 +219,43 @@ pub fn smart_preview_detect(text: String) -> Vec<crate::services::smart_preview:
 
 // ─────────────────────── 辅助功能权限 ───────────────────────
 
-/// 检查 macOS 辅助功能权限
-///
-/// 全局鼠标事件监听需要辅助功能权限。
-/// 返回 true 表示已授权。
+/// 检查 macOS 辅助功能权限（布尔快捷接口）
 #[tauri::command]
 pub fn check_accessibility_permission() -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        macos_accessibility_client::accessibility::application_is_trusted()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        true // 非 macOS 默认放行
-    }
+    crate::services::accessibility::get_accessibility_status().trusted
+}
+
+/// 获取辅助功能权限诊断详情（路径 / 是否 .app / 排查说明）
+#[tauri::command]
+pub fn get_accessibility_status() -> crate::services::accessibility::AccessibilityStatus {
+    crate::services::accessibility::get_accessibility_status()
 }
 
 /// 请求 macOS 辅助功能权限（弹出系统授权引导）
-///
-/// 调用后会打开系统偏好设置中的辅助功能页面
 #[tauri::command]
 pub fn request_accessibility_permission() -> bool {
     #[cfg(target_os = "macos")]
     {
-        macos_accessibility_client::accessibility::application_is_trusted_with_prompt()
+        // 先弹系统 prompt，再打开设置页方便用户勾选正确二进制
+        let granted = macos_accessibility_client::accessibility::application_is_trusted_with_prompt();
+        let _ = crate::services::accessibility::open_accessibility_settings();
+        // prompt 当下往往仍返回 false（需用户勾选后重启），以实时查询为准
+        if granted {
+            true
+        } else {
+            crate::services::accessibility::get_accessibility_status().trusted
+        }
     }
     #[cfg(not(target_os = "macos"))]
     {
         true
     }
+}
+
+/// 打开系统辅助功能设置页
+#[tauri::command]
+pub fn open_accessibility_settings() -> Result<(), String> {
+    crate::services::accessibility::open_accessibility_settings()
 }
 
 // ─────────────────────── 插件级全局快捷键（运行时注册） ───────────────────────

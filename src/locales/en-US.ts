@@ -187,6 +187,7 @@ export default {
   // ─── Settings ───
   settings: {
     title: 'Settings',
+    detachWindow: 'Detach to Window ({shortcut})',
     sections: {
       general: 'General',
       superPanel: 'Super Panel',
@@ -320,10 +321,12 @@ export default {
       middleClickEnabled: 'Middle Mouse Click Trigger',
       middleClickEnabledDesc: 'Click middle mouse wheel button to trigger instantly (swallows click to preserve text selection)',
       accessibilityPermission: 'Accessibility Permission',
-      accessibilityDesc: 'Global mouse gestures and text selection require macOS Accessibility permission',
+      accessibilityDesc: 'Global mouse gestures, text selection, and clipboard paste-at-cursor require macOS Accessibility',
       granted: 'Granted',
       requestPermission: 'Request Permission',
       checkPermission: 'Check Status',
+      openSystemSettings: 'Open System Settings',
+      a11yMismatchTitle: 'This process is not trusted (may differ from the checked App)',
       // Appearance
       opacity: 'Panel Opacity',
       opacityDesc: 'Adjust backdrop opacity of Super Panel',

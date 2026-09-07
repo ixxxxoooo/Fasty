@@ -187,6 +187,7 @@ export default {
   // ─── 设置 ───
   settings: {
     title: '设置',
+    detachWindow: '分离为独立窗口 ({shortcut})',
     sections: {
       general: '通用',
       superPanel: '超级面板',
@@ -320,10 +321,12 @@ export default {
       middleClickEnabled: '鼠标中键单击触发',
       middleClickEnabledDesc: '按下鼠标滚轮中键立即弹出超级面板（主动拦截底层事件以保持文本选中）',
       accessibilityPermission: '辅助功能权限',
-      accessibilityDesc: '全局鼠标与跨应用选中文本检测依赖 macOS 辅助功能权限',
+      accessibilityDesc: '全局鼠标、跨应用选中文本、剪贴板填充到光标均依赖 macOS 辅助功能权限',
       granted: '已授权',
       requestPermission: '请求权限',
       checkPermission: '检查状态',
+      openSystemSettings: '打开系统设置',
+      a11yMismatchTitle: '当前进程未授权（与勾选的 App 可能不是同一个）',
       // 外观项
       opacity: '面板不透明度',
       opacityDesc: '调整超级面板毛玻璃背景的不透明度',

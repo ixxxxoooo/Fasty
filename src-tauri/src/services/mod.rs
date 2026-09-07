@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 业务服务层
 
+pub mod accessibility;
 pub mod ai_service;
 pub mod app_scanner;
 pub mod background_worker;
