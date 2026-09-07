@@ -39,6 +39,7 @@ import {
   Sparkles,
   Bot,
   CalendarDays,
+  Database,
 } from 'lucide-vue-next';
 
 /**
@@ -65,6 +66,7 @@ export const pluginIconMap: Record<string, Component> = {
   languages: Languages,
   'file-edit': FileEdit,
   camera: Camera,
+  database: Database,
   // 系统级图标
   settings: Settings,
   command: Command,

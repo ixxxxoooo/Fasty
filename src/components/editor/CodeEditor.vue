@@ -12,7 +12,7 @@ import { xml } from '@codemirror/lang-xml';
 import { markdown } from '@codemirror/lang-markdown';
 import { python } from '@codemirror/lang-python';
 import { java } from '@codemirror/lang-java';
-import { sql } from '@codemirror/lang-sql';
+import { sql, MySQL, MariaSQL, PostgreSQL, SQLite, MSSQL, StandardSQL } from '@codemirror/lang-sql';
 import { rust } from '@codemirror/lang-rust';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -26,6 +26,11 @@ const props = withDefaults(defineProps<{
   modelValue: string;
   /** 语言类型 */
   language?: string;
+  /**
+   * SQL 方言（仅 language=sql 时生效）
+   * mysql | mariadb | postgresql | sqlite | mssql | standard
+   */
+  sqlDialect?: string;
   /** 占位提示文本 */
   placeholder?: string;
   /** 是否只读 */
@@ -38,6 +43,7 @@ const props = withDefaults(defineProps<{
   minHeight?: string;
 }>(), {
   language: 'json',
+  sqlDialect: 'standard',
   placeholder: '',
   readonly: false,
   showLineNumbers: true,
@@ -55,14 +61,34 @@ let view: EditorView | null = null;
 let isUpdatingFromProp = false;
 
 /**
+ * 解析 CodeMirror SQL 方言对象
+ * @param key 方言键
+ */
+function resolveSqlDialect(key: string) {
+  const map: Record<string, typeof StandardSQL> = {
+    mysql: MySQL,
+    mariadb: MariaSQL,
+    postgresql: PostgreSQL,
+    postgres: PostgreSQL,
+    sqlite: SQLite,
+    mssql: MSSQL,
+    standard: StandardSQL,
+  };
+  return map[key] ?? StandardSQL;
+}
+
+/**
  * 根据语言类型获取对应的 CodeMirror 语言扩展
  * @param lang 语言标识
  * @returns 语言扩展或空数组
  */
 function getLanguageExtension(lang: string) {
+  if (lang === 'sql') {
+    return [sql({ dialect: resolveSqlDialect(props.sqlDialect) })];
+  }
   const map: Record<string, () => ReturnType<typeof json>> = {
     json, javascript, typescript: javascript, html, css, xml,
-    markdown, python, java, sql, rust, cpp, c: cpp,
+    markdown, python, java, rust, cpp, c: cpp,
   };
   const factory = map[lang];
   return factory ? [factory()] : [];
@@ -191,8 +217,10 @@ watch(() => props.modelValue, (newVal) => {
   }
 });
 
-/** 语言、主题、只读变化时重建编辑器 */
-watch([() => props.language, () => props.dark, () => props.readonly], () => {
+/** 语言、SQL 方言、主题、只读变化时重建编辑器 */
+watch(
+  [() => props.language, () => props.sqlDialect, () => props.dark, () => props.readonly],
+  () => {
   const currentDoc = view?.state.doc.toString() ?? props.modelValue;
   createEditor();
   if (view && currentDoc !== props.modelValue) {

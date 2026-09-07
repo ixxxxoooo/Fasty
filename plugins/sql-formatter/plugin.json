@@ -1,0 +1,38 @@
+{
+  "id": "sql-formatter",
+  "name": "SQL 格式化",
+  "main": "SqlFormatter.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "SQL 格式化与压缩，支持 MySQL / TiDB / StarRocks / Spark / Presto 等方言语法高亮",
+  "category": "development",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 544
+  },
+  "features": [
+    {
+      "code": "format",
+      "explain": "格式化 / 压缩 SQL，多方言语法高亮",
+      "icon": "database",
+      "cmds": [
+        "SQL 格式化",
+        "sql",
+        "SQL格式化",
+        "format sql",
+        "mysql",
+        "tidb",
+        "starrocks",
+        "spark sql",
+        "presto",
+        {
+          "type": "regex",
+          "label": "格式化 SQL",
+          "match": "(?i)^\\s*(SELECT|WITH|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE|SHOW|DESCRIBE|EXPLAIN|USE|SET|CALL)\\b",
+          "minLength": 6
+        }
+      ]
+    }
+  ]
+}
