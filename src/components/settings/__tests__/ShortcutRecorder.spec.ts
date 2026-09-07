@@ -42,12 +42,34 @@ describe('ShortcutRecorder', () => {
       props: { modelValue: '' },
     });
     await wrapper.find('.recorder-btn').trigger('click');
-
-    pressKey({ key: 'k', metaKey: true, keyCode: 75 });
+    // 监听在 await invoke 之前已注册，无需等 flushPromises 也能捕获
+    pressKey({ key: 'k', code: 'KeyK', metaKey: true, keyCode: 75 });
     await vi.waitFor(() => {
       expect(wrapper.emitted('update:modelValue')).toBeTruthy();
     });
     expect(wrapper.emitted('update:modelValue')![0]).toEqual(['Command+K']);
+  });
+
+  /** 即使挂起快捷键的 invoke 较慢，也应能录到按键 */
+  it('invoke 未完成时按下按键仍应录制成功', async () => {
+    const { invoke } = await import('@tauri-apps/api/core');
+    let resolveSuspend: (() => void) | undefined;
+    vi.mocked(invoke).mockImplementationOnce(
+      () => new Promise<void>((resolve) => { resolveSuspend = resolve; }),
+    );
+
+    const wrapper = mountWithI18n(ShortcutRecorder, {
+      props: { modelValue: '' },
+    });
+    await wrapper.find('.recorder-btn').trigger('click');
+    // 故意不 await flushPromises：模拟 invoke 挂起期间用户已按键
+    pressKey({ key: 'b', code: 'KeyB', altKey: true });
+    await vi.waitFor(() => {
+      expect(wrapper.emitted('update:modelValue')).toBeTruthy();
+    });
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual(['Option+B']);
+    resolveSuspend?.();
+    await flushPromises();
   });
 
   /** 测试录制 Option+Space */

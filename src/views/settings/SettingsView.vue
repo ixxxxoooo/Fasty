@@ -44,6 +44,11 @@ import {
   ArrowDown,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
+import {
+  filterCommandsByKeyword,
+  resolveBestCommandMatch,
+  type SearchableCommand,
+} from '@/utils/shortcutBinding';
 import { useSettingsStore, type ThemeMode } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
 import {
@@ -221,17 +226,13 @@ const shortcutBindings = ref<ShortcutBinding[]>([]);
 let bindingIdCounter = 0;
 
 /** 关键字搜索输入的当前匹配结果 */
-const keywordSearchResults = ref<Record<number, Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[] }>>>({});
+const keywordSearchResults = ref<Record<number, SearchableCommand[]>>({});
+
+/** 当前聚焦的关键字输入框所属 binding id（控制下拉显示） */
+const focusedBindingId = ref<number | null>(null);
 
 /** 网页快开动态条目（用于快捷键绑定） */
-const webQuickCommands = ref<Array<{
-  pluginId: string;
-  commandName: string;
-  title: string;
-  pluginName: string;
-  keywords: string[];
-  icon: string;
-}>>([]);
+const webQuickCommands = ref<Array<SearchableCommand & { icon: string }>>([]);
 
 /** 加载网页快开条目到可绑定列表 */
 async function loadWebQuickCommands() {
@@ -260,7 +261,7 @@ async function loadWebQuickCommands() {
 
 /** 构建所有可搜索的命令列表 */
 const allSearchableCommands = computed(() => {
-  const list: Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[]; icon: string }> = [];
+  const list: Array<SearchableCommand & { icon: string }> = [];
   for (const plugin of pluginsStore.plugins) {
     // 仅启用且已安装的插件可绑定，避免注册后按键无效果
     if (!plugin.installed || !plugin.enabled) continue;
@@ -282,39 +283,81 @@ const allSearchableCommands = computed(() => {
   return list;
 });
 
-/** 搜索关键字匹配的命令 */
-function searchKeyword(keyword: string): typeof allSearchableCommands.value {
-  if (!keyword.trim()) return [];
-  const q = keyword.trim().toLowerCase();
-  return allSearchableCommands.value.filter(cmd =>
-    cmd.title.toLowerCase().includes(q) ||
-    cmd.pluginName.toLowerCase().includes(q) ||
-    cmd.keywords.some(k => k.toLowerCase().includes(q))
-  );
+/** 搜索关键字匹配的命令（下拉展示用） */
+function searchKeyword(keyword: string): SearchableCommand[] {
+  return filterCommandsByKeyword(keyword, allSearchableCommands.value);
 }
 
-/** 更新某个绑定的关键字并搜索（输入过程中不清空已有绑定，避免名称/绑定被冲掉） */
-function onKeywordInput(binding: ShortcutBinding) {
-  const matches = searchKeyword(binding.keyword);
+/**
+ * 尝试用关键字命中命令并落库
+ * @returns 是否已成功解析到命令
+ */
+async function tryResolveAndBind(binding: ShortcutBinding): Promise<boolean> {
+  const best = resolveBestCommandMatch(binding.keyword, allSearchableCommands.value);
+  if (!best) return false;
+  await selectMatch(binding, best);
+  return true;
+}
+
+/** 更新下拉列表内容（输入或聚焦时均调用） */
+function updateDropdown(binding: ShortcutBinding) {
+  const kw = binding.keyword.trim();
+  // 空关键字 → 显示全部可用命令（限 30 条避免卡顿）
+  const matches = kw ? searchKeyword(kw) : allSearchableCommands.value.slice(0, 30);
   keywordSearchResults.value[binding.id] = matches;
-  // 仅当唯一命中时自动绑定；不要在编辑过程中清空 pluginId/commandName
-  if (matches.length === 1) {
-    void selectMatch(binding, matches[0]);
+}
+
+/** 聚焦关键字输入框 — 显示下拉供用户浏览/选择 */
+function onKeywordFocus(binding: ShortcutBinding) {
+  focusedBindingId.value = binding.id;
+  updateDropdown(binding);
+}
+
+/** 失焦关键字输入框 — 延迟关闭下拉（等 click 事件先触发） */
+function onKeywordBlur(binding: ShortcutBinding) {
+  setTimeout(() => {
+    if (focusedBindingId.value === binding.id) {
+      focusedBindingId.value = null;
+      keywordSearchResults.value[binding.id] = [];
+    }
+  }, 200);
+}
+
+/** 更新某个绑定的关键字并搜索；命中对应命令即自动绑定生效 */
+function onKeywordInput(binding: ShortcutBinding) {
+  updateDropdown(binding);
+  // 唯一模糊命中，或唯一精确关键字/标题命中 → 直接生效；不清空已有绑定
+  if (resolveBestCommandMatch(binding.keyword, allSearchableCommands.value)) {
+    void tryResolveAndBind(binding);
   }
 }
 
 /** 选中匹配结果 — 同步显示名；如果快捷键已设置则立即保存到后端 */
-async function selectMatch(binding: ShortcutBinding, match: { pluginId: string; commandName: string; title: string; pluginName: string }) {
+async function selectMatch(binding: ShortcutBinding, match: SearchableCommand) {
+  const oldPluginId = binding.pluginId;
+  const oldCommandName = binding.commandName;
+
   binding.pluginId = match.pluginId;
   binding.commandName = match.commandName;
   // 关键字同步为命令标题，避免重载前后显示名跳变（如 "json" → "JSON 格式化"）
   binding.keyword = match.title;
   binding.matchLabel = `${match.pluginName} → ${match.title}`;
+  // 关闭下拉
   keywordSearchResults.value[binding.id] = [];
+  focusedBindingId.value = null;
 
-  // 关键：如果快捷键已设置，立即保存到后端（解决先设快捷键后选关键字的场景）
+  // 关键：如果快捷键已设置，立即保存到后端（解决先录快捷键后命中命令的场景）
   if (binding.shortcut) {
+    const conflict = checkConflict(binding);
+    if (conflict) {
+      shortcutError.value = conflict;
+      return;
+    }
     try {
+      // 切换命令时先清旧绑定
+      if (oldPluginId && oldCommandName && (oldPluginId !== match.pluginId || oldCommandName !== match.commandName)) {
+        await setPluginShortcut(oldPluginId, oldCommandName, '');
+      }
       const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, binding.shortcut);
       binding.shortcut = canonical || binding.shortcut;
       shortcutError.value = null;
@@ -375,16 +418,32 @@ async function removeBinding(binding: ShortcutBinding) {
   delete keywordSearchResults.value[binding.id];
 }
 
-/** 保存某个绑定的快捷键 */
+/** 保存某个绑定的快捷键（允许先录制，关键字命中命令后再落库） */
 async function saveBindingShortcut(binding: ShortcutBinding, shortcut: string) {
   const previous = binding.shortcut;
   binding.shortcut = shortcut;
   shortcutError.value = null;
 
-  // 未选命令时禁止落库，避免 UI 显示已绑定但后端未注册
+  // 清除快捷键：有已绑定命令则同步清后端
+  if (!shortcut) {
+    if (binding.pluginId && binding.commandName) {
+      try {
+        await setPluginShortcut(binding.pluginId, binding.commandName, '');
+      } catch (e) {
+        binding.shortcut = previous;
+        shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
+      }
+    }
+    return;
+  }
+
+  // 尚未绑定命令：尝试用已填关键字命中；命中则 selectMatch 内落库
   if (!binding.pluginId || !binding.commandName) {
-    binding.shortcut = previous;
-    shortcutError.value = t('settings.shortcuts.selectCommandFirst');
+    const resolved = await tryResolveAndBind(binding);
+    if (!resolved) {
+      // 保留录制结果，待关键字命中命令后自动生效（不回滚、不报错）
+      return;
+    }
     return;
   }
 
@@ -952,19 +1011,31 @@ onUnmounted(() => {
                   <input
                     type="text"
                     class="hk-keyword-input"
+                    :class="{ 'has-match': !!binding.pluginId }"
                     v-model="binding.keyword"
                     @input="onKeywordInput(binding)"
+                    @focus="onKeywordFocus(binding)"
+                    @blur="onKeywordBlur(binding)"
                     :placeholder="binding.matchLabel || $t('settings.shortcuts.keywordPlaceholder')"
                   />
+                  <!-- 已绑定命令时显示标签 -->
+                  <span v-if="binding.matchLabel && !binding.keyword" class="binding-match-tag">{{ binding.matchLabel }}</span>
+                  <!-- 有快捷键但未绑命令时显示提示 -->
+                  <span v-if="binding.shortcut && !binding.pluginId" class="binding-pending-hint">
+                    <AlertTriangle :size="11" />
+                    {{ $t('settings.shortcuts.pendingCommand') }}
+                  </span>
+                  <!-- 下拉命令列表（聚焦或输入时显示） -->
                   <div
-                    v-if="keywordSearchResults[binding.id]?.length"
+                    v-if="keywordSearchResults[binding.id]?.length && focusedBindingId === binding.id"
                     class="keyword-dropdown"
                   >
                     <div
                       v-for="match in keywordSearchResults[binding.id]"
                       :key="`${match.pluginId}-${match.commandName}`"
                       class="keyword-match"
-                      @click="selectMatch(binding, match)"
+                      :class="{ active: binding.pluginId === match.pluginId && binding.commandName === match.commandName }"
+                      @mousedown.prevent="selectMatch(binding, match)"
                     >
                       <component :is="getPluginIcon(allSearchableCommands.find(c => c.pluginId === match.pluginId)?.icon || 'puzzle')" :size="13" />
                       <span class="match-plugin">{{ match.pluginName }}</span>
@@ -2131,8 +2202,12 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background 0.1s;
 }
-.keyword-match:hover {
+.keyword-match:hover,
+.keyword-match.active {
   background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+}
+.keyword-match.active {
+  border-left: 2px solid var(--color-accent);
 }
 .match-plugin {
   color: var(--color-text-secondary);
@@ -2144,6 +2219,35 @@ onUnmounted(() => {
 .match-title {
   color: var(--color-text-primary);
   font-weight: 500;
+}
+.hk-keyword-input.has-match {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+}
+.binding-match-tag {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: var(--color-accent);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+.binding-pending-hint {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: var(--color-warning, #e6a23c);
+  pointer-events: none;
+  white-space: nowrap;
 }
 .binding-match-label {
   display: block;

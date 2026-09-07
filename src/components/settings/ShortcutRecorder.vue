@@ -216,15 +216,16 @@ function onBlur() {
   stopRecording();
 }
 
-/** 开始录制 */
+/** 开始录制 — 先挂监听再挂起全局快捷键，避免 await 期间按键丢失 */
 async function startRecording() {
   if (props.disabled || recording.value) return;
   recording.value = true;
   pendingTokens.value = [];
   emit('recording-change', true);
-  await setSuspended(true);
+  // 必须先注册监听：setSuspended 的 invoke 可能较慢，否则首击按键会丢
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('blur', onBlur, true);
+  await setSuspended(true);
 }
 
 /** 清除快捷键 */
