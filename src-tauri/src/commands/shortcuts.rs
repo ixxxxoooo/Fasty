@@ -119,16 +119,18 @@ pub fn get_super_panel_mouse_threshold() -> u64 {
 
 /// 设置超级面板鼠标长按阈值（毫秒）
 ///
-/// @param threshold 阈值，范围 300~1500
+/// @param threshold 阈值，范围 50~1500；中键触发不受此限制（按下即触发）
 #[tauri::command]
 pub fn set_super_panel_mouse_threshold(threshold: u64) -> Result<(), String> {
-    if !(300..=1500).contains(&threshold) {
-        return Err("阈值范围: 300~1500 毫秒".to_string());
+    if !(50..=1500).contains(&threshold) {
+        return Err("阈值范围: 50~1500 毫秒".to_string());
     }
     crate::services::settings_service::set_setting(
         "super_panel_mouse_threshold",
         &threshold.to_string(),
     );
+    // 同步到监听线程缓存，无需重启即可生效
+    crate::services::mouse_listener::set_mouse_threshold(threshold);
     Ok(())
 }
 

@@ -188,6 +188,9 @@ export default {
   settings: {
     title: 'Settings',
     detachWindow: 'Detach to Window ({shortcut})',
+    closeWindow: 'Close Window',
+    pinWindow: 'Pin Window',
+    unpinWindow: 'Unpin Window',
     sections: {
       general: 'General',
       superPanel: 'Super Panel',
@@ -317,7 +320,7 @@ export default {
       mouseEnabled: 'Long-press Right Click',
       mouseEnabledDesc: 'Hold right mouse button to trigger super panel',
       mouseThreshold: 'Long Press Threshold',
-      mouseThresholdDesc: 'Duration in milliseconds before triggering Super Panel',
+      mouseThresholdDesc: 'Right-click hold duration before Super Panel (min 50ms; middle-click triggers instantly)',
       middleClickEnabled: 'Middle Mouse Click Trigger',
       middleClickEnabledDesc: 'Click middle mouse wheel button to trigger instantly (swallows click to preserve text selection)',
       accessibilityPermission: 'Accessibility Permission',

@@ -11,6 +11,7 @@ import { useRecentStore } from '@/stores/recent';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow, matchContent, matchFiles, matchImage, matchContentAll, openApp, searchFiles, getDefaultPluginItems } from '@/services/tauri';
 import { logger } from '@/utils/logger';
+import { readCachedDefaultItems, writeCachedDefaultItems } from '@/utils/bootCache';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -81,15 +82,20 @@ const displayResults = computed(() => {
 });
 
 /** 后端已过滤的默认插件列表（内置 + 已启用） */
-const defaultPluginItems = ref<SearchItem[]>([]);
+const defaultPluginItems = ref<SearchItem[]>(readCachedDefaultItems() ?? []);
 
-/** 加载默认插件列表 */
+/** 加载默认插件列表（先展示缓存，再后台刷新） */
 async function loadDefaultPluginItems() {
   try {
-    defaultPluginItems.value = await getDefaultPluginItems();
+    const items = await getDefaultPluginItems();
+    defaultPluginItems.value = items;
+    writeCachedDefaultItems(items);
   } catch (e) {
     logger.error('launcher', '加载默认插件列表失败', e);
-    defaultPluginItems.value = [];
+    // 保留缓存，避免清空成白屏空列表
+    if (defaultPluginItems.value.length === 0) {
+      defaultPluginItems.value = [];
+    }
   }
 }
 

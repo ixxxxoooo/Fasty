@@ -188,6 +188,9 @@ export default {
   settings: {
     title: '设置',
     detachWindow: '分离为独立窗口 ({shortcut})',
+    closeWindow: '关闭窗口',
+    pinWindow: '置顶窗口',
+    unpinWindow: '取消置顶',
     sections: {
       general: '通用',
       superPanel: '超级面板',
@@ -317,7 +320,7 @@ export default {
       mouseEnabled: '长按鼠标右键触发',
       mouseEnabledDesc: '长按鼠标右键弹出超级面板',
       mouseThreshold: '长按判定时长',
-      mouseThresholdDesc: '长按达到设定时长后自动弹出超级面板（毫秒）',
+      mouseThresholdDesc: '右键长按达到设定时长后弹出超级面板（最小 50ms；中键为立即触发）',
       middleClickEnabled: '鼠标中键单击触发',
       middleClickEnabledDesc: '按下鼠标滚轮中键立即弹出超级面板（主动拦截底层事件以保持文本选中）',
       accessibilityPermission: '辅助功能权限',

@@ -5,6 +5,10 @@ import App from './App.vue';
 import router from './router';
 import i18n from './locales';
 import './assets/main.css';
+import { applyBootThemeEarly } from './utils/bootCache';
+
+// 同步应用缓存主题，早于 Vue 挂载，降低首次唤起白闪
+applyBootThemeEarly();
 
 // 生产环境禁用右键菜单（含开发者工具项），输入框/文本域内保留系统菜单以便复制粘贴
 if (import.meta.env.PROD) {

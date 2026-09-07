@@ -47,6 +47,9 @@ static LAST_MOUSE_Y: AtomicU64 = AtomicU64::new(0);
 /// 鼠标中键触发是否启用（缓存）
 static MIDDLE_CLICK_ENABLED: AtomicBool = AtomicBool::new(false);
 
+/// 右键长按判定阈值（毫秒，运行时可热更新；中键不受此限制）
+static MOUSE_THRESHOLD_MS: AtomicU64 = AtomicU64::new(450);
+
 /// 本次鼠标中键是否已触发超级面板（用于拦截宿主应用事件，防止清除文本选中高亮）
 static MIDDLE_CLICK_TRIGGERED: AtomicBool = AtomicBool::new(false);
 
@@ -94,6 +97,12 @@ pub fn set_middle_click_enabled(enabled: bool) {
     MIDDLE_CLICK_ENABLED.store(enabled, Ordering::SeqCst);
 }
 
+/// 刷新右键长按判定阈值缓存（毫秒）
+pub fn set_mouse_threshold(ms: u64) {
+    let clamped = ms.clamp(50, 1500);
+    MOUSE_THRESHOLD_MS.store(clamped, Ordering::SeqCst);
+}
+
 /// 启动全局鼠标监听
 ///
 /// @param app Tauri 应用句柄
@@ -104,6 +113,12 @@ pub fn start_mouse_listener(app: AppHandle) {
         .map(|v| v == "true")
         .unwrap_or(true);
     MIDDLE_CLICK_ENABLED.store(mid_enabled, Ordering::SeqCst);
+
+    let threshold = settings_service::get_setting("super_panel_mouse_threshold")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(450)
+        .clamp(50, 1500);
+    MOUSE_THRESHOLD_MS.store(threshold, Ordering::SeqCst);
 
     if LISTENER_RUNNING.swap(true, Ordering::SeqCst) {
         warn!("鼠标监听已在运行，跳过重复启动");
@@ -121,16 +136,15 @@ pub fn start_mouse_listener(app: AppHandle) {
         })
         .expect("创建鼠标监听线程失败");
 
-    // 线程 2: 长按检测（轮询原子状态）
+    // 线程 2: 长按检测（轮询原子状态；阈值可热更新）
     let app_detector = app.clone();
     std::thread::Builder::new()
         .name("mouse-longpress-detector".into())
         .spawn(move || {
-            let threshold_ms = settings_service::get_setting("super_panel_mouse_threshold")
-                .and_then(|v| v.parse::<u64>().ok())
-                .unwrap_or(450);
-
-            info!("长按检测线程启动，阈值: {}ms", threshold_ms);
+            info!(
+                "长按检测线程启动，初始阈值: {}ms",
+                MOUSE_THRESHOLD_MS.load(Ordering::SeqCst)
+            );
 
             let mut triggered = false;
 
@@ -140,7 +154,10 @@ pub fn start_mouse_listener(app: AppHandle) {
                     break;
                 }
 
-                std::thread::sleep(Duration::from_millis(40));
+                let threshold_ms = MOUSE_THRESHOLD_MS.load(Ordering::SeqCst);
+                // 低阈值时提高轮询频率，保证 50ms 档位可感知
+                let sleep_ms = if threshold_ms <= 100 { 10 } else { 40 };
+                std::thread::sleep(Duration::from_millis(sleep_ms));
 
                 if !RIGHT_BUTTON_DOWN.load(Ordering::SeqCst) {
                     triggered = false;

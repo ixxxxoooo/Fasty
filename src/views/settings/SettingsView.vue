@@ -43,6 +43,8 @@ import {
   ArrowUp,
   ArrowDown,
   AppWindow,
+  Pin,
+  PinOff,
 } from 'lucide-vue-next';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import {
@@ -474,19 +476,6 @@ function getPluginIcon(iconName: string): Component {
   return getPluginIconComponent(iconName);
 }
 
-/** 返回 Launcher；分离窗则关闭自身 */
-async function goBack() {
-  if (isStandalone.value) {
-    try {
-      await getCurrentWebviewWindow().close();
-    } catch {
-      window.close();
-    }
-    return;
-  }
-  router.push('/');
-}
-
 /** 更新主题设置 */
 async function updateTheme(theme: ThemeMode) {
   try {
@@ -609,7 +598,37 @@ const accessibilityStatus = ref<AccessibilityStatus | null>(null);
 
 /** 是否为设置分离独立窗口 */
 const isStandalone = ref(false);
+/** 分离窗是否置顶 */
+const isPinned = ref(false);
 let isOpeningDetach = false;
+
+/** 返回 Launcher（仅主窗口有效；独立窗用关闭按钮） */
+function goBack() {
+  if (!isStandalone.value) {
+    router.push('/');
+  }
+}
+
+/** 关闭设置独立窗口（与插件分离窗一致：destroy） */
+async function closeWindow() {
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.destroy();
+  } catch {
+    // 忽略
+  }
+}
+
+/** 切换钉住状态（always on top） */
+async function togglePin() {
+  try {
+    const win = getCurrentWebviewWindow();
+    isPinned.value = !isPinned.value;
+    await win.setAlwaysOnTop(isPinned.value);
+  } catch {
+    // 忽略
+  }
+}
 
 /** 加载超级面板配置 */
 async function loadSuperPanelConfig() {
@@ -685,7 +704,9 @@ async function handleOpenAccessibilitySettings() {
 }
 
 /**
- * 将设置页分离为独立窗口
+ * 将设置页分离为独立窗口（对齐插件分离交互）
+ * 1. 在主窗旁创建独立设置窗
+ * 2. 主窗回首页并隐藏，下次唤醒直接显示 launcher
  */
 async function detachSettingsWindow() {
   if (isStandalone.value || isOpeningDetach) return;
@@ -725,11 +746,15 @@ async function detachSettingsWindow() {
       },
     });
     win.once('tauri://created', () => {
-      void hideWindow();
+      console.info('[settings] 独立窗口已创建:', label);
     });
     win.once('tauri://error', (err) => {
       console.error('设置分离窗口创建失败:', err);
     });
+
+    // 与插件分离一致：主窗先回到首页再隐藏
+    await router.replace('/');
+    await hideWindow();
   } catch (e) {
     console.error('分离设置窗口失败:', e);
   } finally {
@@ -867,13 +892,25 @@ async function handleSetSuperPanelShortcut(shortcut: string) {
 
 /* handleSetPluginShortcut 已合并到 saveBindingShortcut */
 
-/** Esc 返回；⌘D 分离设置窗 */
+/** Esc：主窗返回；独立窗关闭。⌘D 分离设置窗 */
 useKeyboard([
-  { key: 'Escape', handler: () => { void goBack(); }, fireInInput: true },
+  {
+    key: 'Escape',
+    handler: () => {
+      if (isStandalone.value) {
+        void closeWindow();
+      } else {
+        goBack();
+      }
+    },
+    fireInInput: true,
+  },
   {
     key: 'd',
     meta: true,
-    handler: () => { void detachSettingsWindow(); },
+    handler: () => {
+      if (!isStandalone.value) void detachSettingsWindow();
+    },
     fireInInput: true,
   },
 ]);
@@ -882,6 +919,9 @@ onMounted(async () => {
   try {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label.startsWith('settings-');
+    if (isStandalone.value) {
+      isPinned.value = await win.isAlwaysOnTop();
+    }
   } catch {
     isStandalone.value = false;
   }
@@ -920,20 +960,45 @@ onUnmounted(() => {
 
 <template>
   <div class="settings-view">
-    <!-- 顶栏 -->
+    <!-- 顶栏：独立窗隐藏返回、显示置顶/关闭（对齐插件分离） -->
     <header class="settings-header" data-tauri-drag-region>
-      <button class="back-btn" @click="goBack" :title="$t('common.back')">
+      <button
+        v-if="!isStandalone"
+        class="back-btn"
+        @click="goBack"
+        :title="$t('common.back')"
+      >
         <ArrowLeft :size="16" />
       </button>
       <h1 class="settings-title" data-tauri-drag-region>{{ $t('settings.title') }}</h1>
-      <button
-        v-if="!isStandalone"
-        class="detach-btn"
-        :title="$t('settings.detachWindow', { shortcut: formatShortcut('meta+d') })"
-        @click="detachSettingsWindow"
-      >
-        <AppWindow :size="15" />
-      </button>
+      <div class="header-actions">
+        <button
+          v-if="isStandalone"
+          class="detach-btn"
+          :class="{ active: isPinned }"
+          :title="isPinned ? $t('settings.unpinWindow') : $t('settings.pinWindow')"
+          @click="togglePin"
+        >
+          <PinOff v-if="isPinned" :size="15" />
+          <Pin v-else :size="15" />
+        </button>
+        <button
+          v-if="!isStandalone"
+          class="detach-btn"
+          :title="$t('settings.detachWindow', { shortcut: formatShortcut('meta+d') })"
+          @click="detachSettingsWindow"
+        >
+          <AppWindow :size="15" />
+        </button>
+        <button
+          v-if="isStandalone"
+          class="detach-btn close-btn"
+          :title="$t('settings.closeWindow')"
+          @click="closeWindow"
+        >
+          <X :size="15" />
+        </button>
+      </div>
     </header>
 
     <div class="settings-body">
@@ -1241,7 +1306,7 @@ onUnmounted(() => {
                   type="range"
                   class="temp-slider"
                   :value="superPanelMouseThreshold"
-                  min="200"
+                  min="50"
                   max="1000"
                   step="50"
                   @input="updateMouseThreshold(parseInt(($event.target as HTMLInputElement).value))"
@@ -2001,6 +2066,21 @@ onUnmounted(() => {
 .detach-btn:hover {
   background: var(--color-bg-tertiary);
   color: var(--color-accent);
+}
+.detach-btn.active {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+.detach-btn.close-btn:hover {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .a11y-hint {

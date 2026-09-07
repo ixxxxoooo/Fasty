@@ -10,6 +10,7 @@ import { usePluginsStore } from '@/stores/plugins';
 import { hideWindow } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import { setLocale, type LocaleKey } from '@/locales';
+import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
 
 const router = useRouter();
 const route = useRoute();
@@ -61,15 +62,39 @@ function applyCompact(compact: boolean) {
 
 onMounted(async () => {
   logger.info('app', 'Fasty 初始化');
-  // 启动时加载设置
+
+  // 先用本地缓存同步上色/语言，避免 await IPC 期间白屏或错主题
+  const boot = readBootUiCache();
+  if (boot.theme) applyTheme(boot.theme);
+  if (typeof boot.compactMode === 'boolean') applyCompact(boot.compactMode);
+  if (boot.language) setLocale(boot.language as LocaleKey);
+
+  // 后台拉取真实设置，完成后覆盖缓存并刷新 UI
   if (!settingsStore.isLoaded) {
-    await settingsStore.loadSettings();
+    void settingsStore.loadSettings().then(() => {
+      applyTheme(settingsStore.theme);
+      applyCompact(settingsStore.compactMode);
+      setLocale(settingsStore.language as LocaleKey);
+      writeBootUiCache({
+        theme: settingsStore.theme,
+        language: settingsStore.language,
+        compactMode: settingsStore.compactMode,
+      });
+      logger.debug(
+        'app',
+        `设置已加载: theme=${settingsStore.theme}, language=${settingsStore.language}`,
+      );
+    });
+  } else {
+    applyTheme(settingsStore.theme);
+    applyCompact(settingsStore.compactMode);
+    setLocale(settingsStore.language as LocaleKey);
+    writeBootUiCache({
+      theme: settingsStore.theme,
+      language: settingsStore.language,
+      compactMode: settingsStore.compactMode,
+    });
   }
-  logger.debug('app', `设置已加载: theme=${settingsStore.theme}, language=${settingsStore.language}`);
-  applyTheme(settingsStore.theme);
-  applyCompact(settingsStore.compactMode);
-  // 初始化语言
-  setLocale(settingsStore.language as LocaleKey);
 
   if (!pluginsStore.isLoaded) {
     void pluginsStore.loadPlugins();
@@ -195,15 +220,24 @@ onMounted(async () => {
 
 watch(
   () => settingsStore.theme,
-  (theme) => applyTheme(theme),
+  (theme) => {
+    applyTheme(theme);
+    writeBootUiCache({ theme });
+  },
 );
 watch(
   () => settingsStore.compactMode,
-  (compact) => applyCompact(compact),
+  (compact) => {
+    applyCompact(compact);
+    writeBootUiCache({ compactMode: compact });
+  },
 );
 watch(
   () => settingsStore.language,
-  (lang) => setLocale(lang as LocaleKey),
+  (lang) => {
+    setLocale(lang as LocaleKey);
+    writeBootUiCache({ language: lang });
+  },
 );
 /** 裸壳窗去掉 html 圆角裁剪，避免宠物等异形仍被切成圆角方块 */
 watch(
