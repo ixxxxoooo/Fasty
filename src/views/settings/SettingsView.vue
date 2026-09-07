@@ -602,6 +602,18 @@ const isStandalone = ref(false);
 const isPinned = ref(false);
 let isOpeningDetach = false;
 
+/** 标题栏拖拽处理（支持原生拖动窗口） */
+async function handleHeaderMouseDown(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('button')) return;
+  if (e.button !== 0) return;
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.startDragging();
+  } catch {
+    // 忽略拖拽异常
+  }
+}
+
 /** 返回 Launcher（仅主窗口有效；独立窗用关闭按钮） */
 function goBack() {
   if (!isStandalone.value) {
@@ -714,7 +726,7 @@ async function detachSettingsWindow() {
   try {
     const label = `settings-${Date.now()}`;
     const tab = activeSection.value;
-    const settingsUrl = `/#/settings?tab=${encodeURIComponent(tab)}`;
+    const settingsUrl = `/#/settings?tab=${encodeURIComponent(tab)}&standalone=1`;
 
     const mainWin = getCurrentWebviewWindow();
     const scaleFactor = await mainWin.scaleFactor();
@@ -918,12 +930,17 @@ useKeyboard([
 onMounted(async () => {
   try {
     const win = getCurrentWebviewWindow();
-    isStandalone.value = win.label.startsWith('settings-');
+    isStandalone.value =
+      Boolean(win.label && win.label !== 'launcher') || route.query.standalone === '1';
     if (isStandalone.value) {
-      isPinned.value = await win.isAlwaysOnTop();
+      try {
+        isPinned.value = await win.isAlwaysOnTop();
+      } catch (e) {
+        console.warn('[settings] 获取置顶状态失败:', e);
+      }
     }
   } catch {
-    isStandalone.value = false;
+    isStandalone.value = route.query.standalone === '1';
   }
 
   // 先加载设置与插件列表，再解析绑定显示名，避免竞态导致命名变成 command_name
@@ -961,7 +978,11 @@ onUnmounted(() => {
 <template>
   <div class="settings-view">
     <!-- 顶栏：独立窗隐藏返回、显示置顶/关闭（对齐插件分离） -->
-    <header class="settings-header" data-tauri-drag-region>
+    <header
+      class="settings-header"
+      data-tauri-drag-region
+      @mousedown="handleHeaderMouseDown"
+    >
       <button
         v-if="!isStandalone"
         class="back-btn"
@@ -2025,6 +2046,12 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--color-border-light);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.settings-header button {
+  -webkit-app-region: no-drag;
 }
 
 .back-btn {
@@ -2039,6 +2066,7 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: background 0.1s;
+  -webkit-app-region: no-drag;
 }
 .back-btn:hover { background: var(--color-bg-tertiary); }
 
@@ -2062,6 +2090,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.1s;
   flex-shrink: 0;
+  -webkit-app-region: no-drag;
 }
 .detach-btn:hover {
   background: var(--color-bg-tertiary);
@@ -2072,8 +2101,8 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 .detach-btn.close-btn:hover {
-  color: var(--color-error);
-  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error) !important;
+  background: color-mix(in srgb, var(--color-error) 12%, transparent) !important;
 }
 .header-actions {
   display: flex;
@@ -2081,6 +2110,7 @@ onUnmounted(() => {
   gap: 2px;
   flex-shrink: 0;
   margin-left: auto;
+  -webkit-app-region: no-drag;
 }
 
 .a11y-hint {
