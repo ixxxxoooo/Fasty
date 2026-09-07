@@ -6,18 +6,13 @@ import router from './router';
 import i18n from './locales';
 import './assets/main.css';
 import { applyBootThemeEarly } from './utils/bootCache';
+import { setupDesktopInteraction } from './utils/desktopInteraction';
 
 // 同步应用缓存主题，早于 Vue 挂载，降低首次唤起白闪
 applyBootThemeEarly();
 
-// 生产环境禁用右键菜单（含开发者工具项），输入框/文本域内保留系统菜单以便复制粘贴
-if (import.meta.env.PROD) {
-  document.addEventListener('contextmenu', (e) => {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('input, textarea, [contenteditable="true"], .cm-editor')) return;
-    e.preventDefault();
-  });
-}
+// 开发环境与生产环境统一：彻底禁用 WebView 默认右键菜单、刷新与检查元素快捷键
+setupDesktopInteraction();
 
 const app = createApp(App);
 app.use(createPinia());

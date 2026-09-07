@@ -48,6 +48,17 @@ export default {
     redo: 'Redo',
   },
 
+  // ─── Context Menu ───
+  contextMenu: {
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: 'Paste',
+    selectAll: 'Select All',
+    openLink: 'Open Link in Browser',
+    copyLink: 'Copy Link Address',
+    copied: 'Copied',
+  },
+
   // ─── Super Panel ───
   superPanel: {
     selectedText: 'Selected Text',

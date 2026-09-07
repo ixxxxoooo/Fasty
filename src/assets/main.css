@@ -144,9 +144,70 @@ body,
   background: transparent;
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
+  /* 默认基础禁用全域随意拖选，通过下方精细化规则分级开放 */
+  -webkit-user-select: none;
   user-select: none;
   /* 整个文档层面也做圆角裁剪 */
   border-radius: var(--radius-xl);
+}
+
+/* ════════════════════ 文本选择精细化分级规则 ════════════════════ */
+/* 1. 普通 UI 控件（按钮、导航、标头、操作菜单等）禁止鼠标拖选，符合 macOS 原生 App 质感 */
+button,
+nav,
+header,
+[role="button"],
+.no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 2. 表单与文本编辑区域：强制支持文本选择、光标定位与复制剪切粘贴 */
+input,
+textarea,
+[contenteditable="true"],
+.cm-editor,
+.cm-content {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  cursor: text;
+}
+
+/* 3. 数据与展示区域：代码、SQL、JSON、日志、错误信息、URL、文件路径、ID、AI 气泡、消息详情等 */
+pre,
+code,
+.selectable,
+.select-text,
+.allow-select,
+[data-selectable],
+.code-block,
+.json-viewer,
+.json-content,
+.sql-content,
+.log-viewer,
+.log-content,
+.log-item,
+.error-message,
+.error-detail,
+.stack-trace,
+.selectable-id,
+.file-path,
+.url-link,
+.copyable-text,
+.ai-message-bubble,
+.ai-markdown,
+.thinking-text,
+.message-content,
+.reasoning-content,
+.markdown-body,
+.user-text,
+.clipboard-detail,
+.entry-content,
+.memo-content,
+.memo-body {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
 }
 
 /* 裸壳 / 异形挂件：取消文档圆角，避免裁成方形卡片 */

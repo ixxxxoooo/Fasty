@@ -11,6 +11,7 @@ import { hideWindow } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import { setLocale, type LocaleKey } from '@/locales';
 import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
+import AppContextMenu from '@/components/common/AppContextMenu.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -260,6 +261,8 @@ onUnmounted(() => {
     <div class="app-container" :class="{ 'is-pin': isPin, 'is-bare': isBareShell }">
       <router-view />
     </div>
+    <!-- macOS 原生风格全局上下文菜单 -->
+    <AppContextMenu />
   </div>
 </template>
 

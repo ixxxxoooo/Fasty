@@ -47,6 +47,22 @@ inclusion: always
 2. 逐一评估改动对调用方的影响，联动修改，避免"改一处坏多处"。
 3. 特别关注跨层调用链：Rust command（`src-tauri/src/commands/*`）→ `plugin-bridge.ts` 桥接表 → `fasty-api.ts` / `fasty-sdk.js`；新增底层命令时需在三处同步。
 
+### 5. macOS 原生桌面交互规范（必守）
+整个应用表现为真正的 macOS 原生桌面 App，严禁出现套壳网页感：
+
+1. **WebView 默认右键与调试行为彻底封禁**：
+   - **开发环境与生产环境行为必须完全一致**；
+   - 严禁出现任何浏览器原生右键菜单（禁止 Reload、Inspect Element、View Source、Back/Forward 等）；
+   - 全局拦截浏览器危险动作快捷键（`Cmd/Ctrl+R`、`F5` 刷新，`Cmd+Option+I`、`Ctrl+Shift+I`、`F12` 检查元素，`Cmd+U` 查看源码，非输入框 Backspace 等）。
+2. **文本选择按内容精细化分级**：
+   - 普通 UI 文本、按钮、菜单、导航栏、标题等默认禁止鼠标拖选（`user-select: none`）；
+   - 表单控件（Input、Textarea、contenteditable）必须强制支持光标定位、拖选、全选与编辑；
+   - 数据内容（SQL、JSON、日志、代码、错误信息、URL、文件路径、ID、AI 气泡等）必须明确支持文本划选和 Cmd/Ctrl+C 键盘复制。
+3. **原生质感上下文菜单**：
+   - 普通 UI 区域保持静默，不弹出任何右键菜单；
+   - 输入框、超链接、数据展示区（SQL/JSON/代码/日志）及选区右键时，使用统一的 macOS 原生风格自定义右键菜单（Cut、Copy、Paste、Select All、Open Link 等）；
+   - 严禁影响正常的系统编辑快捷键（`Cmd/Ctrl+C`、`Cmd/Ctrl+V`、`Cmd/Ctrl+A`、`Cmd/Ctrl+X`、`Cmd/Ctrl+Z`）。
+
 ## 验证命令
 
 - 运行测试：`pnpm test`（vitest）

@@ -48,6 +48,17 @@ export default {
     redo: '重做',
   },
 
+  // ─── 上下文菜单 ───
+  contextMenu: {
+    cut: '剪切',
+    copy: '复制',
+    paste: '粘贴',
+    selectAll: '全选',
+    openLink: '在浏览器中打开',
+    copyLink: '复制链接地址',
+    copied: '已复制',
+  },
+
   // ─── 超级面板 ───
   superPanel: {
     selectedText: '选中文本',
