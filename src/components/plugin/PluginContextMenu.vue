@@ -2,7 +2,7 @@
 <!-- 插件上下文菜单 — 支持主菜单 + 子菜单（hover 展开）、勾选、分隔线、快捷键提示 -->
 <script setup lang="ts">
 import { ref, watch, onUnmounted, nextTick, type Component } from 'vue';
-import { Check, ChevronRight } from 'lucide-vue-next';
+import { Check, ChevronRight, ChevronLeft } from 'lucide-vue-next';
 
 /** 菜单项定义 */
 export interface MenuItem {
@@ -50,6 +50,8 @@ const subMenuPos = ref({ top: 0, left: 0 });
 const activeSubmenu = ref<string | null>(null);
 /** 当前高亮的子菜单项索引 */
 const activeSubIndex = ref(-1);
+/** 子菜单展开方向：'left' | 'right' */
+const submenuPlacement = ref<'left' | 'right'>('left');
 /** 子菜单延迟展开/收起定时器 */
 let submenuTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -61,15 +63,16 @@ function positionMenu() {
   const el = props.anchorEl;
   if (!el) return;
   const rect = el.getBoundingClientRect();
-  const menuWidth = 220;
-  const menuHeight = 280;
+  const menuEl = menuRef.value;
+  const menuWidth = menuEl?.offsetWidth || 210;
+  const menuHeight = menuEl?.offsetHeight || 260;
 
   let top = rect.bottom + 4;
   let left = rect.right - menuWidth;
 
   // 底部溢出：向上弹出
   if (top + menuHeight > window.innerHeight - 8) {
-    top = rect.top - menuHeight - 4;
+    top = Math.max(8, rect.top - menuHeight - 4);
   }
   // 左侧溢出
   if (left < 8) {
@@ -77,30 +80,54 @@ function positionMenu() {
   }
   // 右侧溢出
   if (left + menuWidth > window.innerWidth - 8) {
-    left = window.innerWidth - menuWidth - 8;
+    left = Math.max(8, window.innerWidth - menuWidth - 8);
   }
 
   menuPos.value = { top, left };
+
+  // 根据主菜单右侧空间更新子菜单展开方向预测
+  const spaceOnRight = window.innerWidth - (left + menuWidth) - 12;
+  submenuPlacement.value = spaceOnRight >= 190 ? 'right' : 'left';
 }
 
-/** 计算子菜单位置（在父项右侧展开，溢出时向左展开） */
+/** 计算子菜单位置（优先右侧展开，不足时向左展开，两菜单微重叠消除缝隙） */
 function positionSubmenu(parentEl: HTMLElement) {
   if (!menuRef.value) return;
   const parentRect = parentEl.getBoundingClientRect();
   const menuRect = menuRef.value.getBoundingClientRect();
-  const subWidth = 220;
-  const subHeight = 160;
+  const subEl = subMenuRef.value;
+  const subWidth = subEl?.offsetWidth || 184;
+  const subHeight = subEl?.offsetHeight || 150;
 
+  // 垂直位置：父项 top 减去子菜单 4px padding，使首项与父项对齐
   let top = parentRect.top - 4;
-  let left = menuRect.right + 2;
 
-  // 右侧放不下，向左展开
-  if (left + subWidth > window.innerWidth - 8) {
-    left = menuRect.left - subWidth - 2;
+  const spaceOnRight = window.innerWidth - menuRect.right - 8;
+  const spaceOnLeft = menuRect.left - 8;
+
+  let left: number;
+  if (spaceOnRight >= subWidth) {
+    // 右侧放得下：向右展开，微重叠 2px 保证 0 间隙
+    left = menuRect.right - 2;
+    submenuPlacement.value = 'right';
+  } else if (spaceOnLeft >= subWidth) {
+    // 右侧放不下但左侧放得下：向左展开，紧密相贴并重叠 2px，彻底消灭空白悬崖！
+    left = menuRect.left - subWidth + 2;
+    submenuPlacement.value = 'left';
+  } else {
+    // 空间极度受限时，贴靠空间更大的一侧
+    if (spaceOnRight >= spaceOnLeft) {
+      left = Math.max(8, window.innerWidth - subWidth - 8);
+      submenuPlacement.value = 'right';
+    } else {
+      left = 8;
+      submenuPlacement.value = 'left';
+    }
   }
+
   // 底部溢出
   if (top + subHeight > window.innerHeight - 8) {
-    top = window.innerHeight - subHeight - 8;
+    top = Math.max(8, window.innerHeight - subHeight - 8);
   }
   // 顶部溢出
   if (top < 8) {
@@ -125,10 +152,13 @@ function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
   submenuTimer = setTimeout(() => {
     activeSubmenu.value = item.id;
     activeSubIndex.value = -1;
+    // 预先定位一次（避免初始渲染瞬间闪烁）
+    positionSubmenu(targetEl);
     nextTick(() => {
+      // 待子菜单实际挂载后按真实尺寸精确校准
       positionSubmenu(targetEl);
     });
-  }, 80);
+  }, 60);
 }
 
 /** 鼠标进入子菜单浮层（保持子菜单打开） */
@@ -226,7 +256,12 @@ onUnmounted(() => {
         >
           <span class="plugin-ctx-menu__item-label">{{ item.label }}</span>
           <span v-if="item.shortcut" class="plugin-ctx-menu__item-shortcut">{{ item.shortcut }}</span>
-          <ChevronRight v-if="item.children?.length" :size="12" class="plugin-ctx-menu__item-arrow" />
+          <component
+            :is="submenuPlacement === 'left' ? ChevronLeft : ChevronRight"
+            v-if="item.children?.length"
+            :size="12"
+            class="plugin-ctx-menu__item-arrow"
+          />
         </button>
       </template>
     </div>
@@ -235,7 +270,7 @@ onUnmounted(() => {
     <div
       v-if="visible && activeSubmenu"
       ref="subMenuRef"
-      class="plugin-ctx-menu plugin-ctx-menu--sub"
+      :class="['plugin-ctx-menu', 'plugin-ctx-menu--sub', `plugin-ctx-menu--${submenuPlacement}`]"
       :style="{ top: `${subMenuPos.top}px`, left: `${subMenuPos.left}px` }"
       @mouseenter="onSubMenuPanelEnter"
       @mouseleave="onSubMenuPanelLeave"
@@ -284,6 +319,14 @@ onUnmounted(() => {
 
 .plugin-ctx-menu--sub {
   min-width: 180px;
+}
+
+.plugin-ctx-menu--left {
+  transform-origin: top right;
+}
+
+.plugin-ctx-menu--right {
+  transform-origin: top left;
 }
 
 @keyframes plugin-ctx-menu-in {
