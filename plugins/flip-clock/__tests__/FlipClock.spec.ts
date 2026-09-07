@@ -9,6 +9,30 @@ vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: ref('zh-CN') }),
 }));
 
+const mockSetSize = vi.fn().mockResolvedValue(undefined);
+const mockSetAlwaysOnTop = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('@tauri-apps/api/webviewWindow', () => ({
+  getCurrentWebviewWindow: () => ({
+    label: 'detached-flip-clock',
+    setSize: mockSetSize,
+    setAlwaysOnTop: mockSetAlwaysOnTop,
+    destroy: vi.fn(),
+    startDragging: vi.fn(),
+  }),
+}));
+
+vi.mock('@tauri-apps/api/dpi', () => ({
+  LogicalSize: class {
+    width: number;
+    height: number;
+    constructor(w: number, h: number) {
+      this.width = w;
+      this.height = h;
+    }
+  },
+}));
+
 import FlipClock from '../FlipClock.vue';
 
 describe('flip-clock timeUtils', () => {
@@ -73,8 +97,49 @@ describe('FlipClock Component', () => {
     await nextTick();
 
     expect(wrapper.find('.clock-display').exists()).toBe(true);
-    expect(wrapper.findAll('.flip-card-unit').length).toBeGreaterThanOrEqual(4);
+    // 默认开启秒数，应渲染 6 张卡片 (时2 + 分2 + 秒2)
+    expect(wrapper.findAll('.flip-card-unit')).toHaveLength(6);
     expect(wrapper.find('.clock-hud').exists()).toBe(true);
+    // 挂载时应自适应调整窗口尺寸
+    expect(mockSetSize).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('切换秒钟显隐时应更新卡片数量并自动调整窗口尺寸', async () => {
+    mockSetSize.mockClear();
+    const wrapper = mount(FlipClock, {
+      global: {
+        mocks: {
+          $t: (k: string) => k,
+        },
+        provide: {
+          pluginData: ref({}),
+        },
+      },
+    });
+    await nextTick();
+
+    // 默认 6 张卡片
+    expect(wrapper.findAll('.flip-card-unit')).toHaveLength(6);
+
+    // 点击 HUD 的第二个按钮（秒钟切换按钮）关闭秒
+    const hudButtons = wrapper.findAll('.hud-btn');
+    const secondsBtn = hudButtons[1];
+    await secondsBtn.trigger('click');
+    await nextTick();
+
+    // 关闭秒后应减少为 4 张卡片
+    expect(wrapper.findAll('.flip-card-unit')).toHaveLength(4);
+    // 触发了窗口缩小
+    expect(mockSetSize).toHaveBeenCalled();
+
+    // 再次点击开启秒
+    await secondsBtn.trigger('click');
+    await nextTick();
+
+    // 恢复为 6 张卡片并触发窗口扩展
+    expect(wrapper.findAll('.flip-card-unit')).toHaveLength(6);
+
     wrapper.unmount();
   });
 });

@@ -12,10 +12,10 @@
   "pluginSetting": {
     "height": 260,
     "detach": {
-      "width": 380,
-      "height": 200,
+      "width": 540,
+      "height": 210,
       "minWidth": 260,
-      "minHeight": 140,
+      "minHeight": 120,
       "alwaysOnTop": true,
       "chrome": "none",
       "autoOpen": true

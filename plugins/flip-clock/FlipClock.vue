@@ -4,6 +4,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { LogicalSize } from '@tauri-apps/api/dpi';
 import {
   Pin,
   PinOff,
@@ -120,6 +121,38 @@ function saveSettings() {
 
 watch([showSeconds, hour12, showDate, miniMode, soundEnabled, theme], saveSettings);
 
+/**
+ * 根据当前模式（普通/迷你）、是否显秒、是否 12 小时制、是否显示日期动态自适应窗口尺寸
+ */
+async function updateWindowSize() {
+  try {
+    const win = getCurrentWebviewWindow();
+    if (win.label === 'launcher') return;
+
+    let targetW = 540;
+    let targetH = 210;
+
+    if (miniMode.value) {
+      targetH = 130;
+      targetW = showSeconds.value ? 390 : 280;
+      if (hour12.value) targetW += 32;
+    } else {
+      targetH = showDate.value ? 210 : 190;
+      targetW = showSeconds.value ? 540 : 380;
+      if (hour12.value) targetW += 36;
+    }
+
+    await win.setSize(new LogicalSize(targetW, targetH));
+  } catch (e) {
+    // 忽略非 Tauri 运行环境错误
+  }
+}
+
+// 状态变更时自动扩展/收缩窗口宽度与高度
+watch([showSeconds, miniMode, hour12, showDate], () => {
+  void updateWindowSize();
+});
+
 // ─── 窗口控制与置顶 ───
 async function togglePin() {
   try {
@@ -151,6 +184,7 @@ async function handleHeaderMouseDown(e: MouseEvent) {
 
 onMounted(async () => {
   loadSavedSettings();
+  void updateWindowSize();
 
   timer = setInterval(() => {
     now.value = new Date();
@@ -511,6 +545,13 @@ onUnmounted(() => {
   justify-content: center;
   padding: 24px 16px 16px;
   gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.is-mini .clock-stage {
+  padding: 16px 12px 12px;
+  gap: 0;
 }
 
 .clock-display {
@@ -518,6 +559,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .card-group {
