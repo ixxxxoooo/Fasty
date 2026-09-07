@@ -107,6 +107,21 @@ describe('useSearchStore', () => {
     expect(store.results[0].id).toBe('default');
   });
 
+  /** 从插件页返回时 query 仍在，initSearch 应按当前 query 重新搜索 */
+  it('initSearch 在保留 query 时应重新搜索而不是空结果', async () => {
+    const { searchItems } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([mockItem('flip-clock')]);
+    const store = useSearchStore();
+
+    store.query = '时钟';
+    store.results = [];
+    await store.initSearch();
+
+    expect(searchItems).toHaveBeenCalledWith('时钟');
+    expect(store.results).toHaveLength(1);
+    expect(store.results[0].id).toBe('flip-clock');
+  });
+
   /** 测试 clearSearch 重置状态并重新加载 */
   it('clearSearch 应清空 query 并恢复默认列表', async () => {
     const { searchItems } = await import('@/services/tauri');

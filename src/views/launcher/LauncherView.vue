@@ -738,9 +738,10 @@ onMounted(async () => {
     void pluginsStore.loadPlugins();
   }
   void loadDefaultPluginItems();
+  // 从插件页返回时 query 可能仍保留，必须重新跑搜索；
+  // 不可只清空 results，否则 watch(query) 不会触发，会一直「未找到匹配项」
   searchStore.selectedIndex = -1;
-  searchStore.results = [];
-  searchStore.pushResults = [];
+  void searchStore.initSearch();
 
   // 确保窗口高度为标准高度（从矮窗/脏数据恢复）
   try {
