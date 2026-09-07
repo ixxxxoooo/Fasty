@@ -120,11 +120,13 @@ function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
     }, 100);
     return;
   }
+  // 立即捕获元素引用 — event.currentTarget 在 setTimeout 回调时已变为 null
+  const targetEl = event.currentTarget as HTMLElement;
   submenuTimer = setTimeout(() => {
     activeSubmenu.value = item.id;
     activeSubIndex.value = -1;
     nextTick(() => {
-      positionSubmenu(event.currentTarget as HTMLElement);
+      positionSubmenu(targetEl);
     });
   }, 80);
 }
