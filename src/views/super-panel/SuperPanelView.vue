@@ -100,17 +100,27 @@ const configuredToolIds = ref<string[]>([
   'json-formatter',
 ]);
 
-/** 内置核心工具元数据字典（用于优雅呈现专属名称与定制样式） */
-const KNOWN_TOOLS_META: Record<string, { nameKey?: string; fallbackName: string; icon: string; iconClass?: string }> = {
-  screenshot: { nameKey: 'superPanel.tools.screenshot', fallbackName: '屏幕截图', icon: 'camera' },
-  'clipboard-history': { nameKey: 'superPanel.tools.clipboard', fallbackName: '剪贴板', icon: 'clipboard-list' },
-  translator: { nameKey: 'superPanel.tools.translator', fallbackName: '翻译助手', icon: 'languages', iconClass: 'translation' },
-  'ai-chat': { nameKey: 'superPanel.tools.aiChat', fallbackName: 'AI 助手', icon: 'bot', iconClass: 'ai-gradient' },
-  memo: { nameKey: 'superPanel.tools.memo', fallbackName: '便签备忘', icon: 'sticky-note' },
-  'calc-pad': { nameKey: 'superPanel.tools.calculator', fallbackName: '计算器', icon: 'calculator' },
-  'system-info': { nameKey: 'superPanel.tools.systemInfo', fallbackName: '系统监控', icon: 'cpu' },
-  'json-formatter': { fallbackName: 'JSON', icon: 'braces' },
+/** 内置核心工具元数据字典（用于优雅呈现专属多语言名称） */
+const KNOWN_TOOLS_META: Record<string, { nameKey?: string; fallbackName: string; fallbackIcon?: string }> = {
+  screenshot: { nameKey: 'superPanel.tools.screenshot', fallbackName: '屏幕截图', fallbackIcon: 'camera' },
+  'clipboard-history': { nameKey: 'superPanel.tools.clipboard', fallbackName: '剪贴板', fallbackIcon: 'clipboard-list' },
+  translator: { nameKey: 'superPanel.tools.translator', fallbackName: '翻译助手', fallbackIcon: 'languages' },
+  'ai-chat': { nameKey: 'superPanel.tools.aiChat', fallbackName: 'AI 助手', fallbackIcon: 'bot' },
+  memo: { nameKey: 'superPanel.tools.memo', fallbackName: '便签备忘', fallbackIcon: 'sticky-note' },
+  'calc-pad': { nameKey: 'superPanel.tools.calculator', fallbackName: '计算器', fallbackIcon: 'calculator' },
+  'system-info': { nameKey: 'superPanel.tools.systemInfo', fallbackName: '系统监控', fallbackIcon: 'monitor' },
+  'json-formatter': { fallbackName: 'JSON', fallbackIcon: 'braces' },
 };
+
+/** 解析与插件列表页 100% 保持一致的插件图标组件 */
+function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
+  if (pluginId) {
+    const plugin = pluginsStore.plugins.find((p) => p.id === pluginId);
+    if (plugin?.icon) return getPluginIconComponent(plugin.icon);
+    if (plugin?.features?.[0]?.icon) return getPluginIconComponent(plugin.features[0].icon);
+  }
+  return getPluginIconComponent(fallbackIcon || 'puzzle');
+}
 
 /** 动态计算当前应渲染的常用工具 */
 const renderedQuickTools = computed(() => {
@@ -118,12 +128,10 @@ const renderedQuickTools = computed(() => {
     const meta = KNOWN_TOOLS_META[id];
     const plugin = pluginsStore.plugins.find((p) => p.id === id);
     const name = meta?.nameKey ? t(meta.nameKey) : (meta?.fallbackName || plugin?.name || id);
-    const iconName = meta?.icon || plugin?.icon || 'puzzle';
     return {
       id,
       name,
-      iconComponent: getPluginIconComponent(iconName),
-      iconClass: meta?.iconClass || '',
+      iconComponent: resolvePluginIcon(id, meta?.fallbackIcon),
       action: () => launchQuickTool(id, selectedText.value ? { text: selectedText.value } : undefined),
     };
   });
@@ -395,7 +403,7 @@ const actionList = computed<ActionItem[]>(() => {
     actions.push({
       id: `plugin-${m.plugin_id}:${m.feature_code}`,
       label: m.label,
-      icon: Puzzle,
+      icon: resolvePluginIcon(m.plugin_id, m.feature_code) as any,
       pluginName: m.plugin_name,
       typeBadge: m.match_type,
       action: () => selectPluginMatch(m),
@@ -1335,7 +1343,7 @@ watch(
             class="sp-tool-card"
             @click="tool.action()"
           >
-            <div :class="['sp-tool-icon', tool.iconClass]">
+            <div class="sp-tool-icon">
               <component :is="tool.iconComponent" :size="18" />
             </div>
             <span class="sp-tool-name">{{ tool.name }}</span>
@@ -1353,7 +1361,7 @@ watch(
             class="sp-recent-row"
             @click="handleRecentClick(item)"
           >
-            <component :is="getPluginIconComponent(item.icon || 'puzzle')" :size="14" class="sp-recent-icon" />
+            <component :is="resolvePluginIcon(item.plugin_id || item.id, item.icon)" :size="14" class="sp-recent-icon" />
             <span class="sp-recent-name">{{ item.title }}</span>
             <span class="sp-recent-sub" v-if="item.subtitle && item.item_type === 'app'">{{ item.subtitle.split('/').pop() || item.subtitle }}</span>
             <ChevronRight :size="12" class="sp-recent-arrow" />
@@ -2042,10 +2050,6 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.sp-tool-icon.ai-gradient {
-  background: linear-gradient(135deg, #007aff, #af52de);
-  color: #fff;
 }
 .sp-tool-name {
   font-size: 11px;
