@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- @author ixxxxoooo -->
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -7,46 +8,133 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="app">
-    <textarea id="input" placeholder="在此输入或粘贴文本..."></textarea>
+  <div id="app" class="wc-container">
 
-    <div class="stats-grid">
-      <div class="stat-card">
-        <span class="stat-value" id="charCount">0</span>
-        <span class="stat-label">字符数</span>
+    <!-- 顶部操作栏 -->
+    <header class="wc-header">
+      <div class="wc-header-left">
+        <div class="wc-brand">
+          <svg class="wc-brand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7V4h16v3M9 20h6M12 4v16"/>
+          </svg>
+          <span class="wc-brand-title">字数统计</span>
+        </div>
+        <div id="selectionBadge" class="wc-selection-badge hidden">
+          <span class="wc-badge-dot"></span>
+          <span id="selectionText">已选 0 字</span>
+        </div>
       </div>
-      <div class="stat-card">
-        <span class="stat-value" id="charNoSpace">0</span>
-        <span class="stat-label">不含空格</span>
+
+      <div class="wc-header-actions">
+        <button id="btnSample" class="wc-btn wc-btn-ghost" title="填入示例文本体验">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <span>示例</span>
+        </button>
+        <button id="btnPaste" class="wc-btn wc-btn-secondary" title="从剪贴板读取最新文本">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg>
+          <span>粘贴</span>
+        </button>
+        <button id="btnClear" class="wc-btn wc-btn-ghost" title="清空内容 (Cmd+K)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          <span>清空</span>
+        </button>
+        <button id="btnCopy" class="wc-btn wc-btn-primary" title="复制完整统计报告 (Cmd+Enter)">
+          <svg width="13" height="13" class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          <svg width="13" height="13" class="icon-check hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span id="copyBtnText">复制报告</span>
+        </button>
       </div>
-      <div class="stat-card">
-        <span class="stat-value" id="wordCount">0</span>
-        <span class="stat-label">单词数</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-value" id="lineCount">0</span>
-        <span class="stat-label">行数</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-value" id="cnCount">0</span>
-        <span class="stat-label">中文字数</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-value" id="enCount">0</span>
-        <span class="stat-label">英文单词</span>
+    </header>
+
+    <!-- 中部输入区域 -->
+    <div class="wc-editor-card">
+      <textarea
+        id="input"
+        placeholder="在此键入、粘贴文本或选中文字进行实时统计分析..."
+        spellcheck="false"
+      ></textarea>
+      <div class="wc-editor-footer">
+        <span class="wc-editor-hint">支持划选局部文本即时分析 · ⌘Enter 复制报告</span>
+        <span id="charBrief" class="wc-char-brief">0 字</span>
       </div>
     </div>
 
-    <div class="actions">
-      <button id="btnPaste" class="btn btn-primary">从剪贴板粘贴</button>
-      <button id="btnClear" class="btn btn-secondary">清空</button>
-      <button id="btnCopy" class="btn btn-secondary">复制统计结果</button>
+    <!-- 核心统计大卡片 (Hero Grid) -->
+    <div class="wc-metrics-hero">
+      <div class="wc-metric-tile primary">
+        <div class="wc-tile-header">
+          <span class="wc-tile-label">中文字数</span>
+          <span class="wc-tile-tag">CN</span>
+        </div>
+        <div class="wc-tile-value" id="cnCount">0</div>
+        <div class="wc-tile-sub">汉字总数</div>
+      </div>
+
+      <div class="wc-metric-tile primary">
+        <div class="wc-tile-header">
+          <span class="wc-tile-label">英文单词</span>
+          <span class="wc-tile-tag">EN</span>
+        </div>
+        <div class="wc-tile-value" id="enCount">0</div>
+        <div class="wc-tile-sub">独立英文词</div>
+      </div>
+
+      <div class="wc-metric-tile accent">
+        <div class="wc-tile-header">
+          <span class="wc-tile-label">总词数 (Words)</span>
+          <span class="wc-tile-tag">Total</span>
+        </div>
+        <div class="wc-tile-value" id="wordCount">0</div>
+        <div class="wc-tile-sub">中文字 + 英文词</div>
+      </div>
+
+      <div class="wc-metric-tile">
+        <div class="wc-tile-header">
+          <span class="wc-tile-label">总字符数</span>
+          <span class="wc-tile-tag">Chars</span>
+        </div>
+        <div class="wc-tile-value" id="charCount">0</div>
+        <div class="wc-tile-sub">包含所有字符</div>
+      </div>
     </div>
 
-    <div id="toast" class="toast hidden"></div>
+    <!-- 扩展细节指标网格 -->
+    <div class="wc-details-grid">
+      <div class="wc-detail-item">
+        <span class="wc-detail-label">不含空格</span>
+        <span class="wc-detail-val" id="charNoSpace">0</span>
+      </div>
+      <div class="wc-detail-item">
+        <span class="wc-detail-label">段落数</span>
+        <span class="wc-detail-val" id="paragraphCount">0</span>
+      </div>
+      <div class="wc-detail-item">
+        <span class="wc-detail-label">总行数</span>
+        <span class="wc-detail-val" id="lineCount">0</span>
+      </div>
+      <div class="wc-detail-item">
+        <span class="wc-detail-label">标点符号</span>
+        <span class="wc-detail-val" id="punctCount">0</span>
+      </div>
+      <div class="wc-detail-item">
+        <span class="wc-detail-label">数字个数</span>
+        <span class="wc-detail-val" id="numberCount">0</span>
+      </div>
+      <div class="wc-detail-item reading-time">
+        <span class="wc-detail-label">预估阅读</span>
+        <span class="wc-detail-val" id="readingTime">0 秒</span>
+      </div>
+      <div class="wc-detail-item speech-time">
+        <span class="wc-detail-label">预估朗读</span>
+        <span class="wc-detail-val" id="speechTime">0 秒</span>
+      </div>
+    </div>
+
+    <!-- 原生质感浮动 Toast -->
+    <div id="toast" class="wc-toast hidden"></div>
   </div>
 
-  <!-- 引入 Fasty SDK -->
+  <!-- 引入 Fasty SDK 及主逻辑 -->
   <script src="fasty-sdk.js"></script>
   <script src="main.js"></script>
 </body>

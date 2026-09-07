@@ -4,14 +4,14 @@
   "main": "index.html",
   "logo": "logo.png",
   "version": "1.0.0",
-  "author": "third-party-dev",
-  "description": "统计文本的字符数、单词数、行数，支持从剪贴板读取",
+  "author": "ixxxxoooo",
+  "description": "专业文本字数与语言特征分析，支持阅读时长预估与剪贴板极速读取",
   "category": "utility",
   "permissions": [
     "clipboard.read"
   ],
   "pluginSetting": {
-    "height": 400
+    "height": 520
   },
   "features": [
     {

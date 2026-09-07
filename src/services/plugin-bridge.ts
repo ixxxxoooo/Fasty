@@ -52,11 +52,14 @@ type ApiHandler = (pluginId: string, args: unknown[]) => Promise<unknown>;
 /** 桥接器权限检查缓存：pluginId:permission → boolean，避免重复 IPC */
 const _bridgePermissionCache = new Map<string, boolean>();
 
-/** postMessage 允许的来源（同源 iframe + Tauri webview） */
+/** postMessage 允许的来源（同源 iframe + Tauri webview + asset 协议） */
 const ALLOWED_MESSAGE_ORIGINS = new Set([
   window.location.origin,
   'null',
   'tauri://localhost',
+  'https://asset.localhost',
+  'http://asset.localhost',
+  'asset://localhost',
 ]);
 
 /**
@@ -212,7 +215,8 @@ export function createPluginBridge(
    */
   function postToPlugin(message: BridgeResponse | BridgeEvent): void {
     if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage(message, window.location.origin);
+      // srcdoc / asset iframe 的 origin 可能与宿主不同，用 * 并依赖 source 校验
+      iframe.contentWindow.postMessage(message, '*');
     }
   }
 

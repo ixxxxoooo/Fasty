@@ -17,7 +17,7 @@ import { getPluginComponent } from '@/utils/pluginRegistry';
 import { logger } from '@/utils/logger';
 import { setCurrentPluginId, clearPermissionCache } from '@/services/fasty-api';
 import { hideWindow, getPluginBasePath, stopBackgroundTasks } from '@/services/tauri';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { createPluginBridge } from '@/services/plugin-bridge';
 import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
 import PluginAboutDialog from '@/components/plugin/PluginAboutDialog.vue';
@@ -351,8 +351,8 @@ const isExternalPlugin = computed(() => {
   return plugin && !!plugin.main && !plugin.main.endsWith('.vue');
 });
 
-/** 外部插件 iframe 的 URL */
-const externalPluginUrl = ref<string | null>(null);
+/** 外部插件 iframe 的 srcdoc HTML（注入 base 后） */
+const externalPluginHtml = ref<string | null>(null);
 
 /** 外部插件 iframe 引用 */
 const pluginIframeRef = ref<HTMLIFrameElement | null>(null);
@@ -360,19 +360,42 @@ const pluginIframeRef = ref<HTMLIFrameElement | null>(null);
 /** 外部插件桥接器清理函数 */
 let bridgeCleanup: (() => void) | null = null;
 
-/** 加载外部插件的 iframe URL */
+/**
+ * 加载外部插件：读取 HTML 并注入 `<base>`，用 srcdoc 渲染
+ *
+ * 原因：Tauri `asset://` / `https://asset.localhost` 下，相对路径 CSS/JS
+ * 常解析到 origin 根路径导致 404；无样式时 SVG 会以默认巨大尺寸渲染。
+ */
 async function loadExternalPlugin(): Promise<void> {
   if (!isExternalPlugin.value || !currentPlugin.value?.main) return;
 
   try {
     const basePath = await getPluginBasePath(pluginId.value);
     const entryPath = `${basePath}/${currentPlugin.value.main}`;
-    const assetUrl = convertFileSrc(entryPath);
-    externalPluginUrl.value = assetUrl;
-    logger.info('pluginView', `加载外部插件: ${pluginId.value} → ${assetUrl}`);
+
+    // 目录型 base：用同目录下占位文件的 asset URL 截掉文件名
+    const baseHref = convertFileSrc(`${basePath}/__fasty_base__`).replace(/__fasty_base__$/, '');
+
+    // 宿主侧读取（pluginId 为空跳过权限校验）
+    let html = await invoke<string>('read_file', { path: entryPath, pluginId: null });
+
+    if (!/<base\s/i.test(html)) {
+      html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseHref}">`);
+    }
+
+    // SVG 尺寸兜底，避免 CSS 仍失败时出现巨型图标
+    if (!html.includes('data-fasty-svg-fallback')) {
+      html = html.replace(
+        /<\/head>/i,
+        `<style data-fasty-svg-fallback>svg{width:16px;height:16px;flex-shrink:0}.wc-btn svg,.wc-header-actions svg{width:13px;height:13px}</style></head>`,
+      );
+    }
+
+    externalPluginHtml.value = html;
+    logger.info('pluginView', `加载外部插件: ${pluginId.value} → srcdoc(base=${baseHref})`);
   } catch (e) {
     logger.error('pluginView', `加载外部插件失败: ${pluginId.value}`, e);
-    externalPluginUrl.value = null;
+    externalPluginHtml.value = null;
   }
 }
 
@@ -680,7 +703,7 @@ watch(pluginId, async (newId, oldId) => {
     bridgeCleanup();
     bridgeCleanup = null;
   }
-  externalPluginUrl.value = null;
+  externalPluginHtml.value = null;
 
   // 如果新插件是外部插件，加载 iframe
   if (isExternalPlugin.value) {
@@ -828,18 +851,18 @@ onUnmounted(() => {
       <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
       <component :is="pluginComponent" :key="pluginId" v-if="pluginComponent && viewReady" />
 
-      <!-- 第三方外部插件：通过 iframe 加载自包含 HTML -->
+      <!-- 第三方外部插件：srcdoc + base，确保相对 CSS/JS 走 asset 协议 -->
       <iframe
-        v-else-if="isExternalPlugin && externalPluginUrl && viewReady"
+        v-else-if="isExternalPlugin && externalPluginHtml && viewReady"
         ref="pluginIframeRef"
-        :src="externalPluginUrl"
+        :srcdoc="externalPluginHtml"
         class="plugin-iframe"
         sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
         @load="onIframeLoad"
       />
 
       <!-- 外部插件加载中 -->
-      <div v-else-if="isExternalPlugin && !externalPluginUrl && viewReady" class="plugin-loading">
+      <div v-else-if="isExternalPlugin && !externalPluginHtml && viewReady" class="plugin-loading">
         <p>{{ $t('pluginView.loading', '加载中...') }}</p>
       </div>
 
