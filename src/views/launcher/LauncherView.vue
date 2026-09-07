@@ -544,7 +544,12 @@ async function handlePaste(event: ClipboardEvent) {
       if (results.length === 1) {
         router.push({
           path: `/plugin/${results[0].plugin_id}`,
-          query: { command: results[0].feature_code, initialContent: text, matchType: results[0].match_type },
+          query: {
+            command: results[0].feature_code,
+            initialContent: text,
+            text,
+            matchType: results[0].match_type,
+          },
         });
       } else {
         contentMatchResults.value = results;
@@ -605,6 +610,7 @@ function selectMatchResult(result: ContentMatchResult) {
   };
   if (matchPayloadType.value === 'text' && typeof matchPayload.value === 'string') {
     query.initialContent = matchPayload.value;
+    query.text = matchPayload.value;
   } else if (matchPayloadType.value === 'files' && Array.isArray(matchPayload.value)) {
     query.files = JSON.stringify(matchPayload.value);
   } else if (matchPayloadType.value === 'img' && pastedImage.value?.base64) {

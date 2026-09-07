@@ -712,6 +712,13 @@ async function launchQuickTool(pluginId: string, extraQuery?: Record<string, str
   await getCurrentWindow().hide();
   const { emitTo } = await import('@tauri-apps/api/event');
   const query: Record<string, string> = { from: 'super-panel', ...extraQuery };
+  // 统一带上 initialContent，兼容只读 initialContent 的 Vue 插件
+  if (query.text && !query.initialContent) {
+    query.initialContent = query.text;
+  }
+  if (query.initialContent && !query.text) {
+    query.text = query.initialContent;
+  }
   await emitTo('launcher', 'super-panel-navigate', { pluginId, query });
   try {
     await invoke('show_main_window');

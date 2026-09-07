@@ -167,13 +167,15 @@ function handleClear() {
   variables.value = {};
 }
 
-/** 加载初始内容：优先从 pluginData 恢复 */
+/** 加载初始内容：优先从 pluginData 恢复，其次 query.initialContent / text */
 function loadInitialContent() {
   if (pluginData.content) {
     input.value = pluginData.content;
   } else {
-    const initial = route.query.initialContent;
-    if (typeof initial === 'string' && initial) {
+    const initial =
+      (typeof route.query.initialContent === 'string' ? route.query.initialContent : '') ||
+      (typeof route.query.text === 'string' ? route.query.text : '');
+    if (initial) {
       input.value = initial;
     }
   }
