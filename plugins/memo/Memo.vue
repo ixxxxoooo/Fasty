@@ -25,10 +25,16 @@ interface MemoNote {
   updatedAt: number;
 }
 
-const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+const rawPluginData = inject<any>('pluginData');
 const notes = ref<MemoNote[]>([]);
 const activeId = ref<string | null>(null);
 const searchQuery = ref('');
+
+/** 获取宿主注入的插件存储容器（兼容普通 reactive 对象与 Ref） */
+function getStorage(): Record<string, any> | null {
+  if (!rawPluginData) return null;
+  return ('value' in rawPluginData ? rawPluginData.value : rawPluginData) ?? null;
+}
 
 /** 侧边栏折叠状态与持久化 */
 const SIDEBAR_COLLAPSED_KEY = 'fasty-memo-sidebar-collapsed';
@@ -98,22 +104,58 @@ function syncFromEditor(ed: { getHTML: () => string }) {
 /** 选中笔记切换时同步编辑器内容 */
 watch(activeId, () => applyNoteToEditor(activeNote.value));
 
-/** 加载持久化数据 */
+/** 加载持久化数据（从宿主 pluginData 中恢复） */
 function loadData() {
-  if (pluginData?.value?.notes) {
-    notes.value = pluginData.value.notes;
+  const storage = getStorage();
+  if (storage && Array.isArray(storage.notes)) {
+    notes.value = storage.notes;
   }
 }
 
-/** 保存到 pluginData */
+/** 保存到 pluginData（宿主 usePluginAutoSave 会自动防抖存入 SQLite） */
 function saveData() {
-  if (pluginData?.value) {
-    pluginData.value.notes = notes.value;
+  const storage = getStorage();
+  if (storage) {
+    storage.notes = JSON.parse(JSON.stringify(notes.value));
   }
 }
+
+/** 深度监听备忘录变动，自动同步持久化 */
+watch(notes, saveData, { deep: true });
 
 /** 当前选中的备忘录 */
 const activeNote = computed(() => notes.value.find(n => n.id === activeId.value) ?? null);
+
+/** 过滤并排序后的列表（置顶优先，再按更新时间倒序） */
+/** 剥离常见 Markdown 标记，得到可读纯文本（供标题派生 / 列表预览） */
+function stripMarkdown(text: string): string {
+  let s = text;
+  s = s.replace(/^#{1,6}\s+/gm, '');          // ATX 标题
+  s = s.replace(/^>\s?/gm, '');               // 引用
+  s = s.replace(/^[-*+]\s+/gm, '');           // 无序列表项
+  s = s.replace(/^\d+\.\s+/gm, '');           // 有序列表项
+  s = s.replace(/\*\*(.+?)\*\*/g, '$1');      // 粗体
+  s = s.replace(/\*(.+?)\*/g, '$1');          // 斜体
+  s = s.replace(/`(.+?)`/g, '$1');            // 行内代码
+  s = s.replace(/\[(.+?)\]\(.*?\)/g, '$1');   // 链接
+  s = s.replace(/!\[.*?\]\(.*?\)/g, '');      // 图片
+  s = s.replace(/[#*`_~|>]/g, '').trim();     // 兜底剥残留符号
+  return s;
+}
+
+/** 从正文提取默认标题（自动剥离 Markdown 符号） */
+function deriveTitle(content: string): string {
+  const line = content.split('\n').find(l => l.trim());
+  const s = line ? stripMarkdown(line) : '';
+  return s.slice(0, 40) || t('memo.untitled');
+}
+
+/** 获取列表项展示标题（优先用户输入的标题，其次正文首行摘要，最后兜底“无标题”） */
+function getNoteDisplayTitle(note: MemoNote): string {
+  const custom = note.title?.trim();
+  if (custom) return custom;
+  return deriveTitle(note.content) || t('memo.untitled');
+}
 
 /** 过滤并排序后的列表（置顶优先，再按更新时间倒序） */
 const filteredNotes = computed(() => {
@@ -121,7 +163,9 @@ const filteredNotes = computed(() => {
   let list = [...notes.value];
   if (q) {
     list = list.filter(n =>
-      n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q),
+      (n.title && n.title.toLowerCase().includes(q)) ||
+      (n.content && n.content.toLowerCase().includes(q)) ||
+      getNoteDisplayTitle(n).toLowerCase().includes(q),
     );
   }
   list.sort((a, b) => {
@@ -149,29 +193,6 @@ function formatTime(ts: number): string {
   return d.toLocaleDateString(dateLocale, { month: '2-digit', day: '2-digit' });
 }
 
-/** 剥离常见 Markdown 标记，得到可读纯文本（供标题派生 / 列表预览） */
-function stripMarkdown(text: string): string {
-  let s = text;
-  s = s.replace(/^#{1,6}\s+/gm, '');          // ATX 标题
-  s = s.replace(/^>\s?/gm, '');               // 引用
-  s = s.replace(/^[-*+]\s+/gm, '');           // 无序列表项
-  s = s.replace(/^\d+\.\s+/gm, '');           // 有序列表项
-  s = s.replace(/\*\*(.+?)\*\*/g, '$1');      // 粗体
-  s = s.replace(/\*(.+?)\*/g, '$1');          // 斜体
-  s = s.replace(/`(.+?)`/g, '$1');            // 行内代码
-  s = s.replace(/\[(.+?)\]\(.*?\)/g, '$1');   // 链接
-  s = s.replace(/!\[.*?\]\(.*?\)/g, '');      // 图片
-  s = s.replace(/[#*`_~|>]/g, '').trim();     // 兜底剥残留符号
-  return s;
-}
-
-/** 从正文提取默认标题（自动剥离 Markdown 符号） */
-function deriveTitle(content: string): string {
-  const line = content.split('\n').find(l => l.trim());
-  const s = line ? stripMarkdown(line) : '';
-  return s.slice(0, 40) || t('memo.untitled');
-}
-
 /** 列表项预览（剥离 Markdown 后显示，避免符号干扰） */
 function plainPreview(content: string): string {
   const s = stripMarkdown(content);
@@ -182,7 +203,7 @@ function plainPreview(content: string): string {
 function addNote() {
   const note: MemoNote = {
     id: `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    title: t('memo.untitled'),
+    title: '',
     content: '',
     pinned: false,
     updatedAt: Date.now(),
@@ -208,12 +229,9 @@ function togglePin(note: MemoNote) {
   saveData();
 }
 
-/** 更新备忘录字段 */
+/** 更新备忘录字段（允许标题完全删空，绝不强制覆盖回写） */
 function touchNote(note: MemoNote) {
   note.updatedAt = Date.now();
-  if (!note.title.trim()) {
-    note.title = deriveTitle(note.content);
-  }
   saveData();
 }
 
@@ -291,7 +309,7 @@ onUnmounted(async () => {
             @click="selectNote(note.id)"
           >
             <div class="note-item-top">
-              <span class="note-title">{{ note.title || $t('memo.untitled') }}</span>
+              <span class="note-title">{{ getNoteDisplayTitle(note) }}</span>
               <Pin v-if="note.pinned" :size="11" class="pin-icon" />
             </div>
             <span class="note-preview">{{ plainPreview(note.content) }}</span>
