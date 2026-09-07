@@ -127,10 +127,17 @@ async function handleKillProcess(pid: number, name: string) {
   try {
     const msg = await fasty.killProcess(pid);
     logger.info('process-manager', msg);
+    // 乐观移除，避免刷新延迟造成“没杀掉”的错觉
+    processes.value = processes.value.filter((p) => p.pid !== pid);
     await loadProcesses();
+    // 若刷新后仍在列表中，提示用户可能被守护进程拉起
+    if (processes.value.some((p) => p.pid === pid)) {
+      alert(t('processManager.killStillAlive', { name, pid }));
+    }
   } catch (e: any) {
     logger.error('process-manager', `终止进程失败: ${e}`);
     alert(t('processManager.killFailed', { error: String(e) }));
+    await loadProcesses();
   } finally {
     killingPid.value = null;
   }

@@ -262,7 +262,8 @@ async function loadWebQuickCommands() {
 const allSearchableCommands = computed(() => {
   const list: Array<{ pluginId: string; commandName: string; title: string; pluginName: string; keywords: string[]; icon: string }> = [];
   for (const plugin of pluginsStore.plugins) {
-    if (!plugin.installed) continue;
+    // 仅启用且已安装的插件可绑定，避免注册后按键无效果
+    if (!plugin.installed || !plugin.enabled) continue;
     for (const feature of plugin.features) {
       // 从 cmds 中提取关键词（字符串类型）
       const keywords = feature.cmds.filter((c): c is string => typeof c === 'string');
@@ -292,24 +293,22 @@ function searchKeyword(keyword: string): typeof allSearchableCommands.value {
   );
 }
 
-/** 更新某个绑定的关键字并搜索 */
+/** 更新某个绑定的关键字并搜索（输入过程中不清空已有绑定，避免名称/绑定被冲掉） */
 function onKeywordInput(binding: ShortcutBinding) {
   const matches = searchKeyword(binding.keyword);
   keywordSearchResults.value[binding.id] = matches;
-  // 如果恰好精确匹配一个结果，自动绑定
+  // 仅当唯一命中时自动绑定；不要在编辑过程中清空 pluginId/commandName
   if (matches.length === 1) {
-    selectMatch(binding, matches[0]);
-  } else {
-    binding.pluginId = '';
-    binding.commandName = '';
-    binding.matchLabel = '';
+    void selectMatch(binding, matches[0]);
   }
 }
 
-/** 选中匹配结果 — 如果快捷键已设置则同步保存到后端 */
+/** 选中匹配结果 — 同步显示名；如果快捷键已设置则立即保存到后端 */
 async function selectMatch(binding: ShortcutBinding, match: { pluginId: string; commandName: string; title: string; pluginName: string }) {
   binding.pluginId = match.pluginId;
   binding.commandName = match.commandName;
+  // 关键字同步为命令标题，避免重载前后显示名跳变（如 "json" → "JSON 格式化"）
+  binding.keyword = match.title;
   binding.matchLabel = `${match.pluginName} → ${match.title}`;
   keywordSearchResults.value[binding.id] = [];
 
@@ -318,13 +317,14 @@ async function selectMatch(binding: ShortcutBinding, match: { pluginId: string; 
     try {
       const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, binding.shortcut);
       binding.shortcut = canonical || binding.shortcut;
+      shortcutError.value = null;
     } catch (e) {
       shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
     }
   }
 }
 
-/** 冲突检测 — 检查快捷键是否与其他绑定或 Launcher 冲突 */
+/** 冲突检测 — 检查快捷键是否与其他绑定、Launcher 或超级面板冲突 */
 function checkConflict(binding: ShortcutBinding): string | null {
   if (!binding.shortcut) return null;
   const normalizedNew = binding.shortcut.toLowerCase();
@@ -332,6 +332,11 @@ function checkConflict(binding: ShortcutBinding): string | null {
   // 检查与 Launcher 冲突
   if ((settingsStore.globalShortcut || '').toLowerCase() === normalizedNew) {
     return t('settings.shortcuts.conflictLauncher');
+  }
+
+  // 检查与超级面板冲突
+  if ((settingsStore.superPanelShortcut || '').toLowerCase() === normalizedNew) {
+    return t('settings.shortcuts.conflictSuperPanel');
   }
 
   // 检查与其他绑定冲突
@@ -372,23 +377,31 @@ async function removeBinding(binding: ShortcutBinding) {
 
 /** 保存某个绑定的快捷键 */
 async function saveBindingShortcut(binding: ShortcutBinding, shortcut: string) {
+  const previous = binding.shortcut;
   binding.shortcut = shortcut;
   shortcutError.value = null;
 
-  // 检查冲突
+  // 未选命令时禁止落库，避免 UI 显示已绑定但后端未注册
+  if (!binding.pluginId || !binding.commandName) {
+    binding.shortcut = previous;
+    shortcutError.value = t('settings.shortcuts.selectCommandFirst');
+    return;
+  }
+
+  // 检查冲突（冲突时回滚 UI，保持与后端一致）
   const conflict = checkConflict(binding);
   if (conflict) {
+    binding.shortcut = previous;
     shortcutError.value = conflict;
     return;
   }
 
-  if (binding.pluginId && binding.commandName) {
-    try {
-      const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, shortcut);
-      binding.shortcut = canonical || shortcut;
-    } catch (e) {
-      shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
-    }
+  try {
+    const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, shortcut);
+    binding.shortcut = canonical || shortcut;
+  } catch (e) {
+    binding.shortcut = previous;
+    shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
   }
 }
 
@@ -699,6 +712,16 @@ async function handleSetLauncherShortcut(shortcut: string) {
   }
 }
 
+/** 更新超级面板快捷键 */
+async function handleSetSuperPanelShortcut(shortcut: string) {
+  shortcutError.value = null;
+  try {
+    await settingsStore.updateSuperPanelShortcut(shortcut);
+  } catch (e) {
+    shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
+  }
+}
+
 /* handleSetPluginShortcut 已合并到 saveBindingShortcut */
 
 /** Esc 返回 */
@@ -707,10 +730,13 @@ useKeyboard([
 ]);
 
 onMounted(async () => {
-  settingsStore.loadSettings();
-  pluginsStore.loadPlugins();
-  void loadPluginShortcuts();
-  void loadWebQuickCommands();
+  // 先加载设置与插件列表，再解析绑定显示名，避免竞态导致命名变成 command_name
+  await Promise.all([
+    settingsStore.loadSettings(),
+    pluginsStore.loadPlugins(),
+  ]);
+  await loadWebQuickCommands();
+  await loadPluginShortcuts();
   void loadSuperPanelConfig();
 
   try {
@@ -1000,7 +1026,7 @@ onUnmounted(() => {
                 <ShortcutRecorder
                   compact
                   :model-value="settingsStore.superPanelShortcut || 'Option+C'"
-                  @update:model-value="(val: string) => settingsStore.updateSuperPanelShortcut(val)"
+                  @update:model-value="handleSetSuperPanelShortcut"
                 />
               </div>
             </div>

@@ -334,7 +334,7 @@ pub async fn get_processes(sort_by: Option<String>, limit: Option<usize>) -> Vec
         .unwrap_or_default()
 }
 
-/// 终止指定进程
+/// 终止指定进程（发送 SIGKILL 并校验进程是否真正退出）
 ///
 /// # 参数
 /// - `pid`: 进程 PID
@@ -346,17 +346,50 @@ pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> Result<String,
     debug!("[sysmon] 终止进程: {pid}");
 
     tauri::async_runtime::spawn_blocking(move || {
-        let sys = System::new_all();
-        let spid = sysinfo::Pid::from_u32(pid);
-        if let Some(process) = sys.process(spid) {
-            if process.kill() {
-                Ok(format!("进程 {pid} 已终止"))
-            } else {
-                Err(format!("无法终止进程 {pid}，权限不足"))
-            }
-        } else {
-            Err(format!("进程 {pid} 不存在"))
+        // 拒绝无效 PID 与自杀
+        if pid == 0 || pid == std::process::id() {
+            return Err(format!("拒绝终止进程 {pid}"));
         }
+
+        let spid = sysinfo::Pid::from_u32(pid);
+
+        // 确认目标存在，并发送终止信号
+        {
+            let mut sys = process_system().lock().unwrap();
+            sys.refresh_processes(ProcessesToUpdate::All, true);
+            let Some(process) = sys.process(spid) else {
+                return Err(format!("进程 {pid} 不存在"));
+            };
+            // 先走 sysinfo；失败时再回退到 kill -9，避免仅“信号发出”的假成功
+            if !process.kill() {
+                warn!("[sysmon] process.kill() 失败，尝试 kill -9: {pid}");
+                let status = Command::new("kill")
+                    .args(["-9", &pid.to_string()])
+                    .status()
+                    .map_err(|e| format!("终止进程失败: {e}"))?;
+                if !status.success() {
+                    return Err(format!("无法终止进程 {pid}，权限不足或进程受保护"));
+                }
+            }
+        }
+
+        // 短暂等待后校验是否真正消失（子进程复活 / 权限不足时仍会存活）
+        for attempt in 0..3 {
+            std::thread::sleep(Duration::from_millis(120 + attempt * 80));
+            let mut sys = process_system().lock().unwrap();
+            sys.refresh_processes(ProcessesToUpdate::All, true);
+            if sys.process(spid).is_none() {
+                return Ok(format!("进程 {pid} 已终止"));
+            }
+            // 仍存活则再补一次 SIGKILL
+            let _ = Command::new("kill")
+                .args(["-9", &pid.to_string()])
+                .status();
+        }
+
+        Err(format!(
+            "进程 {pid} 仍在运行（可能权限不足、系统保护，或被守护进程自动拉起）"
+        ))
     })
     .await
     .map_err(|e| format!("终止进程任务失败: {e}"))?

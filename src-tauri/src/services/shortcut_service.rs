@@ -193,6 +193,11 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
 
     let active = plugin_manager::is_plugin_active(plugin_id);
     if !active {
+        log::warn!("[shortcut] 插件未启用或未安装，快捷键无效: {plugin_id}");
+        let _ = crate::commands::system::show_notification(
+            "Fasty".into(),
+            format!("插件「{plugin_id}」未启用，快捷键无法打开"),
+        );
         crate::show_window(app);
         return;
     }

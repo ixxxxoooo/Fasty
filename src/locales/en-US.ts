@@ -248,8 +248,10 @@ export default {
       emptyHint: 'No bindings yet. E.g.: ⌥B + "Google" → search selected text.',
       commandReference: 'Command Reference',
       conflictLauncher: 'Conflicts with Launcher shortcut',
+      conflictSuperPanel: 'Conflicts with Super Panel shortcut',
       conflictBinding: 'Conflicts with "{name}"',
       setFailed: 'Failed to set shortcut',
+      selectCommandFirst: 'Select a command first, then record the shortcut',
       notSet: 'Not set',
     },
 
@@ -946,6 +948,7 @@ export default {
     killProcess: 'Kill process',
     loadMore: 'Scroll down to load more…',
     killFailed: 'Failed to kill: {error}',
+    killStillAlive: 'Process {name} (PID: {pid}) is still listed — it may have been restarted by a daemon',
   },
 
   // ─── Hosts Switch ───

@@ -248,8 +248,10 @@ export default {
       emptyHint: '暂无绑定。例：⌥B +「百度搜索」→ 选中文字后一键搜索。',
       commandReference: '可用命令参考',
       conflictLauncher: '与 Launcher 唤起快捷键冲突',
+      conflictSuperPanel: '与超级面板快捷键冲突',
       conflictBinding: '与 "{name}" 冲突',
       setFailed: '快捷键设置失败',
+      selectCommandFirst: '请先选择要绑定的命令，再录制快捷键',
       notSet: '未设置',
     },
 
@@ -977,6 +979,7 @@ console.log(hello);
     killProcess: '终止进程',
     loadMore: '向下滚动加载更多…',
     killFailed: '终止失败: {error}',
+    killStillAlive: '进程 {name}（PID: {pid}）仍在列表中，可能被系统或守护进程重新拉起',
   },
 
   // ─── Hosts 管理 ───
