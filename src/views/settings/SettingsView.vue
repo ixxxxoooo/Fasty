@@ -42,7 +42,7 @@ import {
   Check,
   ArrowUp,
   ArrowDown,
-  AppWindow,
+  ExternalLink,
   Pin,
   PinOff,
 } from 'lucide-vue-next';
@@ -988,7 +988,7 @@ onUnmounted(() => {
           :title="$t('settings.detachWindow', { shortcut: formatShortcut('meta+d') })"
           @click="detachSettingsWindow"
         >
-          <AppWindow :size="15" />
+          <ExternalLink :size="15" />
         </button>
         <button
           v-if="isStandalone"
