@@ -1081,9 +1081,6 @@ watch(
         </button>
       </div>
     </div>
-    <div class="sp-dock-subtitle" v-if="!hasContext">
-      <span>{{ t('superPanel.noSelectionHint') }}</span>
-    </div>
 
     <!-- ── 内容区域 A：选区感知视图 (activeTab === 'context') ── -->
     <template v-if="hasContext && activeTab === 'context'">
@@ -1546,11 +1543,6 @@ watch(
   margin-left: 4px;
 }
 
-.sp-dock-subtitle {
-  padding: 2px 14px 6px;
-  font-size: 11px;
-  color: #86868b;
-}
 
 .sp-context-bar {
   display: flex;
@@ -2331,8 +2323,5 @@ watch(
 :root.dark .sp-lang-tag {
   background: rgba(94, 92, 230, 0.25);
   color: #a39cf4;
-}
-:root.dark .sp-dock-subtitle {
-  color: #98989d;
 }
 </style>
