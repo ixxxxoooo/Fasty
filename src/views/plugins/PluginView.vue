@@ -155,6 +155,47 @@ async function setupSubInputListeners(): Promise<void> {
 /** 是否已钉住（置顶） */
 const isPinned = ref(false);
 
+/** 最近一次已处理（带入 iframe / 广播）的进入文本 */
+const handledEnterText = ref('');
+
+/**
+ * 进入文本（route.query.initialContent / text）
+ * 同一插件页可能被多次进入并携带不同选区文本，需响应变化重载。
+ */
+const enterText = computed(
+  () => (route.query.initialContent as string) || (route.query.text as string) || '',
+);
+
+/**
+ * 同插件二次进入携带新文本：组件实例被复用，onMounted / watch(pluginId)
+ * 均不会触发。这里监听进入文本变化：
+ * - HTML 插件：销毁旧桥接并重建 iframe，让 onIframeLoad 用新载荷重建桥接；
+ * - Vue 插件：广播新 plugin-enter，并保持 pluginData.content 同步。
+ */
+watch(enterText, async (text) => {
+  if (!text || text === handledEnterText.value) return;
+  handledEnterText.value = text;
+
+  // 仍为插件内部手工编辑/初次装载未完成时不重复重建
+  if (!isExternalPlugin.value) {
+    void emit('plugin-enter', buildPluginEnterPayload());
+    return;
+  }
+
+  // HTML 插件：桥接尚不存在说明初次 iframe 未装载完成，交由 onIframeLoad 处理
+  if (!bridgeCleanup && !pluginIframeRef.value) return;
+
+  logger.info('pluginView', `带入文本变化，重建外部插件 iframe: ${pluginId.value}`);
+  if (bridgeCleanup) {
+    bridgeCleanup();
+    bridgeCleanup = null;
+  }
+  externalPluginHtml.value = null;
+  await nextTick();
+  await loadExternalPlugin();
+  void emit('plugin-enter', buildPluginEnterPayload());
+});
+
 /** 正在打开新窗口 */
 const isOpeningWindow = ref(false);
 
@@ -478,6 +519,8 @@ function onIframeLoad(): void {
     pluginId.value,
     buildPluginEnterPayload(),
   );
+  // 记录本次已带入的文本，后续同插件再次带入新文本时据此重建
+  handledEnterText.value = enterText.value;
   logger.info('pluginView', `桥接器已建立: ${pluginId.value}`);
 }
 
@@ -779,6 +822,9 @@ watch(pluginId, async (newId, oldId) => {
 
   // 新插件进入
   void emit('plugin-enter', buildPluginEnterPayload());
+
+  // 重置进入文本基线，等待初次 iframe 装载完成
+  handledEnterText.value = '';
 });
 
 /** 子输入框值变化时发送事件 */
@@ -914,7 +960,12 @@ onUnmounted(() => {
 
     <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
       <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
-      <component :is="pluginComponent" :key="pluginId" v-if="pluginComponent && viewReady" />
+      <!-- key 含带入文本：同插件二次带入新文本时强制重挂，让 onMounted 重新读取 query -->
+      <component
+        :is="pluginComponent"
+        :key="`${pluginId}|${enterText}`"
+        v-if="pluginComponent && viewReady"
+      />
 
       <!-- 第三方外部插件：srcdoc + base，确保相对 CSS/JS 走 asset 协议 -->
       <iframe
