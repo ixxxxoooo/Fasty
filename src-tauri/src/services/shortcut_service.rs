@@ -620,7 +620,7 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) {
     use tauri::WebviewUrl;
 
     let panel_width = 390.0_f64;
-    let panel_height = 360.0_f64;
+    let panel_height = 500.0_f64;
 
     // 获取屏幕尺寸，确保窗口不超出屏幕边界
     let (screen_w, screen_h) = get_screen_size();
@@ -686,7 +686,7 @@ pub fn prewarm_super_panel_window(app: &AppHandle) {
     use tauri::WebviewWindowBuilder;
 
     let panel_width = 390.0_f64;
-    let panel_height = 360.0_f64;
+    let panel_height = 500.0_f64;
 
     let mut builder = WebviewWindowBuilder::new(
         app,

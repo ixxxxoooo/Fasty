@@ -818,24 +818,51 @@ function scrollToSelected() {
 }
 
 /** 缓存当前窗口已生效的逻辑高度，避免重复触发底层 setSize */
-let lastAppliedHeight = 360;
+let lastAppliedHeight = 0;
+let adjustRafId: number | null = null;
+let resizeObserver: ResizeObserver | null = null;
 
 /** 动态调整独立浮动窗口高度 */
 async function adjustWindowHeight() {
   await nextTick();
-  const root = document.querySelector('.super-panel-root');
-  if (root) {
-    const targetHeight = Math.min(Math.max(Math.ceil(root.scrollHeight), 120), 560);
-    // 当高度发生变化时平滑调用 OS 级 resize，保持窗口与面板边界严丝合缝
-    if (targetHeight !== lastAppliedHeight) {
-      lastAppliedHeight = targetHeight;
-      try {
-        await getCurrentWindow().setSize(new LogicalSize(390, targetHeight));
-      } catch {
-        // 忽略平台特定微缩放异常
+  if (adjustRafId !== null) {
+    cancelAnimationFrame(adjustRafId);
+  }
+  adjustRafId = requestAnimationFrame(async () => {
+    adjustRafId = null;
+    const root = document.querySelector('.super-panel-root') as HTMLElement | null;
+    if (root) {
+      // scrollHeight 包含子元素撑开的完整高度，rectH 为当前外层容器高度
+      const scrollH = root.scrollHeight;
+      const rectH = root.getBoundingClientRect().height;
+      const naturalHeight = Math.max(scrollH, rectH);
+      const targetHeight = Math.min(Math.max(Math.ceil(naturalHeight), 120), 620);
+      // 当高度变动大于等于 2px 时调用 OS 级 setSize，防抖且避免重复触发
+      if (Math.abs(targetHeight - lastAppliedHeight) >= 2) {
+        lastAppliedHeight = targetHeight;
+        try {
+          await getCurrentWindow().setSize(new LogicalSize(390, targetHeight));
+        } catch {
+          // 忽略平台特定微缩放异常
+        }
       }
     }
+  });
+}
+
+function initResizeObserver() {
+  if (typeof ResizeObserver === 'undefined') return;
+  const root = document.querySelector('.super-panel-root');
+  if (!root) return;
+
+  if (resizeObserver) {
+    resizeObserver.disconnect();
   }
+
+  resizeObserver = new ResizeObserver(() => {
+    void adjustWindowHeight();
+  });
+  resizeObserver.observe(root);
 }
 
 /** 加载超级面板外观与模块展示配置 */
@@ -903,6 +930,7 @@ async function loadDesktopHubData() {
   } catch {
     latestClipboard.value = '';
   }
+  void adjustWindowHeight();
 }
 
 // ─── 生命周期 ───
@@ -914,7 +942,7 @@ onMounted(async () => {
     windowInfo: ActiveWindowInfo | null;
     matches: ContentMatchResult[];
     previews: SmartPreview[];
-  }>('super-panel-show-v2', (event) => {
+  }>('super-panel-show-v2', async (event) => {
     const data = event.payload;
     selectedText.value = data.selectedText || '';
     windowInfo.value = data.windowInfo || null;
@@ -927,24 +955,48 @@ onMounted(async () => {
     showQrCodeCard.value = false;
     activeTab.value = hasContext.value ? 'context' : 'dock';
 
-    void loadDesktopHubData();
-    adjustWindowHeight();
+    await loadDesktopHubData();
+    await adjustWindowHeight();
+    initResizeObserver();
   });
   unlisteners.push(unShowV2);
 
   window.addEventListener('keydown', handleKeydown);
-  void loadDesktopHubData();
-  adjustWindowHeight();
+  await loadDesktopHubData();
+  await adjustWindowHeight();
+  initResizeObserver();
 });
 
 onUnmounted(() => {
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+    resizeObserver = null;
+  }
+  if (adjustRafId !== null) {
+    cancelAnimationFrame(adjustRafId);
+    adjustRafId = null;
+  }
   unlisteners.forEach((fn) => fn());
   window.removeEventListener('keydown', handleKeydown);
 });
 
-watch([actionList, inlineAction, showQrCodeCard, activeTab], () => {
-  adjustWindowHeight();
-});
+watch(
+  [
+    actionList,
+    inlineAction,
+    showQrCodeCard,
+    activeTab,
+    recentPlugins,
+    latestClipboard,
+    showRecents,
+    showClipboard,
+    configuredToolIds,
+  ],
+  () => {
+    void adjustWindowHeight();
+  },
+  { deep: true },
+);
 </script>
 
 <template>
@@ -1355,14 +1407,31 @@ watch([actionList, inlineAction, showQrCodeCard, activeTab], () => {
   -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
   border: 0.5px solid rgba(0, 0, 0, 0.09);
   border-radius: 16px;
-  /* clip 仅做视觉裁剪（配合 clip-path 保持圆角），不阻断子元素的 overflow-x scroll 行为 */
+  /* clip 仅做视觉裁剪（配合 clip-path 保持圆角） */
   clip-path: inset(0 round 16px);
   -webkit-clip-path: inset(0 round 16px);
   -webkit-mask-image: -webkit-radial-gradient(white, black);
-  overflow: clip;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: 620px;
+  scrollbar-width: thin;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
   animation: sp-fade-in 0.1s ease-out;
   user-select: none;
+}
+
+.super-panel-root::-webkit-scrollbar {
+  width: 4px;
+}
+.super-panel-root::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.25);
+  border-radius: 4px;
+}
+.super-panel-root::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 120, 128, 0.4);
+}
+.super-panel-root::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 @keyframes sp-fade-in {
@@ -2145,6 +2214,12 @@ watch([actionList, inlineAction, showQrCodeCard, activeTab], () => {
   -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
   border-color: rgba(255, 255, 255, 0.12);
   color: #f5f5f7;
+}
+:root.dark .super-panel-root::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+:root.dark .super-panel-root::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
 }
 :root.dark .sp-header,
 :root.dark .sp-dock-header,
