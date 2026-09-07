@@ -142,4 +142,51 @@ describe('FlipClock Component', () => {
 
     wrapper.unmount();
   });
+
+  it('设置抽屉支持展开、显示各项配置及滚动容器并能正确关闭', async () => {
+    const wrapper = mount(FlipClock, {
+      global: {
+        mocks: {
+          $t: (k: string) => k,
+        },
+        provide: {
+          pluginData: ref({}),
+        },
+      },
+    });
+    await nextTick();
+
+    // 默认设置抽屉未显示
+    expect(wrapper.find('.settings-drawer').exists()).toBe(false);
+
+    // 找到 HUD 的设置按钮并点击展开
+    const hudButtons = wrapper.findAll('.hud-btn');
+    const settingsBtn = hudButtons.find(btn => btn.attributes('title')?.includes('settings'));
+    expect(settingsBtn).toBeDefined();
+    await settingsBtn!.trigger('click');
+    await nextTick();
+
+    // 设置抽屉已展开并包含 head、可滚动的 body
+    const drawer = wrapper.find('.settings-drawer');
+    expect(drawer.exists()).toBe(true);
+    const head = wrapper.find('.settings-head');
+    expect(head.exists()).toBe(true);
+    const body = wrapper.find('.settings-body');
+    expect(body.exists()).toBe(true);
+
+    // 检查设置项：4 个开关行 (秒, 12h, 日期, 音效) + 3 个主题按钮
+    expect(wrapper.findAll('.setting-row')).toHaveLength(4);
+    expect(wrapper.findAll('.theme-btn')).toHaveLength(3);
+
+    // 点击右上角关闭按钮
+    const closeBtn = wrapper.find('.settings-close');
+    expect(closeBtn.exists()).toBe(true);
+    await closeBtn.trigger('click');
+    await nextTick();
+
+    // 抽屉应收起
+    expect(wrapper.find('.settings-drawer').exists()).toBe(false);
+
+    wrapper.unmount();
+  });
 });

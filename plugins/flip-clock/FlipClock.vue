@@ -182,6 +182,17 @@ async function handleHeaderMouseDown(e: MouseEvent) {
   } catch {}
 }
 
+function handleRootMouseLeave() {
+  if (!showSettings.value) {
+    showHud.value = false;
+  }
+}
+
+function closeSettings() {
+  showSettings.value = false;
+  showHud.value = false;
+}
+
 onMounted(async () => {
   loadSavedSettings();
   void updateWindowSize();
@@ -214,7 +225,7 @@ onUnmounted(() => {
     data-tauri-drag-region
     @mousedown="handleHeaderMouseDown"
     @mouseenter="showHud = true"
-    @mouseleave="showHud = false; showSettings = false"
+    @mouseleave="handleRootMouseLeave"
   >
     <!-- 悬停操作胶囊（HUD）：平时透明无干扰，鼠标悬停优雅滑入 -->
     <header class="clock-hud" :class="{ 'hud-visible': showHud || showSettings }">
@@ -342,7 +353,7 @@ onUnmounted(() => {
       <div v-if="showSettings" class="settings-drawer" @click.stop>
         <div class="settings-head">
           <span class="settings-title">{{ $t('flipClock.settings') }}</span>
-          <button class="settings-close" @click="showSettings = false">
+          <button class="settings-close" @click="closeSettings">
             <X :size="14" />
           </button>
         </div>
@@ -658,20 +669,27 @@ onUnmounted(() => {
   bottom: 0;
   left: 0;
   right: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
   background: var(--flip-card-bg);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 14px 18px;
+  padding: 12px 16px 14px;
   border-radius: 12px 12px 0 0;
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
   z-index: 100;
   -webkit-app-region: no-drag;
+  box-sizing: border-box;
 }
 
 .settings-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .settings-title {
@@ -699,9 +717,61 @@ onUnmounted(() => {
 }
 
 .settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 抽屉在尺寸不足时的优雅细胶囊滚动条 */
+.settings-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.settings-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.settings-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+}
+
+.settings-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* 复古奶油米白主题下的适配 */
+.theme-vintage-cream .settings-head {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+.theme-vintage-cream .settings-body::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.theme-vintage-cream .settings-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+/* 迷你模式下的抽屉紧凑适配 */
+.is-mini .settings-drawer {
+  padding: 8px 12px 10px;
+}
+
+.is-mini .settings-head {
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+}
+
+.is-mini .settings-body {
+  gap: 8px;
 }
 
 .setting-row {
