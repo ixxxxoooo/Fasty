@@ -5,64 +5,117 @@ use crate::models::ActiveWindowInfo;
 use std::process::Command;
 
 #[cfg(target_os = "macos")]
-pub fn simulate_key_with_command(virtual_key: u16) {
+mod cg {
+    use std::ffi::c_void;
+
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
-        fn CGEventCreateKeyboardEvent(
-            source: *const std::ffi::c_void,
+        pub fn CGEventSourceCreate(state_id: u32) -> *mut c_void;
+        pub fn CGEventCreateKeyboardEvent(
+            source: *mut c_void,
             virtual_key: u16,
             key_down: bool,
-        ) -> *mut std::ffi::c_void;
-        fn CGEventSetFlags(event: *mut std::ffi::c_void, flags: u64);
-        fn CGEventPost(tap: u32, event: *mut std::ffi::c_void);
-        fn CFRelease(cf: *const std::ffi::c_void);
+        ) -> *mut c_void;
+        pub fn CGEventSetFlags(event: *mut c_void, flags: u64);
+        pub fn CGEventPost(tap: u32, event: *mut c_void);
+        pub fn CFRelease(cf: *const c_void);
     }
 
-    const CG_FLAG_COMMAND: u64 = 1 << 20;
-    const K_CG_HID_EVENT_TAP: u32 = 0;
+    pub const CG_FLAG_COMMAND: u64 = 1 << 20;
+    pub const K_CG_HID_EVENT_TAP: u32 = 0;
+    /// kCGEventSourceStateHIDSystemState — 以 HID 系统态生成可信键盘事件
+    pub const K_CG_EVENT_SOURCE_STATE_HID: u32 = 1;
+    pub const KEY_COMMAND: u16 = 0x37;
+    pub const KEY_V: u16 = 0x09;
+}
 
+/// 使用 CoreGraphics + HID EventSource 模拟 Cmd+按键
+///
+/// @param virtual_key ANSI 虚拟键码（V=0x09, C=0x08）
+/// @returns 是否成功创建并投递事件
+#[cfg(target_os = "macos")]
+pub fn simulate_key_with_command(virtual_key: u16) -> bool {
+    use cg::*;
     unsafe {
-        let down = CGEventCreateKeyboardEvent(std::ptr::null(), virtual_key, true);
-        if !down.is_null() {
-            CGEventSetFlags(down, CG_FLAG_COMMAND);
-            CGEventPost(K_CG_HID_EVENT_TAP, down);
-            CFRelease(down);
+        let source = CGEventSourceCreate(K_CG_EVENT_SOURCE_STATE_HID);
+        if source.is_null() {
+            log::warn!("[paste] CGEventSourceCreate 失败");
+            return false;
         }
-        let up = CGEventCreateKeyboardEvent(std::ptr::null(), virtual_key, false);
-        if !up.is_null() {
-            CGEventSetFlags(up, CG_FLAG_COMMAND);
-            CGEventPost(K_CG_HID_EVENT_TAP, up);
-            CFRelease(up);
-        }
+
+        let post = |key: u16, down: bool, flags: u64| -> bool {
+            let ev = CGEventCreateKeyboardEvent(source, key, down);
+            if ev.is_null() {
+                return false;
+            }
+            CGEventSetFlags(ev, flags);
+            CGEventPost(K_CG_HID_EVENT_TAP, ev);
+            CFRelease(ev);
+            true
+        };
+
+        // Cmd↓ → Key↓ → Key↑ → Cmd↑
+        let ok = post(KEY_COMMAND, true, CG_FLAG_COMMAND)
+            && post(virtual_key, true, CG_FLAG_COMMAND)
+            && post(virtual_key, false, CG_FLAG_COMMAND)
+            && post(KEY_COMMAND, false, 0);
+
+        CFRelease(source);
+        ok
     }
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn simulate_key_with_command(_virtual_key: u16) {}
-
-/// 模拟系统粘贴操作（macOS 下模拟 Cmd+V）
-pub fn simulate_paste() {
-    simulate_key_with_command(0x09);
+pub fn simulate_key_with_command(_virtual_key: u16) -> bool {
+    false
 }
 
-/// 让 Fasty 应用失去焦点，macOS 自动激活上一个前台应用
+/// AppleScript 回退：通过 System Events 发送 Cmd+V（需辅助功能权限）
+#[cfg(target_os = "macos")]
+fn simulate_paste_osascript() -> Result<(), String> {
+    let output = Command::new("osascript")
+        .args([
+            "-e",
+            r#"tell application "System Events" to keystroke "v" using command down"#,
+        ])
+        .output()
+        .map_err(|e| format!("osascript 执行失败: {e}"))?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("System Events 粘贴失败: {err}"));
+    }
+    Ok(())
+}
+
+/// 模拟系统粘贴（优先 CGEvent，失败则回退 AppleScript）
+pub fn simulate_paste() {
+    #[cfg(target_os = "macos")]
+    {
+        if simulate_key_with_command(cg::KEY_V) {
+            log::debug!("[paste] CGEvent Cmd+V 已投递");
+            return;
+        }
+        log::warn!("[paste] CGEvent 失败，回退 AppleScript System Events");
+        if let Err(e) = simulate_paste_osascript() {
+            log::error!("[paste] AppleScript 粘贴也失败: {e}");
+        }
+    }
+}
+
+/// 在主线程执行 `[NSApp hide:nil]`，确保失焦完成后再继续
 ///
-/// 通过 dispatch_async 将 `[NSApp hide:nil]` 派发到主线程执行，
-/// 确保 AppKit 调用在主线程上安全运行。
-/// 调用后 macOS 会将前台焦点切换至之前活跃的应用。
-///
-/// 注意：`dispatch_get_main_queue()` 在 C 中是宏，展开为 `&_dispatch_main_q`，
-/// 因此必须直接引用 `_dispatch_main_q` 静态符号。
+/// - 已在主线程：直接调用
+/// - 非主线程：`dispatch_sync` 等待完成（避免异步 hide 未执行就 Cmd+V）
 #[cfg(target_os = "macos")]
 pub fn deactivate_app() {
     extern "C" {
-        // dispatch_get_main_queue() 是 C 宏，展开为 &_dispatch_main_q
         static _dispatch_main_q: std::ffi::c_void;
-        fn dispatch_async_f(
+        fn dispatch_sync_f(
             queue: *const std::ffi::c_void,
             context: *mut std::ffi::c_void,
             work: extern "C" fn(*mut std::ffi::c_void),
         );
+        fn pthread_main_np() -> i32;
     }
 
     extern "C" fn hide_app_on_main(_ctx: *mut std::ffi::c_void) {
@@ -90,8 +143,13 @@ pub fn deactivate_app() {
     }
 
     unsafe {
-        let main_queue = &_dispatch_main_q as *const std::ffi::c_void;
-        dispatch_async_f(main_queue, std::ptr::null_mut(), hide_app_on_main);
+        if pthread_main_np() != 0 {
+            // 已在主线程，直接 hide，避免 dispatch_sync 死锁
+            hide_app_on_main(std::ptr::null_mut());
+        } else {
+            let main_queue = &_dispatch_main_q as *const std::ffi::c_void;
+            dispatch_sync_f(main_queue, std::ptr::null_mut(), hide_app_on_main);
+        }
     }
 }
 
@@ -284,10 +342,10 @@ pub fn paste_and_replace_text(text: &str) -> Result<(), String> {
     deactivate_app();
 
     // 等待焦点切换完成
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    std::thread::sleep(std::time::Duration::from_millis(250));
 
-    // 模拟 Cmd+V（ANSI 'V' 虚拟键位 0x09，CoreGraphics 原生极速模拟）
-    simulate_key_with_command(0x09);
+    // 模拟 Cmd+V（CGEvent → AppleScript 回退）
+    simulate_paste();
 
     // 短暂延时后恢复被隐藏的辅助窗口（如桌面便签），但不抢夺焦点
     std::thread::sleep(std::time::Duration::from_millis(100));

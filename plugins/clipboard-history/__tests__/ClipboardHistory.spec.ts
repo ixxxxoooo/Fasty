@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
@@ -28,6 +28,8 @@ vi.mock('@/services/tauri', () => ({
   writeImageFileToClipboard: vi.fn(),
   hideWindow: vi.fn(),
   simulatePaste: vi.fn(),
+  checkAccessibilityPermission: vi.fn().mockResolvedValue(true),
+  requestAccessibilityPermission: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/composables/useKeyboard', () => ({
@@ -112,6 +114,68 @@ describe('ClipboardHistory 收藏分类', () => {
     expect(getClipboardFavorites).toHaveBeenCalledTimes(1);
     expect(tabs[3].classes()).toContain('active');
     expect(wrapper.text()).toContain('hello fasty');
+    wrapper.unmount();
+  });
+});
+describe('ClipboardHistory 双击填充', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    (fasty.setSubInput as any).mockImplementation(async () => () => {});
+    (getClipboardHistory as any).mockResolvedValue([entry]);
+    (getClipboardFavorites as any).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('双击应取消单击复制并触发粘贴填充', async () => {
+    const { writeToClipboard, hideWindow, simulatePaste } = await import('@/services/tauri');
+    (writeToClipboard as any).mockResolvedValue(undefined);
+    (hideWindow as any).mockResolvedValue(undefined);
+    (simulatePaste as any).mockResolvedValue(undefined);
+
+    const wrapper = mountWith();
+    await flushPromises();
+
+    const item = wrapper.find('.entry-item');
+    expect(item.exists()).toBe(true);
+
+    // 模拟双击：先 click 再 dblclick（真实浏览器序列）
+    await item.trigger('click');
+    await item.trigger('dblclick');
+    await flushPromises();
+
+    // 单击延迟复制应被取消
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(writeToClipboard).toHaveBeenCalledWith('hello fasty');
+    expect(hideWindow).toHaveBeenCalled();
+    expect(simulatePaste).toHaveBeenCalledWith(250);
+    // 不应因延迟单击再多写一次（总共仅 paste 路径那一次）
+    expect(writeToClipboard).toHaveBeenCalledTimes(1);
+
+    wrapper.unmount();
+  });
+
+  it('单击延迟后应只复制不粘贴', async () => {
+    const { writeToClipboard, hideWindow, simulatePaste } = await import('@/services/tauri');
+    (writeToClipboard as any).mockResolvedValue(undefined);
+
+    const wrapper = mountWith();
+    await flushPromises();
+
+    const item = wrapper.find('.entry-item');
+    await item.trigger('click');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(writeToClipboard).toHaveBeenCalledWith('hello fasty');
+    expect(hideWindow).not.toHaveBeenCalled();
+    expect(simulatePaste).not.toHaveBeenCalled();
+
     wrapper.unmount();
   });
 });

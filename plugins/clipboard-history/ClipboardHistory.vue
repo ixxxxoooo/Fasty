@@ -33,6 +33,8 @@ import {
   writeImageFileToClipboard,
   hideWindow,
   simulatePaste,
+  checkAccessibilityPermission,
+  requestAccessibilityPermission,
 } from '@/services/tauri';
 import { fasty } from '@/services/fasty-api';
 import { convertFileSrc } from '@tauri-apps/api/core';
@@ -139,8 +141,13 @@ function restoreSelection(prevId?: number) {
   }
 }
 
-/** 复制条目内容 */
-async function copyEntry(entry: ClipboardEntry) {
+/** 单击延迟定时器 — 用于区分单击复制与双击填充，避免首击重渲染打断 dblclick */
+let clickDelayTimer: ReturnType<typeof setTimeout> | null = null;
+/** 单击等待双击的间隔（ms），略高于系统默认双击阈值 */
+const CLICK_DELAY_MS = 280;
+
+/** 复制条目内容（写入系统剪贴板，可选跳过 UI 勾选反馈） */
+async function copyEntry(entry: ClipboardEntry, opts?: { silent?: boolean }): Promise<boolean> {
   try {
     if (isImageFileEntry(entry)) {
       await writeImageFileToClipboard(entry.content.trim());
@@ -151,36 +158,80 @@ async function copyEntry(entry: ClipboardEntry) {
     } else {
       await writeToClipboard(entry.content);
     }
-    copiedId.value = entry.id;
-    if (copyTimer) clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => (copiedId.value = null), 1500);
+    if (!opts?.silent) {
+      copiedId.value = entry.id;
+      if (copyTimer) clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copiedId.value = null), 1500);
+    }
     logger.debug('clipboard', `已复制: ${entry.content.slice(0, 30)}...`);
+    return true;
   } catch (e) {
     logger.error('clipboard', '复制失败', e);
+    return false;
   }
 }
 
 /**
- * 双击填充：将条目写入剪贴板、隐藏窗口并立即自动模拟粘贴填充到光标/鼠标所在宿主应用
+ * 单击：先选中，延迟后再复制（若期间发生双击则取消复制）
+ * @param entry 条目
+ * @param index 列表下标
+ */
+function handleEntryClick(entry: ClipboardEntry, index: number) {
+  selectedIndex.value = index;
+  if (clickDelayTimer) clearTimeout(clickDelayTimer);
+  clickDelayTimer = setTimeout(() => {
+    clickDelayTimer = null;
+    void copyEntry(entry);
+  }, CLICK_DELAY_MS);
+}
+
+/**
+ * 双击填充：取消挂起的单击复制，写入剪贴板后失焦并模拟 Cmd+V 到光标位置
  *
  * 完整流程：
- * 1. 写入系统剪贴板（文本/图片/文件）
- * 2. 隐藏当前 Launcher 窗口
- * 3. 通过 simulatePaste 让 Fasty 应用失焦 → macOS 激活前一个应用 → 延时后模拟 Cmd+V
+ * 1. 取消单击延迟复制，避免首击重渲染打断双击
+ * 2. 静默写入系统剪贴板（文本/图片/文件）
+ * 3. hideWindow + simulatePaste：失焦 → 激活原应用 → 延时模拟 Cmd+V
  *
  * @param entry 选中的剪贴板条目
+ * @param index 列表下标
+ */
+async function handleEntryDblClick(entry: ClipboardEntry, index: number) {
+  selectedIndex.value = index;
+  if (clickDelayTimer) {
+    clearTimeout(clickDelayTimer);
+    clickDelayTimer = null;
+  }
+  await pasteAndFill(entry);
+}
+
+/**
+ * 将条目粘贴填充到宿主应用光标处
+ * @param entry 剪贴板条目
  */
 async function pasteAndFill(entry: ClipboardEntry) {
   try {
-    // 1. 复制条目内容（文本/图片/文件）到系统剪贴板
-    await copyEntry(entry);
-    // 2. 隐藏当前窗口
+    // 0. 无辅助功能权限时主动弹系统授权框（模拟按键必需）
+    try {
+      const trusted = await checkAccessibilityPermission();
+      if (!trusted) {
+        logger.warn('clipboard', '未授予辅助功能权限，尝试弹出授权提示');
+        await requestAccessibilityPermission();
+      }
+    } catch {
+      // 非 Tauri / 旧构建忽略
+    }
+
+    // 1. 静默写入剪贴板（避免 copiedId 重渲染干扰）
+    const ok = await copyEntry(entry, { silent: true });
+    if (!ok) return;
+    // 2. 隐藏 Launcher 窗口（视觉上立刻交还）
     await hideWindow();
-    // 3. 让 Fasty 失焦并延时 120ms 后模拟 Cmd+V 自动粘贴到目标应用
-    await simulatePaste(120);
-    logger.info('clipboard', `已双击自动填充: ${entry.content.slice(0, 30)}...`);
+    // 3. 同步失焦 + 等待焦点切回后模拟 Cmd+V（250ms）
+    await simulatePaste(250);
+    logger.info('clipboard', `已自动填充: ${entry.content.slice(0, 30)}...`);
   } catch (e) {
-    logger.error('clipboard', '双击填充失败', e);
+    logger.error('clipboard', '填充失败', e);
   }
 }
 
@@ -393,8 +444,9 @@ useKeyboard([
     handler: () => { if (selectedEntry.value) void pasteAndFill(selectedEntry.value); },
   },
   {
+    // 回车 = 复制并直接插入到光标位置（与双击一致）
     key: 'Enter', fireInInput: true,
-    handler: () => { if (selectedEntry.value) void copyEntry(selectedEntry.value); },
+    handler: () => { if (selectedEntry.value) void pasteAndFill(selectedEntry.value); },
   },
   {
     key: 'Delete',
@@ -450,6 +502,7 @@ onUnmounted(() => {
   if (subInputUnlisten) subInputUnlisten();
   void fasty.removeSubInput();
   if (copyTimer) clearTimeout(copyTimer);
+  if (clickDelayTimer) clearTimeout(clickDelayTimer);
   if (searchTimer) clearTimeout(searchTimer);
   if (refreshTimer) clearInterval(refreshTimer);
 });
@@ -606,8 +659,8 @@ onUnmounted(() => {
           favorited: entry.is_favorited,
           selected: index === selectedIndex,
         }]"
-        @click="copyEntry(entry)"
-        @dblclick="pasteAndFill(entry)"
+        @click="handleEntryClick(entry, index)"
+        @dblclick="handleEntryDblClick(entry, index)"
         @mousedown.prevent
       >
         <!-- 内容区 -->
@@ -667,7 +720,7 @@ onUnmounted(() => {
       <span class="status-hint">
         <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }}
         <kbd>↵</kbd> {{ $t('clipboard.statusCopy') }}
-        <kbd>{{ $t('clipboard.statusDblClick') }} / ⌘↵</kbd> {{ $t('clipboard.statusPaste') }}
+        <kbd>{{ $t('clipboard.statusEnter') }} / {{ $t('clipboard.statusDblClick') }}</kbd> {{ $t('clipboard.statusPaste') }}
         <kbd>⌘F</kbd> {{ $t('clipboard.statusFavorite') }}
         <kbd>⌫</kbd> {{ $t('clipboard.statusDelete') }}
       </span>

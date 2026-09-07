@@ -163,24 +163,38 @@ pub fn paste_and_replace_text(text: String) -> Result<(), String> {
 /// 让 Fasty 应用失去焦点并延时模拟 Cmd+V 粘贴到目标应用
 ///
 /// 完整流程：
-/// 1. 通过 `[NSApp hide:nil]` 让 Fasty 应用失焦，macOS 自动激活上一个前台应用
-/// 2. 等待指定延时（默认 120ms），确保焦点切换完成
-/// 3. 通过 CoreGraphics 模拟 Cmd+V 粘贴到当前前台应用
-/// 4. 短暂延时后恢复被隐藏的辅助窗口（如桌面便签），但不抢夺焦点
+/// 1. 检查辅助功能权限（缺失时打日志，仍尝试粘贴）
+/// 2. 主线程同步 `[NSApp hide:nil]`，macOS 激活上一个前台应用
+/// 3. 等待焦点切换（默认 250ms）
+/// 4. CGEvent(HID source) 模拟 Cmd+V；失败则回退 AppleScript
+/// 5. 恢复被隐藏的辅助窗口（不抢焦点）
 ///
-/// @param delay_ms 延迟毫秒数，默认 120ms
+/// @param delay_ms 延迟毫秒数，默认 250ms
 #[tauri::command]
 pub fn simulate_paste(delay_ms: Option<u64>) -> Result<(), String> {
-    let delay = delay_ms.unwrap_or(120);
+    let delay = delay_ms.unwrap_or(250);
+
+    #[cfg(target_os = "macos")]
+    {
+        let trusted = macos_accessibility_client::accessibility::application_is_trusted();
+        if !trusted {
+            log::warn!(
+                "[paste] 未授予辅助功能权限，模拟粘贴可能失败。请在 系统设置 → 隐私与安全性 → 辅助功能 中勾选 Fasty"
+            );
+        } else {
+            log::debug!("[paste] 辅助功能权限已授予");
+        }
+    }
+
     std::thread::spawn(move || {
-        // 1. 让 Fasty 应用失去焦点，macOS 自动激活前一个前台应用
+        // 1. 同步失焦，确保 hide 完成后再等待/粘贴
         crate::services::window_detector::deactivate_app();
-        // 2. 等待焦点切换完成
+        // 2. 等待宿主应用重新获得键盘焦点
         std::thread::sleep(std::time::Duration::from_millis(delay));
-        // 3. 模拟 Cmd+V 粘贴到当前前台应用
+        // 3. 模拟 Cmd+V（CGEvent → AppleScript 回退）
         crate::services::window_detector::simulate_paste();
-        // 4. 短暂延时后恢复被隐藏的辅助窗口（如桌面便签），但不抢夺焦点
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        // 4. 恢复辅助窗口
+        std::thread::sleep(std::time::Duration::from_millis(120));
         crate::services::window_detector::restore_app_windows();
     });
     Ok(())
