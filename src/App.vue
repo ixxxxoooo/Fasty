@@ -1,28 +1,34 @@
 <!-- @author ixxxxoooo -->
 <!-- Fasty 根组件 — 窗口容器 + 全局主题 + 跨窗口导航 -->
 <script setup lang="ts">
+import type { UnlistenFn } from '@tauri-apps/api/event';
+import type { LocaleKey } from '@/locales';
+import type { ThemeMode } from '@/stores/settings';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { useSettingsStore, type ThemeMode } from '@/stores/settings';
-import { usePluginsStore } from '@/stores/plugins';
-import { hideWindow } from '@/services/tauri';
-import { logger } from '@/utils/logger';
-import { setLocale, type LocaleKey } from '@/locales';
-import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
 import AppContextMenu from '@/components/common/AppContextMenu.vue';
+import { setLocale } from '@/locales';
+import { hideWindow } from '@/services/tauri';
+import { usePluginsStore } from '@/stores/plugins';
+import { useSettingsStore } from '@/stores/settings';
+import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
+import { logger } from '@/utils/logger';
 
 const router = useRouter();
 const route = useRoute();
 const settingsStore = useSettingsStore();
 const pluginsStore = usePluginsStore();
 const isPin = computed(() => route.path === '/pin');
+/** 是否为截图编辑器独立窗 */
+const isScreenshotEditor = computed(() => route.path === '/screenshot-editor');
 /** 是否为插件分离窗 */
 const isDetachWindow = ref(false);
 let unlistenNavigate: UnlistenFn | null = null;
 let unlistenTogglePlugin: UnlistenFn | null = null;
 let unlistenSuperPanelNav: UnlistenFn | null = null;
+let unlistenPluginIndexReady: UnlistenFn | null = null;
 
 /**
  * 是否使用裸壳（无 app-container 圆角边框）
@@ -34,12 +40,17 @@ const BARE_FALLBACK_IDS = new Set(['desktop-pet']);
 const isSuperPanel = computed(() => route.path === '/super-panel');
 
 const isBareShell = computed(() => {
-  if (isPin.value || isSuperPanel.value) return true;
-  if (!isDetachWindow.value) return false;
+  // 截图编辑器有自己的 chrome，避免外层毛玻璃双层导致白屏观感
+  if (isPin.value || isSuperPanel.value || isScreenshotEditor.value)
+    return true;
+  if (!isDetachWindow.value)
+    return false;
   const id = String(route.params.pluginId ?? '');
-  if (!id) return false;
-  if (BARE_FALLBACK_IDS.has(id)) return true;
-  const chrome = pluginsStore.plugins.find((p) => p.id === id)?.pluginSetting?.detach?.chrome;
+  if (!id)
+    return false;
+  if (BARE_FALLBACK_IDS.has(id))
+    return true;
+  const chrome = pluginsStore.plugins.find(p => p.id === id)?.pluginSetting?.detach?.chrome;
   return chrome === 'compact' || chrome === 'none';
 });
 
@@ -64,11 +75,18 @@ function applyCompact(compact: boolean) {
 onMounted(async () => {
   logger.info('app', 'Fasty 初始化');
 
+  // Vue 已接管渲染，移除 index.html 同步脚本设置的内联背景色
+  // 让 main.css 的 var(--color-bg-primary) 全权接管，确保运行时切换主题生效
+  document.documentElement.style.removeProperty('background');
+
   // 先用本地缓存同步上色/语言，避免 await IPC 期间白屏或错主题
   const boot = readBootUiCache();
-  if (boot.theme) applyTheme(boot.theme);
-  if (typeof boot.compactMode === 'boolean') applyCompact(boot.compactMode);
-  if (boot.language) setLocale(boot.language as LocaleKey);
+  if (boot.theme)
+    applyTheme(boot.theme);
+  if (typeof boot.compactMode === 'boolean')
+    applyCompact(boot.compactMode);
+  if (boot.language)
+    setLocale(boot.language as LocaleKey);
 
   // 后台拉取真实设置，完成后覆盖缓存并刷新 UI
   if (!settingsStore.isLoaded) {
@@ -81,12 +99,10 @@ onMounted(async () => {
         language: settingsStore.language,
         compactMode: settingsStore.compactMode,
       });
-      logger.debug(
-        'app',
-        `设置已加载: theme=${settingsStore.theme}, language=${settingsStore.language}`,
-      );
+      logger.debug('app', `设置已加载: theme=${settingsStore.theme}, language=${settingsStore.language}`);
     });
-  } else {
+  }
+  else {
     applyTheme(settingsStore.theme);
     applyCompact(settingsStore.compactMode);
     setLocale(settingsStore.language as LocaleKey);
@@ -101,6 +117,16 @@ onMounted(async () => {
     void pluginsStore.loadPlugins();
   }
 
+  // 全局监听插件索引就绪：异步启动完成后刷新插件列表（Launcher 也会单独刷新默认项）
+  try {
+    unlistenPluginIndexReady = await listen('plugin-index-ready', () => {
+      void pluginsStore.loadPlugins(true);
+    });
+  }
+  catch {
+    // 非 Tauri 忽略
+  }
+
   let isLauncherWindow = true;
   try {
     const win = getCurrentWebviewWindow();
@@ -111,7 +137,8 @@ onMounted(async () => {
     if (win.label === 'super-panel' && route.path !== '/super-panel') {
       void router.replace('/super-panel');
     }
-  } catch {
+  }
+  catch {
     isDetachWindow.value = false;
   }
 
@@ -122,7 +149,8 @@ onMounted(async () => {
         const payload = event.payload;
         if (payload === 'settings') {
           router.push('/settings');
-        } else if (payload.startsWith('plugin:')) {
+        }
+        else if (payload.startsWith('plugin:')) {
           // 支持格式: plugin:id / plugin:id:command / plugin:id:command?key=val
           const rest = payload.slice('plugin:'.length);
           const qIdx = rest.indexOf('?');
@@ -132,17 +160,20 @@ onMounted(async () => {
           const pluginId = parts[0];
           const command = parts[1] || '';
           const query: Record<string, string> = {};
-          if (command) query.command = command;
+          if (command)
+            query.command = command;
           if (queryPart) {
             for (const kv of queryPart.split('&')) {
               const [k, v] = kv.split('=');
-              if (k) query[k] = decodeURIComponent(v || '');
+              if (k)
+                query[k] = decodeURIComponent(v || '');
             }
           }
           router.push({ path: `/plugin/${pluginId}`, query });
         }
       });
-    } catch {
+    }
+    catch {
       // 非 Tauri 环境忽略
     }
 
@@ -150,7 +181,8 @@ onMounted(async () => {
     try {
       unlistenTogglePlugin = await listen<string>('toggle-plugin', async (event) => {
         const payload = event.payload;
-        if (!payload.startsWith('plugin:')) return;
+        if (!payload.startsWith('plugin:'))
+          return;
         const rest = payload.slice('plugin:'.length);
         const qIdx = rest.indexOf('?');
         const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
@@ -159,11 +191,13 @@ onMounted(async () => {
         const pluginId = parts[0];
         const command = parts[1] || '';
         const query: Record<string, string> = {};
-        if (command) query.command = command;
+        if (command)
+          query.command = command;
         if (queryPart) {
           for (const kv of queryPart.split('&')) {
             const [k, v] = kv.split('=');
-            if (k) query[k] = decodeURIComponent(v || '');
+            if (k)
+              query[k] = decodeURIComponent(v || '');
           }
         }
 
@@ -171,7 +205,8 @@ onMounted(async () => {
         if (onSamePlugin) {
           try {
             await hideWindow();
-          } catch {
+          }
+          catch {
             // 忽略
           }
           router.push('/');
@@ -179,31 +214,35 @@ onMounted(async () => {
         }
         router.push({ path: `/plugin/${pluginId}`, query });
       });
-    } catch {
+    }
+    catch {
       // 忽略
     }
 
     // 监听超级面板导航事件（仅由主窗口接收并跳转，展现对应插件）
     try {
       unlistenSuperPanelNav = await listen<{
-        pluginId: string;
-        query?: Record<string, string>;
+        pluginId: string
+        query?: Record<string, string>
       }>('super-panel-navigate', async (event) => {
         const { pluginId, query } = event.payload;
         logger.info('app', `主窗口响应超级面板导航: ${pluginId}`);
         if (pluginId === 'settings') {
           await router.push({ path: '/settings', query });
-        } else {
+        }
+        else {
           await router.push({ path: `/plugin/${pluginId}`, query });
         }
         try {
           const { invoke } = await import('@tauri-apps/api/core');
           await invoke('show_main_window');
-        } catch {
+        }
+        catch {
           // 忽略
         }
       });
-    } catch {
+    }
+    catch {
       // 非 Tauri 环境忽略
     }
   }
@@ -214,7 +253,8 @@ onMounted(async () => {
     if (win.label !== 'launcher') {
       await win.setFocus();
     }
-  } catch {
+  }
+  catch {
     // 非 Tauri 环境忽略
   }
 });
@@ -253,6 +293,7 @@ onUnmounted(() => {
   unlistenNavigate?.();
   unlistenTogglePlugin?.();
   unlistenSuperPanelNav?.();
+  unlistenPluginIndexReady?.();
 });
 </script>
 
@@ -278,9 +319,10 @@ onUnmounted(() => {
 .app-container {
   width: 100%;
   height: 100%;
-  background: color-mix(in srgb, var(--color-bg-primary) 96%, transparent);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
+  /* 完全不透明实色打底 — 不再使用 color-mix/backdrop-filter
+   * 之前 97% 不透明 + backdrop-filter:blur 会让 HudWindow 毛玻璃渗透出蓝色渐变
+   * 且在窗口 show 的首帧（WebView 尚未合成）暴露系统毛玻璃导致闪白/闪蓝 */
+  background: var(--color-bg-primary);
   overflow: hidden;
   display: flex;
   flex-direction: column;

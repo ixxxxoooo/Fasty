@@ -1,6 +1,6 @@
 /* @author ixxxxoooo */
 /* Fasty Design Tokens + 全局样式 */
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Design Tokens — 浅色（默认） */
 :root {
@@ -28,15 +28,11 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.15);
   /* 窗口阴影：多层柔和衰减，模拟 macOS 原生阴影（Raycast/Spotlight 风格） */
   --shadow-window:
-    0 0 0 0.5px rgba(0, 0, 0, 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.05),
-    0 3px 8px rgba(0, 0, 0, 0.06),
-    0 10px 24px rgba(0, 0, 0, 0.09),
-    0 28px 64px rgba(0, 0, 0, 0.14);
+    0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05), 0 3px 8px rgba(0, 0, 0, 0.06),
+    0 10px 24px rgba(0, 0, 0, 0.09), 0 28px 64px rgba(0, 0, 0, 0.14);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text",
-    "Helvetica Neue", sans-serif;
-  --font-mono: "SF Mono", SFMono-Regular, Menlo, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-mono: 'SF Mono', SFMono-Regular, Menlo, monospace;
 }
 
 /* 显式深色（设置中选择“深色”） */
@@ -52,11 +48,8 @@
   --color-border: #38383a;
   --color-border-light: #48484a;
   --shadow-window:
-    0 0 0 0.5px rgba(0, 0, 0, 0.24),
-    0 1px 2px rgba(0, 0, 0, 0.16),
-    0 3px 8px rgba(0, 0, 0, 0.2),
-    0 10px 24px rgba(0, 0, 0, 0.26),
-    0 28px 64px rgba(0, 0, 0, 0.34);
+    0 0 0 0.5px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
+    0 10px 24px rgba(0, 0, 0, 0.26), 0 28px 64px rgba(0, 0, 0, 0.34);
 }
 
 /* 显式浅色（设置中选择“浅色”） */
@@ -87,11 +80,8 @@
     --color-border: #38383a;
     --color-border-light: #48484a;
     --shadow-window:
-      0 0 0 0.5px rgba(0, 0, 0, 0.24),
-      0 1px 2px rgba(0, 0, 0, 0.16),
-      0 3px 8px rgba(0, 0, 0, 0.2),
-      0 10px 24px rgba(0, 0, 0, 0.26),
-      0 28px 64px rgba(0, 0, 0, 0.34);
+      0 0 0 0.5px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
+      0 10px 24px rgba(0, 0, 0, 0.26), 0 28px 64px rgba(0, 0, 0, 0.34);
   }
 }
 
@@ -141,7 +131,9 @@ body,
   /* 最外层也裁剪溢出 */
   overflow: hidden;
   font-family: var(--font-sans);
-  background: transparent;
+  /* 实色打底：彻底覆盖 HudWindow 毛玻璃效果，消除蓝色渐变闪白
+   * 裸壳窗口（pin/super-panel/截图编辑器）由下方 .is-bare-shell 覆写为 transparent */
+  background: var(--color-bg-primary);
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   /* 默认基础禁用全域随意拖选，通过下方精细化规则分级开放 */
@@ -156,7 +148,7 @@ body,
 button,
 nav,
 header,
-[role="button"],
+[role='button'],
 .no-select {
   -webkit-user-select: none;
   user-select: none;
@@ -165,7 +157,7 @@ header,
 /* 2. 表单与文本编辑区域：强制支持文本选择、光标定位与复制剪切粘贴 */
 input,
 textarea,
-[contenteditable="true"],
+[contenteditable='true'],
 .cm-editor,
 .cm-content {
   -webkit-user-select: text !important;

@@ -4,22 +4,37 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Fasty</title>
-    <!-- 首屏关键样式：透明底 + 按系统/缓存主题上色，避免 WebView 默认白屏闪一下 -->
+    <!-- 首屏关键样式 + 实色打底：彻底消除 HudWindow 毛玻璃蓝色渐变闪白 -->
     <style>
       html, body, #app {
         height: 100%;
         margin: 0;
-        background: transparent;
         overflow: hidden;
+      }
+      /* 裸壳窗口（pin / super-panel / screenshot-editor）需要透明底 */
+      html.is-bare-shell, html.is-bare-shell body, html.is-bare-shell #app {
+        background: transparent !important;
       }
     </style>
     <script>
+      /* 同步上色 — 在首帧绘制前确定背景色，避免透明帧暴露系统毛玻璃 */
       (function () {
         try {
           var theme = localStorage.getItem('fasty-boot-theme') || 'system';
           var root = document.documentElement;
-          if (theme === 'dark') root.classList.add('dark');
-          else if (theme === 'light') root.classList.add('light');
+          var isDark = false;
+          if (theme === 'dark') { root.classList.add('dark'); isDark = true; }
+          else if (theme === 'light') { root.classList.add('light'); }
+          else { isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; }
+
+          /* 裸壳窗口保持透明（pin / super-panel / screenshot-editor / desktop-pet 等） */
+          var h = location.hash || '';
+          if (/^#\/(pin|super-panel|screenshot-editor|desktop-pet)/.test(h)) {
+            root.classList.add('is-bare-shell');
+          } else {
+            /* 非裸壳窗口：实色打底，完全覆盖 HudWindow 毛玻璃效果 */
+            root.style.background = isDark ? '#1c1c1e' : '#ffffff';
+          }
         } catch (e) {}
       })();
     </script>
