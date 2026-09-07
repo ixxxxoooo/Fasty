@@ -197,11 +197,15 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
  *
  * @param iframe iframe DOM 元素引用
  * @param pluginId 当前插件 ID
+ * @param iframe 插件 iframe 元素
+ * @param pluginId 插件 ID
+ * @param enterPayload 初始进入载荷（含划词文本等）
  * @returns 清理函数（移除事件监听）
  */
 export function createPluginBridge(
   iframe: HTMLIFrameElement,
   pluginId: string,
+  enterPayload?: Record<string, unknown>,
 ): () => void {
   const handlers = buildApiHandlers(pluginId);
   const eventUnlisteners: (() => void)[] = [];
@@ -280,7 +284,14 @@ export function createPluginBridge(
     if (data.type === 'fasty-api-call') {
       void handleApiCall(data as BridgeRequest);
     } else if (data.type === 'fasty-plugin-ready') {
-      // SDK 就绪（初始 plugin-enter 已在桥接器建立时主动推送，避免时序丢失）
+      // SDK 就绪后再补发一次进入事件，覆盖时序竞态
+      if (enterPayload) {
+        postToPlugin({
+          type: 'fasty-event',
+          event: 'plugin-enter',
+          payload: enterPayload,
+        });
+      }
       logger.info('plugin-bridge', `插件 ${pluginId} 已就绪`);
     }
   }
@@ -288,14 +299,14 @@ export function createPluginBridge(
   // 注册 message 事件监听
   window.addEventListener('message', onMessage);
 
-  // 主动推送初始上下文。
+  // 主动推送初始上下文（含划词文本等进入参数）。
   // SDK 的 ready 消息在 iframe onload 之前就已发出，此时桥接器尚未建立、
   // message 监听尚未注册，ready 会被丢失；这里在桥接器建立时直接补发一次，
   // 保证 onPluginEnter 等回调一定能收到初始事件。
   postToPlugin({
     type: 'fasty-event',
     event: 'plugin-enter',
-    payload: { pluginId },
+    payload: enterPayload ?? { pluginId },
   });
 
   // 声明式事件转发 — 从 FORWARDED_EVENTS 列表自动注册

@@ -315,20 +315,31 @@
         applyTheme(theme === 'dark');
       });
     }
-    // 监听插件启动入参（若从超级面板或外部划选带入文本）
+    // 监听插件启动入参（超级面板 / 划词 / 内容匹配带入文本）
     if (fasty.onPluginEnter) {
       fasty.onPluginEnter(function (payload) {
-        if (payload && payload.command) {
-          var initialText = '';
-          if (typeof payload.command.data === 'string') {
+        if (!payload) return;
+        var initialText = '';
+        // 标准 PluginEnterAction.payload
+        if (typeof payload.payload === 'string') {
+          initialText = payload.payload;
+        } else if (typeof payload.text === 'string') {
+          initialText = payload.text;
+        } else if (typeof payload.initialContent === 'string') {
+          initialText = payload.initialContent;
+        } else if (payload.command) {
+          // 兼容旧版 command.data
+          if (typeof payload.command === 'string') {
+            // 仅 feature code，无文本
+          } else if (typeof payload.command.data === 'string') {
             initialText = payload.command.data;
-          } else if (payload.command.data && payload.command.data.text) {
+          } else if (payload.command.data && typeof payload.command.data.text === 'string') {
             initialText = payload.command.data.text;
           }
-          if (initialText) {
-            inputEl.value = initialText;
-            updateStats();
-          }
+        }
+        if (initialText) {
+          inputEl.value = initialText;
+          updateStats();
         }
       });
     }

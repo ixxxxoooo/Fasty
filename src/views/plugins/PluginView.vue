@@ -435,6 +435,34 @@ async function loadExternalPlugin(): Promise<void> {
   }
 }
 
+/**
+ * 构建插件进入事件载荷（对齐 PluginEnterAction，并兼容旧版 command.data）
+ */
+function buildPluginEnterPayload() {
+  const text = initialContent.value || '';
+  const code = initialCommand.value || '';
+  const matchType = (route.query.matchType as string) || (text ? 'over' : 'text');
+  const fromRaw = (route.query.from as string) || 'main';
+  const from = fromRaw === 'hotkey' || fromRaw === 'redirect' ? fromRaw : 'main';
+
+  return {
+    pluginId: pluginId.value,
+    code,
+    type: matchType,
+    payload: text || null,
+    from,
+    // 兼容 HTML 插件 / 旧 SDK 期望的 command.data 结构
+    command: {
+      code,
+      type: matchType,
+      data: text || null,
+    },
+    // 额外平铺字段，便于插件直接读取
+    text: text || undefined,
+    initialContent: text || undefined,
+  };
+}
+
 /** iframe 加载完成后初始化桥接器 */
 function onIframeLoad(): void {
   if (!pluginIframeRef.value || !isExternalPlugin.value) return;
@@ -445,7 +473,11 @@ function onIframeLoad(): void {
     bridgeCleanup = null;
   }
 
-  bridgeCleanup = createPluginBridge(pluginIframeRef.value, pluginId.value);
+  bridgeCleanup = createPluginBridge(
+    pluginIframeRef.value,
+    pluginId.value,
+    buildPluginEnterPayload(),
+  );
   logger.info('pluginView', `桥接器已建立: ${pluginId.value}`);
 }
 
@@ -683,11 +715,8 @@ onMounted(async () => {
     await loadExternalPlugin();
   }
 
-  // 发送插件进入生命周期事件
-  void emit('plugin-enter', {
-    pluginId: pluginId.value,
-    command: initialCommand.value,
-  });
+  // 发送插件进入生命周期事件（含划词文本，供 Vue 插件 onPluginEnter 使用）
+  void emit('plugin-enter', buildPluginEnterPayload());
 
   // 注意：不再调用 set_expend_height。
   // 主窗口高度由用户拖拽/几何记忆保持一致，进插件不应改外框高度。
@@ -749,7 +778,7 @@ watch(pluginId, async (newId, oldId) => {
   // 主窗口高度保持不变（不按插件 height 伸缩）
 
   // 新插件进入
-  void emit('plugin-enter', { pluginId: newId, command: initialCommand.value });
+  void emit('plugin-enter', buildPluginEnterPayload());
 });
 
 /** 子输入框值变化时发送事件 */
