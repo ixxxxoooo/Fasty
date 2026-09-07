@@ -218,15 +218,36 @@ html.is-bare-shell #app {
   background: transparent;
 }
 
-/* 滚轮缩放禁用 */
+/* 全局滚动条：与主列表一致 — 默认隐藏，悬停/滚动时淡入细胶囊条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover,
+.is-scrolling {
+  scrollbar-color: rgba(140, 140, 140, 0.4) transparent;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 ::-webkit-scrollbar-thumb {
-  background: var(--color-bg-tertiary);
-  border-radius: 4px;
+  background: transparent;
+  border-radius: 9999px;
 }
+
+*:hover::-webkit-scrollbar-thumb,
+.is-scrolling::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 140, 0.4);
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-tertiary);
+  background: rgba(140, 140, 140, 0.7);
 }
