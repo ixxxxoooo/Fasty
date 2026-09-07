@@ -273,12 +273,25 @@ pub fn run() {
             // 初始化插件管理器并注册搜索索引
             init_plugin_manager();
 
-            // 后台初始化：Worker / 网页快开索引 / 全局快捷键（异步，不阻塞 setup）
+            // 后台初始化：Worker / 网页快开索引 / 全局快捷键 / 自启动插件（异步，不阻塞 setup）
             let app_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 services::background_worker::init_background_workers(app_handle.clone());
                 services::web_quick::sync_search_index();
                 shortcut_service::init_global_shortcuts(&app_handle);
+
+                // 扫描用户标记为「跟随主程序同时启动运行」的插件，启动其后台任务
+                let auto_start_ids = services::settings_service::get_auto_start_plugin_ids();
+                if !auto_start_ids.is_empty() {
+                    info!("自启动插件: {:?}", auto_start_ids);
+                    let mgr = services::background_worker::get_worker_manager();
+                    let mut mgr = mgr.lock().expect("后台任务管理器锁被污染");
+                    for plugin_id in &auto_start_ids {
+                        mgr.start_plugin_tasks(plugin_id);
+                    }
+                    // 通知前端有插件需要自启动（前端可按需自动进入插件页面）
+                    let _ = app_handle.emit("plugins-auto-start", &auto_start_ids);
+                }
             });
 
             // 初始化应用扫描器（后台线程，避免阻塞启动）

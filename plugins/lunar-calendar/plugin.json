@@ -1,0 +1,31 @@
+{
+  "id": "lunar-calendar",
+  "name": "日历",
+  "main": "LunarCalendar.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "公历与农历日历，支持节气、法定节假日与调休、宜忌详情与假期提醒",
+  "category": "utility",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 560
+  },
+  "features": [
+    {
+      "code": "calendar",
+      "explain": "查看公历/农历、节气与节假日，支持假期提醒",
+      "icon": "calendar-days",
+      "cmds": [
+        "日历",
+        "农历",
+        "节气",
+        "节假日",
+        "假期",
+        "calendar",
+        "lunar",
+        "holiday"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,367 @@
+<!-- @author ixxxxoooo -->
+<!-- 插件上下文菜单 — 支持主菜单 + 子菜单（hover 展开）、勾选、分隔线、快捷键提示 -->
+<script setup lang="ts">
+import { ref, watch, onUnmounted, nextTick, type Component } from 'vue';
+import { Check, ChevronRight } from 'lucide-vue-next';
+
+/** 菜单项定义 */
+export interface MenuItem {
+  /** 唯一标识 */
+  id: string;
+  /** 显示文本 */
+  label: string;
+  /** 右侧快捷键提示（如 '⌘D'） */
+  shortcut?: string;
+  /** 图标组件 */
+  icon?: Component;
+  /** 是否禁用 */
+  disabled?: boolean;
+  /** 是否为分隔线（其他字段可忽略） */
+  separator?: boolean;
+  /** 勾选状态（子菜单用） */
+  checked?: boolean;
+  /** 子菜单项 */
+  children?: MenuItem[];
+}
+
+const props = defineProps<{
+  /** 是否显示 */
+  visible: boolean;
+  /** 菜单项列表 */
+  items: MenuItem[];
+  /** 锚定元素（用于定位） */
+  anchorEl: HTMLElement | null;
+}>();
+
+const emit = defineEmits<{
+  (e: 'close'): void;
+  (e: 'select', id: string): void;
+}>();
+
+/** 主菜单浮层引用 */
+const menuRef = ref<HTMLDivElement | null>(null);
+/** 子菜单浮层引用 */
+const subMenuRef = ref<HTMLDivElement | null>(null);
+/** 主菜单位置 */
+const menuPos = ref({ top: 0, left: 0 });
+/** 子菜单位置 */
+const subMenuPos = ref({ top: 0, left: 0 });
+/** 当前展开的子菜单父项 ID */
+const activeSubmenu = ref<string | null>(null);
+/** 当前高亮的子菜单项索引 */
+const activeSubIndex = ref(-1);
+/** 子菜单延迟展开/收起定时器 */
+let submenuTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 全局事件监听器清理 */
+let outsideHandler: ((e: PointerEvent) => void) | null = null;
+
+/** 计算主菜单位置（锚定元素下方，溢出屏幕时向上/向左调整） */
+function positionMenu() {
+  const el = props.anchorEl;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const menuWidth = 220;
+  const menuHeight = 280;
+
+  let top = rect.bottom + 4;
+  let left = rect.right - menuWidth;
+
+  // 底部溢出：向上弹出
+  if (top + menuHeight > window.innerHeight - 8) {
+    top = rect.top - menuHeight - 4;
+  }
+  // 左侧溢出
+  if (left < 8) {
+    left = 8;
+  }
+  // 右侧溢出
+  if (left + menuWidth > window.innerWidth - 8) {
+    left = window.innerWidth - menuWidth - 8;
+  }
+
+  menuPos.value = { top, left };
+}
+
+/** 计算子菜单位置（在父项右侧展开，溢出时向左展开） */
+function positionSubmenu(parentEl: HTMLElement) {
+  if (!menuRef.value) return;
+  const parentRect = parentEl.getBoundingClientRect();
+  const menuRect = menuRef.value.getBoundingClientRect();
+  const subWidth = 220;
+  const subHeight = 160;
+
+  let top = parentRect.top - 4;
+  let left = menuRect.right + 2;
+
+  // 右侧放不下，向左展开
+  if (left + subWidth > window.innerWidth - 8) {
+    left = menuRect.left - subWidth - 2;
+  }
+  // 底部溢出
+  if (top + subHeight > window.innerHeight - 8) {
+    top = window.innerHeight - subHeight - 8;
+  }
+  // 顶部溢出
+  if (top < 8) {
+    top = 8;
+  }
+
+  subMenuPos.value = { top, left };
+}
+
+/** 鼠标进入有子菜单的项 */
+function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
+  if (submenuTimer) clearTimeout(submenuTimer);
+  if (!item.children?.length) {
+    // 延迟收起子菜单，避免鼠标经过时闪烁
+    submenuTimer = setTimeout(() => {
+      activeSubmenu.value = null;
+    }, 100);
+    return;
+  }
+  submenuTimer = setTimeout(() => {
+    activeSubmenu.value = item.id;
+    activeSubIndex.value = -1;
+    nextTick(() => {
+      positionSubmenu(event.currentTarget as HTMLElement);
+    });
+  }, 80);
+}
+
+/** 鼠标进入子菜单浮层（保持子菜单打开） */
+function onSubMenuPanelEnter() {
+  if (submenuTimer) clearTimeout(submenuTimer);
+}
+
+/** 鼠标离开子菜单浮层 */
+function onSubMenuPanelLeave() {
+  submenuTimer = setTimeout(() => {
+    activeSubmenu.value = null;
+  }, 150);
+}
+
+/** 点击菜单项 */
+function onItemClick(item: MenuItem) {
+  if (item.disabled || item.separator || item.children?.length) return;
+  emit('select', item.id);
+  emit('close');
+}
+
+/** 点击子菜单项 */
+function onSubItemClick(item: MenuItem) {
+  if (item.disabled) return;
+  emit('select', item.id);
+  // 子菜单选项切换后不关闭菜单，方便连续操作
+}
+
+/** 清理全局事件 */
+function cleanupListeners() {
+  if (outsideHandler) {
+    document.removeEventListener('pointerdown', outsideHandler, true);
+    outsideHandler = null;
+  }
+}
+
+/** 监听显示状态 */
+watch(() => props.visible, async (val) => {
+  if (val) {
+    await nextTick();
+    positionMenu();
+    // 注册点击外部关闭
+    outsideHandler = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (menuRef.value?.contains(target)) return;
+      if (subMenuRef.value?.contains(target)) return;
+      // 不拦截锚定元素的点击（让按钮自己的 toggle 生效）
+      if (props.anchorEl?.contains(target)) return;
+      emit('close');
+    };
+    // 延迟注册避免本次点击立即触发关闭
+    requestAnimationFrame(() => {
+      if (outsideHandler) {
+        document.addEventListener('pointerdown', outsideHandler, true);
+      }
+    });
+  } else {
+    cleanupListeners();
+    activeSubmenu.value = null;
+  }
+});
+
+onUnmounted(() => {
+  cleanupListeners();
+  if (submenuTimer) clearTimeout(submenuTimer);
+});
+</script>
+
+<template>
+  <Teleport to="body">
+    <!-- 主菜单 -->
+    <div
+      v-if="visible"
+      ref="menuRef"
+      class="plugin-ctx-menu"
+      :style="{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }"
+      @mouseleave="onSubMenuPanelLeave"
+    >
+      <template v-for="item in items" :key="item.id">
+        <!-- 分隔线 -->
+        <div v-if="item.separator" class="plugin-ctx-menu__separator" />
+        <!-- 普通菜单项 -->
+        <button
+          v-else
+          type="button"
+          class="plugin-ctx-menu__item"
+          :class="{
+            'plugin-ctx-menu__item--disabled': item.disabled,
+            'plugin-ctx-menu__item--has-children': item.children?.length,
+            'plugin-ctx-menu__item--active': activeSubmenu === item.id,
+          }"
+          :disabled="item.disabled"
+          @click="onItemClick(item)"
+          @mouseenter="onSubmenuEnter(item, $event)"
+        >
+          <span class="plugin-ctx-menu__item-label">{{ item.label }}</span>
+          <span v-if="item.shortcut" class="plugin-ctx-menu__item-shortcut">{{ item.shortcut }}</span>
+          <ChevronRight v-if="item.children?.length" :size="12" class="plugin-ctx-menu__item-arrow" />
+        </button>
+      </template>
+    </div>
+
+    <!-- 子菜单 -->
+    <div
+      v-if="visible && activeSubmenu"
+      ref="subMenuRef"
+      class="plugin-ctx-menu plugin-ctx-menu--sub"
+      :style="{ top: `${subMenuPos.top}px`, left: `${subMenuPos.left}px` }"
+      @mouseenter="onSubMenuPanelEnter"
+      @mouseleave="onSubMenuPanelLeave"
+    >
+      <template v-for="parent in items" :key="parent.id">
+        <template v-if="parent.id === activeSubmenu && parent.children">
+          <button
+            v-for="(child, idx) in parent.children"
+            :key="child.id"
+            type="button"
+            class="plugin-ctx-menu__item plugin-ctx-menu__item--checkable"
+            :class="{
+              'plugin-ctx-menu__item--disabled': child.disabled,
+              'plugin-ctx-menu__item--highlight': idx === activeSubIndex,
+            }"
+            :disabled="child.disabled"
+            @click="onSubItemClick(child)"
+            @mouseenter="activeSubIndex = idx"
+          >
+            <Check v-if="child.checked" :size="14" class="plugin-ctx-menu__item-check" />
+            <span v-else class="plugin-ctx-menu__item-check-placeholder" />
+            <span class="plugin-ctx-menu__item-label">{{ child.label }}</span>
+          </button>
+        </template>
+      </template>
+    </div>
+  </Teleport>
+</template>
+
+<!-- 浮层样式：非 scoped，因 Teleport 到 body 脱离组件 DOM -->
+<style>
+.plugin-ctx-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 200px;
+  max-width: 260px;
+  padding: 4px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 8px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+  animation: plugin-ctx-menu-in 0.12s ease;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.plugin-ctx-menu--sub {
+  min-width: 180px;
+}
+
+@keyframes plugin-ctx-menu-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* 分隔线 */
+.plugin-ctx-menu__separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--color-border-light, var(--color-border));
+}
+
+/* 菜单项 */
+.plugin-ctx-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.08s ease;
+  line-height: 1.4;
+}
+
+.plugin-ctx-menu__item:hover:not(:disabled),
+.plugin-ctx-menu__item--active,
+.plugin-ctx-menu__item--highlight {
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-primary));
+}
+
+.plugin-ctx-menu__item--disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* 标签文本 */
+.plugin-ctx-menu__item-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 快捷键提示 */
+.plugin-ctx-menu__item-shortcut {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+/* 子菜单箭头 */
+.plugin-ctx-menu__item-arrow {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+/* 勾选图标 */
+.plugin-ctx-menu__item-check {
+  flex-shrink: 0;
+  width: 14px;
+  color: var(--color-accent);
+}
+
+/* 勾选占位（未选中时保持对齐） */
+.plugin-ctx-menu__item-check-placeholder {
+  flex-shrink: 0;
+  width: 14px;
+}
+
+/* 可勾选项内边距调整 */
+.plugin-ctx-menu__item--checkable {
+  padding-left: 6px;
+}
+</style>

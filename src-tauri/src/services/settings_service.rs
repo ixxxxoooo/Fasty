@@ -90,6 +90,27 @@ pub fn get_all_settings() -> Vec<SettingItem> {
     settings
 }
 
+/// 查询所有标记为自启动的插件 ID（plugin_rt:{id}:auto_start = true）
+pub fn get_auto_start_plugin_ids() -> Vec<String> {
+    let prefix = "plugin_rt:";
+    let suffix = ":auto_start";
+
+    database::query(
+        "SELECT key FROM settings WHERE key LIKE ?1 AND value = 'true'",
+        &[&format!("{}%{}", prefix, suffix)],
+        |row| row.get::<_, String>(0),
+    )
+    .unwrap_or_default()
+    .into_iter()
+    .filter_map(|key| {
+        // 从 "plugin_rt:{id}:auto_start" 中提取 plugin_id
+        let stripped = key.strip_prefix(prefix)?;
+        let id = stripped.strip_suffix(suffix)?;
+        if id.is_empty() { None } else { Some(id.to_string()) }
+    })
+    .collect()
+}
+
 /// 重置指定设置为默认值
 pub fn reset_setting(key: &str) {
     if let Some((_, default_value)) = DEFAULT_SETTINGS.iter().find(|(k, _)| *k == key) {

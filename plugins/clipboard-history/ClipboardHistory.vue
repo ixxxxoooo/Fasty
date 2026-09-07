@@ -20,7 +20,6 @@ import {
   ClipboardList,
   Settings,
   X,
-  ImagePlus,
 } from 'lucide-vue-next';
 import {
   getClipboardHistory,
@@ -363,29 +362,6 @@ function contentTypeLabel(type: string): string {
   return key ? t(key) : type;
 }
 
-/** 读取剪贴板图片 loading */
-const isReadingImage = ref(false);
-
-/**
- * 从剪贴板读取当前图片并添加到历史
- */
-async function readClipboardImage() {
-  isReadingImage.value = true;
-  try {
-    const base64 = await fasty.clipboard.readImage();
-    if (base64) {
-      logger.info('clipboard', '成功读取剪贴板图片');
-      await loadEntries();
-    } else {
-      logger.info('clipboard', '剪贴板中无图片');
-    }
-  } catch (e) {
-    logger.error('clipboard', '读取剪贴板图片失败', e);
-  } finally {
-    isReadingImage.value = false;
-  }
-}
-
 /** 截断长文本 */
 function truncate(text: string, maxLen = 120): string {
   return text.length <= maxLen ? text : text.slice(0, maxLen) + '...';
@@ -604,14 +580,6 @@ onUnmounted(() => {
         @click="clearAll"
       >
         <Eraser :size="13" />
-      </button>
-      <button
-        class="clear-btn"
-        :disabled="isReadingImage"
-        :title="$t('clipboard.readImage') ?? '读取剪贴板图片'"
-        @click="readClipboardImage"
-      >
-        <ImagePlus :size="13" />
       </button>
     </div>
 

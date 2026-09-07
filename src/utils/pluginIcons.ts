@@ -38,6 +38,7 @@ import {
   Gauge,
   Sparkles,
   Bot,
+  CalendarDays,
 } from 'lucide-vue-next';
 
 /**
@@ -83,6 +84,7 @@ export const pluginIconMap: Record<string, Component> = {
   // AI 相关图标
   sparkles: Sparkles,
   bot: Bot,
+  'calendar-days': CalendarDays,
 };
 
 /**

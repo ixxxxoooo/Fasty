@@ -4,6 +4,7 @@ import { ref, watch, onUnmounted } from 'vue';
 import { searchItems, calculate } from '@/services/tauri';
 import type { SearchItem } from '@/types';
 import { logger } from '@/utils/logger';
+import { getPluginRtSetting } from '@/composables/usePluginRuntimeSettings';
 
 /**
  * 搜索防抖时间（毫秒）
@@ -65,8 +66,19 @@ export const useSearchStore = defineStore('search', () => {
       }
     }
 
+    // 过滤掉未被授权推送的插件结果（内置推送如计算器 plugin_id 为 null，始终允许）
+    const filtered: SearchItem[] = [];
+    for (const item of items) {
+      if (!item.plugin_id) {
+        filtered.push(item);
+      } else {
+        const allowed = await getPluginRtSetting(item.plugin_id, 'allow_push');
+        if (allowed) filtered.push(item);
+      }
+    }
+
     if (seq === requestSeq) {
-      pushResults.value = items;
+      pushResults.value = filtered;
     }
   }
 

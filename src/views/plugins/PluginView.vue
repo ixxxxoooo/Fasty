@@ -4,20 +4,24 @@
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowLeft, ExternalLink, Pin, PinOff, Search, X } from 'lucide-vue-next';
+import { ArrowLeft, ExternalLink, MoreVertical, Pin, PinOff, Search, X } from 'lucide-vue-next';
 import { listen, emit } from '@tauri-apps/api/event';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useKeyboard, formatShortcut } from '@/composables/useKeyboard';
 import { loadPluginData, usePluginAutoSave } from '@/composables/usePluginStorage';
+import { usePluginRuntimeSettings } from '@/composables/usePluginRuntimeSettings';
 import { usePluginsStore } from '@/stores/plugins';
 import { getPluginComponent } from '@/utils/pluginRegistry';
 import { logger } from '@/utils/logger';
 import { setCurrentPluginId, clearPermissionCache } from '@/services/fasty-api';
-import { hideWindow, getPluginBasePath } from '@/services/tauri';
+import { hideWindow, getPluginBasePath, stopBackgroundTasks } from '@/services/tauri';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { createPluginBridge } from '@/services/plugin-bridge';
+import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
+import PluginAboutDialog from '@/components/plugin/PluginAboutDialog.vue';
+import type { MenuItem } from '@/components/plugin/PluginContextMenu.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -158,6 +162,169 @@ const isOpeningWindow = ref(false);
 const detachTitle = computed(() =>
   t('pluginView.detachWindow', { shortcut: formatShortcut('meta+d') }),
 );
+
+// ── 插件上下文菜单 ──
+
+/** 插件运行时设置 */
+const rtSettings = usePluginRuntimeSettings(pluginId);
+
+/** 菜单按钮引用（定位锚点） */
+const menuBtnRef = ref<HTMLButtonElement | null>(null);
+/** 菜单是否可见 */
+const menuVisible = ref(false);
+/** 关于弹窗是否可见 */
+const aboutVisible = ref(false);
+
+/** 切换菜单显示 */
+function toggleMenu() {
+  menuVisible.value = !menuVisible.value;
+}
+
+/** 构建菜单项列表 */
+const menuItems = computed<MenuItem[]>(() => [
+  {
+    id: 'detach',
+    label: t('pluginMenu.detachWindow'),
+    shortcut: '⌘D',
+    disabled: isStandalone.value,
+  },
+  {
+    id: 'about',
+    label: t('pluginMenu.aboutPlugin'),
+  },
+  {
+    id: 'plugin-settings',
+    label: t('pluginMenu.pluginSettings'),
+    children: [
+      {
+        id: 'auto_detach',
+        label: t('pluginMenu.autoDetach'),
+        checked: rtSettings.autoDetach.value,
+      },
+      {
+        id: 'exit_kill',
+        label: t('pluginMenu.exitKill'),
+        checked: rtSettings.exitKill.value,
+      },
+      {
+        id: 'auto_start',
+        label: t('pluginMenu.autoStart'),
+        checked: rtSettings.autoStart.value,
+      },
+      {
+        id: 'allow_push',
+        label: t('pluginMenu.allowPush'),
+        checked: rtSettings.allowPush.value,
+      },
+    ],
+  },
+  { id: 'sep1', label: '', separator: true },
+  {
+    id: 'exit-bg',
+    label: t('pluginMenu.exitToBackground'),
+  },
+  {
+    id: 'stop',
+    label: t('pluginMenu.stopRunning'),
+  },
+]);
+
+/**
+ * 退出到后台 — 隐藏插件但保持后台任务运行
+ * 如果 exitKill 设置为 true，同时停止后台任务
+ */
+async function exitToBackground() {
+  const id = pluginId.value;
+  logger.info('pluginView', `退出到后台: ${id}, exitKill=${rtSettings.exitKill.value}`);
+
+  // 触发退出事件
+  void emit('plugin-out', { pluginId: id });
+
+  // 根据设置决定是否停止后台任务
+  if (rtSettings.exitKill.value) {
+    try {
+      await stopBackgroundTasks(id);
+    } catch (e) {
+      logger.warn('pluginView', `停止后台任务失败: ${id}`, e);
+    }
+  }
+
+  // 独立窗口：隐藏窗口；主窗口：返回首页 + 隐藏
+  if (isStandalone.value) {
+    try {
+      const win = getCurrentWebviewWindow();
+      await win.hide();
+    } catch {
+      // 忽略
+    }
+  } else {
+    await router.replace('/');
+    await hideWindow();
+  }
+}
+
+/**
+ * 结束运行 — 彻底停止插件运行并清理资源
+ */
+async function stopRunning() {
+  const id = pluginId.value;
+  logger.info('pluginView', `结束运行: ${id}`);
+
+  // 1. 停止后台任务
+  try {
+    await stopBackgroundTasks(id);
+  } catch (e) {
+    logger.warn('pluginView', `停止后台任务失败: ${id}`, e);
+  }
+
+  // 2. 清理 pluginData
+  Object.keys(pluginData).forEach(key => delete pluginData[key]);
+
+  // 3. 触发退出事件
+  void emit('plugin-out', { pluginId: id });
+  clearPermissionCache(id);
+
+  // 4. 关闭/返回
+  if (isStandalone.value) {
+    try {
+      const win = getCurrentWebviewWindow();
+      await win.destroy();
+    } catch {
+      // 忽略
+    }
+  } else {
+    await router.replace('/');
+    await hideWindow();
+  }
+}
+
+/** 处理菜单项选择 */
+async function onMenuSelect(id: string) {
+  switch (id) {
+    case 'detach':
+      if (!isStandalone.value) void detachToNewWindow();
+      break;
+    case 'about':
+      menuVisible.value = false;
+      aboutVisible.value = true;
+      break;
+    case 'exit-bg':
+      void exitToBackground();
+      break;
+    case 'stop':
+      void stopRunning();
+      break;
+    // 子菜单切换项
+    case 'auto_detach':
+    case 'exit_kill':
+    case 'auto_start':
+    case 'allow_push':
+      void rtSettings.toggle(id);
+      break;
+    default:
+      break;
+  }
+}
 
 /**
  * 插件名称：优先从 pluginsStore 获取（manifest.name），
@@ -467,11 +634,11 @@ onMounted(async () => {
   // 主窗口高度由用户拖拽/几何记忆保持一致，进插件不应改外框高度。
 
   // 声明了 autoOpen 的插件：从 Launcher 进入时自动分离为悬浮窗
-  // 插件可通过 pluginData.miniWindow 覆盖（true=迷你窗 / false=主窗口内打开）
+  // 优先级：pluginData.miniWindow > 用户运行时设置 auto_detach > 开发者 autoOpen 配置
   // ?manage=1 表示用户从迷你窗「返回完整界面」，不再自动分离
   const detachAutoOpen = typeof pluginData.miniWindow === 'boolean'
     ? pluginData.miniWindow
-    : (detachCfg.value?.autoOpen ?? false);
+    : (rtSettings.autoDetach.value || (detachCfg.value?.autoOpen ?? false));
   if (
     !isStandalone.value &&
     detachAutoOpen &&
@@ -617,6 +784,16 @@ onUnmounted(() => {
           <ExternalLink :size="14" />
         </button>
 
+        <!-- 更多操作菜单按钮 -->
+        <button
+          ref="menuBtnRef"
+          class="header-btn"
+          :title="$t('pluginMenu.moreActions')"
+          @click="toggleMenu"
+        >
+          <MoreVertical :size="compactChrome ? 12 : 14" />
+        </button>
+
         <button
           v-if="isStandalone"
           class="header-btn close-btn"
@@ -626,6 +803,22 @@ onUnmounted(() => {
           <X :size="compactChrome ? 12 : 14" />
         </button>
       </div>
+
+      <!-- 插件上下文菜单 -->
+      <PluginContextMenu
+        :visible="menuVisible"
+        :items="menuItems"
+        :anchor-el="menuBtnRef"
+        @close="menuVisible = false"
+        @select="onMenuSelect"
+      />
+
+      <!-- 插件关于弹窗 -->
+      <PluginAboutDialog
+        :visible="aboutVisible"
+        :plugin="currentPlugin ?? null"
+        @close="aboutVisible = false"
+      />
     </header>
 
     <!-- chrome=none 时保留 Teleport 挂载点，供插件自绘顶栏 -->
