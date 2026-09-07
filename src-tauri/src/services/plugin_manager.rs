@@ -28,25 +28,49 @@ impl PluginManager {
     /// 获取内置插件目录
     ///
     /// # 返回值
-    /// 开发环境读取项目根目录的 `plugins/`，生产环境读取 app bundle Resources
+    /// - 若当前可执行文件位于 `.app/Contents/MacOS/`，优先使用 bundle 内 `Resources/plugins`
+    /// - 兼容旧包路径 `Resources/_up_/plugins`（由 `../plugins` 资源映射产生）
+    /// - 开发环境回退到项目根目录 `plugins/`
     pub(crate) fn builtin_plugins_dir() -> PathBuf {
-        // 开发环境：CARGO_MANIFEST_DIR 指向 src-tauri/，上一层就是项目根目录
-        let dev_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join("plugins");
-        if dev_dir.exists() {
-            return dev_dir;
+        if let Some(bundle_dir) = Self::bundle_plugins_dir() {
+            return bundle_dir;
         }
 
-        // 生产环境：从可执行文件位置定位 Resources/plugins
-        let mut dir = std::env::current_exe()
-            .unwrap_or_default()
+        // 开发环境：CARGO_MANIFEST_DIR 指向 src-tauri/，上一层就是项目根目录
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap_or_else(|| Path::new("."))
-            .to_path_buf();
-        dir.pop();
-        dir.join("Resources/plugins")
+            .join("plugins")
+    }
+
+    /// 解析 macOS `.app` bundle 内的内置插件目录
+    ///
+    /// # 返回值
+    /// 找到则返回插件目录；非 app bundle 运行时返回 None
+    fn bundle_plugins_dir() -> Option<PathBuf> {
+        let exe = std::env::current_exe().ok()?;
+        let macos_dir = exe.parent()?;
+        if macos_dir.file_name()?.to_str()? != "MacOS" {
+            return None;
+        }
+        let contents_dir = macos_dir.parent()?;
+        if contents_dir.file_name()?.to_str()? != "Contents" {
+            return None;
+        }
+        let resources = contents_dir.join("Resources");
+
+        // 正确打包路径：Contents/Resources/plugins
+        let plugins = resources.join("plugins");
+        if plugins.exists() {
+            return Some(plugins);
+        }
+        // 兼容旧 DMG：tauri 将 ../plugins 打成 Contents/Resources/_up_/plugins
+        let legacy = resources.join("_up_").join("plugins");
+        if legacy.exists() {
+            return Some(legacy);
+        }
+        // 仍返回期望路径，便于日志诊断「扫到 0 个插件」
+        Some(plugins)
     }
 
     /// 获取第三方插件目录（用户数据目录）
