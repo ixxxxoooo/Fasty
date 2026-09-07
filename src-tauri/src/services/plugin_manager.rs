@@ -318,13 +318,120 @@ impl PluginManager {
                     code: "history".into(),
                     explain: "查看和搜索剪贴板记录".into(),
                     icon: "clipboard-list".into(),
-                    main_hide: None, 
+                    main_hide: None,
                     cmds: vec![
-                        FeatureCmd::Keyword("剪贴板历史".into()),   
+                        FeatureCmd::Keyword("剪贴板历史".into()),
                         FeatureCmd::Keyword("clipboard".into()),
                         FeatureCmd::Keyword("剪贴板".into()),
                         FeatureCmd::Keyword("粘贴板".into()),
                         FeatureCmd::Keyword("历史".into()),
+                    ],
+                }],
+            },
+            // 文件系统不可用时仍可搜到常用工具（避免「时钟」等关键词空结果）
+            PluginManifest {
+                id: "flip-clock".into(),
+                name: "翻页时钟".into(),
+                main: "FlipClock.vue".into(),
+                logo: Some("logo.png".into()),
+                version: "1.0.0".into(),
+                author: "ixxxxoooo".into(),
+                description: "复古机械翻页时钟与日期".into(),
+                icon: "clock".into(),
+                category: Some("utility".into()),
+                permissions: vec![],
+                plugin_setting: None,
+                background: None,
+                features: vec![Feature {
+                    code: "clock".into(),
+                    explain: "复古机械翻页时钟".into(),
+                    icon: "clock".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("翻页时钟".into()),
+                        FeatureCmd::Keyword("时钟".into()),
+                        FeatureCmd::Keyword("时间".into()),
+                        FeatureCmd::Keyword("clock".into()),
+                        FeatureCmd::Keyword("flip clock".into()),
+                        FeatureCmd::Keyword("翻页钟".into()),
+                        FeatureCmd::Keyword("桌面时钟".into()),
+                    ],
+                }],
+            },
+            PluginManifest {
+                id: "lunar-calendar".into(),
+                name: "日历".into(),
+                main: "LunarCalendar.vue".into(),
+                logo: Some("logo.png".into()),
+                version: "1.0.0".into(),
+                author: "ixxxxoooo".into(),
+                description: "农历日历".into(),
+                icon: "calendar".into(),
+                category: Some("utility".into()),
+                permissions: vec![],
+                plugin_setting: None,
+                background: None,
+                features: vec![Feature {
+                    code: "calendar".into(),
+                    explain: "农历日历".into(),
+                    icon: "calendar".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("日历".into()),
+                        FeatureCmd::Keyword("农历".into()),
+                        FeatureCmd::Keyword("calendar".into()),
+                    ],
+                }],
+            },
+            PluginManifest {
+                id: "word-counter".into(),
+                name: "字数统计".into(),
+                main: "index.html".into(),
+                logo: Some("logo.png".into()),
+                version: "1.0.0".into(),
+                author: "ixxxxoooo".into(),
+                description: "文本字数统计".into(),
+                icon: "hash".into(),
+                category: Some("utility".into()),
+                permissions: vec!["clipboard.read".into()],
+                plugin_setting: None,
+                background: None,
+                features: vec![Feature {
+                    code: "count".into(),
+                    explain: "统计字符数、单词数、行数".into(),
+                    icon: "hash".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("字数统计".into()),
+                        FeatureCmd::Keyword("字数".into()),
+                        FeatureCmd::Keyword("统计".into()),
+                        FeatureCmd::Keyword("word".into()),
+                        FeatureCmd::Keyword("count".into()),
+                    ],
+                }],
+            },
+            PluginManifest {
+                id: "dns-switch".into(),
+                name: "DNS 切换".into(),
+                main: "DnsSwitch.vue".into(),
+                logo: Some("logo.png".into()),
+                version: "1.0.0".into(),
+                author: "ixxxxoooo".into(),
+                description: "快速切换 DNS".into(),
+                icon: "globe".into(),
+                category: Some("network".into()),
+                permissions: vec![],
+                plugin_setting: None,
+                background: None,
+                features: vec![Feature {
+                    code: "switch".into(),
+                    explain: "切换 DNS".into(),
+                    icon: "globe".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("DNS 切换".into()),
+                        FeatureCmd::Keyword("DNS".into()),
+                        FeatureCmd::Keyword("dns".into()),
                     ],
                 }],
             },
@@ -1078,9 +1185,11 @@ mod tests {
     #[test]
     fn test_scan_builtin_plugins_fallback() {
         let plugins = PluginManager::scan_builtin_plugins_fallback();
-        assert_eq!(plugins.len(), 4);
+        assert!(plugins.len() >= 4);
         assert!(plugins.iter().any(|p| p.id == "json-formatter"));
         assert!(plugins.iter().any(|p| p.id == "calc-pad"));
+        assert!(plugins.iter().any(|p| p.id == "flip-clock"));
+        assert!(plugins.iter().any(|p| p.id == "word-counter"));
     }
 
     #[test]

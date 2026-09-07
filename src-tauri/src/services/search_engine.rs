@@ -219,6 +219,18 @@ impl SearchEngine {
                 }
             }
 
+            // 插件名称 / ID 也纳入关键词，避免仅依赖 cmds 时漏搜
+            if !manifest.name.is_empty()
+                && !keywords.iter().any(|k| k.eq_ignore_ascii_case(&manifest.name))
+            {
+                keywords.push(manifest.name.clone());
+            }
+            if !manifest.id.is_empty()
+                && !keywords.iter().any(|k| k.eq_ignore_ascii_case(&manifest.id))
+            {
+                keywords.push(manifest.id.clone());
+            }
+
             // 第一个关键词作为标题，所有关键词作为搜索词
             let title = keywords.first().cloned().unwrap_or_else(|| feature.code.clone());
 
@@ -547,6 +559,23 @@ mod tests {
         let results = engine.search("calc");
         assert!(!results.is_empty());
         assert!(results.iter().any(|r| r.id == "calc-pad"));
+    }
+
+    /// 搜索「时钟」应命中翻页时钟插件
+    #[test]
+    fn test_clock_search() {
+        let engine = create_engine_with_plugins();
+        let results = engine.search("时钟");
+        assert!(
+            !results.is_empty(),
+            "搜索「时钟」应有结果"
+        );
+        assert!(
+            results.iter().any(|r| r.id == "flip-clock"
+                || r.plugin_id.as_deref() == Some("flip-clock")),
+            "应命中 flip-clock，实际: {:?}",
+            results.iter().map(|r| &r.id).collect::<Vec<_>>()
+        );
     }
 
     #[test]
