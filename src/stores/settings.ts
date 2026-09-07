@@ -6,6 +6,15 @@ import { invoke } from '@tauri-apps/api/core';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export interface CustomAiProvider {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey?: string;
+  defaultModel?: string;
+  models?: string[];
+}
+
 /** 合法的主题值，防止脏数据写入 */
 const THEME_VALUES: ThemeMode[] = ['light', 'dark', 'system'];
 
@@ -45,6 +54,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const aiModel = ref('');
   const aiMaxTokens = ref(8192);
   const aiTemperature = ref(0.7);
+  const aiReasoningEnabled = ref(true);
+  const aiCustomProviders = ref<CustomAiProvider[]>([]);
   const isLoading = ref(false);
   const isLoaded = ref(false);
 
@@ -162,6 +173,19 @@ export const useSettingsStore = defineStore('settings', () => {
         aiTemperature.value = Number.isFinite(temp) ? temp : 0.7;
         break;
       }
+      case 'ai_reasoning_enabled':
+        aiReasoningEnabled.value = value !== 'false';
+        break;
+      case 'ai_custom_providers':
+        try {
+          const parsed = JSON.parse(value);
+          if (Array.isArray(parsed)) {
+            aiCustomProviders.value = parsed;
+          }
+        } catch {
+          aiCustomProviders.value = [];
+        }
+        break;
     }
   }
 
@@ -176,6 +200,35 @@ export const useSettingsStore = defineStore('settings', () => {
     // 剪贴板开关立即生效
     if (key === 'clipboard_enabled') {
       await invoke('set_clipboard_monitor', { enabled: value === 'true' });
+    }
+  }
+
+  /** 保存自定义服务商列表并持久化 */
+  async function saveCustomProviders(providers: CustomAiProvider[]) {
+    aiCustomProviders.value = [...providers];
+    await updateSetting('ai_custom_providers', JSON.stringify(providers));
+  }
+
+  /** 添加或更新单个自定义服务商 */
+  async function saveCustomProvider(provider: CustomAiProvider) {
+    const list = [...aiCustomProviders.value];
+    const index = list.findIndex((p) => p.id === provider.id);
+    if (index >= 0) {
+      list[index] = { ...provider };
+    } else {
+      list.push({ ...provider });
+    }
+    await saveCustomProviders(list);
+  }
+
+  /** 删除自定义服务商 */
+  async function deleteCustomProvider(providerId: string) {
+    const list = aiCustomProviders.value.filter((p) => p.id !== providerId);
+    await saveCustomProviders(list);
+    if (aiProvider.value === providerId) {
+      await updateSetting('ai_provider', 'openai');
+      await updateSetting('ai_base_url', '');
+      await updateSetting('ai_model', 'gpt-4o');
     }
   }
 
@@ -223,6 +276,11 @@ export const useSettingsStore = defineStore('settings', () => {
     aiModel,
     aiMaxTokens,
     aiTemperature,
+    aiReasoningEnabled,
+    aiCustomProviders,
+    saveCustomProviders,
+    saveCustomProvider,
+    deleteCustomProvider,
     isLoading,
     isLoaded,
     loadSettings,

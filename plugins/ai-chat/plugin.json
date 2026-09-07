@@ -19,7 +19,7 @@
     {
       "code": "ai-chat",
       "explain": "与 AI 进行对话",
-      "icon": "sparkles",
+      "icon": "bot",
       "cmds": [
         "AI 助手",
         "AI 对话",

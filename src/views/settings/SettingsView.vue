@@ -45,14 +45,18 @@ import {
   ExternalLink,
   Pin,
   PinOff,
+  Brain,
+  RefreshCw,
+  Edit3,
 } from 'lucide-vue-next';
+import { fasty } from '@/services/fasty-api';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import {
   filterCommandsByKeyword,
   resolveBestCommandMatch,
   type SearchableCommand,
 } from '@/utils/shortcutBinding';
-import { useSettingsStore, type ThemeMode } from '@/stores/settings';
+import { useSettingsStore, type ThemeMode, type CustomAiProvider } from '@/stores/settings';
 import { usePluginsStore } from '@/stores/plugins';
 import {
   pickPluginDirectory, getPluginShortcuts, setPluginShortcut,
@@ -84,14 +88,235 @@ const languageOptions: AppSelectOption[] = [
   { value: 'en-US', label: 'English' },
 ];
 
-/** AI 供应商下拉选项 */
-const aiProviderOptions: AppSelectOption[] = [
-  { value: 'openai', label: t('settings.ai.providers.openai') },
-  { value: 'anthropic', label: t('settings.ai.providers.anthropic') },
-  { value: 'deepseek', label: t('settings.ai.providers.deepseek') },
-  { value: 'ollama', label: t('settings.ai.providers.ollama') },
-  { value: 'custom', label: t('settings.ai.providers.custom') },
-];
+interface OfficialAiProvider {
+  id: string;
+  name: string;
+  defaultBaseUrl: string;
+  defaultModel: string;
+  models: Array<{ value: string; label: string }>;
+  needsKey: boolean;
+}
+
+const OFFICIAL_PROVIDERS: Record<string, OfficialAiProvider> = {
+  openai: {
+    id: 'openai',
+    name: 'OpenAI',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o',
+    models: [
+      { value: 'gpt-4o', label: 'GPT-4o (旗舰通用)' },
+      { value: 'gpt-4o-mini', label: 'GPT-4o Mini (轻快首选)' },
+      { value: 'o1', label: 'o1 (深度推理思考)' },
+      { value: 'o3-mini', label: 'o3-mini (高效推理思考)' },
+      { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' },
+    ],
+    needsKey: true,
+  },
+  deepseek: {
+    id: 'deepseek',
+    name: 'DeepSeek (深度求索)',
+    defaultBaseUrl: 'https://api.deepseek.com/v1',
+    defaultModel: 'deepseek-chat',
+    models: [
+      { value: 'deepseek-chat', label: 'DeepSeek-V3 (通用对话)' },
+      { value: 'deepseek-reasoner', label: 'DeepSeek-R1 (深度思考推理)' },
+    ],
+    needsKey: true,
+  },
+  anthropic: {
+    id: 'anthropic',
+    name: 'Anthropic Claude',
+    defaultBaseUrl: 'https://api.anthropic.com/v1',
+    defaultModel: 'claude-3-7-sonnet-20250219',
+    models: [
+      { value: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet (混合思考)' },
+      { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet (高智表现)' },
+      { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku (极致极速)' },
+    ],
+    needsKey: true,
+  },
+  ollama: {
+    id: 'ollama',
+    name: 'Ollama (本地运行)',
+    defaultBaseUrl: 'http://localhost:11434/v1',
+    defaultModel: 'deepseek-r1',
+    models: [
+      { value: 'deepseek-r1', label: 'DeepSeek R1 (本地思考)' },
+      { value: 'llama3', label: 'Llama 3' },
+      { value: 'qwen2.5', label: 'Qwen 2.5' },
+      { value: 'mistral', label: 'Mistral' },
+    ],
+    needsKey: false,
+  },
+};
+
+/** AI 供应商下拉选项（合并官方与用户自定义服务商） */
+const aiProviderOptions = computed<AppSelectOption[]>(() => {
+  const list: AppSelectOption[] = [
+    { value: 'openai', label: t('settings.ai.providers.openai') },
+    { value: 'deepseek', label: t('settings.ai.providers.deepseek') },
+    { value: 'anthropic', label: t('settings.ai.providers.anthropic') },
+    { value: 'ollama', label: t('settings.ai.providers.ollama') },
+  ];
+
+  if (settingsStore.aiCustomProviders.length > 0) {
+    for (const cp of settingsStore.aiCustomProviders) {
+      list.push({
+        value: cp.id,
+        label: `${cp.name} (${t('settings.ai.customProviders')})`,
+      });
+    }
+  }
+
+  return list;
+});
+
+const isOfficialProvider = computed(() => {
+  return settingsStore.aiProvider in OFFICIAL_PROVIDERS;
+});
+
+const currentOfficialProvider = computed(() => {
+  return OFFICIAL_PROVIDERS[settingsStore.aiProvider] ?? null;
+});
+
+const currentCustomProvider = computed(() => {
+  return settingsStore.aiCustomProviders.find((p) => p.id === settingsStore.aiProvider) ?? null;
+});
+
+/** 切换服务商时自动适配模型与端点 */
+async function handleAiProviderChange(newProvider: string) {
+  await settingsStore.updateSetting('ai_provider', newProvider);
+
+  fetchedModels.value = [];
+  fetchModelMsg.value = '';
+
+  if (newProvider in OFFICIAL_PROVIDERS) {
+    const official = OFFICIAL_PROVIDERS[newProvider];
+    await settingsStore.updateSetting('ai_base_url', '');
+    await settingsStore.updateSetting('ai_model', official.defaultModel);
+  } else {
+    const custom = settingsStore.aiCustomProviders.find((p) => p.id === newProvider);
+    if (custom) {
+      await settingsStore.updateSetting('ai_base_url', custom.baseUrl);
+      if (custom.defaultModel) {
+        await settingsStore.updateSetting('ai_model', custom.defaultModel);
+      } else if (custom.models && custom.models.length > 0) {
+        await settingsStore.updateSetting('ai_model', custom.models[0]);
+      }
+      if (custom.apiKey) {
+        await settingsStore.updateSetting('ai_api_key', custom.apiKey);
+      }
+    }
+  }
+}
+
+/** 动态拉取模型状态 */
+const isFetchingModels = ref(false);
+const fetchModelMsg = ref('');
+const fetchedModels = ref<Array<{ id: string; name: string }>>([]);
+
+async function handleFetchModels() {
+  if (isFetchingModels.value) return;
+  isFetchingModels.value = true;
+  fetchModelMsg.value = '';
+  try {
+    const list = await fasty.ai.getModels();
+    if (Array.isArray(list) && list.length > 0) {
+      fetchedModels.value = list.map((m: any) => ({
+        id: m.id || m.name,
+        name: m.name || m.id,
+      }));
+      fetchModelMsg.value = t('settings.ai.fetchModelsSuccess', { count: list.length });
+    } else {
+      fetchModelMsg.value = t('settings.ai.fetchModelsFailed');
+    }
+  } catch (e) {
+    fetchModelMsg.value = t('settings.ai.fetchModelsFailed');
+  } finally {
+    isFetchingModels.value = false;
+  }
+}
+
+/** 可用模型备选项列表 */
+const availableModelOptions = computed<AppSelectOption[]>(() => {
+  if (fetchedModels.value.length > 0) {
+    return fetchedModels.value.map((m) => ({ value: m.id, label: m.name }));
+  }
+  if (currentOfficialProvider.value) {
+    return currentOfficialProvider.value.models;
+  }
+  if (currentCustomProvider.value?.models && currentCustomProvider.value.models.length > 0) {
+    return currentCustomProvider.value.models.map((m) => ({ value: m, label: m }));
+  }
+  return [];
+});
+
+/** 自定义服务商管理弹窗 */
+const showCustomModal = ref(false);
+const editingProvider = ref<CustomAiProvider | null>(null);
+const providerForm = ref({
+  name: '',
+  baseUrl: '',
+  apiKey: '',
+  defaultModel: '',
+  modelsText: '',
+});
+
+function openCustomModal(provider?: CustomAiProvider) {
+  if (provider) {
+    editingProvider.value = provider;
+    providerForm.value = {
+      name: provider.name,
+      baseUrl: provider.baseUrl,
+      apiKey: provider.apiKey || '',
+      defaultModel: provider.defaultModel || '',
+      modelsText: (provider.models || []).join(', '),
+    };
+  } else {
+    editingProvider.value = null;
+    providerForm.value = {
+      name: '',
+      baseUrl: '',
+      apiKey: '',
+      defaultModel: '',
+      modelsText: '',
+    };
+  }
+  showCustomModal.value = true;
+}
+
+async function saveCustomProviderForm() {
+  if (!providerForm.value.name.trim() || !providerForm.value.baseUrl.trim()) return;
+
+  const models = providerForm.value.modelsText
+    .split(/[,\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const id = editingProvider.value ? editingProvider.value.id : `custom_${Date.now()}`;
+  const defaultModel = providerForm.value.defaultModel.trim() || (models.length > 0 ? models[0] : '');
+
+  const provider: CustomAiProvider = {
+    id,
+    name: providerForm.value.name.trim(),
+    baseUrl: providerForm.value.baseUrl.trim(),
+    apiKey: providerForm.value.apiKey.trim() || undefined,
+    defaultModel,
+    models,
+  };
+
+  await settingsStore.saveCustomProvider(provider);
+  if (!editingProvider.value || settingsStore.aiProvider === id) {
+    await handleAiProviderChange(id);
+  }
+  showCustomModal.value = false;
+}
+
+async function handleDeleteCustomProvider(id: string) {
+  if (confirm(t('settings.ai.deleteConfirm'))) {
+    await settingsStore.deleteCustomProvider(id);
+  }
+}
 
 /** 当前选中的设置分类（支持通过 ?tab=super-panel 直达） */
 const activeSection = ref(
@@ -1617,7 +1842,26 @@ onUnmounted(() => {
               </label>
             </div>
 
-            <!-- Provider 选择 -->
+            <!-- 深度思考模式 (Reasoning) -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <Brain :size="16" class="setting-row-icon" />
+                <div>
+                  <span class="setting-label">{{ $t('settings.ai.reasoning') }}</span>
+                  <span class="setting-desc">{{ $t('settings.ai.reasoningDesc') }}</span>
+                </div>
+              </div>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  :checked="settingsStore.aiReasoningEnabled"
+                  @change="settingsStore.updateSetting('ai_reasoning_enabled', ($event.target as HTMLInputElement).checked ? 'true' : 'false')"
+                />
+                <span class="toggle-slider" />
+              </label>
+            </div>
+
+            <!-- Provider 选择与自定义管理 -->
             <div class="setting-row">
               <div class="setting-info">
                 <Cpu :size="16" class="setting-row-icon" />
@@ -1626,11 +1870,48 @@ onUnmounted(() => {
                   <span class="setting-desc">{{ $t('settings.ai.providerDesc') }}</span>
                 </div>
               </div>
-              <AppSelect
-                :model-value="settingsStore.aiProvider"
-                :options="aiProviderOptions"
-                @change="settingsStore.updateSetting('ai_provider', String($event))"
-              />
+              <div class="ai-provider-action-wrap">
+                <AppSelect
+                  :model-value="settingsStore.aiProvider"
+                  :options="aiProviderOptions"
+                  @change="handleAiProviderChange(String($event))"
+                />
+                <button
+                  class="btn-secondary btn-sm custom-provider-btn"
+                  @click="openCustomModal()"
+                  :title="$t('settings.ai.addCustomProvider')"
+                >
+                  <Plus :size="13" />
+                  <span>{{ $t('settings.ai.addCustomProvider') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 已添加的自定义服务商列表卡片（如果存在） -->
+            <div v-if="settingsStore.aiCustomProviders.length > 0" class="custom-providers-container">
+              <div
+                v-for="cp in settingsStore.aiCustomProviders"
+                :key="cp.id"
+                class="custom-provider-item"
+                :class="{ active: settingsStore.aiProvider === cp.id }"
+              >
+                <div class="cp-left" @click="handleAiProviderChange(cp.id)">
+                  <div class="cp-title-row">
+                    <span class="cp-name">{{ cp.name }}</span>
+                    <span v-if="settingsStore.aiProvider === cp.id" class="cp-badge-active">当前使用</span>
+                  </div>
+                  <span class="cp-url">{{ cp.baseUrl }}</span>
+                  <span v-if="cp.defaultModel" class="cp-meta">默认模型: {{ cp.defaultModel }}</span>
+                </div>
+                <div class="cp-actions">
+                  <button class="icon-btn-ghost" @click="openCustomModal(cp)" :title="$t('settings.ai.editCustomProvider')">
+                    <Edit3 :size="13" />
+                  </button>
+                  <button class="icon-btn-ghost danger" @click="handleDeleteCustomProvider(cp.id)" :title="$t('common.delete')">
+                    <Trash2 :size="13" />
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- API Key -->
@@ -1654,8 +1935,8 @@ onUnmounted(() => {
               />
             </div>
 
-            <!-- Base URL -->
-            <div class="setting-row">
+            <!-- Base URL：官方服务商自动隐藏并展示官方端点提示；自定义服务商才出现输入框 -->
+            <div v-if="!isOfficialProvider" class="setting-row">
               <div class="setting-info">
                 <Link :size="16" class="setting-row-icon" />
                 <div>
@@ -1671,8 +1952,14 @@ onUnmounted(() => {
                 @change="settingsStore.updateSetting('ai_base_url', ($event.target as HTMLInputElement).value)"
               />
             </div>
+            <div v-else class="official-endpoint-banner">
+              <CheckCircle2 :size="14" class="banner-icon" />
+              <span class="banner-text">
+                {{ $t('settings.ai.officialEndpointHint') }}：<code>{{ currentOfficialProvider?.defaultBaseUrl }}</code>
+              </span>
+            </div>
 
-            <!-- 默认模型 -->
+            <!-- 默认模型：根据服务商自动适配推荐，支持下拉选择 + 手工输入 + 实时从后端拉取 -->
             <div class="setting-row">
               <div class="setting-info">
                 <Bot :size="16" class="setting-row-icon" />
@@ -1681,13 +1968,37 @@ onUnmounted(() => {
                   <span class="setting-desc">{{ $t('settings.ai.modelDesc') }}</span>
                 </div>
               </div>
-              <input
-                type="text"
-                class="setting-input"
-                :value="settingsStore.aiModel"
-                :placeholder="$t('settings.ai.modelPlaceholder')"
-                @change="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
-              />
+              <div class="model-control-group">
+                <!-- 预设/拉取到的模型下拉选择 -->
+                <AppSelect
+                  v-if="availableModelOptions.length > 0"
+                  class="model-select"
+                  :model-value="settingsStore.aiModel"
+                  :options="availableModelOptions"
+                  @change="settingsStore.updateSetting('ai_model', String($event))"
+                />
+                <!-- 自定义模型名称手动输入 -->
+                <input
+                  type="text"
+                  class="setting-input model-input"
+                  :value="settingsStore.aiModel"
+                  :placeholder="$t('settings.ai.modelPlaceholder')"
+                  @change="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
+                />
+                <!-- 拉取最新模型按钮 -->
+                <button
+                  class="btn-secondary btn-sm fetch-btn"
+                  :disabled="isFetchingModels"
+                  @click="handleFetchModels"
+                  :title="$t('settings.ai.fetchModels')"
+                >
+                  <RefreshCw :size="13" :class="{ 'spin-anim': isFetchingModels }" />
+                  <span>{{ isFetchingModels ? $t('settings.ai.fetchingModels') : $t('settings.ai.fetchModels') }}</span>
+                </button>
+              </div>
+            </div>
+            <div v-if="fetchModelMsg" class="fetch-model-feedback">
+              {{ fetchModelMsg }}
             </div>
 
             <!-- Max Tokens -->
@@ -1704,7 +2015,7 @@ onUnmounted(() => {
                 class="setting-input setting-input-narrow"
                 :value="settingsStore.aiMaxTokens"
                 min="256"
-                max="16384"
+                max="32768"
                 step="256"
                 @change="settingsStore.updateSetting('ai_max_tokens', ($event.target as HTMLInputElement).value)"
               />
@@ -2026,6 +2337,85 @@ onUnmounted(() => {
         </section>
 
       </main>
+    </div>
+
+    <!-- 自定义服务商添加/编辑弹窗 -->
+    <div v-if="showCustomModal" class="custom-modal-overlay" @click.self="showCustomModal = false">
+      <div class="custom-modal-card">
+        <div class="custom-modal-header">
+          <h3 class="custom-modal-title">
+            {{ editingProvider ? $t('settings.ai.editCustomProvider') : $t('settings.ai.addCustomProvider') }}
+          </h3>
+          <button class="icon-btn-ghost" @click="showCustomModal = false">
+            <X :size="16" />
+          </button>
+        </div>
+
+        <div class="custom-modal-body">
+          <div class="modal-field">
+            <label class="modal-label">{{ $t('settings.ai.providerName') }} <span class="required">*</span></label>
+            <input
+              v-model="providerForm.name"
+              type="text"
+              class="setting-input"
+              :placeholder="$t('settings.ai.providerNamePlaceholder')"
+            />
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-label">{{ $t('settings.ai.providerBaseUrl') }} <span class="required">*</span></label>
+            <input
+              v-model="providerForm.baseUrl"
+              type="text"
+              class="setting-input"
+              placeholder="https://api.example.com/v1"
+            />
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-label">{{ $t('settings.ai.providerApiKey') }}</label>
+            <input
+              v-model="providerForm.apiKey"
+              type="password"
+              class="setting-input"
+              :placeholder="$t('settings.ai.apiKeyPlaceholder')"
+            />
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-label">{{ $t('settings.ai.providerDefaultModel') }}</label>
+            <input
+              v-model="providerForm.defaultModel"
+              type="text"
+              class="setting-input"
+              placeholder="如 deepseek-ai/DeepSeek-V3"
+            />
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-label">{{ $t('settings.ai.providerModels') }}</label>
+            <textarea
+              v-model="providerForm.modelsText"
+              class="setting-textarea"
+              rows="3"
+              :placeholder="$t('settings.ai.providerModelsPlaceholder')"
+            />
+          </div>
+        </div>
+
+        <div class="custom-modal-footer">
+          <button class="btn-secondary btn-sm" @click="showCustomModal = false">
+            {{ $t('common.cancel') }}
+          </button>
+          <button
+            class="btn-primary btn-sm"
+            :disabled="!providerForm.name.trim() || !providerForm.baseUrl.trim()"
+            @click="saveCustomProviderForm"
+          >
+            {{ $t('common.save') }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -3454,5 +3844,282 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   padding: 6px 0;
   font-style: italic;
+}
+
+/* ─── AI 服务商与模型管理增强 ─── */
+.ai-provider-action-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-provider-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.custom-providers-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+}
+
+.custom-provider-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  transition: all 0.15s;
+}
+
+.custom-provider-item.active {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary));
+}
+
+.cp-left {
+  flex: 1;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cp-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cp-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.cp-badge-active {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+.cp-url {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-family: monospace;
+}
+
+.cp-meta {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.cp-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.icon-btn-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.icon-btn-ghost:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.icon-btn-ghost.danger:hover {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+}
+
+/* 官方服务商默认端点横幅 */
+.official-endpoint-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
+  border: 1px dashed color-mix(in srgb, var(--color-accent) 30%, transparent);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.official-endpoint-banner code {
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* 模型选择与拉取控件组 */
+.model-control-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 480px;
+}
+
+.model-select {
+  flex: 1;
+  min-width: 140px;
+}
+
+.model-input {
+  flex: 1;
+}
+
+.fetch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fetch-model-feedback {
+  font-size: 11px;
+  color: var(--color-accent);
+  margin-top: -4px;
+  padding-left: 28px;
+}
+
+.spin-anim {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* 自定义服务商弹窗 */
+.custom-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.custom-modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modal-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modal-enter {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.custom-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.custom-modal-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.custom-modal-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.modal-label .required {
+  color: var(--color-error);
+}
+
+.setting-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 1.5;
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.setting-textarea:focus {
+  border-color: var(--color-accent);
+}
+
+.custom-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
 }
 </style>

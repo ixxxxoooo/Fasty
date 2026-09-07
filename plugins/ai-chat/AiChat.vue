@@ -5,7 +5,7 @@ import { ref, computed, nextTick, onMounted, onUnmounted, watch, inject } from '
 import { useI18n } from 'vue-i18n';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty, type AiStreamChunk } from '@/services/fasty-api';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import MarkdownIt from 'markdown-it';
 import {
   ArrowDown, Bot, Brain, Check, ChevronDown, Copy, FolderOpen, Image as ImageIcon,
@@ -55,6 +55,13 @@ const configHintVisible = ref(true);
 /** 模型列表 */
 const models = ref<Array<{ id: string; name: string; provider: string }>>([]);
 const selectedModel = ref('');
+
+/** 是否开启深度思考模式 */
+const reasoningEnabled = ref(true);
+
+function toggleReasoning() {
+  reasoningEnabled.value = !reasoningEnabled.value;
+}
 
 /** AI 配置状态 */
 const aiConfig = ref<{ enabled: boolean; provider: string; model: string; has_api_key: boolean } | null>(null);
@@ -201,11 +208,39 @@ function jumpToBottom() {
 
 // ─── 数据加载 / 持久化 ───
 
+/** 智能提取文本中的 <think> 思考内容 */
+function separateThinkingAndContent(rawText: string): { content: string; reasoning: string } {
+  const thinkStartTag = '<think>';
+  const thinkEndTag = '</think>';
+
+  const startIndex = rawText.indexOf(thinkStartTag);
+  if (startIndex === -1) {
+    return { content: rawText, reasoning: '' };
+  }
+
+  const endIndex = rawText.indexOf(thinkEndTag, startIndex);
+  if (endIndex === -1) {
+    const reasoning = rawText.slice(startIndex + thinkStartTag.length).trim();
+    const content = rawText.slice(0, startIndex).trim();
+    return { content, reasoning };
+  } else {
+    const reasoning = rawText.slice(startIndex + thinkStartTag.length, endIndex).trim();
+    const content = (rawText.slice(0, startIndex) + rawText.slice(endIndex + thinkEndTag.length)).trim();
+    return { content, reasoning };
+  }
+}
+
 /** 加载 AI 配置 */
 async function loadConfig() {
   try {
     const config = await fasty.ai.getConfig();
     aiConfig.value = config as any;
+    try {
+      const globalReasoning = await invoke<string | null>('get_setting', { key: 'ai_reasoning_enabled' });
+      if (globalReasoning !== null && globalReasoning !== undefined) {
+        reasoningEnabled.value = globalReasoning !== 'false';
+      }
+    } catch {}
   } catch (e) {
     console.error('加载 AI 配置失败:', e);
   }
@@ -253,19 +288,51 @@ async function sendMessage() {
   currentStreamContent.value = '';
   currentReasoningContent.value = '';
 
+  // 深度思考模型智能联动
+  let modelToSend = selectedModel.value || undefined;
+  if (reasoningEnabled.value) {
+    if (!modelToSend && aiConfig.value?.provider === 'deepseek') {
+      modelToSend = 'deepseek-reasoner';
+    } else if (modelToSend === 'deepseek-chat') {
+      modelToSend = 'deepseek-reasoner';
+    }
+  } else {
+    if (modelToSend === 'deepseek-reasoner') {
+      modelToSend = 'deepseek-chat';
+    }
+  }
+
   try {
     // 快照当前会话上下文
     const chatMessages = (getSession(data.value, sessionId)?.messages ?? [])
       .map((m) => ({ role: m.role, content: m.content }));
 
     const abortable = fasty.ai.chatStream(
-      { messages: chatMessages, model: selectedModel.value || undefined },
+      { messages: chatMessages, model: modelToSend },
       (chunk: AiStreamChunk) => {
         if (chunk.type === 'delta') {
           if (chunk.content) currentStreamContent.value += chunk.content;
           if (chunk.reasoning_content) currentReasoningContent.value += chunk.reasoning_content;
+
+          // 兼容并在流中提炼 <think> 标签内容
+          if (currentStreamContent.value.includes('<think>')) {
+            const separated = separateThinkingAndContent(currentStreamContent.value);
+            if (separated.reasoning) {
+              currentReasoningContent.value = separated.reasoning;
+              currentStreamContent.value = separated.content;
+            }
+          }
+
           scrollToBottom();
         } else if (chunk.type === 'done') {
+          if (currentStreamContent.value.includes('<think>')) {
+            const separated = separateThinkingAndContent(currentStreamContent.value);
+            if (separated.reasoning) {
+              currentReasoningContent.value = separated.reasoning;
+              currentStreamContent.value = separated.content;
+            }
+          }
+
           let finalContent = currentStreamContent.value;
           if (!finalContent.trim()) {
             if (chunk.finish_reason === 'length') {
@@ -494,7 +561,7 @@ onUnmounted(() => {
       <aside class="ai-sidebar">
         <div class="sidebar-brand">
           <div class="brand-logo">
-            <Sparkles :size="16" />
+            <Bot :size="16" />
           </div>
           <span class="brand-name">{{ $t('aiChat.appName') }}</span>
         </div>
@@ -596,7 +663,7 @@ onUnmounted(() => {
               <!-- 模型选择 -->
               <div class="model-picker-wrap">
                 <button class="model-btn" @click="showModelPicker = !showModelPicker" :title="$t('aiChat.switchModel')">
-                  <Sparkles :size="12" />
+                  <Bot :size="12" />
                   <span class="model-name">{{ currentModelName }}</span>
                   <ChevronDown :size="11" />
                 </button>
@@ -629,7 +696,7 @@ onUnmounted(() => {
           <div ref="chatContainer" class="chat-messages" @scroll="handleScroll">
             <div v-if="messages.length === 0 && !isStreaming" class="empty-state">
               <div class="empty-logo">
-                <Sparkles :size="28" />
+                <Bot :size="28" />
               </div>
               <p class="empty-text">{{ $t('aiChat.emptyHint') }}</p>
               <p class="empty-sub">{{ $t('aiChat.emptySubHint') }}</p>
@@ -637,13 +704,13 @@ onUnmounted(() => {
 
             <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
               <div class="message-avatar" v-if="msg.role === 'assistant'">
-                <Sparkles :size="13" />
+                <Bot :size="14" />
               </div>
               <div class="message-body" :class="{ 'user-body': msg.role === 'user' }">
                 <!-- 思考过程（折叠块） -->
                 <details v-if="msg.role === 'assistant' && msg.reasoning_content" class="reasoning-block">
                   <summary class="reasoning-summary">
-                    <Brain :size="11" />
+                    <Brain :size="12" class="reasoning-icon" />
                     <span>{{ $t('aiChat.thinkingDone') }}</span>
                     <ChevronDown :size="11" class="reasoning-caret" />
                   </summary>
@@ -671,7 +738,7 @@ onUnmounted(() => {
             <!-- 流式输出中 -->
             <div v-if="isStreaming" class="message assistant">
               <div class="message-avatar">
-                <Sparkles :size="13" />
+                <Bot :size="14" />
               </div>
               <div class="message-body">
                 <details v-if="currentReasoningContent" class="reasoning-block" open>
@@ -709,9 +776,10 @@ onUnmounted(() => {
             <ArrowDown :size="14" />
           </button>
 
-          <!-- 输入区 -->
+          <!-- 现代卡片式输入容器 -->
           <div class="chat-input-area">
-            <div class="input-wrap">
+            <div class="ai-input-card">
+              <!-- 多行自适应输入文本域 -->
               <textarea
                 v-model="inputText"
                 class="chat-input"
@@ -721,33 +789,70 @@ onUnmounted(() => {
                 @input="autoResize($event)"
                 :disabled="!aiConfig?.enabled"
               />
-              <div class="input-actions">
-                <button
-                  v-if="isStreaming"
-                  class="stop-btn"
-                  @click="stopGeneration"
-                  :title="$t('aiChat.stop')"
-                >
-                  <StopCircle :size="16" />
-                </button>
-                <button
-                  v-else
-                  class="send-btn"
-                  :disabled="!canSend"
-                  @click="sendMessage"
-                  :title="$t('aiChat.send')"
-                >
-                  <Send :size="15" />
-                </button>
+
+              <!-- 输入卡片底部工具栏 -->
+              <div class="input-card-toolbar">
+                <!-- 左侧：功能药丸按钮组 -->
+                <div class="toolbar-left">
+                  <!-- 深度思考开关药丸 -->
+                  <button
+                    type="button"
+                    class="tool-pill reasoning-pill"
+                    :class="{ active: reasoningEnabled }"
+                    @click="toggleReasoning"
+                    :title="reasoningEnabled ? $t('aiChat.reasoningOn') : $t('aiChat.reasoningOff')"
+                  >
+                    <Brain :size="13" class="pill-icon" />
+                    <span class="pill-text">{{ $t('aiChat.reasoningMode') }}</span>
+                  </button>
+
+                  <!-- 当前模型药丸（点击唤起模型选择浮窗） -->
+                  <button
+                    type="button"
+                    class="tool-pill model-pill"
+                    @click="showModelPicker = !showModelPicker"
+                    :title="$t('aiChat.switchModel')"
+                  >
+                    <Bot :size="12" class="pill-icon" />
+                    <span class="pill-text">{{ currentModelName }}</span>
+                    <ChevronDown :size="10" />
+                  </button>
+
+                  <!-- 重新生成 -->
+                  <button
+                    v-if="activeSession && !isStreaming && messages.length > 0"
+                    type="button"
+                    class="tool-pill regen-pill"
+                    @click="regenerate"
+                    :title="$t('aiChat.regenerate')"
+                  >
+                    <RefreshCw :size="11" class="pill-icon" />
+                    <span class="pill-text">{{ $t('aiChat.regenerate') }}</span>
+                  </button>
+                </div>
+
+                <!-- 右侧：提示与发送/停止操作区 -->
+                <div class="toolbar-right">
+                  <span class="shortcut-tip">{{ $t('aiChat.shortcutHint') }}</span>
+                  <button
+                    v-if="isStreaming"
+                    class="stop-btn"
+                    @click="stopGeneration"
+                    :title="$t('aiChat.stop')"
+                  >
+                    <StopCircle :size="15" />
+                  </button>
+                  <button
+                    v-else
+                    class="send-btn"
+                    :disabled="!canSend"
+                    @click="sendMessage"
+                    :title="$t('aiChat.send')"
+                  >
+                    <Send :size="14" />
+                  </button>
+                </div>
               </div>
-            </div>
-            <div class="input-hint">
-              <span v-if="activeSession && !isStreaming">
-                <button class="regen-btn" @click="regenerate">
-                  <RefreshCw :size="11" /> {{ $t('aiChat.regenerate') }}
-                </button>
-              </span>
-              <span class="shortcut-hint">{{ $t('aiChat.shortcutHint') }}</span>
             </div>
           </div>
         </template>
@@ -1368,32 +1473,45 @@ onUnmounted(() => {
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--color-bg-primary);
+  background: color-mix(in srgb, var(--color-bg-secondary) 70%, var(--color-bg-primary));
+  transition: border-color 0.15s;
+}
+.reasoning-block:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
 }
 .reasoning-summary {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   cursor: pointer;
   user-select: none;
-  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-bg-primary));
+  background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg-secondary));
   list-style: none;
 }
 .reasoning-summary::-webkit-details-marker {
   display: none;
 }
+.reasoning-icon {
+  color: var(--color-accent);
+}
+.thinking-label {
+  font-weight: 500;
+  color: var(--color-accent);
+}
 .reasoning-caret {
   margin-left: auto;
-  transition: transform 0.15s;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--color-text-tertiary);
 }
 .reasoning-block[open] .reasoning-caret {
   transform: rotate(180deg);
 }
 .reasoning-spin {
   animation: spin 1.2s linear infinite;
+  color: var(--color-accent);
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
@@ -1402,11 +1520,12 @@ onUnmounted(() => {
   padding: 8px 12px 10px;
   font-size: 12px;
   color: var(--color-text-secondary);
-  line-height: 1.6;
+  line-height: 1.65;
   max-height: 260px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 1px dashed var(--color-border-light);
+  background: color-mix(in srgb, var(--color-bg-primary) 60%, transparent);
 }
 .reasoning-content::-webkit-scrollbar {
   width: 4px;
@@ -1490,108 +1609,160 @@ onUnmounted(() => {
   color: var(--color-accent);
 }
 
-/* 输入区 */
+/* 现代卡片式输入区 */
 .chat-input-area {
-  padding: 8px 12px 10px;
+  padding: 10px 14px 12px;
   border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-primary);
   flex-shrink: 0;
 }
-.input-wrap {
+
+.ai-input-card {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 8px 10px 8px 14px;
+  flex-direction: column;
+  padding: 10px 12px 8px;
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--color-bg-secondary);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.input-wrap:focus-within {
+
+.ai-input-card:focus-within {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
+  background: var(--color-bg-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 15%, transparent), 0 4px 16px rgba(0, 0, 0, 0.08);
 }
+
 .chat-input {
-  flex: 1;
+  width: 100%;
   border: none;
   outline: none;
   background: transparent;
   color: var(--color-text-primary);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
   resize: none;
-  max-height: 120px;
-  min-height: 22px;
+  max-height: 140px;
+  min-height: 28px;
+  padding: 0 2px 8px;
   font-family: inherit;
+  box-sizing: border-box;
 }
+
 .chat-input::placeholder {
   color: var(--color-text-tertiary);
 }
+
 .chat-input:disabled {
   opacity: 0.5;
 }
-.input-actions {
+
+/* 输入卡片底栏工具条 */
+.input-card-toolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border-light) 60%, transparent);
+  gap: 8px;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
 }
+
+.tool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.tool-pill:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+/* 深度思考药丸：激活状态带有渐变与发光微晕 */
+.reasoning-pill.active {
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-accent) 15%, transparent), color-mix(in srgb, #9333ea 12%, transparent));
+  color: var(--color-accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-accent) 20%, transparent);
+  font-weight: 500;
+}
+
+.model-pill {
+  max-width: 140px;
+}
+
+.model-pill .pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcut-tip {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+
 .send-btn, .stop-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: filter 0.12s, opacity 0.12s;
+  transition: all 0.15s;
 }
+
 .send-btn {
   background: var(--color-accent);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.3);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
+
 .send-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
   box-shadow: none;
 }
+
 .send-btn:not(:disabled):hover {
-  filter: brightness(1.08);
+  filter: brightness(1.1);
+  transform: translateY(-1px);
 }
+
 .stop-btn {
   background: var(--color-error);
   color: #fff;
 }
-.stop-btn:hover {
-  filter: brightness(1.08);
-}
 
-.input-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 4px 0;
-}
-.shortcut-hint {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-}
-.regen-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 6px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 10px;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-.regen-btn:hover {
-  color: var(--color-accent);
-  background: var(--color-bg-tertiary);
+.stop-btn:hover {
+  filter: brightness(1.1);
 }
 
 /* 绘画舞台 */
