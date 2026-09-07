@@ -477,6 +477,24 @@ async function loadExternalPlugin(): Promise<void> {
 }
 
 /**
+ * 将路由带入的本次进入文本重新写回 pluginData.content
+ *
+ * 背景：onMounted / watch(pluginId) 中的 loadPluginData 会用 SQLite 持久化数据
+ * 整体覆盖 pluginData（Object.assign），可能冲掉 route.query 携带的本次选中文本
+ * （超级面板/内容识别直达）。因此在数据加载完成后、插件组件挂载前，
+ * 以本次进入文本为准回写 content，确保新选区文本不被历史旧值顶替。
+ */
+function applyEnterTextToPluginData(): void {
+  const text =
+    (route.query.initialContent as string) ||
+    (route.query.text as string) ||
+    '';
+  if (text) {
+    pluginData.content = text;
+  }
+}
+
+/**
  * 构建插件进入事件载荷（对齐 PluginEnterAction，并兼容旧版 command.data）
  */
 function buildPluginEnterPayload() {
@@ -746,6 +764,9 @@ onMounted(async () => {
     await loadPluginData(pluginId.value, pluginData);
   }
 
+  // DB 历史数据已并入 pluginData，需以本次进入文本（若有）回写 content，防止覆盖新选区文本
+  applyEnterTextToPluginData();
+
   // 数据就绪后再挂载插件组件，避免插件在 pluginData 为空时以默认值初始化并回写
   viewReady.value = true;
 
@@ -802,6 +823,9 @@ watch(pluginId, async (newId, oldId) => {
   // 清空 pluginData 并加载新插件数据
   Object.keys(pluginData).forEach(key => delete pluginData[key]);
   await loadPluginData(newId, pluginData);
+
+  // DB 历史数据已并入 pluginData，需以本次进入文本（若有）回写 content，防止覆盖新选区文本
+  applyEnterTextToPluginData();
 
   // 数据就绪后再挂载新插件组件
   viewReady.value = true;
