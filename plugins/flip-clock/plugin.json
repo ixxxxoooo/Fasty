@@ -1,0 +1,40 @@
+{
+  "id": "flip-clock",
+  "name": "翻页时钟",
+  "main": "FlipClock.vue",
+  "logo": "logo.png",
+  "icon": "clock",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "复古机械翻页时钟与日期，极简悬浮与自适应翻折",
+  "category": "utility",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 260,
+    "detach": {
+      "width": 380,
+      "height": 200,
+      "minWidth": 260,
+      "minHeight": 140,
+      "alwaysOnTop": true,
+      "chrome": "none",
+      "autoOpen": true
+    }
+  },
+  "features": [
+    {
+      "code": "clock",
+      "explain": "复古机械翻页时钟",
+      "icon": "clock",
+      "cmds": [
+        "翻页时钟",
+        "时钟",
+        "时间",
+        "clock",
+        "flip clock",
+        "翻页钟",
+        "桌面时钟"
+      ]
+    }
+  ]
+}

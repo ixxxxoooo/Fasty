@@ -1220,6 +1220,37 @@ export default {
     defaultName: 'Momo',
   },
 
+  // ─── Flip Clock ───
+  flipClock: {
+    title: 'Flip Clock',
+    desc: 'Retro mechanical flip clock and date with minimal floating window',
+    close: 'Close',
+    pin: 'Pin Window',
+    unpin: 'Unpin Window',
+    settings: 'Clock Settings',
+    miniMode: 'Minimal Mini Mode',
+    fullMode: 'Full Date Mode',
+    showSeconds: 'Show Seconds',
+    showDate: 'Show Date',
+    hour12: '12-Hour Format',
+    sound: 'Mechanical Flip Sound',
+    theme: 'Visual Theme',
+    themes: {
+      classicDark: 'Classic Dark (Fliqlo)',
+      vintageCream: 'Vintage Cream',
+      cyberDark: 'Cyber Digital',
+    },
+    days: {
+      sun: 'SUN',
+      mon: 'MON',
+      tue: 'TUE',
+      wed: 'WED',
+      thu: 'THU',
+      fri: 'FRI',
+      sat: 'SAT',
+    },
+  },
+
   // ─── Theme Switch ───
   themeSwitch: {
     title: 'Theme Switch',

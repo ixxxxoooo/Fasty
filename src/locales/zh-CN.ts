@@ -1251,6 +1251,37 @@ console.log(hello);
     defaultName: '小萌',
   },
 
+  // ─── 翻页时钟 ───
+  flipClock: {
+    title: '翻页时钟',
+    desc: '复古机械翻页时钟与日期，极简悬浮与自适应翻折',
+    close: '关闭',
+    pin: '置顶时钟',
+    unpin: '取消置顶',
+    settings: '时钟设置',
+    miniMode: '极简 Mini 模式',
+    fullMode: '完整日期模式',
+    showSeconds: '显示秒数',
+    showDate: '显示日期',
+    hour12: '12 小时制',
+    sound: '翻页机械音效',
+    theme: '外观主题',
+    themes: {
+      classicDark: '经典暗黑 (Fliqlo)',
+      vintageCream: '复古奶油',
+      cyberDark: '赛博数显',
+    },
+    days: {
+      sun: '周日',
+      mon: '周一',
+      tue: '周二',
+      wed: '周三',
+      thu: '周四',
+      fri: '周五',
+      sat: '周六',
+    },
+  },
+
   // ─── 主题切换 ───
   themeSwitch: {
     title: '主题切换',
