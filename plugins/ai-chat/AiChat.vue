@@ -57,10 +57,23 @@ const models = ref<Array<{ id: string; name: string; provider: string }>>([]);
 const selectedModel = ref('');
 
 /** 是否开启深度思考模式 */
-const reasoningEnabled = ref(true);
+const reasoningEnabled = ref(false);
 
 function toggleReasoning() {
   reasoningEnabled.value = !reasoningEnabled.value;
+  if (reasoningEnabled.value) {
+    if (!selectedModel.value || selectedModel.value === 'deepseek-chat') {
+      if (aiConfig.value?.provider === 'deepseek') {
+        selectedModel.value = 'deepseek-v4-pro';
+      }
+    }
+  } else {
+    if (selectedModel.value === 'deepseek-v4-pro' || selectedModel.value === 'deepseek-reasoner') {
+      if (aiConfig.value?.provider === 'deepseek') {
+        selectedModel.value = 'deepseek-chat';
+      }
+    }
+  }
 }
 
 /** AI 配置状态 */
@@ -297,8 +310,13 @@ async function sendMessage() {
       modelToSend = 'deepseek-v4-pro';
     }
   } else {
-    if (modelToSend === 'deepseek-reasoner') {
-      modelToSend = 'deepseek-v4-flash';
+    // 关闭深度思考时：主动将思考模型平滑降级为常规/极速对话模型
+    if (!modelToSend && aiConfig.value?.provider === 'deepseek') {
+      modelToSend = 'deepseek-chat';
+    } else if (modelToSend === 'deepseek-reasoner' || modelToSend === 'deepseek-v4-pro') {
+      modelToSend = 'deepseek-chat';
+    } else if (modelToSend?.startsWith('o1') || modelToSend?.startsWith('o3')) {
+      modelToSend = 'gpt-5-omni';
     }
   }
 
@@ -312,13 +330,21 @@ async function sendMessage() {
       (chunk: AiStreamChunk) => {
         if (chunk.type === 'delta') {
           if (chunk.content) currentStreamContent.value += chunk.content;
-          if (chunk.reasoning_content) currentReasoningContent.value += chunk.reasoning_content;
+          // 仅当开启深度思考时，才展示思维链
+          if (reasoningEnabled.value && chunk.reasoning_content) {
+            currentReasoningContent.value += chunk.reasoning_content;
+          }
 
-          // 兼容并在流中提炼 <think> 标签内容
+          // 兼容提炼 <think> 标签内容
           if (currentStreamContent.value.includes('<think>')) {
             const separated = separateThinkingAndContent(currentStreamContent.value);
-            if (separated.reasoning) {
-              currentReasoningContent.value = separated.reasoning;
+            if (reasoningEnabled.value) {
+              if (separated.reasoning) {
+                currentReasoningContent.value = separated.reasoning;
+              }
+              currentStreamContent.value = separated.content;
+            } else {
+              // 关闭深度思考时彻底清洗过滤掉思考内容，只呈现纯净正文
               currentStreamContent.value = separated.content;
             }
           }
@@ -327,8 +353,12 @@ async function sendMessage() {
         } else if (chunk.type === 'done') {
           if (currentStreamContent.value.includes('<think>')) {
             const separated = separateThinkingAndContent(currentStreamContent.value);
-            if (separated.reasoning) {
-              currentReasoningContent.value = separated.reasoning;
+            if (reasoningEnabled.value) {
+              if (separated.reasoning) {
+                currentReasoningContent.value = separated.reasoning;
+              }
+              currentStreamContent.value = separated.content;
+            } else {
               currentStreamContent.value = separated.content;
             }
           }
@@ -337,14 +367,14 @@ async function sendMessage() {
           if (!finalContent.trim()) {
             if (chunk.finish_reason === 'length') {
               finalContent = `⚠️ ${t('aiChat.tokenLimitReached')}`;
-            } else if (currentReasoningContent.value) {
+            } else if (currentReasoningContent.value && reasoningEnabled.value) {
               finalContent = `⚠️ ${t('aiChat.noContentGenerated')}`;
             }
           }
           appendMessage(data.value, sessionId, {
             role: 'assistant',
             content: finalContent,
-            reasoning_content: currentReasoningContent.value || undefined,
+            reasoning_content: reasoningEnabled.value ? (currentReasoningContent.value || undefined) : undefined,
             timestamp: Date.now(),
           });
           currentStreamContent.value = '';
@@ -532,6 +562,8 @@ async function openInFolder(record: AiDrawRecord) {
 
 // ─── 生命周期 ───
 
+const unlisteners: (() => void)[] = [];
+
 onMounted(async () => {
   await loadConfig();
   restoreData();
@@ -540,6 +572,31 @@ onMounted(async () => {
   if (aiConfig.value?.enabled) {
     void loadModels();
   }
+
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ key: string; value: string }>('setting-changed', (event) => {
+      if (event.payload.key === 'ai_reasoning_enabled') {
+        reasoningEnabled.value = event.payload.value !== 'false';
+        if (!reasoningEnabled.value) {
+          if (selectedModel.value === 'deepseek-v4-pro' || selectedModel.value === 'deepseek-reasoner') {
+            if (aiConfig.value?.provider === 'deepseek') {
+              selectedModel.value = 'deepseek-chat';
+            }
+          }
+        }
+      } else if (
+        event.payload.key === 'ai_model' ||
+        event.payload.key === 'ai_provider' ||
+        event.payload.key === 'ai_enabled' ||
+        event.payload.key === 'ai_base_url'
+      ) {
+        void loadConfig();
+        void loadModels();
+      }
+    });
+    unlisteners.push(unlisten);
+  } catch {}
 });
 
 /** 数据变化 → 写回 pluginData（由 PluginView 自动防抖持久化到 SQLite） */
@@ -548,6 +605,7 @@ watch(data, (v) => {
 }, { deep: true });
 
 onUnmounted(() => {
+  unlisteners.forEach((fn) => fn());
   if (currentAbort) {
     currentAbort();
   }

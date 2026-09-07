@@ -1849,10 +1849,7 @@ onUnmounted(() => {
             <div class="setting-row">
               <div class="setting-info">
                 <Brain :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.reasoning') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.reasoningDesc') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.reasoning') }}</span>
               </div>
               <label class="toggle">
                 <input
@@ -1966,49 +1963,30 @@ onUnmounted(() => {
               <span>官方端点: <code>{{ currentOfficialProvider?.defaultBaseUrl }}</code></span>
             </div>
 
-            <!-- 默认模型：手写输入框 + 拉取按钮 + 最新推荐模型药丸标签 -->
-            <div class="setting-row model-setting-row">
+            <!-- 默认模型：手写输入框 + 拉取按钮 -->
+            <div class="setting-row">
               <div class="setting-info">
                 <Bot :size="16" class="setting-row-icon" />
-                <div>
-                  <span class="setting-label">{{ $t('settings.ai.model') }}</span>
-                  <span class="setting-desc">{{ $t('settings.ai.recommendedModels') }}</span>
-                </div>
+                <span class="setting-label">{{ $t('settings.ai.model') }}</span>
               </div>
-              <div class="model-control-area">
-                <div class="model-input-group">
-                  <input
-                    type="text"
-                    class="setting-input model-input-text"
-                    :value="settingsStore.aiModel"
-                    :placeholder="$t('settings.ai.modelPlaceholder')"
-                    @input="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
-                  />
-                  <!-- 拉取模型图标按钮 -->
-                  <button
-                    type="button"
-                    class="icon-btn-secondary fetch-icon-btn"
-                    :disabled="isFetchingModels"
-                    :title="$t('settings.ai.fetchModels')"
-                    @click="handleFetchModels"
-                  >
-                    <RefreshCw :size="13" :class="{ 'spin-anim': isFetchingModels }" />
-                  </button>
-                </div>
-                <!-- 推荐模型标签 -->
-                <div v-if="recommendedModelTags.length > 0" class="model-tags-list">
-                  <button
-                    v-for="tag in recommendedModelTags"
-                    :key="tag.value"
-                    type="button"
-                    class="model-tag-chip"
-                    :class="{ active: settingsStore.aiModel === tag.value }"
-                    :title="tag.label"
-                    @click="settingsStore.updateSetting('ai_model', tag.value)"
-                  >
-                    {{ tag.value }}
-                  </button>
-                </div>
+              <div class="model-input-group">
+                <input
+                  type="text"
+                  class="setting-input model-input-text"
+                  :value="settingsStore.aiModel"
+                  :placeholder="$t('settings.ai.modelPlaceholder')"
+                  @input="settingsStore.updateSetting('ai_model', ($event.target as HTMLInputElement).value)"
+                />
+                <!-- 拉取模型图标按钮 -->
+                <button
+                  type="button"
+                  class="icon-btn-secondary fetch-icon-btn"
+                  :disabled="isFetchingModels"
+                  :title="$t('settings.ai.fetchModels')"
+                  @click="handleFetchModels"
+                >
+                  <RefreshCw :size="13" :class="{ 'spin-anim': isFetchingModels }" />
+                </button>
               </div>
             </div>
             <div v-if="fetchModelMsg" class="fetch-model-feedback">

@@ -197,6 +197,10 @@ export const useSettingsStore = defineStore('settings', () => {
   async function updateSetting(key: string, value: string) {
     await setSetting(key, value);
     applySetting(key, value);
+    try {
+      const { emit } = await import('@tauri-apps/api/event');
+      await emit('setting-changed', { key, value });
+    } catch {}
     // 剪贴板开关立即生效
     if (key === 'clipboard_enabled') {
       await invoke('set_clipboard_monitor', { enabled: value === 'true' });
