@@ -54,7 +54,7 @@ use commands::tools::{
     get_current_timestamp, minify_json, timestamp_to_date, translate_text,
 };
 use commands::window::{
-    get_window_type, is_dark_mode, set_expend_height, set_window_always_on_top, set_window_size,
+    get_window_type, is_dark_mode, notify_launcher_ui_ready, set_expend_height, set_window_always_on_top, set_window_size,
     show_main_window, show_open_dialog, show_save_dialog, start_drag,
 };
 use log::info;
@@ -204,19 +204,22 @@ fn position_on_cursor_monitor(window: &tauri::WebviewWindow) {
 
 /// 恢复窗口并显示（跟随鼠标所在显示器；同屏保留上次位置）
 fn restore_and_show(window: &tauri::WebviewWindow) {
-    // 固定高度，宽度保留当前值（用户可能调过宽度）
+    // 仅在高度偏离标准值时才 resize，避免每次唤醒强制 set_size 造成闪白
     let scale = window.scale_factor().unwrap_or(1.0);
     let cur = window.outer_size().unwrap_or(tauri::PhysicalSize {
         width: 780,
         height: 560,
     });
     let logical_w = ((cur.width as f64) / scale).max(580.0);
-    let logical_h: f64 = 560.0;
+    let logical_h = (cur.height as f64) / scale;
+    let target_h: f64 = 560.0;
 
-    let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
-        width: logical_w,
-        height: logical_h,
-    }));
+    if (logical_h - target_h).abs() > 2.0 {
+        let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
+            width: logical_w,
+            height: target_h,
+        }));
+    }
 
     position_on_cursor_monitor(window);
 
@@ -535,6 +538,7 @@ pub fn run() {
             is_dark_mode,
             start_drag,
             set_expend_height,
+            notify_launcher_ui_ready,
             // ═══ 快捷键 (7) ═══
             get_launcher_shortcut,
             set_launcher_shortcut,

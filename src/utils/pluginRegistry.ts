@@ -1,3 +1,4 @@
+import type { Component } from 'vue';
 // @author ixxxxoooo
 /**
  * 插件组件动态注册表
@@ -16,7 +17,7 @@
  *   2. 创建对应的 Vue 组件
  * 无需手动修改任何映射文件。
  */
-import { defineAsyncComponent, type Component } from 'vue';
+import { defineAsyncComponent } from 'vue';
 
 /**
  * 特殊映射：manifest id → Vue 文件名（不含 .vue 后缀）
@@ -50,9 +51,7 @@ function kebabToPascal(str: string): string {
  * 统一从 plugins/{id}/*.vue 目录扫描（内置插件与第三方插件同一规范）
  * 返回值类型: Record<路径, () => Promise<Module>>
  */
-const toolModules = import.meta.glob<{ default: Component }>(
-  '../../plugins/*/*.vue',
-);
+const toolModules = import.meta.glob<{ default: Component }>('../../plugins/*/*.vue');
 
 /**
  * 构建：
@@ -65,19 +64,21 @@ const componentByDirId: Record<string, () => Promise<{ default: Component }>> = 
 for (const [path, loader] of Object.entries(toolModules)) {
   // 从路径提取目录 ID 和文件名: "../../plugins/ocr/OcrPlugin.vue" → dirId: "ocr", name: "OcrPlugin"
   const match = path.match(/\/plugins\/([^/]+)\/([^/]+)\.vue$/);
-  if (!match) continue;
+  if (!match)
+    continue;
   const dirId = match[1];
   const name = match[2];
-  if (EXCLUDED_COMPONENTS.has(name)) continue;
+  if (EXCLUDED_COMPONENTS.has(name))
+    continue;
 
   componentByName[name] = loader;
 
   // 建立目录 ID 到组件加载器的直接映射（优先命中与目录同名或 Plugin 命名的主组件）
   if (
-    !componentByDirId[dirId] ||
-    name === SPECIAL_MAPPINGS[dirId] ||
-    name === kebabToPascal(dirId) ||
-    name.toLowerCase().includes('plugin')
+    !componentByDirId[dirId]
+    || name === SPECIAL_MAPPINGS[dirId]
+    || name === kebabToPascal(dirId)
+    || name.toLowerCase().includes('plugin')
   ) {
     componentByDirId[dirId] = loader;
   }
@@ -87,6 +88,14 @@ for (const [path, loader] of Object.entries(toolModules)) {
  * 已缓存的异步组件实例，避免重复创建 defineAsyncComponent
  */
 const componentCache: Record<string, Component> = {};
+
+/**
+ * 插件加载中占位（与主题同色，避免异步 chunk 加载白闪）
+ */
+const PluginLoadingPlaceholder = {
+  name: 'PluginLoadingPlaceholder',
+  template: '<div style="width:100%;height:100%;background:var(--color-bg-primary)"></div>',
+};
 
 /**
  * 根据插件 ID 获取对应的异步组件
@@ -100,7 +109,8 @@ const componentCache: Record<string, Component> = {};
  * 3. kebab-to-PascalCase 约定（如 json-formatter → JsonFormatter）
  */
 export function getPluginComponent(pluginId: string): Component | null {
-  if (componentCache[pluginId]) return componentCache[pluginId];
+  if (componentCache[pluginId])
+    return componentCache[pluginId];
 
   // 1. 优先从 SPECIAL_MAPPINGS 查找
   let loader: (() => Promise<{ default: Component }>) | undefined;
@@ -119,11 +129,43 @@ export function getPluginComponent(pluginId: string): Component | null {
     loader = componentByName[name];
   }
 
-  if (!loader) return null;
+  if (!loader)
+    return null;
 
-  const comp = defineAsyncComponent(loader);
+  const comp = defineAsyncComponent({
+    loader,
+    loadingComponent: PluginLoadingPlaceholder,
+    delay: 0,
+  });
   componentCache[pluginId] = comp;
   return comp;
+}
+
+/**
+ * 预加载插件组件 chunk（不挂载），用于进入插件前消减白屏
+ *
+ * @param pluginId 插件 ID
+ */
+export async function preloadPluginComponent(pluginId: string): Promise<void> {
+  let loader: (() => Promise<{ default: Component }>) | undefined;
+  if (SPECIAL_MAPPINGS[pluginId]) {
+    loader = componentByName[SPECIAL_MAPPINGS[pluginId]];
+  }
+  if (!loader) {
+    loader = componentByDirId[pluginId];
+  }
+  if (!loader) {
+    loader = componentByName[kebabToPascal(pluginId)];
+  }
+  if (!loader)
+    return;
+  try {
+    await loader();
+    getPluginComponent(pluginId);
+  }
+  catch {
+    // 预加载失败不影响正式打开
+  }
 }
 
 /**
@@ -160,7 +202,8 @@ export function getRegisteredPluginIds(): string[] {
   for (const name of Object.keys(componentByName)) {
     if (reverseSpecial[name]) {
       ids.push(reverseSpecial[name]);
-    } else {
+    }
+    else {
       // PascalCase → kebab-case
       const kebab = name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
       ids.push(kebab);

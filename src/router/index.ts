@@ -1,5 +1,8 @@
 // @author ixxxxoooo
 import { createRouter, createWebHashHistory } from 'vue-router';
+// Launcher / Plugin 同步导入：避免进入插件时异步 chunk 未到导致中间空帧闪白
+import LauncherView from '@/views/launcher/LauncherView.vue';
+import PluginView from '@/views/plugins/PluginView.vue';
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -7,12 +10,12 @@ const router = createRouter({
     {
       path: '/',
       name: 'launcher',
-      component: () => import('@/views/launcher/LauncherView.vue'),
+      component: LauncherView,
     },
     {
       path: '/plugin/:pluginId',
       name: 'plugin',
-      component: () => import('@/views/plugins/PluginView.vue'),
+      component: PluginView,
     },
     {
       path: '/settings',
@@ -38,7 +41,7 @@ const router = createRouter({
 });
 
 // 路由守卫：强制超级面板独立窗口永远只渲染 /super-panel，阻止任何跨页面跳转
-router.beforeEach(async (to, _from, next) => {
+router.beforeEach(async (to, from, next) => {
   try {
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
     const win = getCurrentWebviewWindow();
@@ -46,9 +49,23 @@ router.beforeEach(async (to, _from, next) => {
       next(false);
       return;
     }
-  } catch {
+  }
+  catch {
     // 非 Tauri 环境直接放行
   }
+
+  // Launcher ↔ 插件切换时盖住空帧，目标页就绪后再揭开（见 routeCover）
+  const toPlugin = to.path.startsWith('/plugin/');
+  const fromPlugin = from.path.startsWith('/plugin/');
+  const switchingIntoPlugin = toPlugin && from.path === '/';
+  const switchingToLauncher = to.path === '/' && fromPlugin;
+  const switchingBetweenPlugins
+    = toPlugin && fromPlugin && String(to.params.pluginId ?? '') !== String(from.params.pluginId ?? '');
+  if (switchingIntoPlugin || switchingToLauncher || switchingBetweenPlugins) {
+    const { showRouteCover } = await import('@/utils/routeCover');
+    showRouteCover();
+  }
+
   next();
 });
 

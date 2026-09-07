@@ -20,7 +20,26 @@ import { createPluginBridge } from '@/services/plugin-bridge';
 import { getPluginBasePath, hideWindow, stopBackgroundTasks } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
-import { getPluginComponent } from '@/utils/pluginRegistry';
+import { getPluginComponent, preloadPluginComponent } from '@/utils/pluginRegistry';
+import { hideRouteCover } from '@/utils/routeCover';
+
+/** 通知后端：当前路由 UI 已绘制就绪，可以安全 show 窗口（避免白闪） */
+async function signalUiReady(reason: string) {
+  await nextTick();
+  // 双 rAF：确保浏览器已完成至少一帧绘制
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolve());
+    });
+  });
+  try {
+    await invoke('notify_launcher_ui_ready');
+    await emit('launcher-ui-ready', { reason, path: route.path });
+  }
+  catch {
+    // 非 Tauri 忽略
+  }
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -670,7 +689,8 @@ async function detachToNewWindow() {
       alwaysOnTop: winOnTop,
       // 异形窗关闭系统阴影，否则仍是方形投影
       shadow: !isShapeWindow,
-      visible: true,
+      // 先隐藏，等 WebView 创建完成再 show，避免新建窗白闪
+      visible: false,
       ...(isShapeWindow
         ? {}
         : {
@@ -683,6 +703,10 @@ async function detachToNewWindow() {
     });
     win.once('tauri://created', () => {
       logger.info('pluginView', `独立窗口已创建: ${label}`);
+      // 稍等首帧再显示，减少透明窗白闪
+      setTimeout(() => {
+        void win.show().then(() => win.setFocus());
+      }, 80);
     });
     win.once('tauri://error', (err) => {
       logger.error('pluginView', `独立窗口创建失败: ${label}`, err);
@@ -749,8 +773,11 @@ onMounted(async () => {
   // 设置权限上下文 —— 让 fasty-api 知道当前活跃的插件 ID
   setCurrentPluginId(pluginId.value);
 
-  // 先注册子输入框监听，再挂载插件组件（防止组件提前 emit 导致事件丢失）
-  await setupSubInputListeners();
+  // 尽早触发 chunk 预加载，与后续 await 并行，减少白屏等待
+  void preloadPluginComponent(pluginId.value);
+
+  // 壳层已有实色底：立刻放行 show，不要等监听注册 / DB 加载（剪贴板快捷键体感延迟主因）
+  void signalUiReady(`plugin-boot:${pluginId.value}`);
 
   try {
     const win = getCurrentWebviewWindow();
@@ -765,7 +792,9 @@ onMounted(async () => {
     isPinned.value = true;
   }
 
-  // 从 URL query 恢复分离窗口携带的数据
+  // 子输入监听与数据加载并行，缩短到插件内容可见的时间
+  const listenersPromise = setupSubInputListeners();
+
   const rawData = route.query.data;
   if (typeof rawData === 'string' && rawData) {
     try {
@@ -776,10 +805,11 @@ onMounted(async () => {
     catch {
       logger.warn('pluginView', '恢复插件数据失败');
     }
+    await listenersPromise;
   }
   else {
-    // 非分离窗口：从 DB 加载持久化数据
-    await loadPluginData(pluginId.value, pluginData);
+    // 非分离窗口：监听与 DB 加载并行
+    await Promise.all([listenersPromise, loadPluginData(pluginId.value, pluginData)]);
   }
 
   // DB 历史数据已并入 pluginData，需以本次进入文本（若有）回写 content，防止覆盖新选区文本
@@ -787,6 +817,9 @@ onMounted(async () => {
 
   // 数据就绪后再挂载插件组件，避免插件在 pluginData 为空时以默认值初始化并回写
   viewReady.value = true;
+  void preloadPluginComponent(pluginId.value);
+  // 插件壳 + 内容已就绪，揭开路由遮罩
+  hideRouteCover();
 
   if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
     await pluginsStore.loadPlugins();
@@ -843,6 +876,9 @@ watch(pluginId, async (newId, oldId) => {
 
   // 数据就绪后再挂载新插件组件
   viewReady.value = true;
+  void preloadPluginComponent(newId);
+  void signalUiReady(`plugin-switch:${newId}`);
+  hideRouteCover();
 
   // 清理旧桥接器 + 重置外部插件 URL
   if (bridgeCleanup) {
@@ -893,7 +929,8 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="plugin-view" :class="[
+    class="plugin-view"
+    :class="[
       {
         'is-standalone': isStandalone,
         'chrome-compact': compactChrome,
@@ -989,6 +1026,9 @@ onUnmounted(() => {
     <div v-else id="plugin-header-extra" ref="headerExtraRef" class="chrome-none-slot" />
 
     <div class="plugin-content" :class="{ 'content-frameless': hideChrome }">
+      <!-- 就绪前铺底，避免异步加载期间白闪 -->
+      <div v-if="!viewReady" class="plugin-boot-placeholder" aria-hidden="true" />
+
       <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
       <!-- key 含带入文本：同插件二次带入新文本时强制重挂，让 onMounted 重新读取 query -->
       <component :is="pluginComponent" v-if="pluginComponent && viewReady" :key="`${pluginId}|${enterText}`" />
@@ -1024,6 +1064,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* 立即铺底色，避免 viewReady / 异步组件加载前内容区透出白闪 */
+  background: var(--color-bg-primary);
 }
 
 .plugin-header {
@@ -1032,7 +1074,8 @@ onUnmounted(() => {
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-light);
-  background: var(--color-bg-secondary);
+  /* 与 Launcher 搜索栏同色，避免进入插件时顶栏突然换色闪一下 */
+  background: var(--color-bg-primary);
   flex-shrink: 0;
 }
 
@@ -1214,11 +1257,22 @@ onUnmounted(() => {
 .plugin-content {
   flex: 1;
   overflow: hidden;
+  background: var(--color-bg-primary);
+  position: relative;
 }
 
 .plugin-content.content-frameless {
   border-radius: 0;
   background: transparent;
+}
+
+/* 插件就绪前的占位层 — 与主题同色，避免白屏闪一下 */
+.plugin-boot-placeholder {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg-primary);
+  z-index: 1;
+  pointer-events: none;
 }
 
 .plugin-not-found {

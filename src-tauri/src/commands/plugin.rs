@@ -4,7 +4,9 @@
 use crate::models::{
     ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, PluginListItem, SearchItem,
 };
-use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
+use crate::services::plugin_manager::{
+    get_plugin_manager, wait_plugin_manager_ready, PluginManager,
+};
 use crate::services::search_engine::SearchEngine;
 
 /// 获取所有插件列表
@@ -14,6 +16,8 @@ use crate::services::search_engine::SearchEngine;
 #[tauri::command]
 pub async fn get_plugins() -> Vec<PluginInfo> {
     tokio::task::spawn_blocking(|| {
+        // 等待异步启动完成，避免返回空列表导致前端白屏
+        wait_plugin_manager_ready(5000);
         let pm = get_plugin_manager();
         let pm = pm.lock().expect("插件管理器锁被污染");
         pm.get_plugin_list()
@@ -26,6 +30,7 @@ pub async fn get_plugins() -> Vec<PluginInfo> {
 #[tauri::command]
 pub async fn get_plugins_lite() -> Vec<PluginListItem> {
     tokio::task::spawn_blocking(|| {
+        wait_plugin_manager_ready(5000);
         let pm = get_plugin_manager();
         let pm = pm.lock().expect("插件管理器锁被污染");
         pm.get_plugin_list_lite()
@@ -43,17 +48,22 @@ pub async fn get_plugins_lite() -> Vec<PluginListItem> {
 /// # 返回值
 /// 默认列表搜索项（每个 feature 一条）
 #[tauri::command]
-pub fn get_default_plugin_items() -> Vec<SearchItem> {
-    let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
-    let mut items = Vec::new();
-    for plugin in &pm.plugins {
-        if !plugin.enabled || !plugin.installed || !plugin.builtin {
-            continue;
+pub async fn get_default_plugin_items() -> Vec<SearchItem> {
+    tokio::task::spawn_blocking(|| {
+        wait_plugin_manager_ready(5000);
+        let pm = get_plugin_manager();
+        let pm = pm.lock().expect("插件管理器锁被污染");
+        let mut items = Vec::new();
+        for plugin in &pm.plugins {
+            if !plugin.enabled || !plugin.installed || !plugin.builtin {
+                continue;
+            }
+            items.extend(SearchEngine::plugin_manifest_to_items(&plugin.manifest));
         }
-        items.extend(SearchEngine::plugin_manifest_to_items(&plugin.manifest));
-    }
-    items
+        items
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// 获取最近使用记录（已过滤被禁用插件的条目）
@@ -65,7 +75,9 @@ pub fn get_default_plugin_items() -> Vec<SearchItem> {
 /// 最近使用搜索项列表（最多 30 条）
 #[tauri::command]
 pub fn get_recent_usage() -> Vec<SearchItem> {
+    use crate::services::plugin_manager::wait_plugin_manager_ready;
     use crate::services::settings_service;
+    wait_plugin_manager_ready(5000);
     let raw = settings_service::get_setting("recent_usage").unwrap_or_default();
     if raw.is_empty() {
         return Vec::new();

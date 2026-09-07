@@ -108,6 +108,35 @@ async function getLanguageExtension(lang: string): Promise<Extension[]> {
     case 'cpp':
     case 'c':
       return [(await import('@codemirror/lang-cpp')).cpp()];
+    case 'mermaid': {
+      // 轻量 StreamLanguage：高亮 Mermaid 关键字与注释
+      const { StreamLanguage } = await import('@codemirror/language');
+      const keywords
+        = /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram-v2|stateDiagram|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|mindmap|timeline|sankey-beta|sankey|block-beta|block|radar-beta|radar|participant|actor|Note|loop|alt|opt|par|and|else|end|section|title|dateFormat|axis|curve|columns)\b/;
+      return [
+        StreamLanguage.define({
+          startState: () => ({}),
+          token(stream) {
+            if (stream.eatSpace())
+              return null;
+            if (/^%%.*/.test(stream))
+              return 'comment';
+            if (/^".*?"/.test(stream) || /^'.*?'/.test(stream))
+              return 'string';
+            if (keywords.test(stream))
+              return 'keyword';
+            if (/^[A-Z_][\w-]*/i.test(stream))
+              return 'variableName';
+            if (/^[{}[\]()]/.test(stream))
+              return 'bracket';
+            if (/^(?:-->|->|==>|--|\|)/.test(stream) || /^=+/.test(stream))
+              return 'operator';
+            stream.next();
+            return null;
+          },
+        }),
+      ];
+    }
     default:
       return [];
   }

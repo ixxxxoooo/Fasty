@@ -342,19 +342,30 @@ pub fn open_editor_window(
         get_image_dimensions(path.to_string()).unwrap_or((800, 600))
     };
 
-    let base_w = (img_w as f64) / sf;
-    let base_h = (img_h as f64) / sf;
+    let mut base_w = (img_w as f64) / sf;
+    let mut base_h = (img_h as f64) / sf;
+    // 防御：若传入尺寸已是逻辑像素（接近显示器尺寸），不再除以 scale_factor
+    if base_w > mon_w * 1.2 || base_h > mon_h * 1.2 {
+        base_w = img_w as f64;
+        base_h = img_h as f64;
+        if base_w > mon_w * 1.2 || base_h > mon_h * 1.2 {
+            // 仍然过大，按显示器比例缩放
+            let scale = (mon_w * 0.85 / base_w).min(mon_h * 0.85 / base_h).min(1.0);
+            base_w *= scale;
+            base_h *= scale;
+        }
+    }
     let min_w = 740.0;
     let min_h = 360.0;
     let chrome_w = 24.0;
     let chrome_h = 88.0;
-    let max_w = mon_w * 0.92;
-    let max_h = mon_h * 0.90;
+    let max_w = mon_w * 0.88;
+    let max_h = mon_h * 0.88;
     let target_w = (base_w + chrome_w).clamp(min_w, max_w);
     let target_h = (base_h + chrome_h).clamp(min_h, max_h);
 
     match tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
-        .title("截图编辑器")
+        .title("Screenshot Editor")
         .inner_size(target_w, target_h)
         .min_inner_size(min_w, min_h)
         .center()
@@ -362,12 +373,17 @@ pub fn open_editor_window(
         .transparent(true)
         .resizable(true)
         .shadow(true)
+        .visible(true)
+        .always_on_top(true)
         .skip_taskbar(false)
         .build()
     {
         Ok(win) => {
-            log::info!("弹出截图编辑器窗口: {label}");
+            log::info!("弹出截图编辑器窗口: {label} ({target_w}x{target_h})");
+            // 确保窗口可见并置顶，避免被 launcher 遮挡或创建后未显示
+            let _ = win.show();
             let _ = win.set_focus();
+            let _ = win.set_always_on_top(true);
             Ok(())
         }
         Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),

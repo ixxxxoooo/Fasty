@@ -15,9 +15,9 @@ const DEFAULT_ITEMS_KEY = 'fasty-boot-default-items';
 const THEME_VALUES: ThemeMode[] = ['light', 'dark', 'system'];
 
 export interface BootUiCache {
-  theme: ThemeMode;
-  language: string;
-  compactMode: boolean;
+  theme: ThemeMode
+  language: string
+  compactMode: boolean
 }
 
 /** 读取上次成功加载的 UI 设置（同步） */
@@ -30,12 +30,14 @@ export function readBootUiCache(): Partial<BootUiCache> {
     if (themeRaw && THEME_VALUES.includes(themeRaw as ThemeMode)) {
       result.theme = themeRaw as ThemeMode;
     }
-    if (language) result.language = language;
+    if (language)
+      result.language = language;
     if (compactRaw === 'true' || compactRaw === 'false') {
       result.compactMode = compactRaw === 'true';
     }
     return result;
-  } catch {
+  }
+  catch {
     return {};
   }
 }
@@ -43,12 +45,15 @@ export function readBootUiCache(): Partial<BootUiCache> {
 /** 持久化 UI 设置缓存 */
 export function writeBootUiCache(partial: Partial<BootUiCache>) {
   try {
-    if (partial.theme) localStorage.setItem(THEME_KEY, partial.theme);
-    if (partial.language) localStorage.setItem(LANGUAGE_KEY, partial.language);
+    if (partial.theme)
+      localStorage.setItem(THEME_KEY, partial.theme);
+    if (partial.language)
+      localStorage.setItem(LANGUAGE_KEY, partial.language);
     if (typeof partial.compactMode === 'boolean') {
       localStorage.setItem(COMPACT_KEY, String(partial.compactMode));
     }
-  } catch {
+  }
+  catch {
     // 忽略配额/隐私模式异常
   }
 }
@@ -66,10 +71,13 @@ export function applyBootThemeEarly() {
 export function readCachedDefaultItems(): SearchItem[] | null {
   try {
     const raw = localStorage.getItem(DEFAULT_ITEMS_KEY);
-    if (!raw) return null;
+    if (!raw)
+      return null;
     const parsed = JSON.parse(raw) as SearchItem[];
-    return Array.isArray(parsed) ? parsed : null;
-  } catch {
+    // 空数组视为无效缓存（可能是异步初始化竞态写入的脏数据）
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  }
+  catch {
     return null;
   }
 }
@@ -78,7 +86,8 @@ export function readCachedDefaultItems(): SearchItem[] | null {
 export function writeCachedDefaultItems(items: SearchItem[]) {
   try {
     localStorage.setItem(DEFAULT_ITEMS_KEY, JSON.stringify(items));
-  } catch {
+  }
+  catch {
     // 忽略
   }
 }

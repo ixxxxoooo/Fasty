@@ -10,11 +10,38 @@ use global_hotkey::hotkey::HotKeyParseError as ShortcutParseError;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// 录制快捷键时挂起全局触发（避免重设时误触发）
 static SHORTCUTS_SUSPENDED: AtomicBool = AtomicBool::new(false);
+
+/// 前端 launcher UI 是否已完成首帧绘制（用于 show 前等待，消除白闪）
+static LAUNCHER_UI_READY: AtomicBool = AtomicBool::new(false);
+
+/// 重置 UI 就绪标记（导航前调用）
+pub fn reset_launcher_ui_ready() {
+    LAUNCHER_UI_READY.store(false, Ordering::Release);
+}
+
+/// 前端通知：当前路由 UI 已绘制就绪
+pub fn mark_launcher_ui_ready() {
+    LAUNCHER_UI_READY.store(true, Ordering::Release);
+}
+
+/// 阻塞等待前端 UI 就绪，超时后仍继续（兜底避免卡死）
+fn wait_for_launcher_ui_ready(timeout_ms: u64) {
+    let step = 16u64;
+    let mut waited = 0u64;
+    while waited < timeout_ms {
+        if LAUNCHER_UI_READY.load(Ordering::Acquire) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(step));
+        waited += step;
+    }
+}
 
 /// 设置全局快捷键是否挂起
 ///
@@ -217,10 +244,14 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         }
     }
 
+    // 先重置就绪标记，再导航，再等待前端放行
+    // App.vue 收到 navigate 后会立即 notify；同页再唤醒也能放行（不依赖 PluginView remount）
+    reset_launcher_ui_ready();
     let _ = app.emit_to("launcher", "navigate", nav);
     let app_clone = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        // 主窗口已改为实色打底，无需久等；最长 80ms 兜底，收到就绪信号则立即 show
+        wait_for_launcher_ui_ready(80);
         crate::show_window(&app_clone);
     });
 }

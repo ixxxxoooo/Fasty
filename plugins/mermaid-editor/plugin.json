@@ -1,0 +1,44 @@
+{
+  "id": "mermaid-editor",
+  "name": "Mermaid 编辑器",
+  "main": "MermaidEditor.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "Mermaid 图表实时编辑与预览，支持 AI 生成/纠错、多模板、导出 PNG/SVG",
+  "category": "development",
+  "permissions": ["clipboard.read", "clipboard.write", "ai", "fs.write"],
+  "pluginSetting": {
+    "height": 560,
+    "detach": {
+      "width": 960,
+      "height": 640,
+      "minWidth": 640,
+      "minHeight": 420
+    }
+  },
+  "features": [
+    {
+      "code": "edit",
+      "explain": "编辑并实时预览 Mermaid 图表",
+      "icon": "git-fork",
+      "cmds": [
+        "Mermaid",
+        "mermaid",
+        "流程图",
+        "时序图",
+        "序列图",
+        "思维导图",
+        "甘特图",
+        "类图",
+        "ER图",
+        {
+          "type": "regex",
+          "label": "预览 Mermaid",
+          "match": "^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|mindmap|timeline|sankey|block-beta|radar-beta)",
+          "minLength": 8
+        }
+      ]
+    }
+  ]
+}

@@ -3,8 +3,9 @@
 <script setup lang="ts">
 import type { PastedImageData } from '@/components/search/SearchInput.vue';
 import type { ActionItem, ContentMatchResult, FileResult, SearchItem } from '@/types';
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -27,6 +28,11 @@ import { useSearchStore } from '@/stores/search';
 import { useSettingsStore } from '@/stores/settings';
 import { readCachedDefaultItems, writeCachedDefaultItems } from '@/utils/bootCache';
 import { logger } from '@/utils/logger';
+import { openPluginPage } from '@/utils/openPlugin';
+import { preloadPluginComponent } from '@/utils/pluginRegistry';
+import { hideRouteCover } from '@/utils/routeCover';
+
+defineOptions({ name: 'LauncherView' });
 
 /** 主窗标准高度 */
 const STANDARD_HEIGHT = 560;
@@ -197,15 +203,19 @@ const defaultPluginItems = ref<SearchItem[]>(readCachedDefaultItems() ?? []);
 async function loadDefaultPluginItems() {
   try {
     const items = await getDefaultPluginItems();
+    // 空结果不覆盖已有缓存/列表，避免异步初始化竞态导致白屏空列表
+    if (items.length === 0) {
+      if (defaultPluginItems.value.length === 0) {
+        logger.warn('launcher', '默认插件列表为空（可能仍在初始化）');
+      }
+      return;
+    }
     defaultPluginItems.value = items;
     writeCachedDefaultItems(items);
   }
   catch (e) {
     logger.error('launcher', '加载默认插件列表失败', e);
     // 保留缓存，避免清空成白屏空列表
-    if (defaultPluginItems.value.length === 0) {
-      defaultPluginItems.value = [];
-    }
   }
 }
 
@@ -372,9 +382,11 @@ async function activateItem(item: SearchItem) {
       }
     }
     else {
-      // 普通命令：跳转到插件页面，传递命令参数
-      const query = commandName ? { command: commandName } : {};
-      router.push({ path: `/plugin/${item.plugin_id}`, query });
+      // 普通命令：先预热 chunk 再跳转，避免进入插件空帧闪白
+      const query: Record<string, string> = {};
+      if (commandName)
+        query.command = commandName;
+      await openPluginPage(router, item.plugin_id, query);
     }
   }
   else if (item.item_type === 'setting') {
@@ -467,10 +479,7 @@ async function handleImageAction(item: SearchItem) {
       sessionStorage.setItem('fasty_pasted_image', currentImg.base64);
     }
     clearPastedImage();
-    router.push({
-      path: '/plugin/ocr',
-      query: { command: 'recognize', matchType: 'img' },
-    });
+    await openPluginPage(router, 'ocr', { command: 'recognize', matchType: 'img' });
   }
   else if (item.id === 'img-action:pin') {
     // 钉在桌面（贴图）
@@ -539,9 +548,9 @@ async function handleImageAction(item: SearchItem) {
       sessionStorage.setItem('fasty_pasted_image', currentImg.base64);
     }
     clearPastedImage();
-    router.push({
-      path: `/plugin/${pluginId}`,
-      query: { command: featureCode, matchType: 'img' },
+    await openPluginPage(router, pluginId, {
+      command: featureCode,
+      matchType: 'img',
     });
   }
 }
@@ -578,14 +587,11 @@ async function handlePaste(event: ClipboardEvent) {
     if (results.length > 0) {
       event.preventDefault();
       if (results.length === 1) {
-        router.push({
-          path: `/plugin/${results[0].plugin_id}`,
-          query: {
-            command: results[0].feature_code,
-            initialContent: text,
-            text,
-            matchType: results[0].match_type,
-          },
+        await openPluginPage(router, results[0].plugin_id, {
+          command: results[0].feature_code,
+          initialContent: text,
+          text,
+          matchType: results[0].match_type,
         });
       }
       else {
@@ -615,13 +621,10 @@ async function handleFileDrop(paths: string[]) {
     const results = await matchFiles(paths);
     if (results.length > 0) {
       if (results.length === 1) {
-        router.push({
-          path: `/plugin/${results[0].plugin_id}`,
-          query: {
-            command: results[0].feature_code,
-            matchType: 'files',
-            files: JSON.stringify(paths),
-          },
+        await openPluginPage(router, results[0].plugin_id, {
+          command: results[0].feature_code,
+          matchType: 'files',
+          files: JSON.stringify(paths),
         });
       }
       else {
@@ -660,7 +663,7 @@ function selectMatchResult(result: ContentMatchResult) {
   else if (matchPayloadType.value === 'img' && pastedImage.value?.base64) {
     sessionStorage.setItem('fasty_pasted_image', pastedImage.value.base64);
   }
-  router.push({ path: `/plugin/${result.plugin_id}`, query });
+  void openPluginPage(router, result.plugin_id, query);
 }
 
 /** 关闭匹配面板 */
@@ -788,8 +791,28 @@ const shortcuts = [
 /** 注册全局键盘快捷键 */
 useKeyboard(shortcuts);
 
+/** 拖拽事件监听清理列表（须在 onMounted 前声明，供回调使用） */
+const dragUnlisteners: (() => void)[] = [];
+
 /** Launcher 挂载时加载默认列表与设置 */
 onMounted(async () => {
+  // 从插件返回（KeepAlive 首次也可能走这里）时揭开遮罩
+  hideRouteCover();
+
+  // 尽早注册插件索引就绪监听，避免 await 期间错过事件导致白屏空列表
+  try {
+    const unlistenIndex = await listen('plugin-index-ready', () => {
+      void loadDefaultPluginItems();
+      if (pluginsStore.plugins.length === 0) {
+        void pluginsStore.loadPlugins(true);
+      }
+    });
+    dragUnlisteners.push(unlistenIndex);
+  }
+  catch {
+    // 非 Tauri 环境忽略
+  }
+
   if (!settingsStore.isLoaded) {
     void settingsStore.loadSettings();
   }
@@ -803,24 +826,35 @@ onMounted(async () => {
   searchStore.selectedIndex = -1;
   void searchStore.initSearch();
 
-  // 确保窗口高度为标准高度（从矮窗/脏数据恢复）
+  // 通知后端：Launcher 首页已就绪（快捷键直达插件路径会另由 PluginView 再通知）
   try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('set_expend_height', { height: STANDARD_HEIGHT });
+    await invoke('notify_launcher_ui_ready');
   }
   catch {
     // 非 Tauri 忽略
   }
 
-  // 监听插件索引就绪事件（启动时插件管理器异步初始化完成后触发）
+  // 空闲时预热常用插件 chunk，降低首次进入白闪
+  const preloadIds = ['clipboard-history', 'translator', 'ai-chat', 'memo', 'json-formatter', 'screenshot', 'calc-pad'];
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
+  const runPreload = () => {
+    for (const id of preloadIds) {
+      void preloadPluginComponent(id);
+    }
+  };
+  if (typeof idle === 'function') {
+    idle(runPreload);
+  }
+  else {
+    setTimeout(runPreload, 800);
+  }
+
+  // 确保窗口高度为标准高度（从矮窗/脏数据恢复）
   try {
-    const unlistenIndex = await listen('plugin-index-ready', () => {
-      void loadDefaultPluginItems();
-    });
-    dragUnlisteners.push(unlistenIndex);
+    await invoke('set_expend_height', { height: STANDARD_HEIGHT });
   }
   catch {
-    // 非 Tauri 环境忽略
+    // 非 Tauri 忽略
   }
 
   // 监听 Tauri 文件拖入事件
@@ -845,13 +879,15 @@ onMounted(async () => {
   }
 });
 
-/** 拖拽事件监听清理列表 */
-const dragUnlisteners: (() => void)[] = [];
-
 onUnmounted(() => {
   if (fileSearchTimer)
     clearTimeout(fileSearchTimer);
   dragUnlisteners.forEach(fn => fn());
+});
+
+/** KeepAlive 从插件返回时揭开遮罩 */
+onActivated(() => {
+  hideRouteCover();
 });
 </script>
 
@@ -927,6 +963,7 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   position: relative;
+  background: var(--color-bg-primary);
 }
 
 /* ── 拖拽悬浮提示 ── */

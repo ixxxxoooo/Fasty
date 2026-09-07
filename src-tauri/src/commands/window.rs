@@ -209,3 +209,9 @@ pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<()
         .map_err(|e| format!("设置窗口高度失败: {e}"))
 }
 
+/// 前端通知：launcher 当前路由 UI 已完成首帧绘制（供快捷键唤醒等路径等待，消除白闪）
+#[tauri::command]
+pub fn notify_launcher_ui_ready() {
+    crate::services::shortcut_service::mark_launcher_ui_ready();
+}
+

@@ -4,6 +4,7 @@
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { LocaleKey } from '@/locales';
 import type { ThemeMode } from '@/stores/settings';
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -15,6 +16,8 @@ import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
 import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
 import { logger } from '@/utils/logger';
+import { openPluginPage } from '@/utils/openPlugin';
+import { routeCoverVisible } from '@/utils/routeCover';
 
 const router = useRouter();
 const route = useRoute();
@@ -29,6 +32,19 @@ let unlistenNavigate: UnlistenFn | null = null;
 let unlistenTogglePlugin: UnlistenFn | null = null;
 let unlistenSuperPanelNav: UnlistenFn | null = null;
 let unlistenPluginIndexReady: UnlistenFn | null = null;
+
+/**
+ * 通知后端可立即 show 主窗口
+ * 快捷键直达插件时，同路由不会 remount PluginView，必须在此处放行，否则会干等超时
+ */
+async function notifyUiReadyForShow() {
+  try {
+    await invoke('notify_launcher_ui_ready');
+  }
+  catch {
+    // 非 Tauri 忽略
+  }
+}
 
 /**
  * 是否使用裸壳（无 app-container 圆角边框）
@@ -145,10 +161,10 @@ onMounted(async () => {
   // 通用导航与插件唤醒监听只在主启动器窗口（launcher）生效，彻底防止超级面板或独立窗口被篡改路由
   if (isLauncherWindow) {
     try {
-      unlistenNavigate = await listen<string>('navigate', (event) => {
+      unlistenNavigate = await listen<string>('navigate', async (event) => {
         const payload = event.payload;
         if (payload === 'settings') {
-          router.push('/settings');
+          await router.push('/settings');
         }
         else if (payload.startsWith('plugin:')) {
           // 支持格式: plugin:id / plugin:id:command / plugin:id:command?key=val
@@ -169,8 +185,10 @@ onMounted(async () => {
                 query[k] = decodeURIComponent(v || '');
             }
           }
-          router.push({ path: `/plugin/${pluginId}`, query });
+          await openPluginPage(router, pluginId, query);
         }
+        // 同页再唤醒时组件不 remount，必须在此通知，否则后端会干等超时导致剪贴板等快捷键迟钝
+        await notifyUiReadyForShow();
       });
     }
     catch {
@@ -212,7 +230,7 @@ onMounted(async () => {
           router.push('/');
           return;
         }
-        router.push({ path: `/plugin/${pluginId}`, query });
+        await openPluginPage(router, pluginId, query);
       });
     }
     catch {
@@ -231,7 +249,7 @@ onMounted(async () => {
           await router.push({ path: '/settings', query });
         }
         else {
-          await router.push({ path: `/plugin/${pluginId}`, query });
+          await openPluginPage(router, pluginId, (query ?? {}) as Record<string, string>);
         }
         try {
           const { invoke } = await import('@tauri-apps/api/core');
@@ -300,7 +318,14 @@ onUnmounted(() => {
 <template>
   <div class="app-wrapper" :class="{ 'is-pin': isPin, 'is-bare': isBareShell }">
     <div class="app-container" :class="{ 'is-pin': isPin, 'is-bare': isBareShell }">
-      <router-view />
+      <!-- KeepAlive 缓存 Launcher，返回首页时不重挂载，减少进出插件闪白 -->
+      <router-view v-slot="{ Component, route: r }">
+        <KeepAlive :include="['LauncherView']">
+          <component :is="Component" :key="r.path.startsWith('/plugin/') ? `plugin:${r.params.pluginId}` : r.path" />
+        </KeepAlive>
+      </router-view>
+      <!-- 与窗口同色的遮罩：盖住进入/退出插件时的中间空帧 -->
+      <div v-show="routeCoverVisible" class="route-cover" aria-hidden="true" />
     </div>
     <!-- macOS 原生风格全局上下文菜单 -->
     <AppContextMenu />
@@ -328,6 +353,7 @@ onUnmounted(() => {
   flex-direction: column;
   border: 0.5px solid var(--color-border-light);
   border-radius: var(--radius-xl);
+  position: relative;
 }
 
 .app-container.is-pin,
@@ -337,5 +363,15 @@ onUnmounted(() => {
   -webkit-backdrop-filter: none;
   border: none;
   border-radius: 0;
+}
+
+/* 路由切换遮罩：实色铺满，与容器同色，视觉上连续无闪 */
+.route-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: var(--color-bg-primary);
+  border-radius: inherit;
+  pointer-events: none;
 }
 </style>

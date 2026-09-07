@@ -88,6 +88,9 @@ pub fn init_plugin_manager() {
     let mut engine = engine.write().expect("搜索引擎锁被污染");
     // 使用批量注册，启动时仅重建一次前缀索引（而非 N 个插件重建 N 次）
     engine.register_plugins_batch(&enabled_plugins);
+    drop(engine);
 
+    // 标记就绪：此后 get_plugins / get_default_plugin_items 可安全返回完整列表
+    super::mark_plugin_manager_ready();
     log::info!("插件搜索索引注册完成");
 }
