@@ -11,6 +11,7 @@ pub mod image_proc;
 pub mod input;
 pub mod media;
 pub mod plugin;
+pub mod plugin_perf;
 pub mod screen;
 pub mod screenshot;
 pub mod search;

@@ -1,0 +1,22 @@
+{
+  "id": "plugin-perf-monitor",
+  "name": "插件性能监控",
+  "main": "PluginPerfMonitor.vue",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "Monitor Fasty plugin runtime: process tree, windows, CPU/memory, background tasks",
+  "category": "system",
+  "icon": "gauge",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 580
+  },
+  "features": [
+    {
+      "code": "monitor",
+      "explain": "查看插件与 Fasty 进程的 CPU、内存、窗口与后台任务",
+      "icon": "gauge",
+      "cmds": ["插件性能监控", "插件性能", "性能监控", "plugin perf", "plugin performance", "perf monitor", "资源监控"]
+    }
+  ]
+}

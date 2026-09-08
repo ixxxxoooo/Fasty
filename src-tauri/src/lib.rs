@@ -649,6 +649,8 @@ pub fn run() {
             // ═══ 系统监控 (9) ═══
             commands::sysmon::get_system_info,
             commands::sysmon::get_processes,
+            commands::plugin_perf::get_plugin_perf_snapshot,
+            commands::plugin_perf::list_app_windows,
             commands::sysmon::kill_process,
             commands::sysmon::query_port,
             commands::sysmon::scan_ports,

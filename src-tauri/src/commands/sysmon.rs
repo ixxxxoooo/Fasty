@@ -301,7 +301,7 @@ fn build_process_list(sort_by: Option<String>, limit: Option<usize>) -> Vec<Proc
 }
 
 /// 进程信息
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ProcessInfo {
     /// 进程 PID
     pub pid: u32,
