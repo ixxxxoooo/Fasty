@@ -9,10 +9,10 @@
  * 用法: npx tsx scripts/gen-sdk.ts
  */
 
-import { SDK_METHODS, FORWARDED_EVENTS } from '../src/services/api-registry';
-import { writeFileSync, copyFileSync } from 'fs';
-import { resolve, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FORWARDED_EVENTS, SDK_METHODS } from '../src/services/api-registry';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -23,18 +23,21 @@ const ROOT = resolve(__dirname, '..');
  */
 function generateMethodDefinitions(): string {
   // 按 path 的第一段分组（db.put → group "db"，shellBeep → group ""）
-  const groups = new Map<string, Array<{ leafName: string; method: string; params: string[] }>>();
+  const groups = new Map<string, Array<{ leafName: string, method: string, params: string[] }>>();
 
   for (const meta of SDK_METHODS) {
     const dotIdx = meta.path.indexOf('.');
     if (dotIdx > -1) {
       const groupName = meta.path.slice(0, dotIdx);
       const leafName = meta.path.slice(dotIdx + 1);
-      if (!groups.has(groupName)) groups.set(groupName, []);
+      if (!groups.has(groupName))
+        groups.set(groupName, []);
       groups.get(groupName)!.push({ leafName, method: meta.method, params: meta.params });
-    } else {
+    }
+    else {
       // 顶层方法
-      if (!groups.has('')) groups.set('', []);
+      if (!groups.has(''))
+        groups.set('', []);
       groups.get('')!.push({ leafName: meta.path, method: meta.method, params: meta.params });
     }
   }
@@ -43,7 +46,8 @@ function generateMethodDefinitions(): string {
 
   // 先输出嵌套组（db, clipboard, fs, tools）
   for (const [groupName, methods] of groups) {
-    if (!groupName) continue; // 顶层方法后面处理
+    if (!groupName)
+      continue; // 顶层方法后面处理
 
     lines.push(`    // ─── ${groupName} ───`);
     lines.push(`    ${groupName}: {`);
@@ -76,16 +80,55 @@ function generateMethodDefinitions(): string {
 
 /** 根据方法名推断所属分类（用于生成注释） */
 function inferCategory(method: string): string {
-  if (method.startsWith('shell.') || method === 'shellBeep' || method === 'showNotification') return 'Shell / 系统';
-  if (method.startsWith('get') && (method.includes('Path') || method.includes('Icon') || method.includes('Platform') || method.includes('Version') || method.includes('Browser') || method.includes('Folder'))) return 'Shell / 系统';
-  if (method.includes('Window') || method.includes('Dialog') || method.includes('DarkMode') || method === 'isDarkMode' || method === 'setExpendHeight') return '窗口';
-  if (method.startsWith('paste') || method === 'typeString') return '输入';
-  if (method.includes('Display') || method.includes('Cursor') || method.includes('screen') || method === 'getCursorPosition') return '屏幕';
-  if (method === 'startDrag') return '拖拽';
-  if (method.includes('http') || method.includes('exec') || method.includes('spawn') || method.includes('kill') || method === 'httpRequest') return 'HTTP / 进程';
-  if (method === 'redirect' || method.includes('Feature')) return '插件间通信';
-  if (method.includes('SubInput') || method.includes('subInput')) return '子输入框';
-  if (method.includes('Background') || method.includes('background')) return '后台任务';
+  if (method.startsWith('shell.') || method === 'shellBeep' || method === 'showNotification')
+    return 'Shell / 系统';
+  if (
+    method.startsWith('get')
+    && (method.includes('Path')
+      || method.includes('Icon')
+      || method.includes('Platform')
+      || method.includes('Version')
+      || method.includes('Browser')
+      || method.includes('Folder'))
+  ) {
+    return 'Shell / 系统';
+  }
+  if (
+    method.includes('Window')
+    || method.includes('Dialog')
+    || method.includes('DarkMode')
+    || method === 'isDarkMode'
+    || method === 'setExpendHeight'
+  ) {
+    return '窗口';
+  }
+  if (method.startsWith('paste') || method === 'typeString')
+    return '输入';
+  if (
+    method.includes('Display')
+    || method.includes('Cursor')
+    || method.includes('screen')
+    || method === 'getCursorPosition'
+  ) {
+    return '屏幕';
+  }
+  if (method === 'startDrag')
+    return '拖拽';
+  if (
+    method.includes('http')
+    || method.includes('exec')
+    || method.includes('spawn')
+    || method.includes('kill')
+    || method === 'httpRequest'
+  ) {
+    return 'HTTP / 进程';
+  }
+  if (method === 'redirect' || method.includes('Feature'))
+    return '插件间通信';
+  if (method.includes('SubInput') || method.includes('subInput'))
+    return '子输入框';
+  if (method.includes('Background') || method.includes('background'))
+    return '后台任务';
   return '其他';
 }
 
@@ -97,7 +140,7 @@ function inferCategory(method: string): string {
 function eventToListenerName(eventName: string): string {
   const camel = eventName
     .split('-')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');
   return `on${camel}`;
 }
@@ -107,7 +150,7 @@ function eventToListenerName(eventName: string): string {
  */
 function generateEventListeners(): string {
   return FORWARDED_EVENTS.map(
-    (event) =>
+    event =>
       `    ${eventToListenerName(event)}: function (callback) { return addEventListener('${event}', callback); },`,
   ).join('\n');
 }
@@ -304,19 +347,11 @@ ${eventDefs}
 
 const sdkContent = generateSdkContent();
 
-// 写入到插件目录（word-counter 为内置第三方示例插件）
-const sdkPath = resolve(ROOT, 'plugins/word-counter/fasty-sdk.js');
-writeFileSync(sdkPath, sdkContent, 'utf-8');
-console.log(`✅ 已生成 ${sdkPath}`);
-console.log(`   方法数: ${SDK_METHODS.length} 个（从注册表自动生成）`);
-console.log(`   转发事件: ${FORWARDED_EVENTS.length} 个`);
-
-// 同步到 public/fasty-sdk.js —— 第三方插件开发者从这里拷贝 SDK 打包进自己的插件
+// 同步到 public/fasty-sdk.js —— 供第三方插件开发者打包引用与测试
 const publicSdkPath = resolve(ROOT, 'public/fasty-sdk.js');
 writeFileSync(publicSdkPath, sdkContent, 'utf-8');
-console.log(`✅ 已同步 ${publicSdkPath}`);
-
-// 如果还有其他插件目录也需要 SDK，在这里复制
-// 示例：copyFileSync(sdkPath, resolve(ROOT, 'plugins/other-plugin/fasty-sdk.js'));
+console.log(`✅ 已生成 ${publicSdkPath}`);
+console.log(`   方法数: ${SDK_METHODS.length} 个（从注册表自动派生）`);
+console.log(`   转发事件: ${FORWARDED_EVENTS.length} 个`);
 
 console.log('🎉 SDK 生成完成！');

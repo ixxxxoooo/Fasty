@@ -1,15 +1,14 @@
 {
   "id": "word-counter",
   "name": "字数统计",
-  "main": "index.html",
+  "main": "WordCounter.vue",
   "logo": "logo.png",
   "version": "1.0.0",
   "author": "ixxxxoooo",
   "description": "专业文本字数与语言特征分析，支持阅读时长预估与剪贴板极速读取",
+  "icon": "hash",
   "category": "utility",
-  "permissions": [
-    "clipboard.read"
-  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
   "pluginSetting": {
     "height": 520
   },
