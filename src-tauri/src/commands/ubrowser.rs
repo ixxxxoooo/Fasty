@@ -94,6 +94,13 @@ pub async fn ubrowser_open(
     if let Some(existing_win) = app.get_webview_window(&window_id) {
         let _ = existing_win.show();
         let _ = existing_win.set_focus();
+        // 复用窗口时同步记忆尺寸（逻辑像素）
+        if let (Some(w), Some(h)) = (opts.width, opts.height) {
+            let _ = existing_win.set_size(tauri::Size::Logical(tauri::LogicalSize {
+                width: w,
+                height: h,
+            }));
+        }
         if opts.always_on_top.unwrap_or(false) {
             let _ = existing_win.set_always_on_top(true);
             UBROWSER_PINNED.lock().unwrap().insert(window_id.clone(), true);
@@ -161,9 +168,9 @@ pub async fn ubrowser_open(
                                     None
                                 }
                             })
-                            .unwrap_or_else(|| "deepseek".to_string())
+                            .unwrap_or_else(|| "ai-portal".to_string())
                     } else {
-                        "deepseek".to_string()
+                        "ai-portal".to_string()
                     };
                     crate::show_window(&app_nav);
                     let nav_payload = format!("plugin:{target_plugin}:settings");
@@ -188,12 +195,33 @@ pub async fn ubrowser_open(
         .unwrap()
         .insert(window_id.clone(), initial_pinned);
 
-    if opts.hide_on_close.unwrap_or(false) {
+    // 关闭保活 + 尺寸变更事件（供前端按窗口记忆宽高）
+    {
+        let hide_on_close = opts.hide_on_close.unwrap_or(false);
         let w = webview.clone();
+        let app_resize = app.clone();
+        let win_id_resize = window_id.clone();
         webview.on_window_event(move |event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = w.hide();
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } if hide_on_close => {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+                tauri::WindowEvent::Resized(size) => {
+                    let scale = w.scale_factor().unwrap_or(1.0) as f64;
+                    if scale <= 0.0 {
+                        return;
+                    }
+                    let width = (size.width as f64 / scale).round();
+                    let height = (size.height as f64 / scale).round();
+                    let payload = serde_json::json!({
+                        "id": win_id_resize,
+                        "width": width,
+                        "height": height,
+                    });
+                    let _ = app_resize.emit("ubrowser-resized", payload);
+                }
+                _ => {}
             }
         });
     }

@@ -1,0 +1,69 @@
+{
+  "id": "ai-portal",
+  "name": "AI 聚合中文",
+  "description": "AI 聚合中文 / AI Portal — DeepSeek, ChatGPT, Gemini, Doubao, Kimi, GLM official web hubs with independent windows and persistent login",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "main": "AiPortal.vue",
+  "icon": "sparkles",
+  "logo": "assets/logo.svg",
+  "category": "ai",
+  "permissions": [
+    "browser.execute",
+    "ubrowser.open",
+    "ubrowser.navigate",
+    "ubrowser.close",
+    "ubrowser.setSize",
+    "ubrowser.eval",
+    "ubrowser.show",
+    "ubrowser.hide",
+    "ubrowser.list",
+    "ubrowser.setAlwaysOnTop",
+    "shell.execute",
+    "shell.openUrl"
+  ],
+  "features": [
+    {
+      "code": "settings",
+      "explain": "AI 聚合中文 / AI Portal hub — manage official AI web sessions",
+      "cmds": ["AI 聚合中文", "AI Portal", "AI Aggregation", "AI Hub", "ai portal", "ai-portal", "AI 官网", "AI 设置"],
+      "icon": "sparkles"
+    },
+    {
+      "code": "deepseek",
+      "explain": "Open DeepSeek official chat window",
+      "cmds": ["DeepSeek", "deepseek", "ds", "深度求索"],
+      "icon": "bot"
+    },
+    {
+      "code": "chatgpt",
+      "explain": "Open ChatGPT official chat window",
+      "cmds": ["ChatGPT", "chatgpt", "gpt", "openai"],
+      "icon": "bot"
+    },
+    {
+      "code": "gemini",
+      "explain": "Open Google Gemini official chat window",
+      "cmds": ["Gemini", "gemini", "谷歌 Gemini", "bard"],
+      "icon": "bot"
+    },
+    {
+      "code": "doubao",
+      "explain": "Open Doubao (豆包) official chat window",
+      "cmds": ["豆包", "doubao", "Doubao"],
+      "icon": "bot"
+    },
+    {
+      "code": "kimi",
+      "explain": "Open Kimi official chat window",
+      "cmds": ["Kimi", "kimi", "月之暗面", "moonshot"],
+      "icon": "bot"
+    },
+    {
+      "code": "glm",
+      "explain": "Open GLM (ChatGLM) official chat window",
+      "cmds": ["GLM", "glm", "ChatGLM", "智谱", "zhipu"],
+      "icon": "bot"
+    }
+  ]
+}
