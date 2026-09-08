@@ -225,6 +225,7 @@ fn restore_and_show(window: &tauri::WebviewWindow) {
 
     let _ = window.show();
     let _ = window.set_focus();
+    let _ = window.emit("fasty:window-shown", ());
 }
 
 /// 窗口 geometry 防抖保存：收集位置/尺寸后异步写入数据库

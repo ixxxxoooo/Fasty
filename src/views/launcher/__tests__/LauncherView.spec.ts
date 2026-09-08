@@ -54,4 +54,60 @@ describe('launcherView.vue', () => {
     expect(wrapper.find('.search-results').exists()).toBe(true);
     wrapper.unmount();
   });
+
+  it('当焦点在空白或列表处时，按键盘字符应自动聚焦并将字符录入搜索框（Type-to-Search）', async () => {
+    const wrapper = mountWithI18n(LauncherView);
+    await flushPromises();
+
+    const input = wrapper.find('input').element as HTMLInputElement;
+    // 模拟将焦点移到外部 document.body
+    document.body.focus();
+
+    // 模拟按下普通英文字符 'a'
+    const eventA = new KeyboardEvent('keydown', {
+      key: 'a',
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(eventA);
+    await flushPromises();
+
+    expect(input.value).toBe('a');
+
+    // 模拟按下普通英文字符 'b'
+    const eventB = new KeyboardEvent('keydown', {
+      key: 'b',
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(eventB);
+    await flushPromises();
+
+    expect(input.value).toBe('ab');
+
+    // 模拟按下 Backspace 退格键
+    const eventBack = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(eventBack);
+    await flushPromises();
+
+    expect(input.value).toBe('a');
+
+    // 模拟按下系统组合键 Cmd+C（不应作为打字字符录入）
+    const eventCmdC = new KeyboardEvent('keydown', {
+      key: 'c',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(eventCmdC);
+    await flushPromises();
+
+    expect(input.value).toBe('a');
+
+    wrapper.unmount();
+  });
 });

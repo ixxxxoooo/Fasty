@@ -1,9 +1,9 @@
 // @author ixxxxoooo
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
 import SearchInput from '../SearchInput.vue';
 
-describe('SearchInput', () => {
+describe('searchInput', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -107,5 +107,17 @@ describe('SearchInput', () => {
     await input.trigger('keydown', { key: 'Backspace' });
 
     expect(wrapper.emitted('clearImage')).toBeTruthy();
+  });
+
+  /** 测试输入框具备 search-input 类与 getInputElement 暴露方法 */
+  it('应具备 search-input 类并能通过 getInputElement 获取原生 input 元素', () => {
+    const wrapper = mountWithI18n(SearchInput, {
+      props: { modelValue: '' },
+    });
+
+    const input = wrapper.find('input');
+    expect(input.classes()).toContain('search-input');
+    const exposed = wrapper.vm as unknown as { getInputElement: () => HTMLInputElement | undefined };
+    expect(exposed.getInputElement()).toBe(input.element);
   });
 });

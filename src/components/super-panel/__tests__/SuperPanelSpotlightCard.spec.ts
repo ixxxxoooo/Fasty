@@ -108,4 +108,31 @@ describe('superPanelSpotlightCard', () => {
     expect(wrapper.emitted('openDictionary')).toBeTruthy();
     expect(wrapper.emitted('openDictionary')![0]).toEqual(['hello']);
   });
+
+  it('词典卡片操作按钮应为纯图标（无冗余文本），且能正常触发 copy 与 aiTranslate 事件', async () => {
+    const wrapper = mountWithI18n(SuperPanelSpotlightCard, {
+      props: {
+        primaryPreview: mockDictionaryPreview,
+        selectedText: 'hello',
+        displaySnippet: 'hello',
+        targetLangLabel: '中文',
+      },
+    });
+
+    const actionBtns = wrapper.findAll('.sp-card-dictionary .sp-card-actions .sp-pill-btn');
+    expect(actionBtns.length).toBe(3);
+
+    // 验证前两个按钮去除了文字标签（纯图标）
+    expect(actionBtns[0].text()).toBe('');
+    expect(actionBtns[1].text()).toBe('');
+
+    // 点击复制按钮
+    await actionBtns[0].trigger('click');
+    expect(wrapper.emitted('copy')).toBeTruthy();
+    expect(wrapper.emitted('copy')![0]).toEqual(['int. 喂，你好\nn. 问候']);
+
+    // 点击 AI 翻译按钮
+    await actionBtns[1].trigger('click');
+    expect(wrapper.emitted('aiTranslate')).toBeTruthy();
+  });
 });

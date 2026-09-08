@@ -17,6 +17,8 @@
   --color-success: #34c759;
   --color-warning: #ff9500;
   --color-error: #ff3b30;
+  /* 焦点光标：柔和半透明深灰，利用亚像素抗锯齿实现细致淡雅质感 */
+  --color-caret: rgba(29, 29, 31, 0.52);
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -47,6 +49,7 @@
   --color-accent-hover: #409cff;
   --color-border: #38383a;
   --color-border-light: #48484a;
+  --color-caret: rgba(245, 245, 247, 0.58);
   --shadow-window:
     0 0 0 0.5px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
     0 10px 24px rgba(0, 0, 0, 0.26), 0 28px 64px rgba(0, 0, 0, 0.34);
@@ -64,6 +67,7 @@
   --color-accent-hover: #0056b3;
   --color-border: #d2d2d7;
   --color-border-light: #e5e5ea;
+  --color-caret: rgba(29, 29, 31, 0.52);
 }
 
 /* 跟随系统（未设置类时生效）；显式浅色时优先级更高 */
@@ -79,6 +83,7 @@
     --color-accent-hover: #409cff;
     --color-border: #38383a;
     --color-border-light: #48484a;
+    --color-caret: rgba(245, 245, 247, 0.58);
     --shadow-window:
       0 0 0 0.5px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
       0 10px 24px rgba(0, 0, 0, 0.26), 0 28px 64px rgba(0, 0, 0, 0.34);
@@ -154,7 +159,7 @@ header,
   user-select: none;
 }
 
-/* 2. 表单与文本编辑区域：强制支持文本选择、光标定位与复制剪切粘贴 */
+/* 2. 表单与文本编辑区域：强制支持文本选择、光标定位、复制剪切粘贴与淡雅细致光标 */
 input,
 textarea,
 [contenteditable='true'],
@@ -163,6 +168,7 @@ textarea,
   -webkit-user-select: text !important;
   user-select: text !important;
   cursor: text;
+  caret-color: var(--color-caret);
 }
 
 /* 3. 数据与展示区域：代码、SQL、JSON、日志、错误信息、URL、文件路径、ID、AI 气泡、消息详情等 */

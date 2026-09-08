@@ -5,7 +5,7 @@ import type { PastedImageData } from '@/components/search/SearchInput.vue';
 import type { ActionItem, ContentMatchResult, FileResult, SearchItem } from '@/types';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { computed, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
@@ -803,11 +803,113 @@ const shortcuts = [
 /** 注册全局键盘快捷键 */
 useKeyboard(shortcuts);
 
-/** 拖拽事件监听清理列表（须在 onMounted 前声明，供回调使用） */
+/** 拖拽与系统事件监听清理列表（须在 onMounted 前声明，供回调使用） */
 const dragUnlisteners: (() => void)[] = [];
+
+/**
+ * 高可用搜索框聚焦保障（多层兜底，确保唤醒与点击时 100% 获得输入焦点）
+ * @param selectAll 是否全选已有文本
+ */
+function focusSearchInput(selectAll = false) {
+  nextTick(() => {
+    searchInputRef.value?.focus();
+    if (selectAll) {
+      searchInputRef.value?.select();
+    }
+  });
+  setTimeout(() => {
+    searchInputRef.value?.focus();
+    if (selectAll) {
+      searchInputRef.value?.select();
+    }
+  }, 30);
+}
+
+/**
+ * 全局按键捕获转发（Type-to-Search）
+ * 无论当前焦点在列表还是背景，只要敲击任何可输入字符或退格键，自动聚焦并录入搜索框
+ */
+function handleGlobalKeyDown(event: KeyboardEvent) {
+  if (showActionPanel.value)
+    return;
+
+  const target = event.target as HTMLElement | null;
+  const inputEl = searchInputRef.value?.getInputElement();
+
+  // 若焦点已在搜索输入框，不干预原生输入
+  if (target === inputEl)
+    return;
+
+  // 若焦点在其他输入表单元素，不干预
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+    return;
+  }
+
+  // 排除系统修饰键与组合键（如 Cmd+C, Cmd+V, Cmd+K, Ctrl+C 等）
+  if (event.metaKey || event.ctrlKey || event.altKey)
+    return;
+
+  // 排除导航键与功能键（保留上下选列表、回车确认、Esc 退出等）
+  if (
+    event.key === 'ArrowUp'
+    || event.key === 'ArrowDown'
+    || event.key === 'ArrowLeft'
+    || event.key === 'ArrowRight'
+    || event.key === 'Enter'
+    || event.key === 'Escape'
+    || event.key === 'Tab'
+    || event.key === 'Home'
+    || event.key === 'End'
+    || event.key === 'PageUp'
+    || event.key === 'PageDown'
+  ) {
+    return;
+  }
+
+  // 判断是否为打字意图（单字符、中文拼音输入法过程键、退格键）
+  const isPrintableChar = event.key.length === 1;
+  const isImeComposing = event.key === 'Process' || event.isComposing;
+  const isBackspace = event.key === 'Backspace';
+
+  if (isPrintableChar || isImeComposing || isBackspace) {
+    inputEl?.focus();
+
+    if (isBackspace) {
+      if (searchStore.query.length > 0) {
+        event.preventDefault();
+        searchStore.query = searchStore.query.slice(0, -1);
+      }
+    }
+    else if (isPrintableChar && !isImeComposing) {
+      event.preventDefault();
+      searchStore.query += event.key;
+    }
+  }
+}
+
+/** 点击主界面背景空白区时自动让搜索输入框获焦 */
+function handleContainerClick(event: MouseEvent) {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('button, a, input, textarea, [data-interactive]')) {
+    return;
+  }
+  focusSearchInput();
+}
+
+/** 窗口获得系统焦点时的处理函数 */
+function onWindowFocus() {
+  focusSearchInput();
+}
 
 /** Launcher 挂载时加载默认列表与设置 */
 onMounted(async () => {
+  // 挂载时立即保障聚焦搜索框
+  focusSearchInput();
+
+  // 注册全局捕获阶段键盘转发（Type-to-Search）
+  window.addEventListener('keydown', handleGlobalKeyDown, true);
+  window.addEventListener('focus', onWindowFocus);
+
   // 从插件返回（KeepAlive 首次也可能走这里）时揭开遮罩
   hideRouteCover();
 
@@ -819,7 +921,14 @@ onMounted(async () => {
         void pluginsStore.loadPlugins(true);
       }
     });
-    dragUnlisteners.push(unlistenIndex);
+    // 监听 Rust 后端广播的窗口唤醒事件（无论通过快捷键还是系统唤醒）
+    const unlistenShown = await listen('fasty:window-shown', () => {
+      focusSearchInput(true);
+    });
+    const unlistenTauriFocus = await listen('tauri://focus', () => {
+      focusSearchInput();
+    });
+    dragUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
   }
   catch {
     // 非 Tauri 环境忽略
@@ -894,17 +1003,20 @@ onMounted(async () => {
 onUnmounted(() => {
   if (fileSearchTimer)
     clearTimeout(fileSearchTimer);
+  window.removeEventListener('keydown', handleGlobalKeyDown, true);
+  window.removeEventListener('focus', onWindowFocus);
   dragUnlisteners.forEach(fn => fn());
 });
 
-/** KeepAlive 从插件返回时揭开遮罩 */
+/** KeepAlive 从插件返回时揭开遮罩并重新聚焦 */
 onActivated(() => {
   hideRouteCover();
+  focusSearchInput(true);
 });
 </script>
 
 <template>
-  <div class="launcher" :class="{ 'drag-over': isDragOver }">
+  <div class="launcher" :class="{ 'drag-over': isDragOver }" @click="handleContainerClick">
     <SearchInput
       ref="searchInputRef"
       v-model="searchStore.query"

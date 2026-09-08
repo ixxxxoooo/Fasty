@@ -2,7 +2,7 @@
 //! 窗口管理 API — 提供给插件的窗口操作能力
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// 显示主窗口（launcher）
 #[tauri::command]
@@ -12,6 +12,7 @@ pub fn show_main_window(app: AppHandle) -> Result<(), String> {
         .ok_or("找不到主窗口")?;
     win.show().map_err(|e| format!("显示主窗口失败: {e}"))?;
     win.set_focus().map_err(|e| format!("聚焦主窗口失败: {e}"))?;
+    let _ = win.emit("fasty:window-shown", ());
     Ok(())
 }
 

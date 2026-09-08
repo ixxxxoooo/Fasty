@@ -49,9 +49,11 @@ onMounted(() => {
   }
 });
 
-/** 暴露 focus 方法供父组件调用 */
+/** 暴露方法供父组件精准控焦与选中文本 */
 defineExpose({
-  focus: () => inputRef.value?.focus(),
+  focus: (options?: FocusOptions) => inputRef.value?.focus(options),
+  select: () => inputRef.value?.select(),
+  getInputElement: () => inputRef.value,
 });
 </script>
 
@@ -162,11 +164,13 @@ defineExpose({
   outline: none;
   background: transparent;
   font-size: 20px;
-  font-weight: 400;
+  line-height: 1.25;
+  font-weight: 380;
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   user-select: text;
   min-width: 60px;
+  caret-color: var(--color-caret);
 }
 
 .search-input::placeholder {

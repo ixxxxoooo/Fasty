@@ -117,7 +117,6 @@ function speakWord(word: string) {
       <div class="sp-card-actions">
         <button class="sp-pill-btn" :title="t('common.copy')" @click="emit('copy', primaryPreview.definition || '')">
           <Copy :size="12" />
-          <span>{{ t('common.copy') }}</span>
         </button>
         <button
           class="sp-pill-btn ai"
@@ -125,7 +124,6 @@ function speakWord(word: string) {
           @click="emit('aiTranslate')"
         >
           <Sparkles :size="12" />
-          <span>{{ t('superPanel.action.aiTranslateButton') }}</span>
         </button>
         <button
           class="sp-pill-btn"
@@ -405,6 +403,7 @@ function speakWord(word: string) {
 .sp-pill-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   padding: 4px 8px;
   border: 0.5px solid rgba(0, 0, 0, 0.1);

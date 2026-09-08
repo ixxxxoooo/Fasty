@@ -195,6 +195,7 @@ async function executeAction(action: ActionItem) {
   font-size: 14px;
   color: var(--color-text-primary);
   user-select: text;
+  caret-color: var(--color-caret);
 }
 
 .panel-close {
