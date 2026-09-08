@@ -670,9 +670,12 @@ async function detachToNewWindow() {
     const winMinH = cfg?.minHeight ?? 360;
     const winOnTop = cfg?.alwaysOnTop ?? false;
     const chrome = cfg?.chrome ?? 'default';
-    // chrome=none：纯透明异形挂件，不要 HudWindow 磨砂方框/阴影
-    const isShapeWindow = chrome === 'none';
-    const radius = chrome === 'compact' ? 10 : 16;
+    // 异形挂件（如纯透明桌宠）：chrome 为 none 且未显式指定 resizable/shadow
+    // 若声明了 resizable/shadow（如便签自绘矩形窗），则保留系统窗口阴影与调整大小
+    const isShapeWindow = chrome === 'none' && cfg?.resizable !== true;
+    const canResize = cfg?.resizable ?? !isShapeWindow;
+    const hasShadow = cfg?.shadow ?? !isShapeWindow;
+    const radius = chrome === 'compact' ? 10 : 12;
 
     const win = new WebviewWindow(label, {
       url: pluginUrl,
@@ -681,14 +684,14 @@ async function detachToNewWindow() {
       height: winHeight,
       minWidth: winMinW,
       minHeight: winMinH,
-      resizable: !isShapeWindow,
+      resizable: canResize,
       x: logicalX + 10,
       y: logicalY - 10,
       decorations: false,
       transparent: true,
       alwaysOnTop: winOnTop,
       // 异形窗关闭系统阴影，否则仍是方形投影
-      shadow: !isShapeWindow,
+      shadow: hasShadow,
       // 先隐藏，等 WebView 创建完成再 show，避免新建窗白闪
       visible: false,
       ...(isShapeWindow
@@ -738,7 +741,7 @@ async function detachToNewWindow() {
   }
 }
 
-/** ESC 返回/关闭，Cmd+D 独立窗口 */
+/** ESC 返回/关闭，Cmd+W 独立窗口关闭，Cmd+D 独立窗口 */
 useKeyboard([
   {
     key: 'Escape',
@@ -752,6 +755,17 @@ useKeyboard([
       }
       else {
         goBack();
+      }
+    },
+    fireInInput: true,
+  },
+  {
+    key: 'w',
+    meta: true,
+    handler: (e) => {
+      if (isStandalone.value) {
+        e?.preventDefault?.();
+        void closeWindow();
       }
     },
     fireInInput: true,
@@ -1247,6 +1261,10 @@ onUnmounted(() => {
 /* 独立小窗圆角：与窗口 HudWindow radius 一致，避免四角显示为直角 */
 .plugin-view.is-standalone.chrome-compact {
   border-radius: 10px;
+  overflow: hidden;
+}
+.plugin-view.is-standalone.chrome-none {
+  border-radius: 12px;
   overflow: hidden;
 }
 .plugin-view.is-standalone:not(.chrome-none):not(.chrome-compact) {

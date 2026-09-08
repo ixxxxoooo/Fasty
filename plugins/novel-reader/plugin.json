@@ -1,0 +1,21 @@
+{
+  "id": "novel-reader",
+  "name": "小说阅读",
+  "main": "NovelReader.vue",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "微信读书风格优雅小说阅读器，支持本地 TXT 智能分章导入与在线全本高速搜索离线",
+  "category": "media",
+  "permissions": ["network", "file.read"],
+  "pluginSetting": {
+    "height": 560
+  },
+  "features": [
+    {
+      "code": "reader",
+      "explain": "阅读小说、本地导入与在线找书",
+      "icon": "book-open",
+      "cmds": ["小说阅读", "小说", "阅读", "看书", "novel", "reader", "txt"]
+    }
+  ]
+}

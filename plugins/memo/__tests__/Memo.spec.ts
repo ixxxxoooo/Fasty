@@ -1,9 +1,9 @@
-// @author ixxxxoooo
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+// @author ixxxxoooo
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import Memo from '../Memo.vue';
 import { mountWithI18n } from '@/utils/testUtils';
+import Memo from '../Memo.vue';
 
 /** Mock fasty API */
 vi.mock('@/services/fasty-api', () => ({
@@ -28,7 +28,7 @@ function mountMemo(initialNotes?: any[]) {
   return { wrapper, pluginData };
 }
 
-describe('Memo.vue - Typora 极简风格与持久化测试', () => {
+describe('memo.vue - Typora 极简风格与持久化测试', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
@@ -104,9 +104,7 @@ describe('Memo.vue - Typora 极简风格与持久化测试', () => {
   });
 
   it('编辑区顶部操作栏不应存在置顶按钮（已精简移除）', async () => {
-    const { wrapper } = mountMemo([
-      { id: '1', title: '笔记', content: '内容', pinned: false, updatedAt: Date.now() },
-    ]);
+    const { wrapper } = mountMemo([{ id: '1', title: '笔记', content: '内容', pinned: false, updatedAt: Date.now() }]);
     await flushPromises();
 
     expect(wrapper.find('.editor-top-bar .pin-btn').exists()).toBe(false);
@@ -136,5 +134,141 @@ describe('Memo.vue - Typora 极简风格与持久化测试', () => {
     const footerStat = wrapper.find('.footer-stat');
     expect(footerStat.exists()).toBe(true);
     expect(footerStat.text()).toContain('4');
+  });
+
+  it('底部状态栏展示保存状态指示器', async () => {
+    const { wrapper } = mountMemo([{ id: '1', title: '测试', content: '内容', pinned: false, updatedAt: Date.now() }]);
+    await flushPromises();
+
+    const saveWrap = wrapper.find('.save-status-wrap');
+    expect(saveWrap.exists()).toBe(true);
+    expect(wrapper.find('.status-dot').exists()).toBe(true);
+  });
+
+  it('输入内容后标记未保存，3秒后自动保存并写入 localStorage 灾备', async () => {
+    vi.useFakeTimers();
+    const { wrapper } = mountMemo([
+      { id: '1', title: '原标题', content: '原正文', pinned: false, updatedAt: Date.now() },
+    ]);
+    await flushPromises();
+
+    const titleInput = wrapper.find<HTMLInputElement>('.doc-title-input');
+    await titleInput.setValue('新修改标题');
+    await titleInput.trigger('input');
+
+    // 输入后处于未保存状态
+    expect(wrapper.find('.status-dot.unsaved').exists()).toBe(true);
+
+    // 快进 3000ms 触发 3 秒自动保存
+    vi.advanceTimersByTime(3000);
+    await flushPromises();
+
+    // 自动保存完成，状态变为 saved
+    expect(wrapper.find('.status-dot.saved').exists()).toBe(true);
+
+    // 验证 localStorage 灾备中写入了最新数据
+    const backup = localStorage.getItem('fasty-memo-notes-backup-v1');
+    expect(backup).not.toBeNull();
+    const parsed = JSON.parse(backup!);
+    expect(parsed[0].title).toBe('新修改标题');
+
+    vi.useRealTimers();
+  });
+
+  it('切换备忘录时强制提交保存当前笔记，杜绝数据覆写', async () => {
+    const { wrapper, pluginData } = mountMemo([
+      { id: '1', title: '笔记1', content: '内容1', pinned: false, updatedAt: 200 },
+      { id: '2', title: '笔记2', content: '内容2', pinned: false, updatedAt: 100 },
+    ]);
+    await flushPromises();
+
+    // 修改笔记 1 标题
+    const titleInput = wrapper.find<HTMLInputElement>('.doc-title-input');
+    await titleInput.setValue('笔记1-新标题');
+    await titleInput.trigger('input');
+
+    // 切换到笔记 2
+    const items = wrapper.findAll('.note-item');
+    expect(items.length).toBe(2);
+    await items[1].trigger('click');
+    await flushPromises();
+
+    // 确认已切换到笔记 2
+    expect(titleInput.element.value).toBe('笔记2');
+    // 确认笔记 1 的修改已安全落盘到数据中，未被覆盖
+    const note1 = pluginData.notes?.find((n: any) => n.id === '1');
+    expect(note1.title).toBe('笔记1-新标题');
+  });
+
+  it('按快捷键 Cmd+S / Ctrl+S 立即触发保存', async () => {
+    const { wrapper } = mountMemo([
+      { id: '1', title: '测试', content: '快捷键测试', pinned: false, updatedAt: Date.now() },
+    ]);
+    await flushPromises();
+
+    const titleInput = wrapper.find<HTMLInputElement>('.doc-title-input');
+    await titleInput.setValue('按下Cmd+S保存');
+    await titleInput.trigger('input');
+
+    // 模拟按下 Cmd+S
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true }));
+    await flushPromises();
+
+    // 立即保存到 localStorage
+    const backup = localStorage.getItem('fasty-memo-notes-backup-v1');
+    expect(backup).toContain('按下Cmd+S保存');
+    expect(wrapper.find('.status-dot.saved').exists()).toBe(true);
+  });
+
+  it('窗口失焦（blur）时立即触发保存', async () => {
+    const { wrapper } = mountMemo([
+      { id: '1', title: '测试', content: '失焦测试', pinned: false, updatedAt: Date.now() },
+    ]);
+    await flushPromises();
+
+    const titleInput = wrapper.find<HTMLInputElement>('.doc-title-input');
+    await titleInput.setValue('失焦内容');
+    await titleInput.trigger('input');
+
+    // 模拟 window blur
+    window.dispatchEvent(new Event('blur'));
+    await flushPromises();
+
+    const backup = localStorage.getItem('fasty-memo-notes-backup-v1');
+    expect(backup).toContain('失焦内容');
+  });
+
+  it('组件卸载前强制提交保存', async () => {
+    const { wrapper } = mountMemo([
+      { id: '1', title: '测试', content: '卸载测试', pinned: false, updatedAt: Date.now() },
+    ]);
+    await flushPromises();
+
+    const titleInput = wrapper.find<HTMLInputElement>('.doc-title-input');
+    await titleInput.setValue('卸载前保存的内容');
+    await titleInput.trigger('input');
+
+    wrapper.unmount();
+    await flushPromises();
+
+    const backup = localStorage.getItem('fasty-memo-notes-backup-v1');
+    expect(backup).toContain('卸载前保存的内容');
+  });
+
+  it('当 pluginData 为空时能自动从 localStorage 灾备中恢复数据', async () => {
+    // 预置 localStorage 灾备数据
+    const backupNotes = [
+      { id: 'backup-1', title: '灾备笔记', content: '防丢失恢复内容', pinned: false, updatedAt: Date.now() },
+    ];
+    localStorage.setItem('fasty-memo-notes-backup-v1', JSON.stringify(backupNotes));
+
+    // 挂载空 pluginData
+    const { wrapper } = mountMemo([]);
+    await flushPromises();
+
+    // 应该成功从灾备中恢复
+    const items = wrapper.findAll('.note-item');
+    expect(items.length).toBe(1);
+    expect(items[0].text()).toContain('灾备笔记');
   });
 });

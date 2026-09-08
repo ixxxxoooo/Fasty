@@ -51,7 +51,7 @@ async function notifyUiReadyForShow() {
  * pin / chrome=compact|none 的分离窗需要，避免双层 chrome
  */
 /** 已知无外壳插件（manifest 未加载时的兜底） */
-const BARE_FALLBACK_IDS = new Set(['desktop-pet']);
+const BARE_FALLBACK_IDS = new Set(['desktop-pet', 'sticky-notes']);
 
 const isSuperPanel = computed(() => route.path === '/super-panel');
 

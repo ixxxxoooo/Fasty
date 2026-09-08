@@ -204,6 +204,102 @@ pub fn restore_app_windows() {
 #[cfg(not(target_os = "macos"))]
 pub fn restore_app_windows() {}
 
+/// 获取当前前台活跃应用名称（macOS 原生 Cocoa 极速调用，耗时 <0.01ms）
+#[cfg(target_os = "macos")]
+pub fn get_frontmost_app_name() -> Option<String> {
+    #[link(name = "objc")]
+    extern "C" {
+        fn objc_getClass(name: *const u8) -> *mut std::ffi::c_void;
+        fn sel_registerName(name: *const u8) -> *mut std::ffi::c_void;
+    }
+    #[allow(improper_ctypes)]
+    #[link(name = "objc")]
+    extern "C" {
+        fn objc_msgSend(
+            obj: *mut std::ffi::c_void,
+            sel: *mut std::ffi::c_void,
+            ...
+        ) -> *mut std::ffi::c_void;
+    }
+
+    unsafe {
+        let cls = objc_getClass(b"NSWorkspace\0".as_ptr());
+        if cls.is_null() {
+            return get_active_window().ok().map(|w| w.app_name);
+        }
+        let shared_sel = sel_registerName(b"sharedWorkspace\0".as_ptr());
+        let ws = objc_msgSend(cls, shared_sel);
+        if ws.is_null() {
+            return get_active_window().ok().map(|w| w.app_name);
+        }
+        let front_sel = sel_registerName(b"frontmostApplication\0".as_ptr());
+        let app = objc_msgSend(ws, front_sel);
+        if app.is_null() {
+            return get_active_window().ok().map(|w| w.app_name);
+        }
+        let name_sel = sel_registerName(b"localizedName\0".as_ptr());
+        let name_obj = objc_msgSend(app, name_sel);
+        if name_obj.is_null() {
+            return get_active_window().ok().map(|w| w.app_name);
+        }
+        let utf8_sel = sel_registerName(b"UTF8String\0".as_ptr());
+        let c_str = objc_msgSend(name_obj, utf8_sel) as *const std::os::raw::c_char;
+        if c_str.is_null() {
+            return get_active_window().ok().map(|w| w.app_name);
+        }
+        let name = std::ffi::CStr::from_ptr(c_str).to_string_lossy().to_string();
+        let trimmed = name.trim().to_string();
+        if trimmed.is_empty() {
+            get_active_window().ok().map(|w| w.app_name)
+        } else {
+            Some(trimmed)
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn get_frontmost_app_name() -> Option<String> {
+    None
+}
+
+/// 获取 macOS NSPasteboard changeCount（剪贴板变更计数器）
+#[cfg(target_os = "macos")]
+pub fn get_pasteboard_change_count() -> isize {
+    #[link(name = "objc")]
+    extern "C" {
+        fn objc_getClass(name: *const u8) -> *mut std::ffi::c_void;
+        fn sel_registerName(name: *const u8) -> *mut std::ffi::c_void;
+    }
+    #[allow(improper_ctypes)]
+    #[link(name = "objc")]
+    extern "C" {
+        fn objc_msgSend(
+            obj: *mut std::ffi::c_void,
+            sel: *mut std::ffi::c_void,
+            ...
+        ) -> *mut std::ffi::c_void;
+    }
+
+    unsafe {
+        let cls = objc_getClass(b"NSPasteboard\0".as_ptr());
+        if cls.is_null() {
+            return -1;
+        }
+        let gen_sel = sel_registerName(b"generalPasteboard\0".as_ptr());
+        let pb = objc_msgSend(cls, gen_sel);
+        if pb.is_null() {
+            return -1;
+        }
+        let cc_sel = sel_registerName(b"changeCount\0".as_ptr());
+        objc_msgSend(pb, cc_sel) as isize
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn get_pasteboard_change_count() -> isize {
+    -1
+}
+
 /// 获取当前活动窗口信息（macOS）
 ///
 /// 通过单次 AppleScript 获取前台应用名称、Bundle ID 和窗口标题（耗时从 ~200ms 降至 ~40ms）

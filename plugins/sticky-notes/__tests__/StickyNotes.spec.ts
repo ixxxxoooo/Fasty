@@ -1,0 +1,115 @@
+// @author ixxxxoooo
+import { flushPromises } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { renderMarkdown } from '@/composables/useMarkdown';
+import { mountWithI18n } from '@/utils/testUtils';
+import { DEFAULT_SETTINGS, getColorTheme, getNextRandomColor, NOTE_COLORS } from '../constants';
+import StickyNotes from '../StickyNotes.vue';
+
+vi.mock('@/services/fasty-api', () => ({
+  fasty: {
+    clipboard: { write: vi.fn().mockResolvedValue(true) },
+    db: {
+      get: vi.fn().mockResolvedValue(null),
+      put: vi.fn().mockResolvedValue(true),
+    },
+  },
+}));
+
+describe('stickyNotes 便签核心逻辑与组件测试', () => {
+  it('色彩库配置完整，应包含 8 种高颜值马卡龙主题色', () => {
+    expect(NOTE_COLORS.length).toBe(8);
+    const ids = NOTE_COLORS.map(c => c.id);
+    expect(ids).toContain('yellow');
+    expect(ids).toContain('green');
+    expect(ids).toContain('rose');
+    expect(ids).toContain('blue');
+    expect(ids).toContain('purple');
+    expect(ids).toContain('orange');
+    expect(ids).toContain('gray');
+    expect(ids).toContain('night');
+
+    for (const color of NOTE_COLORS) {
+      expect(color.bgLight).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(color.bgDark).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(color.textLight).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(color.textDark).toMatch(/^#[0-9A-F]{6}$/i);
+    }
+  });
+
+  it('默认每次新建便签的颜色都不一样 (getNextRandomColor 轮换算法)', () => {
+    for (const currentColor of NOTE_COLORS) {
+      for (let i = 0; i < 10; i++) {
+        const nextColor = getNextRandomColor(currentColor.id);
+        expect(nextColor).not.toBe(currentColor.id);
+        expect(NOTE_COLORS.map(c => c.id)).toContain(nextColor);
+      }
+    }
+  });
+
+  it('getColorTheme 应能正确返回对应的颜色主题或回退到经典黄', () => {
+    const green = getColorTheme('green');
+    expect(green.id).toBe('green');
+    expect(green.bgLight).toBe('#DFF3E4');
+
+    const fallback = getColorTheme('non-existent');
+    expect(fallback.id).toBe('yellow');
+  });
+
+  it('便签默认设置项应正确初始化，默认置顶与分离开启，标题栏默认自动隐藏', () => {
+    expect(DEFAULT_SETTINGS.defaultAlwaysOnTop).toBe(true);
+    expect(DEFAULT_SETTINGS.defaultAutoDetach).toBe(true);
+    expect(DEFAULT_SETTINGS.autoHideHeader).toBe(true);
+    expect(DEFAULT_SETTINGS.fontSize).toBe('md');
+    expect(DEFAULT_SETTINGS.opacity).toBe(100);
+  });
+
+  it('markdown 即时预览渲染测试', () => {
+    const markdown = '# 便签清单\n- 任务 1\n- 任务 2\n**重要事项**';
+    const html = renderMarkdown(markdown);
+    expect(html).toContain('<h1>便签清单</h1>');
+    expect(html).toContain('<li>任务 1</li>');
+    expect(html).toContain('<strong>重要事项</strong>');
+  });
+
+  it('组件挂载与交互测试：Typora 风格富文本、上层悬浮控制栏', async () => {
+    const wrapper = mountWithI18n(StickyNotes, {
+      global: {
+        provide: {
+          'pluginData': {},
+          'Symbol(route location)': { query: {} },
+        },
+      },
+    });
+    await flushPromises();
+
+    // 验证组件存在与悬浮条
+    expect(wrapper.exists()).toBe(true);
+    expect(wrapper.find('.sticky-floating-bar').exists()).toBe(true);
+
+    // 验证 TipTap 编辑器容器存在，无需预览/编辑切换
+    expect(wrapper.find('.tiptap-wrapper').exists()).toBe(true);
+    expect(wrapper.find('.sticky-body').exists()).toBe(true);
+
+    // 验证悬浮控制条按钮
+    // 验证悬浮控制条按钮（新建、历史、换色、置顶、设置等）
+    const buttons = wrapper.findAll('.floating-btn');
+    expect(buttons.length).toBeGreaterThanOrEqual(4);
+
+    // 验证点击历史便签按钮打开抽屉
+    const historyBtn = buttons.find(
+      b => b.attributes('title')?.includes('便签列表') || b.attributes('title')?.includes('Note History'),
+    );
+    expect(historyBtn).toBeDefined();
+    await historyBtn?.trigger('click');
+    await flushPromises();
+
+    // 抽屉应存在且包含标题与搜索输入框
+    const drawer = wrapper.find('.history-drawer');
+    expect(drawer.exists()).toBe(true);
+    expect(drawer.find('.history-search-input').exists()).toBe(true);
+    expect(drawer.find('.history-list').exists()).toBe(true);
+
+    wrapper.unmount();
+  });
+});

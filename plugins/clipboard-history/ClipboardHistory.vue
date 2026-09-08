@@ -7,6 +7,7 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import {
+  AppWindow,
   Check,
   ClipboardList,
   Copy,
@@ -415,13 +416,29 @@ function getFileName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
+/** 解析可能为 SQLite UTC 格式的时间串 */
+function parseDate(dateStr: string): Date {
+  if (!dateStr)
+    return new Date();
+  let s = dateStr.trim();
+  // 兼容 SQLite 'YYYY-MM-DD HH:mm:ss' 格式，转为 UTC ISO 字符串以准确计算本地时间
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) {
+    s = `${s.replace(' ', 'T')}Z`;
+  }
+  else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(s)) {
+    s = `${s}Z`;
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? new Date(dateStr) : d;
+}
+
 /** 格式化时间显示 */
 function formatTime(dateStr: string): string {
-  const date = new Date(dateStr);
+  const date = parseDate(dateStr);
   if (isNaN(date.getTime()))
     return dateStr;
   const now = new Date();
-  const diff = now.getTime() - date.getTime();
+  const diff = Math.max(0, now.getTime() - date.getTime());
   if (diff < 60000)
     return t('clipboard.justNow');
   if (diff < 3600000)
@@ -524,8 +541,9 @@ useKeyboard([
   },
 ]);
 
-/** 定时刷新列表 */
+/** 定时刷新列表与剪贴板实时监听 */
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
+let clipboardChangeUnlisten: (() => void) | null = null;
 
 /** 初始命令（launcher / 快捷键 / 超级面板直达时传入，如 features.code） */
 const initialCommand = inject<import('vue').ComputedRef<string>>('initialCommand');
@@ -556,6 +574,13 @@ onMounted(async () => {
   }
 
   await loadEntries();
+
+  // 监听系统剪贴板变化事件，实时刷新列表（置顶重复制条目或插入新条目）
+  clipboardChangeUnlisten = await fasty.clipboard.onClipboardChange(() => {
+    if (!searchQuery.value.trim())
+      void loadEntries();
+  });
+
   refreshTimer = setInterval(() => {
     if (!searchQuery.value.trim())
       void loadEntries();
@@ -565,6 +590,8 @@ onMounted(async () => {
 onUnmounted(() => {
   if (subInputUnlisten)
     subInputUnlisten();
+  if (clipboardChangeUnlisten)
+    clipboardChangeUnlisten();
   void fasty.removeSubInput();
   if (copyTimer)
     clearTimeout(copyTimer);
@@ -695,7 +722,8 @@ onUnmounted(() => {
         <button
           v-for="cat in categories"
           :key="cat.key"
-          class="category-tab" :class="[{ active: activeCategory === cat.key }]"
+          class="category-tab"
+          :class="[{ active: activeCategory === cat.key }]"
           @click="switchCategory(cat.key)"
         >
           <component :is="cat.icon" :size="13" />
@@ -738,7 +766,8 @@ onUnmounted(() => {
         v-for="(entry, index) in displayEntries"
         :key="entry.id"
         :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
-        class="entry-item" :class="[
+        class="entry-item"
+        :class="[
           {
             pinned: entry.is_pinned,
             favorited: entry.is_favorited,
@@ -774,6 +803,14 @@ onUnmounted(() => {
           <div class="entry-meta">
             <span v-if="entry.is_favorited" class="entry-badge fav">
               <Star :size="10" /> {{ $t('clipboard.favorited') }}
+            </span>
+            <span
+              v-if="entry.source_app"
+              class="entry-source"
+              :title="$t('clipboard.sourceApp', { app: entry.source_app })"
+            >
+              <AppWindow :size="10" class="source-icon" />
+              <span class="source-name">{{ entry.source_app }}</span>
             </span>
             <span class="entry-time">{{ formatTime(entry.created_at) }}</span>
             <span v-if="entry.content_type !== 'text'" class="entry-type-badge">
@@ -1048,6 +1085,27 @@ onUnmounted(() => {
 .entry-badge.fav {
   background: color-mix(in srgb, var(--color-warning) 12%, transparent);
   color: var(--color-warning);
+}
+.entry-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  max-width: 140px;
+  user-select: none;
+}
+.entry-source .source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entry-source .source-icon {
+  opacity: 0.7;
+  flex-shrink: 0;
 }
 .entry-type-badge {
   padding: 0 4px;

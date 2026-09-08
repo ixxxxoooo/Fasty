@@ -180,7 +180,7 @@ async function detachSettingsWindow() {
   }
 }
 
-/** Esc：主窗返回；独立窗关闭。⌘D 分离设置窗 */
+/** Esc：主窗返回；独立窗关闭。⌘W 独立窗关闭。⌘D 分离设置窗 */
 useKeyboard([
   {
     key: 'Escape',
@@ -190,6 +190,17 @@ useKeyboard([
       }
       else {
         goBack();
+      }
+    },
+    fireInInput: true,
+  },
+  {
+    key: 'w',
+    meta: true,
+    handler: (e) => {
+      if (isStandalone.value) {
+        e?.preventDefault?.();
+        void closeWindow();
       }
     },
     fireInInput: true,
@@ -272,7 +283,8 @@ onMounted(async () => {
         <button
           v-for="section in sections"
           :key="section.id"
-          class="nav-item" :class="[{ active: activeSection === section.id }]"
+          class="nav-item"
+          :class="[{ active: activeSection === section.id }]"
           @click="activeSection = section.id"
         >
           <component :is="section.icon" :size="16" class="nav-icon" />

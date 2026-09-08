@@ -1,10 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
-import { ref } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import ClipboardHistory from '../ClipboardHistory.vue';
-import { getClipboardFavorites, getClipboardHistory } from '@/services/tauri';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
+import { getClipboardFavorites, getClipboardHistory } from '@/services/tauri';
+import ClipboardHistory from '../ClipboardHistory.vue';
 
 // ── Mock 宿主与插件 API ──
 vi.mock('@/services/fasty-api', () => ({
@@ -12,7 +12,10 @@ vi.mock('@/services/fasty-api', () => ({
     setSubInput: vi.fn(async () => () => {}),
     setSubInputValue: vi.fn(),
     removeSubInput: vi.fn(),
-    clipboard: { readImage: vi.fn() },
+    clipboard: {
+      readImage: vi.fn(),
+      onClipboardChange: vi.fn(async () => () => {}),
+    },
   },
 }));
 
@@ -36,12 +39,9 @@ vi.mock('@/composables/useKeyboard', () => ({
   useKeyboard: vi.fn(() => {}),
 }));
 
-vi.mock('vue-i18n', () => {
-  const { ref } = require('vue');
-  return {
-    useI18n: () => ({ t: (k: string) => k, locale: ref('zh-CN') }),
-  };
-});
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (k: string) => k, locale: { value: 'zh-CN' } }),
+}));
 
 const entry = {
   id: 1,
@@ -68,7 +68,7 @@ function mountWith(options: { command?: string } = {}) {
   });
 }
 
-describe('ClipboardHistory 收藏分类', () => {
+describe('clipboardHistory 收藏分类', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (fasty.setSubInput as any).mockImplementation(async () => () => {});
@@ -117,7 +117,7 @@ describe('ClipboardHistory 收藏分类', () => {
     wrapper.unmount();
   });
 });
-describe('ClipboardHistory 双击填充', () => {
+describe('clipboardHistory 双击填充', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
@@ -176,6 +176,32 @@ describe('ClipboardHistory 双击填充', () => {
     expect(hideWindow).not.toHaveBeenCalled();
     expect(simulatePaste).not.toHaveBeenCalled();
 
+    wrapper.unmount();
+  });
+
+  it('条目含有 source_app 时应正常渲染来源应用徽标', async () => {
+    (getClipboardHistory as any).mockResolvedValue([{ ...entry, source_app: 'Google Chrome' }]);
+
+    const wrapper = mountWith();
+    await flushPromises();
+
+    const sourceBadge = wrapper.find('.entry-source');
+    expect(sourceBadge.exists()).toBe(true);
+    expect(sourceBadge.text()).toContain('Google Chrome');
+    wrapper.unmount();
+  });
+
+  it('刚复制的条目（SQLite 或 ISO 格式）应正确显示为刚刚，无 8 小时偏差', async () => {
+    // 模拟 SQLite UTC 时间字符串（与当前时间一致）
+    const nowUtc = new Date().toISOString();
+    (getClipboardHistory as any).mockResolvedValue([{ ...entry, created_at: nowUtc }]);
+
+    const wrapper = mountWith();
+    await flushPromises();
+
+    const timeSpan = wrapper.find('.entry-time');
+    expect(timeSpan.exists()).toBe(true);
+    expect(timeSpan.text()).toBe('clipboard.justNow');
     wrapper.unmount();
   });
 });

@@ -1,32 +1,32 @@
 // @author ixxxxoooo
 // 全局键盘快捷键管理 composable
-import { onMounted, onUnmounted } from 'vue';
+import { onActivated, onDeactivated, onMounted, onUnmounted } from 'vue';
 
 /** 快捷键配置 */
 export interface ShortcutConfig {
   /** 按键（如 'k', 'Enter', 'Escape', 'ArrowDown'） */
-  key: string;
+  key: string
   /** 是否需要 Meta(⌘)/Ctrl 键 */
-  meta?: boolean;
+  meta?: boolean
   /** 是否需要 Shift 键 */
-  shift?: boolean;
+  shift?: boolean
   /** 是否需要 Alt 键 */
-  alt?: boolean;
+  alt?: boolean
   /** 回调处理函数 */
-  handler: (event: KeyboardEvent) => void;
+  handler: (event: KeyboardEvent) => void
   /** 是否阻止默认行为，默认 true */
-  preventDefault?: boolean;
+  preventDefault?: boolean
   /**
    * 当焦点在输入框/文本域/编辑器内时是否仍然触发
    * 默认 false — 输入框内只触发带 meta 修饰的快捷键
    * Escape 等系统级快捷键应设为 true
    */
-  fireInInput?: boolean;
+  fireInInput?: boolean
   /**
    * 条件跳过：返回 true 时该快捷键不处理
    * 事件可继续传播给其他监听
    */
-  skipWhen?: () => boolean;
+  skipWhen?: () => boolean
 }
 
 /**
@@ -34,7 +34,9 @@ export interface ShortcutConfig {
  * @param el 目标元素
  * @returns 是否在编辑器内
  */
-function isInCodeEditor(el: HTMLElement): boolean {
+function isInCodeEditor(el: HTMLElement | null): boolean {
+  if (!el || typeof el.closest !== 'function')
+    return false;
   return !!el.closest('.cm-editor');
 }
 
@@ -43,13 +45,10 @@ function isInCodeEditor(el: HTMLElement): boolean {
  * @param el 目标元素
  * @returns 是否为输入元素
  */
-function isInputElement(el: HTMLElement): boolean {
-  return (
-    el.tagName === 'INPUT' ||
-    el.tagName === 'TEXTAREA' ||
-    el.isContentEditable ||
-    isInCodeEditor(el)
-  );
+function isInputElement(el: HTMLElement | null): boolean {
+  if (!el)
+    return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || isInCodeEditor(el);
 }
 
 /**
@@ -57,22 +56,29 @@ function isInputElement(el: HTMLElement): boolean {
  *
  * 使用冒泡阶段监听，不干扰 CodeMirror 等第三方编辑器的内部键盘处理。
  * 只对匹配的快捷键调用 preventDefault，不调用 stopPropagation（避免阻断事件链）。
+ * 原生适配 Vue KeepAlive：组件切出后台（deactivated）时彻底注销监听，防止干扰子页面与插件。
  *
  * @param shortcuts 快捷键配置列表
  */
 export function useKeyboard(shortcuts: ShortcutConfig[]) {
+  let isActive = true;
+
   /**
    * 键盘按下事件处理
    * @param event 键盘事件
    */
   function handleKeyDown(event: KeyboardEvent) {
+    if (!isActive)
+      return;
+
     const target = event.target as HTMLElement;
     const inInput = isInputElement(target);
     const inEditor = isInCodeEditor(target);
 
     for (const shortcut of shortcuts) {
       // 按键匹配（大小写不敏感）
-      if (event.key.toLowerCase() !== shortcut.key.toLowerCase()) continue;
+      if (event.key.toLowerCase() !== shortcut.key.toLowerCase())
+        continue;
 
       // 修饰键精确匹配
       const wantMeta = !!shortcut.meta;
@@ -80,19 +86,25 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
       const wantAlt = !!shortcut.alt;
       const hasMeta = event.metaKey || event.ctrlKey;
 
-      if (wantMeta !== hasMeta) continue;
-      if (wantShift !== event.shiftKey) continue;
-      if (wantAlt !== event.altKey) continue;
+      if (wantMeta !== hasMeta)
+        continue;
+      if (wantShift !== event.shiftKey)
+        continue;
+      if (wantAlt !== event.altKey)
+        continue;
 
       // 条件跳过
-      if (shortcut.skipWhen?.()) continue;
+      if (shortcut.skipWhen?.())
+        continue;
 
       // 编辑器内：只允许带 meta 修饰的快捷键通过
       // 其他按键（方向键、Enter、字母等）必须交给编辑器处理
-      if (inEditor && !wantMeta && !shortcut.fireInInput) continue;
+      if (inEditor && !wantMeta && !shortcut.fireInInput)
+        continue;
 
       // 普通输入框内：非 meta 快捷键仅在 fireInInput=true 时触发
-      if (inInput && !inEditor && !wantMeta && !shortcut.fireInInput) continue;
+      if (inInput && !inEditor && !wantMeta && !shortcut.fireInInput)
+        continue;
 
       // 匹配成功 — 执行
       if (shortcut.preventDefault !== false) {
@@ -104,11 +116,25 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
   }
 
   onMounted(() => {
+    isActive = true;
     // 冒泡阶段监听，让 CodeMirror 等组件先处理键盘事件
     window.addEventListener('keydown', handleKeyDown, false);
   });
 
   onUnmounted(() => {
+    isActive = false;
+    window.removeEventListener('keydown', handleKeyDown, false);
+  });
+
+  // 支持 KeepAlive 缓存组件：离开视口时卸载并静默，返回时重新绑定
+  onActivated(() => {
+    isActive = true;
+    window.removeEventListener('keydown', handleKeyDown, false);
+    window.addEventListener('keydown', handleKeyDown, false);
+  });
+
+  onDeactivated(() => {
+    isActive = false;
     window.removeEventListener('keydown', handleKeyDown, false);
   });
 }
@@ -219,7 +245,7 @@ function formatCodeKey(code: string): string {
     Backquote: '`',
     BracketLeft: '[',
     BracketRight: ']',
-    Quote: "'",
+    Quote: '\'',
     ArrowUp: '↑',
     ArrowDown: '↓',
     ArrowLeft: '←',

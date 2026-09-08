@@ -1,10 +1,21 @@
 <!-- @author ixxxxoooo -->
 <!-- 备忘录 — Typora 极简风格：左侧可折叠列表 + 右侧无干扰沉浸式书写 -->
 <script setup lang="ts">
+import { invoke } from '@tauri-apps/api/core';
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
-import { FileText, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2, Volume2, VolumeX } from 'lucide-vue-next';
+import {
+  FileText,
+  Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-vue-next';
 import Turndown from 'turndown';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -26,6 +37,15 @@ const rawPluginData = inject<any>('pluginData');
 const notes = ref<MemoNote[]>([]);
 const activeId = ref<string | null>(null);
 const searchQuery = ref('');
+
+/** 保存状态与 3 秒自动保存调度 */
+const saveStatus = ref<'saved' | 'saving' | 'unsaved'>('saved');
+const lastSavedTime = ref<string>('');
+const isDirty = ref(false);
+const MEMO_BACKUP_STORAGE_KEY = 'fasty-memo-notes-backup-v1';
+
+let autoSaveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let autoSaveHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
 /** 获取宿主注入的插件存储容器（兼容普通 reactive 对象与 Ref） */
 function getStorage(): Record<string, any> | null {
@@ -84,6 +104,24 @@ const editor = useEditor({
   onUpdate: ({ editor: ed }) => syncFromEditor(ed),
 });
 
+/** 强制提取当前 Tiptap 编辑器最新内容同步至当前笔记（切换/失焦/关闭前必须调用） */
+function flushCurrentEditorToNote() {
+  if (applyingExternal || !editor.value)
+    return;
+  const note = activeNote.value;
+  if (!note)
+    return;
+  try {
+    const html = editor.value.getHTML();
+    if (html !== undefined && html !== null) {
+      note.content = turndown.turndown(html);
+    }
+  }
+  catch {
+    // 忽略转换异常
+  }
+}
+
 /** 将当前选中笔记内容推入编辑器（切换笔记时） */
 function applyNoteToEditor(note: MemoNote | null) {
   if (!note || !editor.value)
@@ -107,24 +145,122 @@ function syncFromEditor(ed: { getHTML: () => string }) {
 /** 选中笔记切换时同步编辑器内容 */
 watch(activeId, () => applyNoteToEditor(activeNote.value));
 
-/** 加载持久化数据（从宿主 pluginData 中恢复） */
-function loadData() {
-  const storage = getStorage();
-  if (storage && Array.isArray(storage.notes)) {
-    notes.value = storage.notes;
-  }
-}
-
-/** 保存到 pluginData（宿主 usePluginAutoSave 会自动防抖存入 SQLite） */
-function saveData() {
+/** 同步写入宿主 pluginData（供独立窗口分离与宿主响应式监听） */
+function syncToStorage() {
   const storage = getStorage();
   if (storage) {
     storage.notes = JSON.parse(JSON.stringify(notes.value));
   }
 }
 
-/** 深度监听备忘录变动，自动同步持久化 */
-watch(notes, saveData, { deep: true });
+/** 加载持久化数据（三级容灾：pluginData -> SQLite -> localStorage） */
+async function loadData() {
+  // 1. 优先从宿主 pluginData 中恢复
+  const storage = getStorage();
+  if (storage && Array.isArray(storage.notes) && storage.notes.length > 0) {
+    notes.value = storage.notes;
+    return;
+  }
+
+  // 2. 尝试从 SQLite 数据库直接读取
+  try {
+    const raw = await invoke<string | null>('db_get', { pluginId: 'memo', key: 'data' });
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.notes) && parsed.notes.length > 0) {
+        notes.value = parsed.notes;
+        syncToStorage();
+        return;
+      }
+    }
+  }
+  catch {
+    // 忽略
+  }
+
+  // 3. 尝试从 localStorage 灾备恢复
+  try {
+    const backup = localStorage.getItem(MEMO_BACKUP_STORAGE_KEY);
+    if (backup) {
+      const parsed = JSON.parse(backup);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        notes.value = parsed;
+        syncToStorage();
+      }
+    }
+  }
+  catch {
+    // 忽略
+  }
+}
+
+/** 立即强刷盘持久化数据（直写 SQLite + localStorage + pluginData） */
+async function saveDataNow() {
+  // 1. 提取可能尚未同步的编辑器内容
+  flushCurrentEditorToNote();
+  if (activeNote.value) {
+    activeNote.value.updatedAt = Date.now();
+  }
+
+  saveStatus.value = 'saving';
+  const payload = JSON.parse(JSON.stringify(notes.value));
+
+  // 2. 同步写入宿主 pluginData
+  const storage = getStorage();
+  if (storage) {
+    storage.notes = payload;
+  }
+
+  // 3. 极速同步写入 localStorage（毫秒级本地灾备）
+  try {
+    localStorage.setItem(MEMO_BACKUP_STORAGE_KEY, JSON.stringify(payload));
+  }
+  catch {
+    // 忽略存储超限等异常
+  }
+
+  // 4. 直写后端 SQLite 数据库
+  try {
+    await invoke('db_put', { pluginId: 'memo', key: 'data', value: JSON.stringify({ notes: payload }) });
+  }
+  catch {
+    try {
+      await fasty.db.put('data', JSON.stringify({ notes: payload }));
+    }
+    catch {
+      // 忽略非 Tauri / 无权限情况
+    }
+  }
+
+  isDirty.value = false;
+  saveStatus.value = 'saved';
+  const now = new Date();
+  lastSavedTime.value = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+/** 计划 3 秒自动保存（防抖） */
+function scheduleAutoSave() {
+  isDirty.value = true;
+  saveStatus.value = 'unsaved';
+  if (autoSaveDebounceTimer) {
+    clearTimeout(autoSaveDebounceTimer);
+  }
+  autoSaveDebounceTimer = setTimeout(() => {
+    void saveDataNow();
+  }, 3000);
+}
+
+/** 深度监听备忘录变动，保持宿主响应式对象同步，并安排 3 秒自动保存 */
+watch(
+  notes,
+  () => {
+    syncToStorage();
+    isDirty.value = true;
+    saveStatus.value = 'unsaved';
+    scheduleAutoSave();
+  },
+  { deep: true },
+);
 
 /** 当前选中的备忘录 */
 const activeNote = computed(() => notes.value.find(n => n.id === activeId.value) ?? null);
@@ -208,6 +344,7 @@ function plainPreview(content: string): string {
 
 /** 新增备忘录 */
 function addNote() {
+  flushCurrentEditorToNote();
   const note: MemoNote = {
     id: `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: '',
@@ -217,7 +354,8 @@ function addNote() {
   };
   notes.value.unshift(note);
   activeId.value = note.id;
-  saveData();
+  isDirty.value = true;
+  void saveDataNow();
 }
 
 /** 删除备忘录 */
@@ -226,18 +364,62 @@ function deleteNote(id: string) {
   if (activeId.value === id) {
     activeId.value = filteredNotes.value[0]?.id ?? null;
   }
-  saveData();
+  isDirty.value = true;
+  void saveDataNow();
 }
 
 /** 更新备忘录字段（允许标题完全删空，绝不强制覆盖回写） */
 function touchNote(note: MemoNote) {
   note.updatedAt = Date.now();
-  saveData();
+  syncToStorage();
+  scheduleAutoSave();
 }
 
-/** 选中备忘录 */
+/** 选中备忘录（切换前先强制提交当前笔记内容并立即落盘，杜绝丢数据与覆写） */
 function selectNote(id: string) {
+  if (activeId.value === id)
+    return;
+  flushCurrentEditorToNote();
+  if (isDirty.value) {
+    void saveDataNow();
+  }
   activeId.value = id;
+}
+
+/** 快捷键 Cmd+S / Ctrl+S 立即手动保存 */
+function handleKeydown(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    e.stopPropagation();
+    void saveDataNow();
+  }
+}
+
+/** 窗口失焦时立即提交保存 */
+function handleWindowBlur() {
+  if (isDirty.value) {
+    void saveDataNow();
+  }
+}
+
+/** 页面可见性变更（隐藏或切换标签时立即提交） */
+function handleVisibilityChange() {
+  if (document.hidden && isDirty.value) {
+    void saveDataNow();
+  }
+}
+
+/** 页面卸载或关闭前极速备份并提交 */
+function handleBeforeUnload() {
+  flushCurrentEditorToNote();
+  const payload = JSON.parse(JSON.stringify(notes.value));
+  try {
+    localStorage.setItem(MEMO_BACKUP_STORAGE_KEY, JSON.stringify(payload));
+  }
+  catch {
+    // 忽略
+  }
+  void saveDataNow();
 }
 
 /** TTS 朗读状态 */
@@ -266,10 +448,23 @@ async function speakNote() {
 }
 
 onMounted(() => {
-  loadData();
+  void loadData();
   if (notes.value.length && !activeId.value) {
     activeId.value = filteredNotes.value[0]?.id ?? null;
   }
+
+  // 3秒轮询心跳定时器（确保打字不间断时也能每 3 秒稳定保存一次）
+  autoSaveHeartbeatTimer = setInterval(() => {
+    if (isDirty.value) {
+      void saveDataNow();
+    }
+  }, 3000);
+
+  window.addEventListener('keydown', handleKeydown);
+  window.addEventListener('blur', handleWindowBlur);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  window.addEventListener('pagehide', handleBeforeUnload);
 });
 
 /** 列表变化时确保选中项有效 */
@@ -280,6 +475,24 @@ watch(filteredNotes, (list) => {
 });
 
 onUnmounted(async () => {
+  if (autoSaveDebounceTimer) {
+    clearTimeout(autoSaveDebounceTimer);
+  }
+  if (autoSaveHeartbeatTimer) {
+    clearInterval(autoSaveHeartbeatTimer);
+  }
+  window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('blur', handleWindowBlur);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+  window.removeEventListener('pagehide', handleBeforeUnload);
+
+  // 卸载前强制提交
+  flushCurrentEditorToNote();
+  if (isDirty.value) {
+    void saveDataNow();
+  }
+
   if (isSpeaking.value) {
     await fasty.tts.stop().catch(() => {});
   }
@@ -308,7 +521,8 @@ onUnmounted(async () => {
           <button
             v-for="note in filteredNotes"
             :key="note.id"
-            class="note-item" :class="[{ active: note.id === activeId }]"
+            class="note-item"
+            :class="[{ active: note.id === activeId }]"
             @click="selectNote(note.id)"
           >
             <div class="note-item-top">
@@ -365,6 +579,10 @@ onUnmounted(async () => {
               class="doc-title-input"
               :placeholder="$t('memo.titlePlaceholder')"
               @input="touchNote(activeNote)"
+              @blur="
+                flushCurrentEditorToNote();
+                if (isDirty) void saveDataNow();
+              "
             >
 
             <div class="typora-editor">
@@ -375,7 +593,24 @@ onUnmounted(async () => {
 
         <!-- 极简底部状态栏 -->
         <footer class="editor-footer">
-          <span class="footer-stat">{{ $t('memo.wordsCount', { count: contentLength }) }}</span>
+          <div class="footer-left">
+            <div class="save-status-wrap" :title="$t('memo.manualSaveHint')">
+              <span class="status-dot" :class="saveStatus" />
+              <span v-if="saveStatus === 'saving'" class="status-text saving">
+                <Loader2 :size="11" class="spin-icon" />
+                {{ $t('memo.saving') }}
+              </span>
+              <span v-else-if="saveStatus === 'unsaved'" class="status-text unsaved">
+                {{ $t('memo.unsaved') }}
+              </span>
+              <span v-else class="status-text saved">
+                {{ lastSavedTime ? $t('memo.autoSavedAt', { time: lastSavedTime }) : $t('memo.saved') }}
+              </span>
+            </div>
+          </div>
+          <div class="footer-right">
+            <span class="footer-stat">{{ $t('memo.wordsCount', { count: contentLength }) }}</span>
+          </div>
         </footer>
       </template>
 
@@ -788,10 +1023,80 @@ onUnmounted(async () => {
 .editor-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   height: 26px;
   padding: 0 16px;
   flex-shrink: 0;
+  border-top: 1px solid var(--color-border-subtle, rgba(128, 128, 128, 0.08));
+}
+
+.footer-left,
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-status-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+  user-select: none;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.status-dot.saved {
+  background-color: var(--color-success, #10b981);
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.4);
+}
+
+.status-dot.saving {
+  background-color: var(--color-accent, #3b82f6);
+  box-shadow: 0 0 4px rgba(59, 130, 246, 0.4);
+  animation: pulse 1s infinite ease-in-out;
+}
+
+.status-dot.unsaved {
+  background-color: var(--color-warning, #f59e0b);
+  box-shadow: 0 0 4px rgba(245, 158, 11, 0.4);
+}
+
+.status-text {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  transition: color 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-text.unsaved {
+  color: var(--color-warning, #f59e0b);
+}
+
+.status-text.saving {
+  color: var(--color-accent, #3b82f6);
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .footer-stat {

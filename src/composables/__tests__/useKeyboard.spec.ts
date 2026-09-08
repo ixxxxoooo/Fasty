@@ -1,5 +1,5 @@
 // @author ixxxxoooo
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatShortcut } from '../useKeyboard';
 
 describe('formatShortcut', () => {
@@ -42,5 +42,67 @@ describe('formatShortcut', () => {
   it('应保留无修饰键的展示', () => {
     expect(formatShortcut('Escape')).toBe('Esc');
     expect(formatShortcut('Space')).toBe('␣');
+  });
+});
+
+describe('useKeyboard composable', () => {
+  it('在 KeepAlive 组件被 deactivated 时应停止响应，重新 activated 后恢复响应', async () => {
+    const { mount } = await import('@vue/test-utils');
+    const { defineComponent, h, ref, KeepAlive } = await import('vue');
+    const { useKeyboard } = await import('../useKeyboard');
+
+    const handler = vi.fn();
+
+    const ChildComponent = defineComponent({
+      name: 'ChildComponent',
+      setup() {
+        useKeyboard([
+          {
+            key: 'Enter',
+            handler,
+          },
+        ]);
+        return () => h('div', 'Child');
+      },
+    });
+
+    const showChild = ref(true);
+    const ParentComponent = defineComponent({
+      setup() {
+        return () =>
+          h('div', [
+            h(
+              KeepAlive,
+              null,
+              showChild.value ? h(ChildComponent, { key: 'child' }) : h('div', { key: 'other' }, 'Other'),
+            ),
+          ]);
+      },
+    });
+
+    const wrapper = mount(ParentComponent, { attachTo: document.body });
+    await wrapper.vm.$nextTick();
+
+    // 活跃状态下按下 Enter，应当触发 handler
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    // 切换离开 ChildComponent，进入 deactivated 状态
+    showChild.value = false;
+    await wrapper.vm.$nextTick();
+
+    // 非活跃状态下按下 Enter，绝不应当触发 handler
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    // 切换切回 ChildComponent，重新进入 activated 状态
+    showChild.value = true;
+    await wrapper.vm.$nextTick();
+
+    // 重新活跃后按下 Enter，应当恢复响应
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(handler).toHaveBeenCalledTimes(2);
+
+    wrapper.unmount();
   });
 });

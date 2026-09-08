@@ -1,0 +1,33 @@
+{
+  "id": "sticky-notes",
+  "name": "便签",
+  "main": "StickyNotes.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "桌面便签便利贴，默认独立置顶，Mini标签栏，支持 Markdown 即时预览与多色轮换",
+  "category": "utility",
+  "permissions": ["clipboard.read", "clipboard.write"],
+  "pluginSetting": {
+    "height": 340,
+    "detach": {
+      "width": 320,
+      "height": 340,
+      "minWidth": 260,
+      "minHeight": 240,
+      "alwaysOnTop": true,
+      "autoOpen": true,
+      "chrome": "none",
+      "resizable": true,
+      "shadow": true
+    }
+  },
+  "features": [
+    {
+      "code": "open",
+      "explain": "桌面便签便利贴，默认独立悬浮置顶",
+      "icon": "sticky-note",
+      "cmds": ["便签", "便利贴", "sticky", "sticky-notes", "stickynote", "quick-note", "桌面便签"]
+    }
+  ]
+}

@@ -5,9 +5,9 @@ import type { PastedImageData } from '@/components/search/SearchInput.vue';
 import type { ActionItem, ContentMatchResult, FileResult, SearchItem } from '@/types';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
@@ -38,6 +38,7 @@ defineOptions({ name: 'LauncherView' });
 const STANDARD_HEIGHT = 560;
 
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const searchStore = useSearchStore();
 const settingsStore = useSettingsStore();
@@ -738,7 +739,7 @@ watch(fileSearchEnabled, (enabled) => {
 const shortcuts = [
   {
     key: 'ArrowDown',
-    skipWhen: () => showActionPanel.value,
+    skipWhen: () => showActionPanel.value || route.path !== '/',
     handler: () => {
       const max = displayResults.value.length - 1;
       if (max < 0)
@@ -750,7 +751,7 @@ const shortcuts = [
   },
   {
     key: 'ArrowUp',
-    skipWhen: () => showActionPanel.value,
+    skipWhen: () => showActionPanel.value || route.path !== '/',
     handler: () => {
       if (searchStore.selectedIndex > 0)
         searchStore.selectedIndex--;
@@ -759,7 +760,7 @@ const shortcuts = [
   },
   {
     key: 'Enter',
-    skipWhen: () => showActionPanel.value,
+    skipWhen: () => showActionPanel.value || route.path !== '/',
     handler: () => {
       if (selectedItem.value) {
         void activateItem(selectedItem.value);
@@ -769,7 +770,7 @@ const shortcuts = [
   },
   {
     key: 'Escape',
-    skipWhen: () => showActionPanel.value,
+    skipWhen: () => showActionPanel.value || route.path !== '/',
     fireInInput: true,
     handler: () => {
       if (pastedImage.value) {
@@ -787,6 +788,7 @@ const shortcuts = [
   {
     key: 'k',
     meta: true,
+    skipWhen: () => route.path !== '/',
     handler: () => {
       showActionPanel.value = !showActionPanel.value;
     },
@@ -794,6 +796,7 @@ const shortcuts = [
   {
     key: ',',
     meta: true,
+    skipWhen: () => route.path !== '/',
     handler: () => {
       router.push('/settings');
     },
@@ -811,13 +814,20 @@ const dragUnlisteners: (() => void)[] = [];
  * @param selectAll 是否全选已有文本
  */
 function focusSearchInput(selectAll = false) {
+  if (route.path !== '/')
+    return;
+
   nextTick(() => {
+    if (route.path !== '/')
+      return;
     searchInputRef.value?.focus();
     if (selectAll) {
       searchInputRef.value?.select();
     }
   });
   setTimeout(() => {
+    if (route.path !== '/')
+      return;
     searchInputRef.value?.focus();
     if (selectAll) {
       searchInputRef.value?.select();
@@ -830,7 +840,7 @@ function focusSearchInput(selectAll = false) {
  * 无论当前焦点在列表还是背景，只要敲击任何可输入字符或退格键，自动聚焦并录入搜索框
  */
 function handleGlobalKeyDown(event: KeyboardEvent) {
-  if (showActionPanel.value)
+  if (route.path !== '/' || showActionPanel.value)
     return;
 
   const target = event.target as HTMLElement | null;
@@ -887,6 +897,20 @@ function handleGlobalKeyDown(event: KeyboardEvent) {
   }
 }
 
+/** 挂载全局按键与焦点监听（仅在激活且处于 Launcher 时生效） */
+function registerGlobalListeners() {
+  window.removeEventListener('keydown', handleGlobalKeyDown, true);
+  window.removeEventListener('focus', onWindowFocus);
+  window.addEventListener('keydown', handleGlobalKeyDown, true);
+  window.addEventListener('focus', onWindowFocus);
+}
+
+/** 注销全局按键与焦点监听 */
+function unregisterGlobalListeners() {
+  window.removeEventListener('keydown', handleGlobalKeyDown, true);
+  window.removeEventListener('focus', onWindowFocus);
+}
+
 /** 点击主界面背景空白区时自动让搜索输入框获焦 */
 function handleContainerClick(event: MouseEvent) {
   const target = event.target as HTMLElement | null;
@@ -898,17 +922,16 @@ function handleContainerClick(event: MouseEvent) {
 
 /** 窗口获得系统焦点时的处理函数 */
 function onWindowFocus() {
-  focusSearchInput();
+  if (route.path === '/') {
+    focusSearchInput();
+  }
 }
 
 /** Launcher 挂载时加载默认列表与设置 */
 onMounted(async () => {
-  // 挂载时立即保障聚焦搜索框
+  // 挂载时立即保障聚焦搜索框与注册监听
   focusSearchInput();
-
-  // 注册全局捕获阶段键盘转发（Type-to-Search）
-  window.addEventListener('keydown', handleGlobalKeyDown, true);
-  window.addEventListener('focus', onWindowFocus);
+  registerGlobalListeners();
 
   // 从插件返回（KeepAlive 首次也可能走这里）时揭开遮罩
   hideRouteCover();
@@ -923,10 +946,14 @@ onMounted(async () => {
     });
     // 监听 Rust 后端广播的窗口唤醒事件（无论通过快捷键还是系统唤醒）
     const unlistenShown = await listen('fasty:window-shown', () => {
-      focusSearchInput(true);
+      if (route.path === '/') {
+        focusSearchInput(true);
+      }
     });
     const unlistenTauriFocus = await listen('tauri://focus', () => {
-      focusSearchInput();
+      if (route.path === '/') {
+        focusSearchInput();
+      }
     });
     dragUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
   }
@@ -1003,15 +1030,20 @@ onMounted(async () => {
 onUnmounted(() => {
   if (fileSearchTimer)
     clearTimeout(fileSearchTimer);
-  window.removeEventListener('keydown', handleGlobalKeyDown, true);
-  window.removeEventListener('focus', onWindowFocus);
+  unregisterGlobalListeners();
   dragUnlisteners.forEach(fn => fn());
 });
 
-/** KeepAlive 从插件返回时揭开遮罩并重新聚焦 */
+/** KeepAlive 从插件返回时揭开遮罩并重新聚焦与绑定监听 */
 onActivated(() => {
   hideRouteCover();
+  registerGlobalListeners();
   focusSearchInput(true);
+});
+
+/** KeepAlive 进入后台（打开插件/设置等）时卸载监听，彻底释放全局按键与焦点控制权 */
+onDeactivated(() => {
+  unregisterGlobalListeners();
 });
 </script>
 

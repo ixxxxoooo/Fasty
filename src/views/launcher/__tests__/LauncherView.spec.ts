@@ -7,6 +7,7 @@ import LauncherView from '../LauncherView.vue';
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ path: '/' }),
 }));
 
 vi.mock('@/composables/useKeyboard', () => ({

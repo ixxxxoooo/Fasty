@@ -196,6 +196,7 @@ pub fn start_monitor() {
         };
 
         let mut poll_interval_ms = POLL_INTERVALS[0];
+        let mut last_change_count = crate::services::window_detector::get_pasteboard_change_count();
 
         loop {
             if !MONITOR_RUNNING.load(Ordering::SeqCst) {
@@ -203,43 +204,52 @@ pub fn start_monitor() {
                 break;
             }
 
-            // 只读一次文本，缓存结果供后续处理，避免同一轮重复访问剪贴板
-            let text_result = board.get_text();
-            let poll_hash = match &text_result {
-                Ok(text) => hash_fingerprint(text.trim()),
-                Err(arboard::Error::ContentNotAvailable) => hash_fingerprint(""),
-                Err(e) => {
-                    warn!("[clipboard] 读取文本失败: {e}");
-                    hash_fingerprint("")
-                }
-            };
-
-            {
-                let last = last_poll_text_hash().lock().unwrap();
-                if *last == poll_hash {
+            // macOS 下优先使用原生 NSPasteboard changeCount 检测剪贴板变动（零开销、支持同文本重复制）
+            let current_change_count = crate::services::window_detector::get_pasteboard_change_count();
+            if current_change_count != -1 {
+                if current_change_count == last_change_count {
                     poll_interval_ms = backoff_poll_interval(poll_interval_ms);
                     thread::sleep(Duration::from_millis(poll_interval_ms));
                     continue;
                 }
+                last_change_count = current_change_count;
+                poll_interval_ms = POLL_INTERVALS[0];
+            } else {
+                // 非 macOS 或获取失败时，走文本哈希对比兜底
+                let text_result = board.get_text();
+                let poll_hash = match &text_result {
+                    Ok(text) => hash_fingerprint(text.trim()),
+                    Err(_) => hash_fingerprint(""),
+                };
+
+                {
+                    let last = last_poll_text_hash().lock().unwrap();
+                    if *last == poll_hash {
+                        poll_interval_ms = backoff_poll_interval(poll_interval_ms);
+                        thread::sleep(Duration::from_millis(poll_interval_ms));
+                        continue;
+                    }
+                }
+                *last_poll_text_hash().lock().unwrap() = poll_hash;
+                poll_interval_ms = POLL_INTERVALS[0];
             }
-            *last_poll_text_hash().lock().unwrap() = poll_hash;
-            poll_interval_ms = POLL_INTERVALS[0];
+
+            // 获取当前前台活跃应用名称
+            let source_app = crate::services::window_detector::get_frontmost_app_name();
 
             let mut handled = false;
-            match text_result {
+            match board.get_text() {
                 Ok(text) => {
                     let trimmed = text.trim().to_string();
                     if !trimmed.is_empty() {
-                        let fp = format!("text:{}", hash_fingerprint(&trimmed));
-                        if !is_duplicate_and_mark(&fp) {
-                            CHANGE_SEQUENCE.fetch_add(1, Ordering::SeqCst);
-                            debug!(
-                                "[clipboard] 检测到新文本: {}...",
-                                &trimmed[..trimmed.len().min(40)]
-                            );
-                            if let Some(entry) = add_entry(&trimmed, "text", None) {
-                                emit_clipboard_change(&entry);
-                            }
+                        CHANGE_SEQUENCE.fetch_add(1, Ordering::SeqCst);
+                        debug!(
+                            "[clipboard] 检测到剪贴板文本 (来源: {:?}): {}...",
+                            source_app,
+                            &trimmed[..trimmed.len().min(40)]
+                        );
+                        if let Some(entry) = add_entry(&trimmed, "text", source_app.as_deref()) {
+                            emit_clipboard_change(&entry);
                         }
                         handled = true;
                     }
@@ -262,6 +272,7 @@ pub fn start_monitor() {
                             let width = img_data.width;
                             let height = img_data.height;
                             let bytes = img_data.bytes.to_vec();
+                            let src = source_app.clone();
                             thread::spawn(move || {
                                 let img = arboard::ImageData {
                                     width,
@@ -271,10 +282,10 @@ pub fn start_monitor() {
                                 match save_image_to_disk(&img) {
                                     Ok(path) => {
                                         debug!(
-                                            "[clipboard] 检测到新图片 ({}x{}) -> {}",
-                                            width, height, path
+                                            "[clipboard] 检测到新图片 ({}x{}, 来源: {:?}) -> {}",
+                                            width, height, src, path
                                         );
-                                        if let Some(entry) = add_entry(&path, "image", None) {
+                                        if let Some(entry) = add_entry(&path, "image", src.as_deref()) {
                                             emit_clipboard_change(&entry);
                                         }
                                     }
@@ -478,7 +489,7 @@ pub fn get_favorites(limit: i64) -> Vec<ClipboardEntry> {
     .unwrap_or_default()
 }
 
-/// 添加剪贴板条目；成功返回写入后的条目
+/// 添加剪贴板条目；若已有相同内容则更新时间并置顶；成功返回条目
 pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) -> Option<ClipboardEntry> {
     if content_type == "text" && content.chars().count() > MAX_TEXT_CHARS {
         warn!(
@@ -488,22 +499,40 @@ pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) ->
         return None;
     }
 
-    let latest: Option<String> = database::query_single(
-        "SELECT content FROM clipboard_history ORDER BY created_at DESC LIMIT 1",
-        &[],
+    // 1. 查重：若历史中已存在相同内容与类型，刷新时间戳并更新来源，避免冗余重复记录
+    let existing: Option<i64> = database::query_single(
+        "SELECT id FROM clipboard_history WHERE content = ?1 AND content_type = ?2 LIMIT 1",
+        &[&content, &content_type],
         |row| row.get(0),
     )
     .unwrap_or(None);
 
-    if let Some(ref last) = latest {
-        if last == content {
-            return None;
-        }
+    if let Some(id) = existing {
+        let _ = database::execute(
+            "UPDATE clipboard_history
+             SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                 source_app = COALESCE(?2, source_app)
+             WHERE id = ?1",
+            &[&id, &source_app],
+        );
+
+        enforce_history_policy();
+
+        return database::query_single(
+            "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
+             FROM clipboard_history
+             WHERE id = ?1",
+            &[&id],
+            map_clipboard_row,
+        )
+        .ok()
+        .flatten();
     }
 
+    // 2. 新条目：使用标准 ISO 8601 UTC 时间插入
     let _ = database::execute(
-        "INSERT INTO clipboard_history (content, content_type, source_app)
-         VALUES (?1, ?2, ?3)",
+        "INSERT INTO clipboard_history (content, content_type, source_app, created_at)
+         VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
         &[&content, &content_type, &source_app],
     );
 
@@ -644,6 +673,20 @@ pub fn write_image_file_to_clipboard(path: &str) -> Result<(), String> {
 }
 
 fn map_clipboard_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ClipboardEntry> {
+    let raw_time: String = row.get(6)?;
+    // 规范化时间字符串为标准 ISO 8601 UTC（兼容旧 SQLite 'YYYY-MM-DD HH:mm:ss' 格式）
+    let created_at = if raw_time.contains(' ') {
+        let mut s = raw_time.replace(' ', "T");
+        if !s.ends_with('Z') {
+            s.push('Z');
+        }
+        s
+    } else if !raw_time.ends_with('Z') && raw_time.contains('T') {
+        format!("{raw_time}Z")
+    } else {
+        raw_time
+    };
+
     Ok(ClipboardEntry {
         id: row.get(0)?,
         content: row.get(1)?,
@@ -651,7 +694,7 @@ fn map_clipboard_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ClipboardEntry
         source_app: row.get(3)?,
         is_pinned: row.get::<_, i64>(4)? != 0,
         is_favorited: row.get::<_, i64>(5)? != 0,
-        created_at: row.get(6)?,
+        created_at,
     })
 }
 
@@ -662,6 +705,27 @@ mod tests {
 
     fn setup() {
         ensure_test_db();
+    }
+
+    #[test]
+    fn test_duplicate_recopy_bumps_to_top() {
+        setup();
+        let unique = format!("recopy test {}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos());
+        let e1 = add_entry(&unique, "text", Some("Chrome")).expect("初次添加成功");
+        assert_eq!(e1.source_app.as_deref(), Some("Chrome"));
+
+        // 再次复制相同文本，不增加新行，而是更新现有行并置顶
+        let e2 = add_entry(&unique, "text", Some("VSCode")).expect("再次复制成功");
+        assert_eq!(e1.id, e2.id);
+        assert_eq!(e2.source_app.as_deref(), Some("VSCode"));
+
+        // 数据库中不应存在重复条目
+        let count: i64 = database::query_single(
+            "SELECT COUNT(*) FROM clipboard_history WHERE content = ?1",
+            &[&unique],
+            |row| row.get(0),
+        ).unwrap().unwrap();
+        assert_eq!(count, 1);
     }
 
     #[test]

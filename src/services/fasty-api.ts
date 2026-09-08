@@ -545,6 +545,7 @@ export const fasty = {
     togglePin: api('clipboard.togglePin'),
     toggleFavorite: api('clipboard.toggleFavorite'),
     readImage: api('clipboard.readImage'),
+    onClipboardChange,
   },
 
   // 屏幕
