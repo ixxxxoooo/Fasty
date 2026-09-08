@@ -22,6 +22,6 @@ pub mod stream;
 pub mod sysmon;
 pub mod system;
 pub mod tools;
-pub mod ubrowser;
+pub mod browser;
 pub mod web_quick;
 pub mod window;

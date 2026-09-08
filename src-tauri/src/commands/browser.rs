@@ -1,5 +1,6 @@
 // @author ixxxxoooo
-//! 内置浏览器窗口 API — 对标 uTools ubrowser
+//! 内置浏览器窗口 API — Fasty Browser 官方能力
+//! 支持独立 Webview 窗口创建、尺寸记忆、OAuth 弹窗代理、置顶管理与 JavaScript 执行
 
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
@@ -14,7 +15,7 @@ use tauri::webview::NewWindowResponse;
 const DESKTOP_SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
 
 /// OAuth 弹窗序号
-static UBROWSER_POPUP_SEQ: AtomicU64 = AtomicU64::new(1);
+static BROWSER_POPUP_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// 是否为第三方登录/授权域名（Google / Apple / Microsoft 等）
 fn is_oauth_host(host: &str) -> bool {
@@ -35,7 +36,7 @@ fn open_in_system_browser(url: &str) {
 
 /// 浏览器窗口配置
 #[derive(Debug, Deserialize)]
-pub struct UbrowserOptions {
+pub struct BrowserOptions {
     /// 窗口 ID（若指定，复用已有窗口或以此为 ID，防止重复创建）
     pub id: Option<String>,
     /// 窗口宽度（默认 1024）
@@ -60,21 +61,29 @@ pub struct UbrowserOptions {
     pub initialization_script: Option<String>,
 }
 
+/// 兼容别名
+#[allow(dead_code)]
+pub type UbrowserOptions = BrowserOptions;
+
 /// 浏览器窗口信息
 #[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct UbrowserInfo {
+pub struct BrowserInfo {
     /// 窗口 ID
     pub id: String,
     /// 当前 URL
     pub url: String,
 }
 
+/// 兼容别名
+#[allow(dead_code)]
+pub type UbrowserInfo = BrowserInfo;
+
 /// 活跃浏览器窗口映射
-static UBROWSER_WINDOWS: std::sync::LazyLock<Mutex<HashMap<String, String>>> =
+static BROWSER_WINDOWS: std::sync::LazyLock<Mutex<HashMap<String, String>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 浏览器窗口置顶状态映射
-static UBROWSER_PINNED: std::sync::LazyLock<Mutex<HashMap<String, bool>>> =
+static BROWSER_PINNED: std::sync::LazyLock<Mutex<HashMap<String, bool>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 打开内置浏览器窗口
@@ -84,14 +93,14 @@ static UBROWSER_PINNED: std::sync::LazyLock<Mutex<HashMap<String, bool>>> =
 /// @param options 窗口配置选项
 /// @returns 窗口 ID
 #[tauri::command]
-pub async fn ubrowser_open(
+pub async fn browser_open(
     plugin_id: Option<String>,
     url: String,
-    options: Option<UbrowserOptions>,
+    options: Option<BrowserOptions>,
     app: tauri::AppHandle,
 ) -> Result<String, String> {
     require_permission(plugin_id.as_deref(), "browser.execute")?;
-    let opts = options.unwrap_or(UbrowserOptions {
+    let opts = options.unwrap_or(BrowserOptions {
         id: None,
         width: None,
         height: None,
@@ -111,7 +120,7 @@ pub async fn ubrowser_open(
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| {
             format!(
-                "ubrowser_{}",
+                "fbrowser_{}",
                 uuid::Uuid::new_v4().to_string().split('-').next().unwrap_or("0")
             )
         });
@@ -129,7 +138,7 @@ pub async fn ubrowser_open(
         }
         if opts.always_on_top.unwrap_or(false) {
             let _ = existing_win.set_always_on_top(true);
-            UBROWSER_PINNED.lock().unwrap().insert(window_id.clone(), true);
+            BROWSER_PINNED.lock().unwrap().insert(window_id.clone(), true);
         }
         return Ok(window_id);
     }
@@ -171,7 +180,7 @@ pub async fn ubrowser_open(
             let action_clean = action.split('?').next().unwrap_or("").trim_end_matches('/');
             match action_clean {
                 "pin" => {
-                    let mut pinned_map = UBROWSER_PINNED.lock().unwrap();
+                    let mut pinned_map = BROWSER_PINNED.lock().unwrap();
                     let current = *pinned_map.get(&win_id_nav).unwrap_or(&false);
                     let new_val = !current;
                     pinned_map.insert(win_id_nav.clone(), new_val);
@@ -195,6 +204,11 @@ pub async fn ubrowser_open(
                     if !target.is_empty() {
                         open_in_system_browser(&target);
                     }
+                    return false;
+                }
+                "close" => {
+                    // 胶囊：彻底销毁窗口并释放资源
+                    let _ = destroy_browser_window(&win_id_nav, &app_nav);
                     return false;
                 }
                 action_name if action_name.starts_with("settings") => {
@@ -232,11 +246,11 @@ pub async fn ubrowser_open(
         let url_str = popup_url.as_str().to_string();
         let host = popup_url.host_str().unwrap_or("");
         let is_oauth = is_oauth_host(host);
-        let seq = UBROWSER_POPUP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let seq = BROWSER_POPUP_SEQ.fetch_add(1, Ordering::Relaxed);
         let label = if is_oauth {
-            format!("ubrowser_oauth_{seq}")
+            format!("fbrowser_oauth_{seq}")
         } else {
-            format!("ubrowser_popup_{seq}")
+            format!("fbrowser_popup_{seq}")
         };
         let title = if is_oauth { "登录授权" } else { "Fasty Browser" };
         let (w, h) = if is_oauth { (520.0, 740.0) } else { (960.0, 720.0) };
@@ -269,7 +283,7 @@ pub async fn ubrowser_open(
     if initial_pinned {
         let _ = webview.set_always_on_top(true);
     }
-    UBROWSER_PINNED
+    BROWSER_PINNED
         .lock()
         .unwrap()
         .insert(window_id.clone(), initial_pinned);
@@ -298,6 +312,8 @@ pub async fn ubrowser_open(
                         "width": width,
                         "height": height,
                     });
+                    // 同时发出新旧两种事件名，保障向前/后兼容
+                    let _ = app_resize.emit("browser-resized", payload.clone());
                     let _ = app_resize.emit("ubrowser-resized", payload);
                 }
                 _ => {}
@@ -305,7 +321,7 @@ pub async fn ubrowser_open(
         });
     }
 
-    UBROWSER_WINDOWS
+    BROWSER_WINDOWS
         .lock()
         .unwrap()
         .insert(window_id.clone(), url.clone());
@@ -315,7 +331,7 @@ pub async fn ubrowser_open(
 
 /// 在指定浏览器窗口中导航到新 URL
 #[tauri::command]
-pub async fn ubrowser_navigate(
+pub async fn browser_navigate(
     id: String,
     url: String,
     app: tauri::AppHandle,
@@ -330,40 +346,52 @@ pub async fn ubrowser_navigate(
 }
 
 /// 清理浏览器窗口注册表（关闭或销毁后调用）
-fn cleanup_ubrowser_registry(id: &str) {
-    UBROWSER_WINDOWS.lock().unwrap().remove(id);
-    UBROWSER_PINNED.lock().unwrap().remove(id);
+fn cleanup_browser_registry(id: &str) {
+    BROWSER_WINDOWS.lock().unwrap().remove(id);
+    BROWSER_PINNED.lock().unwrap().remove(id);
 }
 
 /// 强制销毁浏览器窗口（绕过 hide_on_close，供性能监控等管理入口使用）
-pub fn destroy_ubrowser_window(id: &str, app: &tauri::AppHandle) -> Result<(), String> {
+pub fn destroy_browser_window(id: &str, app: &tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(id) {
         window
             .destroy()
             .map_err(|e| format!("销毁窗口失败: {e}"))?;
     }
-    cleanup_ubrowser_registry(id);
+    cleanup_browser_registry(id);
     Ok(())
 }
 
+/// 兼容别名
+#[allow(dead_code)]
+pub fn destroy_ubrowser_window(id: &str, app: &tauri::AppHandle) -> Result<(), String> {
+    destroy_browser_window(id, app)
+}
+
 /// 查询浏览器窗口当前 URL（若在注册表中）
+pub fn lookup_browser_url(id: &str) -> Option<String> {
+    BROWSER_WINDOWS.lock().ok()?.get(id).cloned()
+}
+
+/// 兼容别名
+#[allow(dead_code)]
 pub fn lookup_ubrowser_url(id: &str) -> Option<String> {
-    UBROWSER_WINDOWS.lock().ok()?.get(id).cloned()
+    lookup_browser_url(id)
 }
 
 /// 关闭浏览器窗口
 #[tauri::command]
-pub fn ubrowser_close(id: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn browser_close(id: String, app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(&id) {
         window.close().map_err(|e| format!("关闭窗口失败: {e}"))?;
     }
-    cleanup_ubrowser_registry(&id);
+    cleanup_browser_registry(&id);
     Ok(())
 }
 
 /// 设置浏览器窗口大小
 #[tauri::command]
-pub fn ubrowser_set_size(
+pub fn browser_set_size(
     id: String,
     width: f64,
     height: f64,
@@ -379,7 +407,7 @@ pub fn ubrowser_set_size(
 
 /// 在浏览器窗口中执行 JavaScript
 #[tauri::command]
-pub async fn ubrowser_eval(
+pub async fn browser_eval(
     plugin_id: Option<String>,
     id: String,
     script: String,
@@ -396,7 +424,7 @@ pub async fn ubrowser_eval(
 
 /// 显示浏览器窗口
 #[tauri::command]
-pub fn ubrowser_show(id: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn browser_show(id: String, app: tauri::AppHandle) -> Result<(), String> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
@@ -405,7 +433,7 @@ pub fn ubrowser_show(id: String, app: tauri::AppHandle) -> Result<(), String> {
 
 /// 隐藏浏览器窗口
 #[tauri::command]
-pub fn ubrowser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn browser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
@@ -414,12 +442,12 @@ pub fn ubrowser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
 
 /// 列出所有活跃的浏览器窗口（返回窗口 ID + URL）
 #[tauri::command]
-pub fn ubrowser_list() -> Vec<UbrowserInfo> {
-    UBROWSER_WINDOWS
+pub fn browser_list() -> Vec<BrowserInfo> {
+    BROWSER_WINDOWS
         .lock()
         .unwrap()
         .iter()
-        .map(|(id, url)| UbrowserInfo {
+        .map(|(id, url)| BrowserInfo {
             id: id.clone(),
             url: url.clone(),
         })
@@ -428,7 +456,7 @@ pub fn ubrowser_list() -> Vec<UbrowserInfo> {
 
 /// 设置浏览器窗口置顶
 #[tauri::command]
-pub fn ubrowser_set_always_on_top(
+pub fn browser_set_always_on_top(
     id: String,
     flag: bool,
     app: tauri::AppHandle,
@@ -439,10 +467,80 @@ pub fn ubrowser_set_always_on_top(
     window
         .set_always_on_top(flag)
         .map_err(|e| format!("设置置顶失败: {e}"))?;
-    UBROWSER_PINNED.lock().unwrap().insert(id, flag);
+    BROWSER_PINNED.lock().unwrap().insert(id, flag);
     let _ = window.eval(&format!(
         "window.__fasty_set_pinned && window.__fasty_set_pinned({});",
         flag
     ));
     Ok(())
+}
+
+// ───────────────────────────── 兼容旧版 ubrowser_* 命令别名 ──────────────────────────────
+
+#[tauri::command]
+pub async fn ubrowser_open(
+    plugin_id: Option<String>,
+    url: String,
+    options: Option<BrowserOptions>,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    browser_open(plugin_id, url, options, app).await
+}
+
+#[tauri::command]
+pub async fn ubrowser_navigate(
+    id: String,
+    url: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    browser_navigate(id, url, app).await
+}
+
+#[tauri::command]
+pub fn ubrowser_close(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    browser_close(id, app)
+}
+
+#[tauri::command]
+pub fn ubrowser_set_size(
+    id: String,
+    width: f64,
+    height: f64,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    browser_set_size(id, width, height, app)
+}
+
+#[tauri::command]
+pub async fn ubrowser_eval(
+    plugin_id: Option<String>,
+    id: String,
+    script: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    browser_eval(plugin_id, id, script, app).await
+}
+
+#[tauri::command]
+pub fn ubrowser_show(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    browser_show(id, app)
+}
+
+#[tauri::command]
+pub fn ubrowser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    browser_hide(id, app)
+}
+
+#[tauri::command]
+pub fn ubrowser_list() -> Vec<BrowserInfo> {
+    browser_list()
+}
+
+#[tauri::command]
+pub fn ubrowser_set_always_on_top(
+    id: String,
+    flag: bool,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    browser_set_always_on_top(id, flag, app)
 }

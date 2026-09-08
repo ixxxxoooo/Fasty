@@ -28,7 +28,8 @@ export interface PluginRuntimeRow {
   feature_count: number
   permission_count: number
   detach_window_count: number
-  ubrowser_window_count: number
+  browser_window_count?: number
+  ubrowser_window_count?: number
   background_task_count: number
   background_running_count: number
   runtime_status: 'disabled' | 'idle' | 'active' | 'background' | string
@@ -44,7 +45,8 @@ export interface HostPerfSummary {
   fasty_process_count: number
   window_count: number
   visible_window_count: number
-  ubrowser_count: number
+  browser_count?: number
+  ubrowser_count?: number
   plugin_total: number
   plugin_enabled: number
   plugin_active: number

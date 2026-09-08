@@ -673,16 +673,29 @@ export const fasty = {
   },
 
   // 内置浏览器（Fasty Browser）
+  browser: {
+    open: api('browser.open'),
+    navigate: api('browser.navigate'),
+    close: api('browser.close'),
+    setSize: api('browser.setSize'),
+    eval: api('browser.eval'),
+    show: api('browser.show'),
+    hide: api('browser.hide'),
+    list: api('browser.list'),
+    setAlwaysOnTop: api('browser.setAlwaysOnTop'),
+  },
+
+  // 兼容旧版 ubrowser 别名
   ubrowser: {
-    open: api('ubrowser.open'),
-    navigate: api('ubrowser.navigate'),
-    close: api('ubrowser.close'),
-    setSize: api('ubrowser.setSize'),
-    eval: api('ubrowser.eval'),
-    show: api('ubrowser.show'),
-    hide: api('ubrowser.hide'),
-    list: api('ubrowser.list'),
-    setAlwaysOnTop: api('ubrowser.setAlwaysOnTop'),
+    open: api('browser.open'),
+    navigate: api('browser.navigate'),
+    close: api('browser.close'),
+    setSize: api('browser.setSize'),
+    eval: api('browser.eval'),
+    show: api('browser.show'),
+    hide: api('browser.hide'),
+    list: api('browser.list'),
+    setAlwaysOnTop: api('browser.setAlwaysOnTop'),
   },
 
   // 插件性能监控

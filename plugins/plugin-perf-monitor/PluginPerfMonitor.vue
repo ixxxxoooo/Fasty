@@ -208,7 +208,9 @@ onUnmounted(() => {
             <span>{{ $t('pluginPerf.windows') }}</span>
           </div>
           <strong>{{ snapshot.host.visible_window_count }}/{{ snapshot.host.window_count }}</strong>
-          <small>{{ $t('pluginPerf.browserCount', { n: snapshot.host.ubrowser_count }) }}</small>
+          <small>{{
+            $t('pluginPerf.browserCount', { n: snapshot.host.browser_count ?? snapshot.host.ubrowser_count ?? 0 })
+          }}</small>
         </article>
         <article class="stat-card">
           <div class="stat-top">
@@ -227,23 +229,22 @@ onUnmounted(() => {
         {{ $t('pluginPerf.webkitHelperHint', { mem: formatBytes(webkitMemoryTotal) }) }}
       </p>
 
-      <!-- Tab -->
-      <nav class="tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          class="tab"
-          :class="{ active: activeTab === tab.key }"
-          @click="activeTab = tab.key"
-        >
-          <component :is="tab.icon" :size="13" />
-          {{ tab.label }}
-        </button>
-      </nav>
+      <!-- Tab 栏 -->
+      <div class="tabs-bar">
+        <nav class="tabs">
+          <button
+            v-for="tab in tabs"
+            :key="tab.key"
+            class="tab"
+            :class="{ active: activeTab === tab.key }"
+            @click="activeTab = tab.key"
+          >
+            <component :is="tab.icon" :size="13" />
+            {{ tab.label }}
+          </button>
+        </nav>
 
-      <!-- 插件表 -->
-      <section v-if="activeTab === 'plugins'" class="panel">
-        <div class="toolbar">
+        <div v-if="activeTab === 'plugins'" class="tab-extra">
           <select v-model="statusFilter" class="filter">
             <option value="all">
               {{ $t('pluginPerf.filterAll') }}
@@ -262,7 +263,10 @@ onUnmounted(() => {
             </option>
           </select>
         </div>
+      </div>
 
+      <!-- 插件表 -->
+      <section v-if="activeTab === 'plugins'" class="panel">
         <div class="table-wrap data-selectable">
           <table>
             <thead>
@@ -296,7 +300,8 @@ onUnmounted(() => {
                 <td>
                   <span v-if="totalOpenWindows(row) > 0">
                     {{ totalOpenWindows(row) }}
-                    <small v-if="row.ubrowser_window_count">({{ $t('pluginPerf.browserShort') }} {{ row.ubrowser_window_count }})</small>
+                    <small v-if="row.browser_window_count || row.ubrowser_window_count">({{ $t('pluginPerf.browserShort') }}
+                      {{ row.browser_window_count ?? row.ubrowser_window_count }})</small>
                   </span>
                   <span v-else class="muted">0</span>
                 </td>
@@ -591,6 +596,14 @@ onUnmounted(() => {
   margin-top: -6px;
 }
 
+.tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
 .tabs {
   display: flex;
   gap: 6px;
@@ -616,6 +629,12 @@ onUnmounted(() => {
   color: var(--color-text-primary);
 }
 
+.tab-extra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .panel {
   flex: 1;
   min-height: 0;
@@ -624,19 +643,16 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.toolbar {
-  display: flex;
-  gap: 8px;
-}
-
 .filter {
-  height: 30px;
+  height: 28px;
   border-radius: 8px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
   font-size: 12px;
-  padding: 0 10px;
+  padding: 0 8px;
+  outline: none;
+  cursor: pointer;
 }
 
 .table-wrap {

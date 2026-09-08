@@ -2,7 +2,7 @@
 // ! AI 聚合入口：多窗口生命周期、登录态保活与悬浮胶囊注入
 
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import type { AiPortalSettings, AiProviderDef, AiProviderId, UbrowserResizedPayload } from './types';
+import type { AiPortalSettings, AiProviderDef, AiProviderId, BrowserResizedPayload } from './types';
 import { listen } from '@tauri-apps/api/event';
 import { fasty } from '@/services/fasty-api';
 import {
@@ -87,7 +87,7 @@ export async function saveSettings(settings: AiPortalSettings): Promise<void> {
 }
 
 /**
- * 订阅 ubrowser 窗口尺寸变更，按 windowId 回写到对应 Provider 记忆
+ * 订阅 browser 窗口尺寸变更，按 windowId 回写到对应 Provider 记忆
  * 插件未挂载时也可在打开窗口时确保已订阅
  */
 export async function ensureWindowSizeListener(): Promise<void> {
@@ -95,7 +95,7 @@ export async function ensureWindowSizeListener(): Promise<void> {
     return;
 
   try {
-    resizeUnlisten = await listen<UbrowserResizedPayload>('ubrowser-resized', (event) => {
+    resizeUnlisten = await listen<BrowserResizedPayload>('browser-resized', (event) => {
       const payload = event.payload;
       if (!payload?.id || !payload.width || !payload.height)
         return;
@@ -245,6 +245,16 @@ export function generateCapsuleInjectionScript(providerId: AiProviderId, initial
         border-color: var(--fc-active-border);
         color: var(--fc-active-fg);
       }
+      .fasty-capsule-btn-close:hover {
+        background: rgba(239, 68, 68, 0.18);
+        color: #ef4444;
+      }
+      @media (prefers-color-scheme: dark) {
+        #fasty-ai-capsule .fasty-capsule-btn-close:hover {
+          background: rgba(239, 68, 68, 0.28);
+          color: #f87171;
+        }
+      }
       .fasty-capsule-divider {
         width: 1px;
         height: 12px;
@@ -332,11 +342,22 @@ export function generateCapsuleInjectionScript(providerId: AiProviderId, initial
       window.location.href = 'fasty://action/settings?plugin=ai-portal';
     });
 
+    var closeBtn = document.createElement('button');
+    closeBtn.className = 'fasty-capsule-btn fasty-capsule-btn-close';
+    closeBtn.title = '彻底关闭窗口';
+    closeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    closeBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      e.preventDefault();
+      window.location.href = 'fasty://action/close';
+    });
+
     actions.appendChild(pinBtn);
     actions.appendChild(reloadBtn);
     actions.appendChild(externalBtn);
     actions.appendChild(divider);
     actions.appendChild(settingsBtn);
+    actions.appendChild(closeBtn);
 
     var toggleBtn = document.createElement('button');
     toggleBtn.className = 'fasty-capsule-btn fasty-capsule-toggle';
@@ -486,7 +507,7 @@ export async function openProviderWindow(
   const { width, height } = resolveWindowSize(merged, providerId);
   const initScript = generateCapsuleInjectionScript(providerId, merged.alwaysOnTop);
 
-  return await fasty.ubrowser.open(provider.url, {
+  return await fasty.browser.open(provider.url, {
     id: provider.windowId,
     title: provider.name,
     width,
@@ -506,7 +527,7 @@ export async function focusProviderWindow(providerId: AiProviderId): Promise<voi
     return;
   try {
     await ensureWindowSizeListener();
-    await fasty.ubrowser.show(provider.windowId);
+    await fasty.browser.show(provider.windowId);
   }
   catch {
     await openProviderWindow(providerId);
@@ -519,7 +540,7 @@ export async function hideProviderWindow(providerId: AiProviderId): Promise<void
   if (!provider)
     return;
   try {
-    await fasty.ubrowser.hide(provider.windowId);
+    await fasty.browser.hide(provider.windowId);
   }
   catch {
     // 忽略
@@ -532,7 +553,7 @@ export async function closeProviderWindow(providerId: AiProviderId): Promise<voi
   if (!provider)
     return;
   try {
-    await fasty.ubrowser.close(provider.windowId);
+    await fasty.browser.close(provider.windowId);
   }
   catch {
     // 忽略
@@ -545,7 +566,7 @@ export async function reloadProviderSession(providerId: AiProviderId): Promise<v
   if (!provider)
     return;
   try {
-    await fasty.ubrowser.navigate(provider.windowId, provider.url);
+    await fasty.browser.navigate(provider.windowId, provider.url);
   }
   catch {
     await openProviderWindow(providerId);
@@ -558,7 +579,7 @@ export async function setProviderAlwaysOnTop(providerId: AiProviderId, flag: boo
   if (!provider)
     return;
   try {
-    await fasty.ubrowser.setAlwaysOnTop(provider.windowId, flag);
+    await fasty.browser.setAlwaysOnTop(provider.windowId, flag);
   }
   catch {
     // 忽略
@@ -571,7 +592,7 @@ export async function checkProviderWindowActive(providerId: AiProviderId): Promi
   if (!provider)
     return false;
   try {
-    const list = await fasty.ubrowser.list();
+    const list = await fasty.browser.list();
     if (Array.isArray(list)) {
       return list.some(item => item.id === provider.windowId);
     }
@@ -587,7 +608,7 @@ export async function checkAllWindowsActive(): Promise<Record<AiProviderId, bool
   const result = Object.fromEntries(AI_PROVIDERS.map(p => [p.id, false])) as Record<AiProviderId, boolean>;
 
   try {
-    const list = await fasty.ubrowser.list();
+    const list = await fasty.browser.list();
     if (Array.isArray(list)) {
       const ids = new Set(list.map(item => item.id));
       for (const p of AI_PROVIDERS) {
@@ -622,12 +643,12 @@ try {
 `.trim();
 
   try {
-    await fasty.ubrowser.eval(provider.windowId, clearScript);
+    await fasty.browser.eval(provider.windowId, clearScript);
   }
   catch {
     await openProviderWindow(providerId);
     try {
-      await fasty.ubrowser.eval(provider.windowId, clearScript);
+      await fasty.browser.eval(provider.windowId, clearScript);
     }
     catch {
       // 忽略

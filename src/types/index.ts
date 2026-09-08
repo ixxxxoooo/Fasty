@@ -465,7 +465,7 @@ export interface DownloadProgress {
 }
 
 /** 内置浏览器窗口配置 */
-export interface UbrowserOptions {
+export interface BrowserOptions {
   id?: string
   width?: number
   height?: number
@@ -478,3 +478,6 @@ export interface UbrowserOptions {
   user_agent?: string
   initialization_script?: string
 }
+
+/** 兼容旧命名 */
+export type UbrowserOptions = BrowserOptions;

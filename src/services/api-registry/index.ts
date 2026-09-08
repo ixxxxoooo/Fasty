@@ -14,6 +14,7 @@
 
 import type { ApiDefinition, SdkMethodMeta } from './types';
 import { aiApi, aiSdkMethods } from './categories/ai';
+import { browserApi, browserSdkMethods } from './categories/browser';
 import { clipboardApi, clipboardEnhancedSdkMethods, clipboardSdkMethods } from './categories/clipboard';
 import { dbApi, dbSdkMethods } from './categories/db';
 import { fsApi, fsEnhancedSdkMethods, fsSdkMethods } from './categories/fs';
@@ -29,7 +30,6 @@ import { shellApi, shellNotificationSdkMethods, shellSdkMethods } from './catego
 import { shortcutsApi, shortcutsSdkMethods } from './categories/shortcuts';
 import { streamApi, streamSdkMethods } from './categories/stream';
 import { toolsApi, toolsSdkMethods } from './categories/tools';
-import { ubrowserApi, ubrowserSdkMethods } from './categories/ubrowser';
 import { windowApi, windowSdkMethods } from './categories/window';
 
 export { FORWARDED_EVENTS } from './events';
@@ -56,7 +56,7 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
   ...shortcutsApi,
   ...streamApi,
   ...imageApi,
-  ...ubrowserApi,
+  ...browserApi,
   ...pluginPerfApi,
   ...aiApi,
 };
@@ -84,7 +84,7 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   ...shortcutsSdkMethods,
   ...streamSdkMethods,
   ...imageSdkMethods,
-  ...ubrowserSdkMethods,
+  ...browserSdkMethods,
   ...pluginPerfSdkMethods,
   ...aiSdkMethods,
 ];

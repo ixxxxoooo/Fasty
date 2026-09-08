@@ -153,6 +153,48 @@ pub fn execute_main_hide(app: &AppHandle, plugin_id: &str, command: &str) {
     open_plugin(app, plugin_id, command);
 }
 
+/// 判断是否为 AI Portal 的独立 Provider 命令
+fn is_ai_portal_provider_command(plugin_id: &str, command: &str) -> bool {
+    plugin_id == "ai-portal"
+        && !command.is_empty()
+        && matches!(
+            command,
+            "deepseek" | "chatgpt" | "gemini" | "doubao" | "kimi" | "glm"
+        )
+}
+
+/// 查找插件或命令对应的独立 WebviewWindow（若存在）
+///
+/// 1. AI Portal 各 Provider 独立窗口（如 ubrowser_ai_deepseek）
+/// 2. 插件分离窗口（如 plugin-calc-pad 或 plugin-calc-pad-123456）
+fn find_target_standalone_window(
+    app: &AppHandle,
+    plugin_id: &str,
+    command: &str,
+) -> Option<tauri::WebviewWindow> {
+    // 1. AI Portal 的各模型独立官网窗口（支持新 fbrowser_ai 前缀与旧 ubrowser_ai 兼容）
+    if is_ai_portal_provider_command(plugin_id, command) {
+        let win_id = format!("fbrowser_ai_{command}");
+        if let Some(win) = app.get_webview_window(&win_id) {
+            return Some(win);
+        }
+        let legacy_win_id = format!("ubrowser_ai_{command}");
+        if let Some(win) = app.get_webview_window(&legacy_win_id) {
+            return Some(win);
+        }
+    }
+
+    // 2. 普通插件的分离窗口（plugin-{plugin_id} 或 plugin-{plugin_id}-*）
+    let detach_prefix = format!("plugin-{plugin_id}");
+    for (label, win) in app.webview_windows() {
+        if label == detach_prefix || label.starts_with(&format!("{detach_prefix}-")) {
+            return Some(win);
+        }
+    }
+
+    None
+}
+
 /// 唤起窗口并跳转到插件（支持指定 command）
 ///
 /// 为避免先看到主窗口再闪到插件，采用「先导航、后显示」策略：
@@ -229,6 +271,25 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         return;
     }
 
+    // 1. 优先检查是否有针对该插件/命令的独立窗口（如 DeepSeek 官网窗口或分离窗口）
+    if let Some(standalone_win) = find_target_standalone_window(app, plugin_id, command) {
+        if standalone_win.is_visible().unwrap_or(false) {
+            // 独立窗口当前已显示：按快捷键将其隐藏（Toggle 关闭效果）
+            let _ = standalone_win.hide();
+            return;
+        } else {
+            // 独立窗口已存在但处于隐藏状态：直接唤醒并聚焦，无需唤醒 launcher
+            let _ = standalone_win.show();
+            let _ = standalone_win.set_focus();
+            if let Some(launcher) = app.get_webview_window("launcher") {
+                if launcher.is_visible().unwrap_or(false) {
+                    let _ = launcher.hide();
+                }
+            }
+            return;
+        }
+    }
+
     // 带 command 的导航事件
     let nav = if command.is_empty() || command == "capture" || command == plugin_id {
         format!("plugin:{plugin_id}")
@@ -236,7 +297,15 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         format!("plugin:{plugin_id}:{command}")
     };
 
-    // 窗口已可见时：交给前端做「再按一次关闭」切换
+    // 2. 若属于 AI Portal 的独立 Provider 命令但窗口尚未创建：
+    //    通知前端在后台创建该 Provider 独立窗口，不唤出主窗口，避免白屏/黑屏闪烁
+    if is_ai_portal_provider_command(plugin_id, command) {
+        let _ = app.emit_to("launcher", "navigate", nav);
+        return;
+    }
+
+    // 3. 普通内置主窗口插件：
+    //    主窗口已可见时，交给前端做「再按一次关闭」切换
     if let Some(window) = app.get_webview_window("launcher") {
         if window.is_visible().unwrap_or(false) {
             let _ = app.emit_to("launcher", "toggle-plugin", nav);
@@ -809,5 +878,18 @@ mod tests {
         crate::storage::database::ensure_test_db();
         let value = get_launcher_shortcut();
         assert!(!value.is_empty());
+    }
+
+    #[test]
+    fn test_is_ai_portal_provider_command() {
+        assert!(is_ai_portal_provider_command("ai-portal", "deepseek"));
+        assert!(is_ai_portal_provider_command("ai-portal", "chatgpt"));
+        assert!(is_ai_portal_provider_command("ai-portal", "gemini"));
+        assert!(is_ai_portal_provider_command("ai-portal", "doubao"));
+        assert!(is_ai_portal_provider_command("ai-portal", "kimi"));
+        assert!(is_ai_portal_provider_command("ai-portal", "glm"));
+        assert!(!is_ai_portal_provider_command("ai-portal", "settings"));
+        assert!(!is_ai_portal_provider_command("ai-portal", ""));
+        assert!(!is_ai_portal_provider_command("calc-pad", "deepseek"));
     }
 }

@@ -34,39 +34,55 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn().mockResolvedValue(() => {}),
 }));
 
-const mockUbrowserOpen = vi.fn().mockResolvedValue('ubrowser_ai_deepseek');
-const mockUbrowserShow = vi.fn().mockResolvedValue(undefined);
-const mockUbrowserNavigate = vi.fn().mockResolvedValue(undefined);
-const mockUbrowserSetAlwaysOnTop = vi.fn().mockResolvedValue(undefined);
-const mockUbrowserList = vi.fn().mockResolvedValue([{ id: 'ubrowser_ai_deepseek', url: 'https://chat.deepseek.com' }]);
-const mockUbrowserEval = vi.fn().mockResolvedValue(undefined);
-const mockDbPut = vi.fn().mockResolvedValue(true);
-const mockHideWindow = vi.fn().mockResolvedValue(undefined);
-const mockShellOpenUrl = vi.fn().mockResolvedValue(undefined);
-
-vi.mock('@/services/fasty-api', () => ({
-  fasty: {
-    hideWindow: () => mockHideWindow(),
-    shellOpenUrl: (...args: unknown[]) => mockShellOpenUrl(...args),
-    ubrowser: {
-      open: (...args: unknown[]) => mockUbrowserOpen(...args),
-      show: (...args: unknown[]) => mockUbrowserShow(...args),
-      hide: vi.fn().mockResolvedValue(undefined),
-      close: vi.fn().mockResolvedValue(undefined),
-      navigate: (...args: unknown[]) => mockUbrowserNavigate(...args),
-      setAlwaysOnTop: (...args: unknown[]) => mockUbrowserSetAlwaysOnTop(...args),
-      list: (...args: unknown[]) => mockUbrowserList(...args),
-      eval: (...args: unknown[]) => mockUbrowserEval(...args),
-    },
-    db: {
-      get: vi.fn().mockResolvedValue(null),
-      put: (...args: unknown[]) => mockDbPut(...args),
-    },
-    shell: {
-      openExternal: vi.fn().mockResolvedValue(undefined),
-    },
-  },
+const {
+  mockBrowserOpen,
+  mockBrowserShow,
+  mockBrowserNavigate,
+  mockBrowserSetAlwaysOnTop,
+  mockBrowserList,
+  mockBrowserEval,
+  mockDbPut,
+  mockHideWindow,
+  mockShellOpenUrl,
+} = vi.hoisted(() => ({
+  mockBrowserOpen: vi.fn().mockResolvedValue('fbrowser_ai_deepseek'),
+  mockBrowserShow: vi.fn().mockResolvedValue(undefined),
+  mockBrowserNavigate: vi.fn().mockResolvedValue(undefined),
+  mockBrowserSetAlwaysOnTop: vi.fn().mockResolvedValue(undefined),
+  mockBrowserList: vi.fn().mockResolvedValue([{ id: 'fbrowser_ai_deepseek', url: 'https://chat.deepseek.com' }]),
+  mockBrowserEval: vi.fn().mockResolvedValue(undefined),
+  mockDbPut: vi.fn().mockResolvedValue(true),
+  mockHideWindow: vi.fn().mockResolvedValue(undefined),
+  mockShellOpenUrl: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock('@/services/fasty-api', () => {
+  const browser = {
+    open: (...args: unknown[]) => mockBrowserOpen(...args),
+    show: (...args: unknown[]) => mockBrowserShow(...args),
+    hide: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    navigate: (...args: unknown[]) => mockBrowserNavigate(...args),
+    setAlwaysOnTop: (...args: unknown[]) => mockBrowserSetAlwaysOnTop(...args),
+    list: (...args: unknown[]) => mockBrowserList(...args),
+    eval: (...args: unknown[]) => mockBrowserEval(...args),
+  };
+  return {
+    fasty: {
+      hideWindow: () => mockHideWindow(),
+      shellOpenUrl: (...args: unknown[]) => mockShellOpenUrl(...args),
+      browser,
+      ubrowser: browser,
+      db: {
+        get: vi.fn().mockResolvedValue(null),
+        put: (...args: unknown[]) => mockDbPut(...args),
+      },
+      shell: {
+        openExternal: vi.fn().mockResolvedValue(undefined),
+      },
+    },
+  };
+});
 
 describe('aiPortal providers 注册表', () => {
   it('应包含 6 个官网 Provider', () => {
@@ -79,7 +95,7 @@ describe('aiPortal providers 注册表', () => {
     expect(windowIds.size).toBe(6);
     for (const p of AI_PROVIDERS) {
       expect(p.url.startsWith('https://')).toBe(true);
-      expect(p.windowId.startsWith('ubrowser_ai_')).toBe(true);
+      expect(p.windowId.startsWith('fbrowser_ai_')).toBe(true);
     }
   });
 
@@ -134,10 +150,10 @@ describe('aiPortalUtils 窗口管理', () => {
       windowSizes: { chatgpt: { width: 1333, height: 777 } },
     });
     await openProviderWindow('chatgpt', { alwaysOnTop: true });
-    expect(mockUbrowserOpen).toHaveBeenCalledWith(
+    expect(mockBrowserOpen).toHaveBeenCalledWith(
       'https://chatgpt.com',
       expect.objectContaining({
-        id: 'ubrowser_ai_chatgpt',
+        id: 'fbrowser_ai_chatgpt',
         title: 'ChatGPT',
         width: 1333,
         height: 777,
@@ -158,22 +174,23 @@ describe('aiPortalUtils 窗口管理', () => {
     expect(script).toContain('fasty://action/open-external?url=');
     expect(script).toContain('fasty://action/settings?plugin=ai-portal');
     expect(script).toContain('fasty://action/pin');
+    expect(script).toContain('fasty://action/close');
   });
 
   it('focus / reload / pin / clear / active 应路由到正确窗口', async () => {
     await focusProviderWindow('deepseek');
-    expect(mockUbrowserShow).toHaveBeenCalledWith('ubrowser_ai_deepseek');
+    expect(mockBrowserShow).toHaveBeenCalledWith('fbrowser_ai_deepseek');
 
     await reloadProviderSession('doubao');
-    expect(mockUbrowserNavigate).toHaveBeenCalledWith('ubrowser_ai_doubao', 'https://www.doubao.com/chat/');
+    expect(mockBrowserNavigate).toHaveBeenCalledWith('fbrowser_ai_doubao', 'https://www.doubao.com/chat/');
 
     await setProviderAlwaysOnTop('kimi', true);
-    expect(mockUbrowserSetAlwaysOnTop).toHaveBeenCalledWith('ubrowser_ai_kimi', true);
+    expect(mockBrowserSetAlwaysOnTop).toHaveBeenCalledWith('fbrowser_ai_kimi', true);
 
     await clearProviderSession('glm');
-    expect(mockUbrowserEval).toHaveBeenCalledWith('ubrowser_ai_glm', expect.stringContaining('localStorage.clear'));
-    expect(mockUbrowserEval).toHaveBeenCalledWith(
-      'ubrowser_ai_glm',
+    expect(mockBrowserEval).toHaveBeenCalledWith('fbrowser_ai_glm', expect.stringContaining('localStorage.clear'));
+    expect(mockBrowserEval).toHaveBeenCalledWith(
+      'fbrowser_ai_glm',
       expect.stringContaining('fasty-ai-capsule-pos:glm'),
     );
 
@@ -194,7 +211,7 @@ describe('aiPortal.vue 组件行为', () => {
     await flushPromises();
     expect(wrapper.text()).toMatch(/AI 聚合中文|AI Portal/);
     expect(wrapper.text()).toMatch(/DeepSeek|ChatGPT|Gemini|豆包|Kimi|GLM/);
-    expect(mockUbrowserOpen).not.toHaveBeenCalled();
+    expect(mockBrowserOpen).not.toHaveBeenCalled();
     expect(mockHideWindow).not.toHaveBeenCalled();
   });
 
@@ -202,9 +219,9 @@ describe('aiPortal.vue 组件行为', () => {
     mockRouteQuery = { command: 'deepseek' };
     mountWithI18n(AiPortal);
     await flushPromises();
-    expect(mockUbrowserOpen).toHaveBeenCalledWith(
-      'https://chat.deepseek.com',
-      expect.objectContaining({ id: 'ubrowser_ai_deepseek' }),
+    expect(mockBrowserOpen).toHaveBeenCalledWith(
+      'https://chatgpt.com'.replace('chatgpt.com', 'chat.deepseek.com'),
+      expect.objectContaining({ id: 'fbrowser_ai_deepseek' }),
     );
     expect(mockHideWindow).toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/');
@@ -214,9 +231,9 @@ describe('aiPortal.vue 组件行为', () => {
     mockRouteQuery = { command: 'chatgpt' };
     mountWithI18n(AiPortal);
     await flushPromises();
-    expect(mockUbrowserOpen).toHaveBeenCalledWith(
+    expect(mockBrowserOpen).toHaveBeenCalledWith(
       'https://chatgpt.com',
-      expect.objectContaining({ id: 'ubrowser_ai_chatgpt' }),
+      expect.objectContaining({ id: 'fbrowser_ai_chatgpt' }),
     );
   });
 });

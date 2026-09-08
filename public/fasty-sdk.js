@@ -219,6 +219,19 @@
       grayscale: function (inputPath, outputPath) { return callApi('image.grayscale', [inputPath, outputPath]); },
     },
 
+    // ─── browser ───
+    browser: {
+      open: function (url, options) { return callApi('browser.open', [url, options]); },
+      navigate: function (id, url) { return callApi('browser.navigate', [id, url]); },
+      close: function (id) { return callApi('browser.close', [id]); },
+      setSize: function (id, width, height) { return callApi('browser.setSize', [id, width, height]); },
+      eval: function (id, script) { return callApi('browser.eval', [id, script]); },
+      show: function (id) { return callApi('browser.show', [id]); },
+      hide: function (id) { return callApi('browser.hide', [id]); },
+      list: function () { return callApi('browser.list', []); },
+      setAlwaysOnTop: function (id, flag) { return callApi('browser.setAlwaysOnTop', [id, flag]); },
+    },
+
     // ─── ubrowser ───
     ubrowser: {
       open: function (url, options) { return callApi('ubrowser.open', [url, options]); },

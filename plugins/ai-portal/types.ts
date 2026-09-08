@@ -12,7 +12,7 @@ export interface AiProviderDef {
   name: string
   /** 官网会话 URL */
   url: string
-  /** ubrowser 窗口唯一 ID */
+  /** browser 窗口唯一 ID */
   windowId: string
   /** logo 资源文件名（位于 assets/） */
   logoFile: string
@@ -49,9 +49,12 @@ export interface AiPortalWindowState {
   lastActiveTime?: number
 }
 
-/** Rust 侧 ubrowser-resized 事件载荷 */
-export interface UbrowserResizedPayload {
+/** Rust 侧 browser-resized 事件载荷 */
+export interface BrowserResizedPayload {
   id: string
   width: number
   height: number
 }
+
+/** 兼容旧命名 */
+export type UbrowserResizedPayload = BrowserResizedPayload;

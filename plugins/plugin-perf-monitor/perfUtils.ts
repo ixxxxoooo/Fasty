@@ -51,7 +51,7 @@ export function filterPlugins(rows: PluginRuntimeRow[], statusFilter: string): P
 
 /** 打开窗口数合计 */
 export function totalOpenWindows(row: PluginRuntimeRow): number {
-  return row.detach_window_count + row.ubrowser_window_count;
+  return row.detach_window_count + (row.browser_window_count ?? row.ubrowser_window_count ?? 0);
 }
 
 /** 进程名是否像 WebKit 辅助进程 */

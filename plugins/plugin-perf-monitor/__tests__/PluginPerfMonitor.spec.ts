@@ -40,6 +40,7 @@ const mockSnapshot = {
     fasty_process_count: 2,
     window_count: 3,
     visible_window_count: 2,
+    browser_count: 1,
     ubrowser_count: 1,
     plugin_total: 2,
     plugin_enabled: 2,
@@ -58,6 +59,7 @@ const mockSnapshot = {
       feature_count: 7,
       permission_count: 3,
       detach_window_count: 0,
+      browser_window_count: 1,
       ubrowser_window_count: 1,
       background_task_count: 0,
       background_running_count: 0,
@@ -75,6 +77,7 @@ const mockSnapshot = {
       feature_count: 1,
       permission_count: 0,
       detach_window_count: 0,
+      browser_window_count: 0,
       ubrowser_window_count: 0,
       background_task_count: 0,
       background_running_count: 0,
@@ -97,7 +100,7 @@ const mockSnapshot = {
       closable: false,
     },
     {
-      label: 'ubrowser_ai_chatgpt',
+      label: 'fbrowser_ai_chatgpt',
       title: 'ChatGPT',
       display_name: 'ChatGPT',
       visible: true,
@@ -175,6 +178,31 @@ describe('pluginPerfMonitor.vue', () => {
     expect(closeBtn.exists()).toBe(true);
     await closeBtn.trigger('click');
     await flushPromises();
-    expect(mockCloseWindow).toHaveBeenCalledWith('ubrowser_ai_chatgpt');
+    expect(mockCloseWindow).toHaveBeenCalledWith('fbrowser_ai_chatgpt');
+  });
+
+  it('状态筛选下拉框应位于选项卡栏右侧并在非插件 Tab 下隐藏', async () => {
+    const wrapper = mountWithI18n(PluginPerfMonitor);
+    await flushPromises();
+
+    // 默认插件 Tab 下，下拉框位于 tabs-bar 内的 tab-extra 区域
+    const tabsBar = wrapper.find('.tabs-bar');
+    expect(tabsBar.exists()).toBe(true);
+    expect(tabsBar.find('.tab-extra select.filter').exists()).toBe(true);
+
+    // 切换到窗口 Tab，下拉框应不再显示
+    const windowsTab = wrapper.findAll('.tab').find(n => n.text().includes('窗口'));
+    await windowsTab!.trigger('click');
+    expect(wrapper.find('.tab-extra select.filter').exists()).toBe(false);
+
+    // 切回插件 Tab，下拉框恢复且筛选功能正常
+    const pluginsTab = wrapper.findAll('.tab').find(n => n.text().includes('插件'));
+    await pluginsTab!.trigger('click');
+    const select = wrapper.find<HTMLSelectElement>('.tab-extra select.filter');
+    expect(select.exists()).toBe(true);
+    await select.setValue('idle');
+    await flushPromises();
+    expect(wrapper.text()).toContain('计算器');
+    expect(wrapper.text()).not.toContain('AI 聚合中文');
   });
 });

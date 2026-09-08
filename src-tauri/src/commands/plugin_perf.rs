@@ -56,7 +56,9 @@ pub struct PluginRuntimeRow {
     pub permission_count: usize,
     /// 打开的分离窗口数
     pub detach_window_count: usize,
-    /// 相关 ubrowser 窗口数
+    /// 相关浏览器窗口数（新标准）
+    pub browser_window_count: usize,
+    /// 相关浏览器窗口数（兼容旧字段）
     pub ubrowser_window_count: usize,
     /// 后台任务数
     pub background_task_count: usize,
@@ -78,6 +80,7 @@ pub struct HostPerfSummary {
     pub fasty_process_count: usize,
     pub window_count: usize,
     pub visible_window_count: usize,
+    pub browser_count: usize,
     pub ubrowser_count: usize,
     pub plugin_total: usize,
     pub plugin_enabled: usize,
@@ -104,13 +107,13 @@ fn classify_window(label: &str) -> (String, Option<String>) {
     if label == "super-panel" || label.starts_with("super-panel") {
         return ("super-panel".into(), None);
     }
-    if label.starts_with("ubrowser_oauth_") {
+    if label.starts_with("fbrowser_oauth_") || label.starts_with("ubrowser_oauth_") {
         return ("oauth".into(), None);
     }
-    if label.starts_with("ubrowser_popup_") {
+    if label.starts_with("fbrowser_popup_") || label.starts_with("ubrowser_popup_") {
         return ("popup".into(), None);
     }
-    if label.starts_with("ubrowser_") {
+    if label.starts_with("fbrowser_") || label.starts_with("ubrowser_") || label.starts_with("browser_") {
         let plugin_id = if label.contains("_ai_")
             || label.contains("deepseek")
             || label.contains("chatgpt")
@@ -123,7 +126,6 @@ fn classify_window(label: &str) -> (String, Option<String>) {
         } else {
             None
         };
-        // 对外统一称为 Fasty Browser（内部 label 仍可能以 ubrowser_ 开头）
         return ("browser".into(), plugin_id);
     }
     if let Some(rest) = label.strip_prefix("plugin-") {
@@ -148,11 +150,17 @@ fn classify_window(label: &str) -> (String, Option<String>) {
 /// 生成友好显示名
 fn window_display_name(label: &str, title: &str, kind: &str) -> String {
     let known = [
+        ("fbrowser_ai_deepseek", "DeepSeek"),
         ("ubrowser_ai_deepseek", "DeepSeek"),
+        ("fbrowser_ai_chatgpt", "ChatGPT"),
         ("ubrowser_ai_chatgpt", "ChatGPT"),
+        ("fbrowser_ai_gemini", "Gemini"),
         ("ubrowser_ai_gemini", "Gemini"),
+        ("fbrowser_ai_doubao", "豆包"),
         ("ubrowser_ai_doubao", "豆包"),
+        ("fbrowser_ai_kimi", "Kimi"),
         ("ubrowser_ai_kimi", "Kimi"),
+        ("fbrowser_ai_glm", "GLM"),
         ("ubrowser_ai_glm", "GLM"),
     ];
     for (id, name) in known {
@@ -215,7 +223,7 @@ fn collect_windows(app: &tauri::AppHandle) -> Vec<AppWindowInfo> {
             }
             Err(_) => (0.0, 0.0),
         };
-        let url = crate::commands::ubrowser::lookup_ubrowser_url(&label);
+        let url = crate::commands::browser::lookup_browser_url(&label);
         let display_name = window_display_name(&label, &title, &kind);
         let closable = is_window_closable(&label, &kind);
         windows.push(AppWindowInfo {
@@ -309,14 +317,14 @@ fn build_plugin_rows(
     tasks: &[BackgroundTaskInfo],
 ) -> Vec<PluginRuntimeRow> {
     let mut detach_map: HashMap<String, usize> = HashMap::new();
-    let mut ubrowser_map: HashMap<String, usize> = HashMap::new();
+    let mut browser_map: HashMap<String, usize> = HashMap::new();
     for w in windows {
         if let Some(pid) = &w.plugin_id {
             if w.kind == "detach" || w.kind == "plugin" || w.kind == "screenshot" {
                 *detach_map.entry(pid.clone()).or_default() += 1;
             }
             if w.kind == "browser" || w.kind == "oauth" || w.kind == "popup" {
-                *ubrowser_map.entry(pid.clone()).or_default() += 1;
+                *browser_map.entry(pid.clone()).or_default() += 1;
             }
         }
     }
@@ -335,12 +343,12 @@ fn build_plugin_rows(
         .map(|p| {
             let id = p.manifest.id.clone();
             let detach = *detach_map.get(&id).unwrap_or(&0);
-            let ub = *ubrowser_map.get(&id).unwrap_or(&0);
+            let br = *browser_map.get(&id).unwrap_or(&0);
             let bg_total = *task_total.get(&id).unwrap_or(&0);
             let bg_run = *task_running.get(&id).unwrap_or(&0);
             let runtime_status = if !p.enabled {
                 "disabled".to_string()
-            } else if detach + ub > 0 {
+            } else if detach + br > 0 {
                 "active".to_string()
             } else if bg_run > 0 {
                 "background".to_string()
@@ -363,7 +371,8 @@ fn build_plugin_rows(
                 feature_count: p.manifest.features.len(),
                 permission_count: p.manifest.permissions.len(),
                 detach_window_count: detach,
-                ubrowser_window_count: ub,
+                browser_window_count: br,
+                ubrowser_window_count: br,
                 background_task_count: bg_total,
                 background_running_count: bg_run,
                 runtime_status,
@@ -417,7 +426,7 @@ pub async fn get_plugin_perf_snapshot(app: tauri::AppHandle) -> Result<PluginPer
 
     let fasty_cpu: f32 = fasty_processes.iter().map(|p| p.cpu_usage).sum();
     let fasty_memory: u64 = fasty_processes.iter().map(|p| p.memory).sum();
-    let ubrowser_count = windows
+    let browser_count = windows
         .iter()
         .filter(|w| matches!(w.kind.as_str(), "browser" | "oauth" | "popup"))
         .count();
@@ -440,7 +449,8 @@ pub async fn get_plugin_perf_snapshot(app: tauri::AppHandle) -> Result<PluginPer
             fasty_process_count: fasty_processes.len(),
             window_count: windows.len(),
             visible_window_count,
-            ubrowser_count,
+            browser_count,
+            ubrowser_count: browser_count,
             plugin_total: plugin_rows.len(),
             plugin_enabled,
             plugin_active,
@@ -475,9 +485,9 @@ pub fn close_app_window(label: String, app: tauri::AppHandle) -> Result<(), Stri
     }
 
     // Fasty Browser / OAuth / Popup：走统一销毁，避免 hide_on_close 只藏不关
-    if label.starts_with("ubrowser_") {
+    if label.starts_with("fbrowser_") || label.starts_with("ubrowser_") || label.starts_with("browser_") {
         log::info!("[plugin_perf] 强制关闭 Fasty Browser 窗口: {label}");
-        return crate::commands::ubrowser::destroy_ubrowser_window(&label, &app);
+        return crate::commands::browser::destroy_browser_window(&label, &app);
     }
 
     if let Some(window) = app.get_webview_window(&label) {
