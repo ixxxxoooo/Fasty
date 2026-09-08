@@ -35,7 +35,6 @@ const previews = ref<SmartPreview[]>([]);
 const selectedIndex = ref(0);
 const hasData = ref(true);
 const toastMessage = ref('');
-const showQrCodeCard = ref(false);
 const activeTab = ref<'context' | 'dock'>('context');
 const inlineAction = ref<InlineActionResult | null>(null);
 
@@ -65,6 +64,7 @@ const KNOWN_TOOLS_META: Record<string, { nameKey?: string, fallbackName: string,
   'calc-pad': { nameKey: 'superPanel.tools.calculator', fallbackName: '计算器', fallbackIcon: 'calculator' },
   'system-info': { nameKey: 'superPanel.tools.systemInfo', fallbackName: '系统监控', fallbackIcon: 'monitor' },
   'json-formatter': { fallbackName: 'JSON', fallbackIcon: 'braces' },
+  'dictionary': { nameKey: 'superPanel.tools.dictionary', fallbackName: '简明词典', fallbackIcon: 'book-open' },
 };
 
 function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
@@ -201,7 +201,6 @@ const { actionList } = useSuperPanelActions({
 const { adjustWindowHeight, initResizeObserver } = useSuperPanelLayout([
   actionList,
   inlineAction,
-  showQrCodeCard,
   activeTab,
   recentPlugins,
   latestClipboard,
@@ -210,30 +209,55 @@ const { adjustWindowHeight, initResizeObserver } = useSuperPanelLayout([
   configuredToolIds,
 ]);
 
-async function runAiAction(type: 'translate' | 'summarize' | 'polish' | 'explain') {
+/** 执行常规快速翻译（轻量内置引擎） */
+async function runQuickTranslate() {
   const text = selectedText.value.trim();
   if (!text || inlineAction.value?.isLoading)
     return;
 
-  const titleMap = {
-    translate: t('superPanel.action.translateResult'),
-    summarize: t('superPanel.action.summarizeResult'),
-    polish: t('superPanel.action.polishResult'),
-    explain: t('superPanel.action.explainResult'),
+  inlineAction.value = {
+    type: 'translate',
+    title: t('superPanel.action.quickTranslateResult'),
+    content: t('superPanel.action.translatingText'),
+    isLoading: true,
+    engine: 'quick',
   };
+  adjustWindowHeight();
 
-  const loadingPromptMap = {
-    translate: t('superPanel.action.translatingText'),
-    summarize: t('superPanel.action.summarizingText'),
-    polish: t('superPanel.action.polishingText'),
-    explain: t('superPanel.action.explainingText'),
-  };
+  try {
+    const fromLang = detectedIsEnglish.value ? 'en' : 'zh-CN';
+    const toLang = detectedIsEnglish.value ? 'zh-CN' : 'en';
+    const translated = await invoke<string>('translate_text', {
+      text,
+      from: fromLang,
+      to: toLang,
+    });
+    inlineAction.value.content = translated;
+    inlineAction.value.isLoading = false;
+  }
+  catch (err) {
+    logger.error('super-panel', `快速翻译失败: ${err}`);
+    inlineAction.value.content = t('superPanel.action.translateFailed');
+    inlineAction.value.isLoading = false;
+    inlineAction.value.error = String(err);
+  }
+  finally {
+    adjustWindowHeight();
+  }
+}
+
+/** 执行 AI 深度翻译（大模型智能翻译） */
+async function runAiTranslate() {
+  const text = selectedText.value.trim();
+  if (!text || inlineAction.value?.isLoading)
+    return;
 
   inlineAction.value = {
-    type,
-    title: titleMap[type],
-    content: loadingPromptMap[type],
+    type: 'translate',
+    title: t('superPanel.action.aiTranslateResult'),
+    content: t('superPanel.action.translatingText'),
     isLoading: true,
+    engine: 'ai',
   };
   adjustWindowHeight();
 
@@ -253,61 +277,22 @@ async function runAiAction(type: 'translate' | 'summarize' | 'polish' | 'explain
     hasAiConfig = false;
   }
 
-  if (type === 'translate' && !hasAiConfig) {
-    try {
-      const fromLang = detectedIsEnglish.value ? 'en' : 'zh-CN';
-      const toLang = detectedIsEnglish.value ? 'zh-CN' : 'en';
-      const translated = await invoke<string>('translate_text', {
-        text,
-        from: fromLang,
-        to: toLang,
-      });
-      inlineAction.value.content = translated;
-      inlineAction.value.isLoading = false;
-      return;
-    }
-    catch (err) {
-      logger.error('super-panel', `快速翻译失败: ${err}`);
-      inlineAction.value.content = t('superPanel.action.translateFailed');
-      inlineAction.value.isLoading = false;
-      inlineAction.value.error = String(err);
-      return;
-    }
-    finally {
-      adjustWindowHeight();
-    }
-  }
-
   if (!hasAiConfig) {
     inlineAction.value = {
-      type,
-      title: titleMap[type],
+      type: 'translate',
+      title: t('superPanel.action.aiTranslateResult'),
       content: t('superPanel.action.aiNotConfiguredDesc'),
       isLoading: false,
       showAiConfigBtn: true,
+      engine: 'ai',
     };
     adjustWindowHeight();
     return;
   }
 
-  let systemPrompt = '';
-  switch (type) {
-    case 'translate': {
-      const isEnglish = detectedIsEnglish.value;
-      const target = isEnglish ? 'Chinese' : 'English';
-      systemPrompt = `You are a professional native translator. Translate the given text into fluent ${target}. Output ONLY the direct translation without any explanation or quotes.`;
-      break;
-    }
-    case 'summarize':
-      systemPrompt = `Summarize the key takeaway of the following text in 1-2 concise, clear bullet points or a single punchy sentence. Output only the summary.`;
-      break;
-    case 'polish':
-      systemPrompt = `Polish and improve the following text, correcting grammar, word choice, and phrasing to be professional, native, and clear. Output ONLY the polished version.`;
-      break;
-    case 'explain':
-      systemPrompt = `Explain the meaning, context, or code of the following snippet in a clear, concise paragraph suitable for quick reading.`;
-      break;
-  }
+  const isEnglish = detectedIsEnglish.value;
+  const target = isEnglish ? 'Chinese' : 'English';
+  const systemPrompt = `You are a professional native translator. Translate the given text into fluent ${target}. Output ONLY the direct translation without any explanation, notes, or markdown quotes.`;
 
   try {
     const res = await invoke<{ role: string, content: string | null }>('ai_chat', {
@@ -325,26 +310,8 @@ async function runAiAction(type: 'translate' | 'summarize' | 'polish' | 'explain
     }
   }
   catch (err) {
-    logger.warn('super-panel', `AI ${type} 失败: ${err}`);
-    if (type === 'translate') {
-      try {
-        const fromLang = detectedIsEnglish.value ? 'en' : 'zh-CN';
-        const toLang = detectedIsEnglish.value ? 'zh-CN' : 'en';
-        const fallback = await invoke<string>('translate_text', {
-          text,
-          from: fromLang,
-          to: toLang,
-        });
-        inlineAction.value.content = fallback;
-        inlineAction.value.isLoading = false;
-        return;
-      }
-      catch (e2) {
-        logger.error('super-panel', `翻译回退失败: ${e2}`);
-      }
-    }
-    inlineAction.value.content
-      = type === 'translate' ? t('superPanel.action.translateFailed') : `${titleMap[type]}失败: ${err}`;
+    logger.warn('super-panel', `AI 翻译失败: ${err}`);
+    inlineAction.value.content = t('superPanel.action.translateFailed');
     inlineAction.value.isLoading = false;
     inlineAction.value.error = String(err);
     if (String(err).includes('未配置') || String(err).includes('API Key') || String(err).includes('not configured')) {
@@ -353,6 +320,16 @@ async function runAiAction(type: 'translate' | 'summarize' | 'polish' | 'explain
   }
   finally {
     adjustWindowHeight();
+  }
+}
+
+/** 切换翻译模式 */
+function handleSwitchTranslateEngine(engine: 'quick' | 'ai') {
+  if (engine === 'ai') {
+    void runAiTranslate();
+  }
+  else {
+    void runQuickTranslate();
   }
 }
 
@@ -369,54 +346,6 @@ async function navigateToAiSettings() {
   catch (e) {
     logger.warn('super-panel', '显示主窗口失败', e);
   }
-}
-
-function runTextTransform(kind: 'upper' | 'lower' | 'camel' | 'snake' | 'cleanLines') {
-  const text = selectedText.value;
-  if (!text)
-    return;
-
-  let transformed = '';
-  let title = '';
-
-  switch (kind) {
-    case 'upper':
-      transformed = text.toUpperCase();
-      title = t('superPanel.action.toUpper');
-      break;
-    case 'lower':
-      transformed = text.toLowerCase();
-      title = t('superPanel.action.toLower');
-      break;
-    case 'camel':
-      transformed = text
-        .replace(/[-_\s]+(.)?/g, (_, c) => (c ? c.toUpperCase() : ''))
-        .replace(/^(.)/, c => c.toLowerCase());
-      title = t('superPanel.action.toCamel');
-      break;
-    case 'snake':
-      transformed = text
-        .replace(/\s+/g, '_')
-        .replace(/([a-z])([A-Z])/g, '$1_$2')
-        .toLowerCase();
-      title = t('superPanel.action.toSnake');
-      break;
-    case 'cleanLines':
-      transformed = text
-        .replace(/[\r\n]+/g, ' ')
-        .replace(/\s{2,}/g, ' ')
-        .trim();
-      title = t('superPanel.action.removeNewlines');
-      break;
-  }
-
-  inlineAction.value = {
-    type: 'transform',
-    title,
-    content: transformed,
-    isLoading: false,
-  };
-  adjustWindowHeight();
 }
 
 async function handleReplaceOriginal(textToPaste: string) {
@@ -495,7 +424,6 @@ async function handleRecentClick(item: RecentUsageItem) {
 async function closePanel() {
   toastMessage.value = '';
   inlineAction.value = null;
-  showQrCodeCard.value = false;
   await getCurrentWindow().hide();
 }
 
@@ -631,11 +559,11 @@ async function loadPanelAppearanceSettings() {
 async function loadDesktopHubData() {
   await loadPanelAppearanceSettings();
   try {
-    const recents = await invoke<any[]>('get_recent_usage');
+    const recents = await invoke<RecentUsageItem[]>('get_recent_usage');
     if (recents && Array.isArray(recents)) {
       recentPlugins.value = recents.slice(0, 4).map(item => ({
         id: item.id,
-        title: item.title || item.name || item.id,
+        title: item.title || item.id,
         subtitle: item.subtitle,
         icon: item.icon,
         item_type: item.item_type,
@@ -683,7 +611,6 @@ onMounted(async () => {
     hasData.value = true;
     toastMessage.value = '';
     inlineAction.value = null;
-    showQrCodeCard.value = false;
     activeTab.value = hasContext.value ? 'context' : 'dock';
 
     await loadDesktopHubData();
@@ -735,20 +662,16 @@ onUnmounted(() => {
         :selected-text="selectedText"
         :display-snippet="displaySnippet"
         :target-lang-label="targetLangLabel"
-        @translate="runAiAction('translate')"
+        @translate="runQuickTranslate"
+        @ai-translate="runAiTranslate"
         @open-translator="launchQuickTool('translator', { text: selectedText })"
+        @open-dictionary="(word) => launchQuickTool('dictionary', { word, text: word, initialContent: word })"
         @copy="copyToClipboard"
       />
 
       <SuperPanelMicroActions
-        :selected-text="selectedText"
-        :primary-preview="primaryPreview"
-        :target-lang-label="targetLangLabel"
-        :show-qr-code-card="showQrCodeCard"
         :inline-action="inlineAction"
-        @run-ai-action="runAiAction"
-        @run-text-transform="runTextTransform"
-        @toggle-qr-code="showQrCodeCard = !showQrCodeCard"
+        @switch-translate-engine="handleSwitchTranslateEngine"
         @navigate-to-ai-settings="navigateToAiSettings"
         @open-translator="launchQuickTool('translator', { text: selectedText })"
         @copy="copyToClipboard"

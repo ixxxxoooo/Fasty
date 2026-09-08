@@ -31,7 +31,11 @@ const { t } = useI18n();
     </div>
 
     <div class="sp-tab-segment">
-      <button class="sp-tab-btn" :class="[{ active: activeTab === 'context' }]" @click="emit('update:activeTab', 'context')">
+      <button
+        class="sp-tab-btn"
+        :class="[{ active: activeTab === 'context' }]"
+        @click="emit('update:activeTab', 'context')"
+      >
         <Sparkles :size="12" />
         <span>{{ t('superPanel.tabContext') }}</span>
       </button>

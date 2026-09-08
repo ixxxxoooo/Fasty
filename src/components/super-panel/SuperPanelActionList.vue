@@ -24,7 +24,8 @@ const { t } = useI18n();
     <button
       v-for="(item, idx) in actionList"
       :key="item.id"
-      class="sp-action" :class="[{ active: idx === selectedIndex }]"
+      class="sp-action"
+      :class="[{ active: idx === selectedIndex }]"
       @click="emit('select', item)"
       @mouseenter="emit('update:selectedIndex', idx)"
     >

@@ -12,7 +12,6 @@ import {
   FileCode,
   FolderOpen,
   Globe,
-
   Mail,
   Palette,
   Phone,
@@ -32,6 +31,7 @@ export interface InlineActionResult {
   isLoading: boolean
   error?: string
   showAiConfigBtn?: boolean
+  engine?: 'quick' | 'ai'
 }
 
 /** 操作项模型 */

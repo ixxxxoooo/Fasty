@@ -83,3 +83,44 @@ pub async fn compute_hash(input: String, algorithm: String) -> ToolResult {
 pub async fn translate_text(text: String, from: String, to: String) -> Result<String, String> {
     tools_service::translate_text(&text, &from, &to).await
 }
+
+/// 单词查询定义结果
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct WordDefinitionResult {
+    pub word: String,
+    pub phonetic: String,
+    pub definition: String,
+}
+
+/// 快速查词（离线优先，极高响应速度）
+#[tauri::command]
+pub async fn dict_lookup(word: String) -> Result<Option<WordDefinitionResult>, String> {
+    if let Some(entry) = crate::services::dictionary::lookup(&word) {
+        return Ok(Some(WordDefinitionResult {
+            word: entry.word,
+            phonetic: entry.phonetic,
+            definition: entry.definition,
+        }));
+    }
+    Ok(None)
+}
+
+/// 单词多维模糊/中文反向搜索（离线优先，极高响应速度）
+#[tauri::command]
+pub async fn dict_search(
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<WordDefinitionResult>, String> {
+    let max_count = limit.unwrap_or(20).clamp(1, 100);
+    let list = crate::services::dictionary::search(&query, max_count);
+    let results = list
+        .into_iter()
+        .map(|entry| WordDefinitionResult {
+            word: entry.word,
+            phonetic: entry.phonetic,
+            definition: entry.definition,
+        })
+        .collect();
+    Ok(results)
+}
+

@@ -1,34 +1,16 @@
 <!-- @author ixxxxoooo -->
-<!-- 超级面板微动作胶囊区域（含二维码与内联结果卡片） -->
+<!-- 超级面板内联操作结果卡片（翻译/AI操作结果与快速互切） -->
 <script setup lang="ts">
 import type { InlineActionResult } from '@/composables/super-panel/useSuperPanelActions';
-import type { SmartPreview } from '@/services/tauri';
-import {
-  ArrowRightLeft,
-  Bot,
-  Copy,
-  CornerDownLeft,
-  ExternalLink,
-  Languages,
-  Loader2,
-  QrCode,
-  Settings,
-  Sparkles,
-} from 'lucide-vue-next';
+import { Bot, Copy, CornerDownLeft, ExternalLink, Languages, Loader2, Settings, Sparkles } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 
 defineProps<{
-  selectedText: string
-  primaryPreview: SmartPreview | null
-  targetLangLabel: string
-  showQrCodeCard: boolean
   inlineAction: InlineActionResult | null
 }>();
 
 const emit = defineEmits<{
-  runAiAction: [type: 'translate' | 'summarize' | 'polish' | 'explain']
-  runTextTransform: [kind: 'upper' | 'lower' | 'camel' | 'snake' | 'cleanLines']
-  toggleQrCode: []
+  switchTranslateEngine: [engine: 'quick' | 'ai']
   navigateToAiSettings: []
   openTranslator: []
   copy: [text: string]
@@ -39,67 +21,40 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <!-- 快捷微动作胶囊栏 -->
-  <div v-if="selectedText.trim().length > 0" class="sp-micro-actions">
-    <button
-      v-if="primaryPreview?.type !== 'Translation'"
-      class="sp-micro-chip ai"
-      @click="emit('runAiAction', 'translate')"
-    >
-      <Languages :size="12" />
-      <span>{{ t('superPanel.action.translate', { target: targetLangLabel }) }}</span>
-    </button>
-
-    <button class="sp-micro-chip ai" @click="emit('runAiAction', 'summarize')">
-      <Sparkles :size="12" />
-      <span>{{ t('superPanel.action.aiSummarize') }}</span>
-    </button>
-
-    <button class="sp-micro-chip ai" @click="emit('runAiAction', 'polish')">
-      <Bot :size="12" />
-      <span>{{ t('superPanel.action.aiPolish') }}</span>
-    </button>
-
-    <button class="sp-micro-chip" :class="[{ active: showQrCodeCard }]" @click="emit('toggleQrCode')">
-      <QrCode :size="12" />
-      <span>{{ t('superPanel.action.showQrCode') }}</span>
-    </button>
-
-    <button class="sp-micro-chip" @click="emit('runTextTransform', 'upper')">
-      <span>AA</span>
-    </button>
-    <button class="sp-micro-chip" @click="emit('runTextTransform', 'lower')">
-      <span>aa</span>
-    </button>
-    <button class="sp-micro-chip" @click="emit('runTextTransform', 'camel')">
-      <span>aB</span>
-    </button>
-    <button
-      class="sp-micro-chip"
-      :title="t('superPanel.action.removeNewlines')"
-      @click="emit('runTextTransform', 'cleanLines')"
-    >
-      <ArrowRightLeft :size="12" />
-    </button>
-  </div>
-
-  <!-- 二维码展示卡片 -->
-  <div v-if="showQrCodeCard && selectedText" class="sp-qr-wrapper">
-    <img
-      :src="`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(selectedText)}`"
-      alt="QR"
-      class="sp-qr-img"
-    >
-  </div>
-
-  <!-- 内联微动作执行与结果区 -->
+  <!-- 内联操作执行与结果区 -->
   <div v-if="inlineAction" class="sp-inline-card">
     <div class="sp-inline-header">
       <div class="sp-inline-title-wrap">
-        <Bot :size="13" class="sp-accent-color" />
-        <span class="sp-inline-title">{{ inlineAction.title }}</span>
+        <Sparkles v-if="inlineAction.engine === 'ai'" :size="13" class="sp-ai-color" />
+        <Languages v-else-if="inlineAction.type === 'translate'" :size="13" class="sp-accent-color" />
+        <Bot v-else :size="13" class="sp-accent-color" />
+        <span class="sp-inline-title" :class="{ 'sp-ai-title': inlineAction.engine === 'ai' }">
+          {{ inlineAction.title }}
+        </span>
       </div>
       <div v-if="!inlineAction.isLoading" class="sp-inline-ops">
+        <!-- 翻译引擎互切按钮 -->
+        <template v-if="inlineAction.type === 'translate' && !inlineAction.showAiConfigBtn">
+          <button
+            v-if="inlineAction.engine === 'quick'"
+            class="sp-mini-btn ai-switch"
+            :title="t('superPanel.action.switchToAi')"
+            @click="emit('switchTranslateEngine', 'ai')"
+          >
+            <Sparkles :size="11" />
+            <span>{{ t('superPanel.action.switchToAi') }}</span>
+          </button>
+          <button
+            v-else-if="inlineAction.engine === 'ai'"
+            class="sp-mini-btn"
+            :title="t('superPanel.action.switchToQuick')"
+            @click="emit('switchTranslateEngine', 'quick')"
+          >
+            <Languages :size="11" />
+            <span>{{ t('superPanel.action.switchToQuick') }}</span>
+          </button>
+        </template>
+
         <button
           v-if="inlineAction.showAiConfigBtn"
           class="sp-mini-btn highlight"
@@ -156,66 +111,6 @@ const { t } = useI18n();
 </template>
 
 <style scoped>
-.sp-micro-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.sp-micro-actions::-webkit-scrollbar {
-  display: none;
-}
-
-.sp-micro-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border: 0.5px solid rgba(0, 0, 0, 0.08);
-  background: rgba(255, 255, 255, 0.7);
-  border-radius: 14px;
-  font-size: 11px;
-  font-weight: 500;
-  color: #48484a;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.12s;
-  flex-shrink: 0;
-}
-.sp-micro-chip:hover {
-  background: #ffffff;
-  color: #007aff;
-  border-color: rgba(0, 122, 255, 0.3);
-  transform: translateY(-1px);
-}
-.sp-micro-chip.ai {
-  background: linear-gradient(135deg, rgba(0, 122, 255, 0.08), rgba(175, 82, 222, 0.08));
-  color: #007aff;
-  border-color: rgba(0, 122, 255, 0.15);
-}
-.sp-micro-chip.active {
-  background: #007aff;
-  color: #fff;
-  border-color: #007aff;
-}
-
-.sp-qr-wrapper {
-  display: flex;
-  justify-content: center;
-  padding: 10px;
-  background: #ffffff;
-  margin: 4px 10px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-.sp-qr-img {
-  width: 140px;
-  height: 140px;
-  border-radius: 4px;
-}
-
 .sp-inline-card {
   margin: 4px 10px;
   padding: 8px 12px;
@@ -241,6 +136,9 @@ const { t } = useI18n();
   text-transform: uppercase;
   color: #007aff;
   letter-spacing: 0.3px;
+}
+.sp-inline-title.sp-ai-title {
+  color: #8b5cf6;
 }
 .sp-inline-ops {
   display: flex;
@@ -273,6 +171,15 @@ const { t } = useI18n();
 }
 .sp-mini-btn.highlight:hover {
   background: #007aff;
+  color: #fff;
+}
+.sp-mini-btn.ai-switch {
+  background: rgba(139, 92, 246, 0.12);
+  color: #8b5cf6;
+  font-weight: 500;
+}
+.sp-mini-btn.ai-switch:hover {
+  background: #8b5cf6;
   color: #fff;
 }
 .sp-inline-loading {
@@ -325,6 +232,9 @@ const { t } = useI18n();
 .sp-accent-color {
   color: #007aff;
 }
+.sp-ai-color {
+  color: #8b5cf6;
+}
 .sp-spin {
   animation: sp-rotate 1s linear infinite;
 }
@@ -336,15 +246,6 @@ const { t } = useI18n();
 </style>
 
 <style>
-:root.dark .sp-micro-chip {
-  background: rgba(44, 44, 46, 0.7);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #d1d1d6;
-}
-:root.dark .sp-micro-chip:hover {
-  background: #3a3a3c;
-  color: #0a84ff;
-}
 :root.dark .sp-inline-card {
   background: rgba(44, 44, 46, 0.6);
   border-color: rgba(255, 255, 255, 0.08);
@@ -355,6 +256,14 @@ const { t } = useI18n();
 :root.dark .sp-mini-btn {
   background: rgba(255, 255, 255, 0.08);
   color: #98989d;
+}
+:root.dark .sp-mini-btn.ai-switch {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+:root.dark .sp-mini-btn.ai-switch:hover {
+  background: #8b5cf6;
+  color: #fff;
 }
 :root.dark .sp-pill-btn {
   background: #2c2c2e;

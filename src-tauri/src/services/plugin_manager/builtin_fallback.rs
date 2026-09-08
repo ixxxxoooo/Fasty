@@ -253,6 +253,34 @@ impl PluginManager {
                     ],
                 }],
             },
+            PluginManifest {
+                id: "dictionary".into(),
+                name: "简明词典".into(),
+                main: "Dictionary.vue".into(),
+                logo: Some("logo.png".into()),
+                version: "1.0.0".into(),
+                author: "ixxxxoooo".into(),
+                description: "离线英文简明词典，支持秒级极速查词、模糊匹配与中文反查".into(),
+                icon: "book-open".into(),
+                category: Some("utility".into()),
+                permissions: vec!["clipboard.write".into(), "media.tts".into()],
+                plugin_setting: None,
+                background: None,
+                features: vec![Feature {
+                    code: "lookup".into(),
+                    explain: "极速查询英文单词及发音".into(),
+                    icon: "book-open".into(),
+                    main_hide: None,
+                    cmds: vec![
+                        FeatureCmd::Keyword("简明词典".into()),
+                        FeatureCmd::Keyword("词典".into()),
+                        FeatureCmd::Keyword("查词".into()),
+                        FeatureCmd::Keyword("单词".into()),
+                        FeatureCmd::Keyword("dict".into()),
+                        FeatureCmd::Keyword("word".into()),
+                    ],
+                }],
+            },
         ]
     }
 }
@@ -269,5 +297,6 @@ mod tests {
         assert!(plugins.iter().any(|p| p.id == "calc-pad"));
         assert!(plugins.iter().any(|p| p.id == "flip-clock"));
         assert!(plugins.iter().any(|p| p.id == "word-counter"));
+        assert!(plugins.iter().any(|p| p.id == "dictionary"));
     }
 }

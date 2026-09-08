@@ -1,10 +1,10 @@
+import type { SearchItem } from '@/types';
 // @author ixxxxoooo
 import { defineStore } from 'pinia';
-import { ref, watch, onUnmounted } from 'vue';
-import { searchItems, calculate } from '@/services/tauri';
-import type { SearchItem } from '@/types';
-import { logger } from '@/utils/logger';
+import { onUnmounted, ref, watch } from 'vue';
 import { getPluginRtSetting } from '@/composables/usePluginRuntimeSettings';
+import { calculate, dictLookup, searchItems } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 
 /**
  * 搜索防抖时间（毫秒）
@@ -14,14 +14,15 @@ const SEARCH_DEBOUNCE_MS = 120;
 
 /** 判断输入是否可能是数学表达式 */
 function looksLikeMathExpr(q: string): boolean {
-  if (!q.trim()) return false;
+  if (!q.trim())
+    return false;
   return /^[\d\s()+\-*/%.^]+$/.test(q.trim()) && /[+\-*/^%]/.test(q);
 }
 
 export const useSearchStore = defineStore('search', () => {
   const query = ref('');
   const results = ref<SearchItem[]>([]);
-  /** mainPush 推送结果（计算器等即时计算，不再混入剪贴板） */
+  /** mainPush 推送结果（计算器、即时查词等） */
   const pushResults = ref<SearchItem[]>([]);
   const selectedIndex = ref(0);
   const isLoading = ref(false);
@@ -32,7 +33,7 @@ export const useSearchStore = defineStore('search', () => {
   let requestSeq = 0;
 
   /**
-   * 执行 mainPush 匹配 — 计算器即时计算结果推送
+   * 执行 mainPush 匹配 — 计算器即时计算结果推送与词典单词即时查询推送
    * @param q 搜索关键词
    * @param seq 请求序号，用于丢弃过期结果
    */
@@ -48,7 +49,8 @@ export const useSearchStore = defineStore('search', () => {
     if (looksLikeMathExpr(q)) {
       try {
         const r = await calculate(q.trim());
-        if (seq !== requestSeq) return; // 已过期，丢弃
+        if (seq !== requestSeq)
+          return; // 已过期，丢弃
         if (r.success && r.data) {
           items.push({
             id: '__calc_result__',
@@ -61,8 +63,64 @@ export const useSearchStore = defineStore('search', () => {
             plugin_id: null,
           });
         }
-      } catch {
+      }
+      catch {
         // 计算失败忽略
+      }
+    }
+
+    // 简明词典：输入符合英文单词或显式查词前缀时即时查询推送（克制、极简、优雅）
+    const trimmed = q.trim();
+    let wordCandidate: string | null = null;
+    let isExplicit = false;
+    const lower = trimmed.toLowerCase();
+
+    if (trimmed.startsWith('?') || trimmed.startsWith('？')) {
+      wordCandidate = trimmed.slice(1).trim();
+      isExplicit = true;
+    }
+    else if (lower.startsWith('dict ') || lower.startsWith('dict:')) {
+      wordCandidate = trimmed.slice(5).trim();
+      isExplicit = true;
+    }
+    else if (trimmed.startsWith('查词 ') || trimmed.startsWith('词典 ')) {
+      wordCandidate = trimmed.slice(3).trim();
+      isExplicit = true;
+    }
+    else if (/^[a-z'-]{3,35}$/i.test(trimmed)) {
+      // 纯英文且长度 >= 3，视为隐式单词候选
+      wordCandidate = trimmed;
+      isExplicit = false;
+    }
+
+    if (wordCandidate) {
+      try {
+        const def = await dictLookup(wordCandidate);
+        if (seq !== requestSeq)
+          return;
+        if (def) {
+          // 提取极简纯净中文释义，严格限制在一行（<= 35 字符），剔除所有例句与杂质
+          const rawMeaning = (def.brief_cn || def.definition || '')
+            .split(/[\r\n]+/)[0]
+            .replace(/▸.*$/, '')
+            .trim();
+          const cleanSubtitle = rawMeaning.length > 35 ? `${rawMeaning.slice(0, 35)}...` : rawMeaning;
+
+          items.push({
+            id: `__dict_result__:${def.word}`,
+            title: `${def.word}${def.phonetic ? `  /${def.phonetic}/` : ''}`,
+            subtitle: cleanSubtitle,
+            item_type: 'push',
+            icon: 'book-open',
+            // 显式查词置顶（score: 1000）；隐式单词输入赋予适度分值（score: 85），不抢占高频本地应用回车
+            score: isExplicit ? 1000 : 85,
+            keywords: [def.word],
+            plugin_id: null,
+          });
+        }
+      }
+      catch {
+        // 查询失败忽略
       }
     }
 
@@ -71,9 +129,11 @@ export const useSearchStore = defineStore('search', () => {
     for (const item of items) {
       if (!item.plugin_id) {
         filtered.push(item);
-      } else {
+      }
+      else {
         const allowed = await getPluginRtSetting(item.plugin_id, 'allow_push');
-        if (allowed) filtered.push(item);
+        if (allowed)
+          filtered.push(item);
       }
     }
 
@@ -94,21 +154,20 @@ export const useSearchStore = defineStore('search', () => {
     }
     logger.debug('search', `开始搜索: "${q}" (seq=${seq})`);
     try {
-      const [items] = await Promise.all([
-        searchItems(q),
-        runMainPush(q, seq),
-      ]);
+      const [items] = await Promise.all([searchItems(q), runMainPush(q, seq)]);
       // 仅当本次请求仍是最新时才应用结果
       if (seq === requestSeq) {
         results.value = items;
         selectedIndex.value = 0;
         logger.debug('search', `搜索完成: ${items.length} 条结果 (seq=${seq})`);
       }
-    } catch (e) {
+    }
+    catch (e) {
       if (seq === requestSeq) {
         logger.error('search', '搜索失败', e);
       }
-    } finally {
+    }
+    finally {
       if (seq === requestSeq) {
         isLoading.value = false;
       }
@@ -116,7 +175,8 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   watch(query, (newQuery) => {
-    if (searchTimer) clearTimeout(searchTimer);
+    if (searchTimer)
+      clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       void runSearch(newQuery);
     }, SEARCH_DEBOUNCE_MS);
@@ -129,12 +189,14 @@ export const useSearchStore = defineStore('search', () => {
 
   /** 选中下一项 */
   function selectNext() {
-    if (selectedIndex.value < totalCount() - 1) selectedIndex.value++;
+    if (selectedIndex.value < totalCount() - 1)
+      selectedIndex.value++;
   }
 
   /** 选中上一项 */
   function selectPrev() {
-    if (selectedIndex.value > 0) selectedIndex.value--;
+    if (selectedIndex.value > 0)
+      selectedIndex.value--;
   }
 
   /** 清空搜索状态（触发防抖，自动加载默认列表） */
@@ -148,7 +210,8 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   onUnmounted(() => {
-    if (searchTimer) clearTimeout(searchTimer);
+    if (searchTimer)
+      clearTimeout(searchTimer);
   });
 
   return {

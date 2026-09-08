@@ -162,6 +162,8 @@
       base64Encode: function (input) { return callApi('tools.base64Encode', [input]); },
       base64Decode: function (input) { return callApi('tools.base64Decode', [input]); },
       computeHash: function (input, algorithm) { return callApi('tools.computeHash', [input, algorithm]); },
+      dictLookup: function (word) { return callApi('tools.dictLookup', [word]); },
+      dictSearch: function (query, limit) { return callApi('tools.dictSearch', [query, limit]); },
     },
 
     // ─── tts ───

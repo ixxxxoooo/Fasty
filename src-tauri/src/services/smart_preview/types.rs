@@ -85,6 +85,12 @@ pub enum SmartPreview {
         from_unit: String,
         conversions: Vec<String>,
     },
+    /// 词典单词预览（针对英文单词/短词组的即时释义与音标）
+    Dictionary {
+        word: String,
+        phonetic: String,
+        definition: String,
+    },
     /// 翻译候选（需前端异步调用 AI 翻译）
     Translation {
         source: String,

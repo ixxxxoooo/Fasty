@@ -2,7 +2,20 @@
 <!-- 超级面板 Spotlight 智能预览卡片 -->
 <script setup lang="ts">
 import type { SmartPreview } from '@/services/tauri';
-import { Calculator, Copy, ExternalLink, FileCode, FileText, FolderOpen, Globe, Key, Languages } from 'lucide-vue-next';
+import {
+  BookOpen,
+  Calculator,
+  Copy,
+  ExternalLink,
+  FileCode,
+  FileText,
+  FolderOpen,
+  Globe,
+  Key,
+  Languages,
+  Sparkles,
+  Volume2,
+} from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 
 defineProps<{
@@ -14,11 +27,24 @@ defineProps<{
 
 const emit = defineEmits<{
   translate: []
+  aiTranslate: []
   openTranslator: []
+  openDictionary: [word: string]
   copy: [text: string]
 }>();
 
 const { t } = useI18n();
+
+/** 简单的原生系统语音朗读（0延迟、零依赖） */
+function speakWord(word: string) {
+  if (typeof window === 'undefined' || !window.speechSynthesis)
+    return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(word);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.9;
+  window.speechSynthesis.speak(utterance);
+}
 </script>
 
 <template>
@@ -53,7 +79,59 @@ const { t } = useI18n();
           <Languages :size="12" />
           <span>{{ t('superPanel.action.translate', { target: targetLangLabel }) }}</span>
         </button>
+        <button
+          class="sp-pill-btn ai"
+          :title="t('superPanel.action.aiTranslate', { target: targetLangLabel })"
+          @click="emit('aiTranslate')"
+        >
+          <Sparkles :size="12" />
+          <span>{{ t('superPanel.action.aiTranslateButton') }}</span>
+        </button>
         <button class="sp-pill-btn" :title="t('superPanel.action.openInTranslator')" @click="emit('openTranslator')">
+          <ExternalLink :size="12" />
+        </button>
+      </div>
+    </div>
+
+    <!-- 单词识别与词典快速释义 -->
+    <div v-else-if="primaryPreview.type === 'Dictionary'" class="sp-card-dictionary">
+      <div class="sp-card-icon dictionary">
+        <BookOpen :size="18" />
+      </div>
+      <div class="sp-card-info">
+        <div class="sp-card-title-row">
+          <span class="sp-card-title">{{ primaryPreview.word }}</span>
+          <span v-if="primaryPreview.phonetic" class="sp-phonetic-tag">/{{ primaryPreview.phonetic }}/</span>
+          <button
+            class="sp-voice-btn"
+            :title="t('superPanel.action.speak')"
+            @click.stop="speakWord(primaryPreview.word || selectedText)"
+          >
+            <Volume2 :size="12" />
+          </button>
+        </div>
+        <span class="sp-card-sub text-truncate" :title="primaryPreview.definition">
+          {{ primaryPreview.definition }}
+        </span>
+      </div>
+      <div class="sp-card-actions">
+        <button class="sp-pill-btn" :title="t('common.copy')" @click="emit('copy', primaryPreview.definition || '')">
+          <Copy :size="12" />
+          <span>{{ t('common.copy') }}</span>
+        </button>
+        <button
+          class="sp-pill-btn ai"
+          :title="t('superPanel.action.aiTranslate', { target: targetLangLabel })"
+          @click="emit('aiTranslate')"
+        >
+          <Sparkles :size="12" />
+          <span>{{ t('superPanel.action.aiTranslateButton') }}</span>
+        </button>
+        <button
+          class="sp-pill-btn"
+          :title="t('superPanel.action.openInDictionary')"
+          @click="emit('openDictionary', primaryPreview.word || selectedText)"
+        >
           <ExternalLink :size="12" />
         </button>
       </div>
@@ -135,7 +213,8 @@ const { t } = useI18n();
       </div>
       <span
         v-if="primaryPreview.expired !== undefined"
-        class="sp-status-tag" :class="[primaryPreview.expired ? 'warn' : 'success']"
+        class="sp-status-tag"
+        :class="[primaryPreview.expired ? 'warn' : 'success']"
       >
         {{ primaryPreview.expired ? t('superPanel.preview.expired') : t('superPanel.preview.valid') }}
       </span>
@@ -199,6 +278,7 @@ const { t } = useI18n();
 .sp-card-code,
 .sp-card-jwt,
 .sp-card-translation,
+.sp-card-dictionary,
 .sp-card-generic {
   display: flex;
   align-items: center;
@@ -208,6 +288,37 @@ const { t } = useI18n();
 .sp-card-icon.translation {
   background: rgba(88, 86, 214, 0.1);
   color: #5856d6;
+}
+
+.sp-card-icon.dictionary {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+
+.sp-phonetic-tag {
+  font-size: 11px;
+  color: #86868b;
+  font-style: italic;
+}
+
+.sp-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: none;
+  background: rgba(0, 0, 0, 0.05);
+  color: #6e6e73;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.12s;
+}
+
+.sp-voice-btn:hover {
+  background: rgba(0, 122, 255, 0.15);
+  color: #007aff;
 }
 
 .sp-card-title-row {
@@ -319,6 +430,19 @@ const { t } = useI18n();
 .sp-pill-btn.primary:hover {
   background: #0062cc;
 }
+.sp-pill-btn.ai {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  color: #fff;
+  border: none;
+}
+.sp-pill-btn.ai:hover {
+  opacity: 0.92;
+  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.35);
+}
+:root.dark .sp-pill-btn.ai {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  color: #fff;
+}
 
 .sp-status-tag {
   font-size: 10px;
@@ -365,6 +489,21 @@ const { t } = useI18n();
 :root.dark .sp-card-icon.translation {
   background: rgba(94, 92, 230, 0.2);
   color: #5e5ce6;
+}
+:root.dark .sp-card-icon.dictionary {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+:root.dark .sp-phonetic-tag {
+  color: #98989d;
+}
+:root.dark .sp-voice-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #a1a1a6;
+}
+:root.dark .sp-voice-btn:hover {
+  background: rgba(10, 132, 255, 0.25);
+  color: #0a84ff;
 }
 :root.dark .sp-lang-tag {
   background: rgba(94, 92, 230, 0.25);

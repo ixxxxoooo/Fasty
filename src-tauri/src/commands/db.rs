@@ -117,6 +117,7 @@ pub(crate) fn db_put_sync(
 }
 
 /// 读取键值对（同步内部 API）
+#[allow(dead_code)]
 pub(crate) fn db_get_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,
@@ -147,6 +148,7 @@ pub(crate) fn db_list_sync(
 }
 
 /// 清空插件所有数据（同步内部 API）
+#[allow(dead_code)]
 pub(crate) fn db_clear_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,

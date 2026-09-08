@@ -1,0 +1,44 @@
+{
+  "id": "dictionary",
+  "name": "简明词典",
+  "main": "Dictionary.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "离线英文简明词典，支持秒级极速查词、模糊匹配与中文反查",
+  "category": "utility",
+  "permissions": ["clipboard.write", "media.tts"],
+  "pluginSetting": {
+    "height": 480
+  },
+  "features": [
+    {
+      "code": "lookup",
+      "explain": "极速查询英文单词及发音",
+      "icon": "book-open",
+      "cmds": [
+        "词典",
+        "查词",
+        "单词",
+        "英汉词典",
+        "dict",
+        "dictionary",
+        "word",
+        {
+          "type": "regex",
+          "label": "查询英文单词",
+          "match": "^[a-zA-Z\\s'-]{1,50}$",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        {
+          "type": "regex",
+          "label": "汉英反向查词",
+          "match": "^[\\u4e00-\\u9fa5]{1,20}$",
+          "minLength": 1,
+          "maxLength": 20
+        }
+      ]
+    }
+  ]
+}

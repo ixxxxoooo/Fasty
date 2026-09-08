@@ -19,6 +19,14 @@ export const toolsApi: Record<string, ApiDefinition> = {
     invoke: 'compute_hash',
     mapArgs: (input: string, algorithm: string) => ({ input, algorithm }),
   },
+  'tools.dictLookup': {
+    invoke: 'dict_lookup',
+    mapArgs: (word: string) => ({ word }),
+  },
+  'tools.dictSearch': {
+    invoke: 'dict_search',
+    mapArgs: (query: string, limit?: number) => ({ query, limit }),
+  },
 };
 
 export const toolsSdkMethods: SdkMethodMeta[] = [
@@ -26,4 +34,6 @@ export const toolsSdkMethods: SdkMethodMeta[] = [
   { method: 'tools.base64Encode', path: 'tools.base64Encode', params: ['input'] },
   { method: 'tools.base64Decode', path: 'tools.base64Decode', params: ['input'] },
   { method: 'tools.computeHash', path: 'tools.computeHash', params: ['input', 'algorithm'] },
+  { method: 'tools.dictLookup', path: 'tools.dictLookup', params: ['word'] },
+  { method: 'tools.dictSearch', path: 'tools.dictSearch', params: ['query', 'limit'] },
 ];

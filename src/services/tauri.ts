@@ -1,7 +1,7 @@
-// @author ixxxxoooo
-import { invoke } from '@tauri-apps/api/core';
 import type {
+  ActiveWindowInfo,
   ClipboardEntry,
+  ContentMatchResult,
   FileResult,
   PluginInfo,
   PluginShortcut,
@@ -9,7 +9,11 @@ import type {
   SettingItem,
   ToolResult,
 } from '@/types';
+// @author ixxxxoooo
+import { invoke } from '@tauri-apps/api/core';
 import { logger } from '@/utils/logger';
+
+// ─────── 扩展匹配 API（P0: files/img/window + 超级面板） ───────
 
 /** 搜索工具与命令 */
 export async function searchItems(query: string): Promise<SearchItem[]> {
@@ -232,18 +236,10 @@ export async function getPluginShortcuts(): Promise<PluginShortcut[]> {
 }
 
 /** 更新指定插件命令的全局快捷键（空字符串清除） */
-export async function setPluginShortcut(
-  pluginId: string,
-  commandName: string,
-  shortcut: string,
-): Promise<string> {
+export async function setPluginShortcut(pluginId: string, commandName: string, shortcut: string): Promise<string> {
   logger.info('tauri', `setPluginShortcut: ${pluginId}:${commandName}=${shortcut}`);
   return invoke('set_plugin_shortcut', { pluginId, commandName, shortcut });
 }
-
-// ─────── 扩展匹配 API（P0: files/img/window + 超级面板） ───────
-
-import type { ContentMatchResult, ActiveWindowInfo } from '@/types';
 
 /** 匹配所有符合条件的内容（返回全部匹配 — 用于超级面板） */
 export async function matchContentAll(text: string): Promise<ContentMatchResult[]> {
@@ -295,61 +291,66 @@ export interface SmartPreview {
     | 'CodeSnippet'
     | 'PhoneNumber'
     | 'UnitConversion'
+    | 'Dictionary'
     | 'Translation'
-    | 'PlainText';
+    | 'PlainText'
+  // Dictionary
+  word?: string
+  phonetic?: string
+  definition?: string
   // Timestamp / Base64 / Phone / UrlEncoded / etc.
-  original?: string;
-  formatted?: string;
-  relative?: string;
+  original?: string
+  formatted?: string
+  relative?: string
   // Url
-  url?: string;
-  domain?: string;
-  protocol?: string;
+  url?: string
+  domain?: string
+  protocol?: string
   // Color
-  value?: string;
-  hex?: string;
-  rgb?: string;
+  value?: string
+  hex?: string
+  rgb?: string
   // IpAddress
-  ip?: string;
-  version?: string;
+  ip?: string
+  version?: string
   // Json / CodeSnippet
-  line_count?: number;
+  line_count?: number
   // MathExpr
-  expr?: string;
-  result?: string;
+  expr?: string
+  result?: string
   // Email
-  email?: string;
+  email?: string
   // Translation
-  source?: string;
-  detected_lang?: string;
+  source?: string
+  detected_lang?: string
   // PlainText / FinderSelection
-  summary?: string;
-  char_count?: number;
-  word_count?: number;
+  summary?: string
+  char_count?: number
+  word_count?: number
   // FilePath
-  path?: string;
-  exists?: boolean;
-  is_dir?: boolean;
-  file_name?: string;
-  ext?: string;
-  file_size?: number;
+  path?: string
+  exists?: boolean
+  is_dir?: boolean
+  file_name?: string
+  ext?: string
+  file_size?: number
   // FinderSelection
-  paths?: string[];
-  count?: number;
+  paths?: string[]
+  count?: number
   // Base64 / UrlEncoded
-  decoded?: string;
-  is_text?: boolean;
+  decoded?: string
+  is_text?: boolean
   // Jwt
-  token?: string;
-  header?: string;
-  payload?: string;
-  expired?: boolean;
+  token?: string
+  header?: string
+  payload?: string
+  expired?: boolean
   // CodeSnippet
-  language?: string;
+  language?: string
   // UnitConversion
-  from_val?: number;
-  from_unit?: string;
-  conversions?: string[];
+  from_val?: number
+  from_unit?: string
+  conversions?: string[]
 }
 
 /** 智能预览检测 */
@@ -359,11 +360,11 @@ export async function smartPreviewDetect(text: string): Promise<SmartPreview[]> 
 
 /** 辅助功能权限诊断 */
 export interface AccessibilityStatus {
-  trusted: boolean;
-  executable_path: string;
-  is_app_bundle: boolean;
-  bundle_id: string | null;
-  hint: string;
+  trusted: boolean
+  executable_path: string
+  is_app_bundle: boolean
+  bundle_id: string | null
+  hint: string
 }
 
 /** 检查辅助功能权限 */
@@ -456,4 +457,25 @@ export async function startBackgroundTasks(pluginId: string): Promise<void> {
 /** 停止指定插件的后台任务 */
 export async function stopBackgroundTasks(pluginId: string): Promise<void> {
   return invoke('stop_background_tasks', { pluginId });
+}
+
+/** 单词定义信息 */
+export interface WordDefinition {
+  word: string
+  phonetic: string
+  phonetic_en?: string
+  phonetic_us?: string
+  brief_cn?: string
+  definition: string
+  examples?: string[]
+}
+
+/** 快速查词（离线优先，纳秒级响应） */
+export async function dictLookup(word: string): Promise<WordDefinition | null> {
+  return invoke<WordDefinition | null>('dict_lookup', { word });
+}
+
+/** 单词多维模糊/中文反向搜索（离线优先，极高响应速度） */
+export async function dictSearch(query: string, limit?: number): Promise<WordDefinition[]> {
+  return invoke<WordDefinition[]>('dict_search', { query, limit });
 }

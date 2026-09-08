@@ -49,36 +49,57 @@ pub fn detect_code_snippet(text: &str) -> Option<SmartPreview> {
     }
 }
 
-/// 检测语言类型（用于翻译候选）
+/// 检测语言类型（用于词典即时查词与翻译候选）
 pub fn detect(text: &str) -> Option<SmartPreview> {
-    if text.len() < 4 {
+    let trimmed = text.trim();
+    if trimmed.len() < 2 {
         return None;
     }
 
-    let total_chars = text.chars().filter(|c| !c.is_whitespace()).count();
+    // 1. 优先检测是否为英文单词/短词组（高响应速度查词）
+    let is_possible_word = trimmed.len() <= 40
+        && trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphabetic() || c == '\'' || c == '-' || c == ' ');
+    if is_possible_word {
+        if let Some(entry) = crate::services::dictionary::lookup(trimmed) {
+            return Some(SmartPreview::Dictionary {
+                word: trimmed.to_string(),
+                phonetic: entry.phonetic,
+                definition: entry.definition,
+            });
+        }
+    }
+
+    // 2. 常规句子翻译检测（长度至少为 4）
+    if trimmed.len() < 4 {
+        return None;
+    }
+
+    let total_chars = trimmed.chars().filter(|c| !c.is_whitespace()).count();
     if total_chars == 0 {
         return None;
     }
 
-    let english_chars = text
+    let english_chars = trimmed
         .chars()
         .filter(|c| c.is_ascii_alphabetic())
         .count();
-    let cjk_chars = text.chars().filter(|c| is_cjk(*c)).count();
+    let cjk_chars = trimmed.chars().filter(|c| is_cjk(*c)).count();
 
     let en_ratio = english_chars as f64 / total_chars as f64;
     let cjk_ratio = cjk_chars as f64 / total_chars as f64;
 
     if en_ratio > 0.6 {
         return Some(SmartPreview::Translation {
-            source: text.to_string(),
+            source: trimmed.to_string(),
             detected_lang: "en".to_string(),
         });
     }
 
     if cjk_ratio > 0.6 {
         return Some(SmartPreview::Translation {
-            source: text.to_string(),
+            source: trimmed.to_string(),
             detected_lang: "zh".to_string(),
         });
     }
@@ -170,6 +191,17 @@ mod tests {
                 |p| matches!(p, SmartPreview::Translation { detected_lang, .. } if detected_lang == "zh")
             ),
             "中文句子应识别为 zh 翻译候选"
+        );
+    }
+
+    #[test]
+    fn test_detect_dictionary_word() {
+        let previews = detect("database");
+        assert!(
+            previews.iter().any(
+                |p| matches!(p, SmartPreview::Dictionary { ref word, ref definition, .. } if word == "database" && definition.contains("数据库"))
+            ),
+            "单个英文单词 database 应被识别为 Dictionary"
         );
     }
 }

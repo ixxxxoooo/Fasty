@@ -50,8 +50,8 @@ use commands::system::{
     show_notification_with_id,
 };
 use commands::tools::{
-    base64_decode, base64_encode, calculate, compute_hash, date_to_timestamp, format_json,
-    get_current_timestamp, minify_json, timestamp_to_date, translate_text,
+    base64_decode, base64_encode, calculate, compute_hash, date_to_timestamp, dict_lookup,
+    dict_search, format_json, get_current_timestamp, minify_json, timestamp_to_date, translate_text,
 };
 use commands::window::{
     get_window_type, is_dark_mode, notify_launcher_ui_ready, set_expend_height, set_window_always_on_top, set_window_size,
@@ -640,9 +640,11 @@ pub fn run() {
             http_request,
             exec_command,
             spawn_process,
-            // ═══ Hash / 翻译 (2) ═══
+            // ═══ Hash / 翻译 / 词典 (4) ═══
             compute_hash,
             translate_text,
+            dict_lookup,
+            dict_search,
             // ═══ 系统监控 (9) ═══
             commands::sysmon::get_system_info,
             commands::sysmon::get_processes,

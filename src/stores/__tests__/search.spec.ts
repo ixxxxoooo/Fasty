@@ -1,23 +1,27 @@
+import { createPinia, setActivePinia } from 'pinia';
 // @author ixxxxoooo
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { setActivePinia, createPinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSearchStore } from '../search';
 
 /** Mock Tauri search 接口 */
 vi.mock('@/services/tauri', () => ({
   searchItems: vi.fn(),
+  calculate: vi.fn().mockResolvedValue({ success: false }),
+  dictLookup: vi.fn().mockResolvedValue(null),
 }));
 
-const mockItem = (id: string) => ({
-  id,
-  title: id,
-  subtitle: '',
-  icon: 'plugin',
-  item_type: 'plugin' as const,
-  keywords: [],
-  score: 100,
-  plugin_id: id,
-});
+function mockItem(id: string) {
+  return {
+    id,
+    title: id,
+    subtitle: '',
+    icon: 'plugin',
+    item_type: 'plugin' as const,
+    keywords: [],
+    score: 100,
+    plugin_id: id,
+  };
+}
 
 describe('useSearchStore', () => {
   beforeEach(() => {
@@ -77,7 +81,7 @@ describe('useSearchStore', () => {
     const { searchItems } = await import('@/services/tauri');
     const mock = searchItems as unknown as ReturnType<typeof vi.fn>;
     let resolveFirst!: (v: unknown) => void;
-    mock.mockReturnValueOnce(new Promise((r) => (resolveFirst = r)));
+    mock.mockReturnValueOnce(new Promise(r => (resolveFirst = r)));
     mock.mockResolvedValue([mockItem('latest')]);
     const store = useSearchStore();
 
@@ -178,6 +182,65 @@ describe('useSearchStore', () => {
     await vi.advanceTimersByTimeAsync(500);
 
     // pushResults 中不应包含任何剪贴板项
-    expect(store.pushResults.some((item) => item.id.startsWith('__clip_'))).toBe(false);
+    expect(store.pushResults.some(item => item.id.startsWith('__clip_'))).toBe(false);
+  });
+
+  /** 测试输入英文单词时 push 词典结果 */
+  it('输入英文单词时应将词典定义 push 到 pushResults（适度分值不抢占应用）', async () => {
+    const { searchItems, dictLookup } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (dictLookup as ReturnType<typeof vi.fn>).mockResolvedValue({
+      word: 'apple',
+      phonetic: 'ˈæpl',
+      brief_cn: 'n. 苹果',
+      definition: 'noun 苹果 píngguǒ',
+    });
+
+    const store = useSearchStore();
+    store.query = 'apple';
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(dictLookup).toHaveBeenCalledWith('apple');
+    expect(store.pushResults).toHaveLength(1);
+    expect(store.pushResults[0].id).toBe('__dict_result__:apple');
+    expect(store.pushResults[0].title).toContain('apple');
+    expect(store.pushResults[0].title).toContain('/ˈæpl/');
+    expect(store.pushResults[0].subtitle).toBe('n. 苹果');
+    expect(store.pushResults[0].score).toBe(85);
+  });
+
+  /** 测试普通中文输入时不应自动 push 词典结果 */
+  it('普通中文输入时不应自动 push 词典结果（避免打扰常规应用搜索）', async () => {
+    const { searchItems, dictLookup } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (dictLookup as ReturnType<typeof vi.fn>).mockClear();
+
+    const store = useSearchStore();
+    store.query = '苹果';
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(dictLookup).not.toHaveBeenCalled();
+    expect(store.pushResults).toHaveLength(0);
+  });
+
+  /** 测试显式前缀输入时应置顶 push 词典结果 */
+  it('带有显式前缀（如 ?苹果 或 ?apple）时应置顶 push 词典结果', async () => {
+    const { searchItems, dictLookup } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (dictLookup as ReturnType<typeof vi.fn>).mockResolvedValue({
+      word: 'apple',
+      phonetic: 'ˈæpl',
+      brief_cn: 'n. 苹果',
+      definition: 'noun 苹果 píngguǒ',
+    });
+
+    const store = useSearchStore();
+    store.query = '?苹果';
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(dictLookup).toHaveBeenCalledWith('苹果');
+    expect(store.pushResults).toHaveLength(1);
+    expect(store.pushResults[0].score).toBe(1000);
+    expect(store.pushResults[0].subtitle).toBe('n. 苹果');
   });
 });

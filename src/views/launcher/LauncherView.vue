@@ -184,7 +184,11 @@ const displayResults = computed(() => {
     const push = searchStore.pushResults;
     if (push.length === 0)
       return searchStore.results;
-    return [...push, ...searchStore.results];
+    // 高优先级推送（计算器、显式查词 ?word 等 score >= 500）置顶显示
+    const highPush = push.filter(p => (p.score ?? 0) >= 500);
+    // 隐式轻量推送（如普通英文单词隐式匹配 score < 500）排在常规搜索结果之后，不抢占本地高频应用焦点
+    const lowPush = push.filter(p => (p.score ?? 0) < 500);
+    return [...highPush, ...searchStore.results, ...lowPush];
   }
   const recent = recentStore.topRecent.map(item => ({
     ...item,
@@ -304,8 +308,16 @@ async function activateItem(item: SearchItem) {
   if (item.item_type === 'push') {
     try {
       const { invoke } = await import('@tauri-apps/api/core');
-      // 计算结果取 "= xxx" 后面的值
-      const text = item.id === '__calc_result__' ? item.title.replace(/^=\s*/, '') : item.title.replace(/\.\.\.$/, '');
+      let text = item.title;
+      if (item.id === '__calc_result__') {
+        text = item.title.replace(/^=\s*/, '');
+      }
+      else if (item.id.startsWith('__dict_result__:')) {
+        text = item.subtitle || item.title;
+      }
+      else {
+        text = item.title.replace(/\.\.\.$/, '');
+      }
       await invoke('write_to_clipboard', { content: text, contentType: 'text' });
       logger.info('launcher', `已复制推送结果: ${text}`);
       await handleHideWindow();

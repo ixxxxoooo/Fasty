@@ -7,6 +7,7 @@ pub mod app_scanner;
 pub mod background_worker;
 pub mod clipboard_service;
 pub mod content_matcher;
+pub mod dictionary;
 pub mod file_search;
 pub mod mouse_listener;
 pub mod permission_guard;
