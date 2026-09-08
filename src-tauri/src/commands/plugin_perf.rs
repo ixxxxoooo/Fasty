@@ -17,6 +17,8 @@ pub struct AppWindowInfo {
     pub label: String,
     /// 窗口标题
     pub title: String,
+    /// 友好显示名（如 DeepSeek / ChatGPT / Fasty Browser）
+    pub display_name: String,
     /// 是否可见
     pub visible: bool,
     /// 是否聚焦
@@ -25,12 +27,16 @@ pub struct AppWindowInfo {
     pub width: f64,
     /// 逻辑高度
     pub height: f64,
-    /// 窗口类型：launcher / plugin / detach / ubrowser / oauth / popup / super-panel / other
+    /// 窗口类型：launcher / detach / browser / oauth / popup / super-panel / other
     pub kind: String,
     /// 关联插件 ID（若可解析）
     pub plugin_id: Option<String>,
     /// 是否置顶
     pub always_on_top: bool,
+    /// 当前 URL（Fasty Browser 窗口）
+    pub url: Option<String>,
+    /// 是否允许从监控面板强制关闭
+    pub closable: bool,
 }
 
 /// 单个插件的运行态汇总
@@ -117,7 +123,8 @@ fn classify_window(label: &str) -> (String, Option<String>) {
         } else {
             None
         };
-        return ("ubrowser".into(), plugin_id);
+        // 对外统一称为 Fasty Browser（内部 label 仍可能以 ubrowser_ 开头）
+        return ("browser".into(), plugin_id);
     }
     if let Some(rest) = label.strip_prefix("plugin-") {
         let parts: Vec<&str> = rest.split('-').collect();
@@ -136,6 +143,56 @@ fn classify_window(label: &str) -> (String, Option<String>) {
         return ("screenshot".into(), Some("screenshot".into()));
     }
     ("other".into(), None)
+}
+
+/// 生成友好显示名
+fn window_display_name(label: &str, title: &str, kind: &str) -> String {
+    let known = [
+        ("ubrowser_ai_deepseek", "DeepSeek"),
+        ("ubrowser_ai_chatgpt", "ChatGPT"),
+        ("ubrowser_ai_gemini", "Gemini"),
+        ("ubrowser_ai_doubao", "豆包"),
+        ("ubrowser_ai_kimi", "Kimi"),
+        ("ubrowser_ai_glm", "GLM"),
+    ];
+    for (id, name) in known {
+        if label == id || label.starts_with(&format!("{id}_")) {
+            return name.to_string();
+        }
+    }
+    if !title.trim().is_empty()
+        && title != "Fasty Browser"
+        && !title.eq_ignore_ascii_case("fasty")
+    {
+        return title.to_string();
+    }
+    match kind {
+        "launcher" => "Fasty Launcher".into(),
+        "browser" => "Fasty Browser".into(),
+        "oauth" => "OAuth".into(),
+        "popup" => "Popup".into(),
+        "super-panel" => "Super Panel".into(),
+        "screenshot" => "Screenshot".into(),
+        "detach" => title.to_string(),
+        _ => {
+            if title.trim().is_empty() {
+                label.to_string()
+            } else {
+                title.to_string()
+            }
+        }
+    }
+}
+
+/// 是否允许从监控面板关闭
+fn is_window_closable(label: &str, kind: &str) -> bool {
+    if label == "launcher" {
+        return false;
+    }
+    matches!(
+        kind,
+        "browser" | "oauth" | "popup" | "detach" | "screenshot" | "other"
+    )
 }
 
 /// 收集应用窗口列表
@@ -158,9 +215,13 @@ fn collect_windows(app: &tauri::AppHandle) -> Vec<AppWindowInfo> {
             }
             Err(_) => (0.0, 0.0),
         };
+        let url = crate::commands::ubrowser::lookup_ubrowser_url(&label);
+        let display_name = window_display_name(&label, &title, &kind);
+        let closable = is_window_closable(&label, &kind);
         windows.push(AppWindowInfo {
             label,
             title,
+            display_name,
             visible,
             focused,
             width: width.round(),
@@ -168,6 +229,8 @@ fn collect_windows(app: &tauri::AppHandle) -> Vec<AppWindowInfo> {
             kind,
             plugin_id,
             always_on_top,
+            url,
+            closable,
         });
     }
     windows.sort_by(|a, b| a.kind.cmp(&b.kind).then(a.label.cmp(&b.label)));
@@ -252,7 +315,7 @@ fn build_plugin_rows(
             if w.kind == "detach" || w.kind == "plugin" || w.kind == "screenshot" {
                 *detach_map.entry(pid.clone()).or_default() += 1;
             }
-            if w.kind == "ubrowser" || w.kind == "oauth" || w.kind == "popup" {
+            if w.kind == "browser" || w.kind == "oauth" || w.kind == "popup" {
                 *ubrowser_map.entry(pid.clone()).or_default() += 1;
             }
         }
@@ -356,7 +419,7 @@ pub async fn get_plugin_perf_snapshot(app: tauri::AppHandle) -> Result<PluginPer
     let fasty_memory: u64 = fasty_processes.iter().map(|p| p.memory).sum();
     let ubrowser_count = windows
         .iter()
-        .filter(|w| matches!(w.kind.as_str(), "ubrowser" | "oauth" | "popup"))
+        .filter(|w| matches!(w.kind.as_str(), "browser" | "oauth" | "popup"))
         .count();
     let visible_window_count = windows.iter().filter(|w| w.visible).count();
 
@@ -393,4 +456,37 @@ pub async fn get_plugin_perf_snapshot(app: tauri::AppHandle) -> Result<PluginPer
 #[tauri::command]
 pub fn list_app_windows(app: tauri::AppHandle) -> Vec<AppWindowInfo> {
     collect_windows(&app)
+}
+
+/// 从性能监控强制关闭指定窗口（launcher 除外；Fasty Browser 会清理注册表）
+#[tauri::command]
+pub fn close_app_window(label: String, app: tauri::AppHandle) -> Result<(), String> {
+    let label = label.trim().to_string();
+    if label.is_empty() {
+        return Err("窗口 label 不能为空".into());
+    }
+    if label == "launcher" {
+        return Err("不能关闭主启动器窗口".into());
+    }
+
+    let (kind, _) = classify_window(&label);
+    if !is_window_closable(&label, &kind) {
+        return Err(format!("窗口不可关闭: {label}"));
+    }
+
+    // Fasty Browser / OAuth / Popup：走统一销毁，避免 hide_on_close 只藏不关
+    if label.starts_with("ubrowser_") {
+        log::info!("[plugin_perf] 强制关闭 Fasty Browser 窗口: {label}");
+        return crate::commands::ubrowser::destroy_ubrowser_window(&label, &app);
+    }
+
+    if let Some(window) = app.get_webview_window(&label) {
+        log::info!("[plugin_perf] 强制关闭窗口: {label} (kind={kind})");
+        window
+            .destroy()
+            .map_err(|e| format!("关闭窗口失败: {e}"))?;
+        Ok(())
+    } else {
+        Err(format!("窗口不存在: {label}"))
+    }
 }

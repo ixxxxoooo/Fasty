@@ -1,20 +1,28 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import type { PerfTab, PluginPerfSnapshot } from './types';
-import { invoke } from '@tauri-apps/api/core';
-import { Activity, AppWindow, Cpu, Gauge, Loader2, MemoryStick, Puzzle, RefreshCw, Timer } from 'lucide-vue-next';
+import { Activity, AppWindow, Cpu, Gauge, Loader2, MemoryStick, Puzzle, RefreshCw, Timer, X } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
-import { filterPlugins, formatBytes, formatCpu, formatRunTime, totalOpenWindows, usageTone } from './perfUtils';
+import {
+  filterPlugins,
+  formatBytes,
+  formatCpu,
+  formatRunTime,
+  isWebKitHelperProcess,
+  totalOpenWindows,
+  usageTone,
+} from './perfUtils';
+import { closePerfWindow, fetchPerfSnapshot } from './pluginPerfApi';
 
 const { t } = useI18n();
 
 const snapshot = ref<PluginPerfSnapshot | null>(null);
 const loading = ref(false);
+const closingLabel = ref<string | null>(null);
 const autoRefresh = ref(true);
-const query = ref('');
 const statusFilter = ref('all');
 const activeTab = ref<PerfTab>('plugins');
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -29,7 +37,7 @@ const tabs = computed(() => [
 const filteredPlugins = computed(() => {
   if (!snapshot.value)
     return [];
-  return filterPlugins(snapshot.value.plugins, query.value, statusFilter.value);
+  return filterPlugins(snapshot.value.plugins, statusFilter.value);
 });
 
 const lastUpdatedText = computed(() => {
@@ -38,11 +46,19 @@ const lastUpdatedText = computed(() => {
   return new Date(snapshot.value.collected_at).toLocaleTimeString();
 });
 
+const webkitMemoryTotal = computed(() => {
+  if (!snapshot.value)
+    return 0;
+  return snapshot.value.fasty_processes
+    .filter(p => isWebKitHelperProcess(p.name, p.exe))
+    .reduce((sum, p) => sum + p.memory, 0);
+});
+
 async function loadSnapshot(showSpinner = false) {
   if (showSpinner)
     loading.value = true;
   try {
-    snapshot.value = await invoke<PluginPerfSnapshot>('get_plugin_perf_snapshot');
+    snapshot.value = await fetchPerfSnapshot();
   }
   catch (e) {
     logger.error('plugin-perf-monitor', '获取性能快照失败', e);
@@ -71,7 +87,8 @@ function kindLabel(kind: string): string {
   const map: Record<string, string> = {
     'launcher': t('pluginPerf.kindLauncher'),
     'detach': t('pluginPerf.kindDetach'),
-    'ubrowser': t('pluginPerf.kindUbrowser'),
+    'browser': t('pluginPerf.kindBrowser'),
+    'ubrowser': t('pluginPerf.kindBrowser'),
     'oauth': t('pluginPerf.kindOauth'),
     'popup': t('pluginPerf.kindPopup'),
     'super-panel': t('pluginPerf.kindSuperPanel'),
@@ -79,6 +96,22 @@ function kindLabel(kind: string): string {
     'other': t('pluginPerf.kindOther'),
   };
   return map[kind] || kind;
+}
+
+async function handleCloseWindow(label: string) {
+  if (!label || closingLabel.value)
+    return;
+  closingLabel.value = label;
+  try {
+    await closePerfWindow(label);
+    await loadSnapshot(false);
+  }
+  catch (e) {
+    logger.error('plugin-perf-monitor', `关闭窗口失败: ${label}`, e);
+  }
+  finally {
+    closingLabel.value = null;
+  }
 }
 
 function startTimer() {
@@ -103,6 +136,7 @@ function toggleAutoRefresh() {
 }
 
 onMounted(async () => {
+  // 明确不启用标题栏子输入框（fasty.setSubInput）
   await loadSnapshot(true);
   startTimer();
 });
@@ -174,7 +208,7 @@ onUnmounted(() => {
             <span>{{ $t('pluginPerf.windows') }}</span>
           </div>
           <strong>{{ snapshot.host.visible_window_count }}/{{ snapshot.host.window_count }}</strong>
-          <small>{{ $t('pluginPerf.ubrowserCount', { n: snapshot.host.ubrowser_count }) }}</small>
+          <small>{{ $t('pluginPerf.browserCount', { n: snapshot.host.ubrowser_count }) }}</small>
         </article>
         <article class="stat-card">
           <div class="stat-top">
@@ -188,6 +222,9 @@ onUnmounted(() => {
 
       <p class="hint">
         {{ $t('pluginPerf.sharedProcessHint') }}
+      </p>
+      <p v-if="webkitMemoryTotal > 0" class="hint soft">
+        {{ $t('pluginPerf.webkitHelperHint', { mem: formatBytes(webkitMemoryTotal) }) }}
       </p>
 
       <!-- Tab -->
@@ -207,7 +244,6 @@ onUnmounted(() => {
       <!-- 插件表 -->
       <section v-if="activeTab === 'plugins'" class="panel">
         <div class="toolbar">
-          <input v-model="query" class="search" type="text" :placeholder="$t('pluginPerf.searchPlaceholder')">
           <select v-model="statusFilter" class="filter">
             <option value="all">
               {{ $t('pluginPerf.filterAll') }}
@@ -260,7 +296,7 @@ onUnmounted(() => {
                 <td>
                   <span v-if="totalOpenWindows(row) > 0">
                     {{ totalOpenWindows(row) }}
-                    <small v-if="row.ubrowser_window_count">(ub {{ row.ubrowser_window_count }})</small>
+                    <small v-if="row.ubrowser_window_count">({{ $t('pluginPerf.browserShort') }} {{ row.ubrowser_window_count }})</small>
                   </span>
                   <span v-else class="muted">0</span>
                 </td>
@@ -289,9 +325,10 @@ onUnmounted(() => {
               <tr>
                 <th>{{ $t('pluginPerf.colKind') }}</th>
                 <th>{{ $t('pluginPerf.colTitle') }}</th>
-                <th>{{ $t('pluginPerf.colLabel') }}</th>
                 <th>{{ $t('pluginPerf.colSize') }}</th>
+                <th>{{ $t('pluginPerf.colMemory') }}</th>
                 <th>{{ $t('pluginPerf.colFlags') }}</th>
+                <th>{{ $t('pluginPerf.colAction') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -301,20 +338,39 @@ onUnmounted(() => {
                 </td>
                 <td>
                   <div class="name">
-                    {{ win.title || '—' }}
+                    {{ win.display_name || win.title || '—' }}
                   </div>
-                  <div v-if="win.plugin_id" class="meta">
-                    {{ win.plugin_id }}
+                  <div class="meta mono">
+                    {{ win.label }}
                   </div>
-                </td>
-                <td class="mono">
-                  {{ win.label }}
+                  <div v-if="win.plugin_id || win.url" class="meta">
+                    <span v-if="win.plugin_id">{{ win.plugin_id }}</span>
+                    <span v-if="win.url"> · {{ win.url }}</span>
+                  </div>
                 </td>
                 <td>{{ Math.round(win.width) }}×{{ Math.round(win.height) }}</td>
+                <td>
+                  <span class="muted" :title="$t('pluginPerf.perWindowMemHint')">
+                    {{ $t('pluginPerf.sharedMem') }}
+                  </span>
+                </td>
                 <td>
                   <span v-if="win.visible" class="chip">{{ $t('pluginPerf.visible') }}</span>
                   <span v-if="win.focused" class="chip soft">{{ $t('pluginPerf.focused') }}</span>
                   <span v-if="win.always_on_top" class="chip soft">{{ $t('pluginPerf.pinned') }}</span>
+                </td>
+                <td>
+                  <button
+                    v-if="win.closable"
+                    class="close-btn"
+                    :disabled="closingLabel === win.label"
+                    :title="$t('pluginPerf.closeWindow')"
+                    @click="handleCloseWindow(win.label)"
+                  >
+                    <X :size="13" />
+                    {{ closingLabel === win.label ? $t('pluginPerf.closing') : $t('pluginPerf.close') }}
+                  </button>
+                  <span v-else class="muted">—</span>
                 </td>
               </tr>
             </tbody>
@@ -341,7 +397,10 @@ onUnmounted(() => {
                 <td class="mono">
                   {{ proc.pid }}
                 </td>
-                <td>{{ proc.name }}</td>
+                <td>
+                  {{ proc.name }}
+                  <span v-if="isWebKitHelperProcess(proc.name, proc.exe)" class="chip soft">WebKit</span>
+                </td>
                 <td :class="`tone-${usageTone(proc.cpu_usage)}`">
                   {{ formatCpu(proc.cpu_usage) }}
                 </td>
@@ -528,6 +587,10 @@ onUnmounted(() => {
   line-height: 1.4;
 }
 
+.hint.soft {
+  margin-top: -6px;
+}
+
 .tabs {
   display: flex;
   gap: 6px;
@@ -566,7 +629,6 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.search,
 .filter {
   height: 30px;
   border-radius: 8px;
@@ -575,10 +637,6 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   font-size: 12px;
   padding: 0 10px;
-}
-
-.search {
-  flex: 1;
 }
 
 .table-wrap {
@@ -687,6 +745,25 @@ th {
 .chip.soft {
   background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);
+}
+
+.close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
+  background: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.close-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .tone-ok {

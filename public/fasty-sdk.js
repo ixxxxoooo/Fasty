@@ -232,6 +232,13 @@
       setAlwaysOnTop: function (id, flag) { return callApi('ubrowser.setAlwaysOnTop', [id, flag]); },
     },
 
+    // ─── pluginPerf ───
+    pluginPerf: {
+      getSnapshot: function () { return callApi('pluginPerf.getSnapshot', []); },
+      listWindows: function () { return callApi('pluginPerf.listWindows', []); },
+      closeWindow: function (label) { return callApi('pluginPerf.closeWindow', [label]); },
+    },
+
     // ─── ai ───
     ai: {
       chat: function (options) { return callApi('ai.chat', [options]); },

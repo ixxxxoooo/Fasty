@@ -672,7 +672,7 @@ export const fasty = {
     grayscale: api('image.grayscale'),
   },
 
-  // 内置浏览器
+  // 内置浏览器（Fasty Browser）
   ubrowser: {
     open: api('ubrowser.open'),
     navigate: api('ubrowser.navigate'),
@@ -683,6 +683,13 @@ export const fasty = {
     hide: api('ubrowser.hide'),
     list: api('ubrowser.list'),
     setAlwaysOnTop: api('ubrowser.setAlwaysOnTop'),
+  },
+
+  // 插件性能监控
+  pluginPerf: {
+    getSnapshot: api('pluginPerf.getSnapshot'),
+    listWindows: api('pluginPerf.listWindows'),
+    closeWindow: api('pluginPerf.closeWindow'),
   },
 
   // ─── 特殊方法（手写保留） ───

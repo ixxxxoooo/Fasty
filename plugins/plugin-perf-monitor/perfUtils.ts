@@ -42,21 +42,20 @@ export function usageTone(pct: number): 'ok' | 'warn' | 'danger' {
   return 'ok';
 }
 
-/** 过滤插件行 */
-export function filterPlugins(rows: PluginRuntimeRow[], query: string, statusFilter: string): PluginRuntimeRow[] {
-  const q = query.trim().toLowerCase();
-  return rows.filter((row) => {
-    if (statusFilter && statusFilter !== 'all' && row.runtime_status !== statusFilter)
-      return false;
-    if (!q)
-      return true;
-    return (
-      row.name.toLowerCase().includes(q) || row.id.toLowerCase().includes(q) || row.category.toLowerCase().includes(q)
-    );
-  });
+/** 按运行态过滤插件行（不提供搜索子输入） */
+export function filterPlugins(rows: PluginRuntimeRow[], statusFilter: string): PluginRuntimeRow[] {
+  if (!statusFilter || statusFilter === 'all')
+    return rows;
+  return rows.filter(row => row.runtime_status === statusFilter);
 }
 
 /** 打开窗口数合计 */
 export function totalOpenWindows(row: PluginRuntimeRow): number {
   return row.detach_window_count + row.ubrowser_window_count;
+}
+
+/** 进程名是否像 WebKit 辅助进程 */
+export function isWebKitHelperProcess(name: string, exe: string): boolean {
+  const hay = `${name} ${exe}`.toLowerCase();
+  return hay.includes('webkit') || hay.includes('webcontent') || hay.includes('networkprocess');
 }

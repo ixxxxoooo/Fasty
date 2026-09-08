@@ -651,6 +651,7 @@ pub fn run() {
             commands::sysmon::get_processes,
             commands::plugin_perf::get_plugin_perf_snapshot,
             commands::plugin_perf::list_app_windows,
+            commands::plugin_perf::close_app_window,
             commands::sysmon::kill_process,
             commands::sysmon::query_port,
             commands::sysmon::scan_ports,

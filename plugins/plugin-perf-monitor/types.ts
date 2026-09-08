@@ -4,6 +4,7 @@
 export interface AppWindowInfo {
   label: string
   title: string
+  display_name: string
   visible: boolean
   focused: boolean
   width: number
@@ -11,6 +12,8 @@ export interface AppWindowInfo {
   kind: string
   plugin_id: string | null
   always_on_top: boolean
+  url: string | null
+  closable: boolean
 }
 
 export interface PluginRuntimeRow {

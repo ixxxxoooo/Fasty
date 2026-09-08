@@ -329,14 +329,35 @@ pub async fn ubrowser_navigate(
         .map_err(|e| format!("导航失败: {e}"))
 }
 
+/// 清理浏览器窗口注册表（关闭或销毁后调用）
+fn cleanup_ubrowser_registry(id: &str) {
+    UBROWSER_WINDOWS.lock().unwrap().remove(id);
+    UBROWSER_PINNED.lock().unwrap().remove(id);
+}
+
+/// 强制销毁浏览器窗口（绕过 hide_on_close，供性能监控等管理入口使用）
+pub fn destroy_ubrowser_window(id: &str, app: &tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(id) {
+        window
+            .destroy()
+            .map_err(|e| format!("销毁窗口失败: {e}"))?;
+    }
+    cleanup_ubrowser_registry(id);
+    Ok(())
+}
+
+/// 查询浏览器窗口当前 URL（若在注册表中）
+pub fn lookup_ubrowser_url(id: &str) -> Option<String> {
+    UBROWSER_WINDOWS.lock().ok()?.get(id).cloned()
+}
+
 /// 关闭浏览器窗口
 #[tauri::command]
 pub fn ubrowser_close(id: String, app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(&id) {
         window.close().map_err(|e| format!("关闭窗口失败: {e}"))?;
     }
-    UBROWSER_WINDOWS.lock().unwrap().remove(&id);
-    UBROWSER_PINNED.lock().unwrap().remove(&id);
+    cleanup_ubrowser_registry(&id);
     Ok(())
 }
 
