@@ -191,20 +191,6 @@ async function closeClock() {
   }
 }
 
-async function handleHeaderMouseDown(e: MouseEvent) {
-  if ((e.target as HTMLElement).closest('button, input, select, .hud-btn, .settings-modal'))
-    return;
-  if (e.button !== 0)
-    return;
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.startDragging();
-  }
-  catch (e) {
-    logger.warn('flip-clock', '窗口拖拽启动失败', e);
-  }
-}
-
 function handleRootMouseLeave() {
   if (!showSettings.value) {
     showHud.value = false;
@@ -248,9 +234,9 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="flip-clock-root" :class="[`theme-${theme}`, { 'is-mini': miniMode }]"
+    class="flip-clock-root"
+    :class="[`theme-${theme}`, { 'is-mini': miniMode }]"
     data-tauri-drag-region
-    @mousedown="handleHeaderMouseDown"
     @mouseenter="showHud = true"
     @mouseleave="handleRootMouseLeave"
   >
@@ -373,7 +359,7 @@ onUnmounted(() => {
 
     <!-- 设置面板抽屉（从下方优雅浮现） -->
     <transition name="drawer">
-      <div v-if="showSettings" class="settings-drawer" @click.stop>
+      <div v-if="showSettings" class="settings-drawer" @click.stop @mousedown.stop>
         <div class="settings-head">
           <span class="settings-title">{{ $t('flipClock.settings') }}</span>
           <button class="settings-close" @click="closeSettings">

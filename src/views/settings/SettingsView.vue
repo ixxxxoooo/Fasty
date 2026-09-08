@@ -73,21 +73,6 @@ const isStandalone = ref(false);
 const isPinned = ref(false);
 let isOpeningDetach = false;
 
-/** 标题栏拖拽处理（支持原生拖动窗口） */
-async function handleHeaderMouseDown(e: MouseEvent) {
-  if ((e.target as HTMLElement).closest('button'))
-    return;
-  if (e.button !== 0)
-    return;
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.startDragging();
-  }
-  catch {
-    // 忽略拖拽异常
-  }
-}
-
 /** 返回 Launcher（仅主窗口有效；独立窗用关闭按钮） */
 function goBack() {
   if (!isStandalone.value) {
@@ -240,7 +225,7 @@ onMounted(async () => {
 <template>
   <div class="settings-view">
     <!-- 顶栏：独立窗隐藏返回、显示置顶/关闭（对齐插件分离） -->
-    <header class="settings-header" data-tauri-drag-region @mousedown="handleHeaderMouseDown">
+    <header class="settings-header" data-tauri-drag-region>
       <button v-if="!isStandalone" class="back-btn" :title="$t('common.back')" @click="goBack">
         <ArrowLeft :size="16" />
       </button>

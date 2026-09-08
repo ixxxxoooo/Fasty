@@ -566,16 +566,29 @@ async function closeWindow() {
 // ─────────────────────── 焦点守护与鼠标交互 ───────────────────────
 /**
  * 容器级鼠标按下事件拦截：
- * 点击便签任何空白区域或悬浮控制条时，阻止默认失焦行为，严格保持当前输入光标位置不漂移
+ * 点击便签任何空白区域时，阻止默认失焦行为，严格保持当前输入光标位置不漂移；
+ * 同时坚决放行原生拖拽区域与弹窗浮层，彻底杜绝 macOS 窗口拖拽手势被打断导致的跳帧与漂移
  */
 function onContainerMouseDown(e: MouseEvent) {
   const target = e.target as HTMLElement | null;
   if (!target)
     return;
 
-  // 1. 历史抽屉内部（如搜索框、卡片操作）、表单控件（input、textarea、select、range滑块）允许正常获取焦点
+  // 1. 拖拽区域绝对不能阻止默认行为，否则会打断 WebKit 原生手势与 macOS AppKit 窗口移动，导致跳帧、躲鼠标与漂移
   if (
-    target.closest('.history-drawer')
+    target.closest('[data-tauri-drag-region]')
+    || target.closest('.sticky-floating-bar')
+    || target.closest('.floating-drag-area')
+  ) {
+    return;
+  }
+
+  // 2. 弹窗浮层（调色盘、设置菜单）、历史抽屉、所有交互控件与按钮直接放行，避免破坏弹窗内部交互与抢夺焦点
+  if (
+    target.closest('.color-popover')
+    || target.closest('.settings-popover')
+    || target.closest('.history-drawer')
+    || target.closest('button')
     || target.tagName === 'INPUT'
     || target.tagName === 'TEXTAREA'
     || target.tagName === 'SELECT'
@@ -583,16 +596,16 @@ function onContainerMouseDown(e: MouseEvent) {
     return;
   }
 
-  // 2. 如果点击在 TipTap 富文本编辑区内部，由 ProseMirror 原生接管光标定位与划选
+  // 3. 如果点击在 TipTap 富文本编辑区内部，由 ProseMirror 原生接管光标定位与划选
   if (target.closest('.tiptap')) {
     return;
   }
 
-  // 3. 点击在便签空白处（如上下 padding、内容下方空白区域）、顶部悬浮控制栏等非输入区：
-  // 阻止 mousedown 默认行为，彻底杜绝 contenteditable 丢失焦点或选区被清除
+  // 4. 仅当点击在便签主体的空白区域（如文字下方大片留白、周围边距）时：
+  // 阻止 mousedown 默认失焦行为，严格保持当前输入光标位置不丢失
   e.preventDefault();
 
-  // 4. 确保编辑器处于聚焦状态（TipTap focus() 不带参数即可完美保持已有光标与选区不变）
+  // 5. 确保编辑器维持聚焦状态
   if (editor.value) {
     editor.value.commands.focus();
   }
@@ -812,7 +825,7 @@ watch(
           </button>
 
           <!-- 调色盘浮层 -->
-          <div v-if="showColorPicker" class="color-popover" @click.stop>
+          <div v-if="showColorPicker" class="color-popover" @click.stop @mousedown.stop>
             <div class="palette-grid">
               <button
                 v-for="c in NOTE_COLORS"
@@ -863,7 +876,7 @@ watch(
           </button>
 
           <!-- 设置菜单浮层 -->
-          <div v-if="showSettings" class="settings-popover" @click.stop>
+          <div v-if="showSettings" class="settings-popover" @click.stop @mousedown.stop>
             <div class="settings-row-inline">
               <span class="settings-label">{{ $t('stickyNotes.autoHideHeader') }}</span>
               <button

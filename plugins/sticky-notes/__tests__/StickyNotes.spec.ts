@@ -163,12 +163,21 @@ describe('stickyNotes 便签核心逻辑与组件测试', () => {
     const container = wrapper.find('.sticky-container');
     expect(container.exists()).toBe(true);
 
-    // 模拟在非编辑器区域点击 mousedown
+    // 模拟在正文空白处点击 mousedown
     const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
     container.element.dispatchEvent(event);
 
     expect(preventDefaultSpy).toHaveBeenCalled();
+
+    // 模拟在窗口拖拽区域（如 floating-drag-area）按下鼠标，绝对不阻止默认行为，防止拖拽漂移
+    const dragArea = wrapper.find('.floating-drag-area');
+    expect(dragArea.exists()).toBe(true);
+    const dragEvent = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    const dragPreventSpy = vi.spyOn(dragEvent, 'preventDefault');
+    dragArea.element.dispatchEvent(dragEvent);
+    expect(dragPreventSpy).not.toHaveBeenCalled();
+
     wrapper.unmount();
   });
 });

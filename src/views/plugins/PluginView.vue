@@ -1137,6 +1137,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  -webkit-app-region: no-drag;
 }
 
 .header-extra {
@@ -1144,6 +1145,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   min-width: 0;
+  -webkit-app-region: no-drag;
 }
 
 .header-extra-compact {
@@ -1159,6 +1161,7 @@ onUnmounted(() => {
   background: var(--color-bg-tertiary);
   border-radius: var(--radius-md);
   min-width: 0;
+  -webkit-app-region: no-drag;
 }
 
 .sub-input-icon {
