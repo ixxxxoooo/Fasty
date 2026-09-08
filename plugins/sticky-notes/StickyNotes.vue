@@ -5,20 +5,7 @@ import type { StickyNoteColorTheme, StickyNoteItem, StickyNoteSettings } from '.
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
-import {
-  Check,
-  Copy,
-  ExternalLink,
-  History,
-  Palette,
-  Pin,
-  PinOff,
-  Plus,
-  Search,
-  Settings,
-  Trash2,
-  X,
-} from 'lucide-vue-next';
+import { ExternalLink, History, Palette, Pin, PinOff, Plus, Search, Settings, Trash2, X } from 'lucide-vue-next';
 import Turndown from 'turndown';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -54,7 +41,6 @@ const showColorPicker = ref(false);
 const showSettings = ref(false);
 const showHistory = ref(false);
 const searchQuery = ref('');
-const copied = ref(false);
 const customColorInput = ref<HTMLInputElement | null>(null);
 
 const STORAGE_KEY = 'fasty-sticky-notes-data-v3';
@@ -428,19 +414,31 @@ async function openNoteInNewWindow(noteId: string) {
 }
 
 async function deleteNoteItem(noteId: string) {
-  if (!window.confirm(t('stickyNotes.deleteConfirm')))
-    return;
-  delete allNotes.value[noteId];
+  const updated = { ...allNotes.value };
+  delete updated[noteId];
+  allNotes.value = updated;
   await saveAllData();
   void broadcastSync();
   if (currentNoteId.value === noteId) {
-    const remainingIds = Object.keys(allNotes.value);
+    const remainingIds = Object.keys(updated);
     if (remainingIds.length > 0) {
       currentNoteId.value = remainingIds[0];
-      applyNoteToEditor(currentNote.value);
+      applyNoteToEditor(allNotes.value[remainingIds[0]]);
     }
     else {
-      await createNewStickyWindow();
+      const now = Date.now();
+      const newId = `note-${now}`;
+      const newNote: StickyNoteItem = {
+        id: newId,
+        content: '',
+        colorId: getNextRandomColor(),
+        createdAt: now,
+        updatedAt: now,
+      };
+      allNotes.value = { [newId]: newNote };
+      currentNoteId.value = newId;
+      applyNoteToEditor(newNote);
+      await saveAllData();
     }
   }
 }
@@ -517,30 +515,6 @@ async function createNewStickyWindow() {
 }
 
 // ─────────────────────── 核心操作函数 ───────────────────────
-/** 删除当前便签并关闭当前独立窗口 */
-async function deleteCurrentNote() {
-  if (!window.confirm(t('stickyNotes.deleteConfirm'))) {
-    return;
-  }
-  const idToDelete = currentNoteId.value;
-  delete allNotes.value[idToDelete];
-  await saveAllData();
-
-  if (isStandalone.value) {
-    await closeWindow();
-  }
-  else {
-    const remainingIds = Object.keys(allNotes.value);
-    if (remainingIds.length > 0) {
-      currentNoteId.value = remainingIds[0];
-      applyNoteToEditor(currentNote.value);
-    }
-    else {
-      await createNewStickyWindow();
-    }
-  }
-}
-
 function selectColor(colorId: string) {
   if (currentNote.value) {
     currentNote.value.colorId = colorId;
@@ -589,12 +563,39 @@ async function closeWindow() {
   }
 }
 
-function copyContent() {
-  if (!currentNote.value?.content)
+// ─────────────────────── 焦点守护与鼠标交互 ───────────────────────
+/**
+ * 容器级鼠标按下事件拦截：
+ * 点击便签任何空白区域或悬浮控制条时，阻止默认失焦行为，严格保持当前输入光标位置不漂移
+ */
+function onContainerMouseDown(e: MouseEvent) {
+  const target = e.target as HTMLElement | null;
+  if (!target)
     return;
-  void fasty.clipboard.write(currentNote.value.content);
-  copied.value = true;
-  setTimeout(() => (copied.value = false), 1500);
+
+  // 1. 历史抽屉内部（如搜索框、卡片操作）、表单控件（input、textarea、select、range滑块）允许正常获取焦点
+  if (
+    target.closest('.history-drawer')
+    || target.tagName === 'INPUT'
+    || target.tagName === 'TEXTAREA'
+    || target.tagName === 'SELECT'
+  ) {
+    return;
+  }
+
+  // 2. 如果点击在 TipTap 富文本编辑区内部，由 ProseMirror 原生接管光标定位与划选
+  if (target.closest('.tiptap')) {
+    return;
+  }
+
+  // 3. 点击在便签空白处（如上下 padding、内容下方空白区域）、顶部悬浮控制栏等非输入区：
+  // 阻止 mousedown 默认行为，彻底杜绝 contenteditable 丢失焦点或选区被清除
+  e.preventDefault();
+
+  // 4. 确保编辑器处于聚焦状态（TipTap focus() 不带参数即可完美保持已有光标与选区不变）
+  if (editor.value) {
+    editor.value.commands.focus();
+  }
 }
 
 // ─────────────────────── 鼠标悬浮感应 ───────────────────────
@@ -764,6 +765,7 @@ watch(
       { 'is-custom-color': currentNote?.colorId === 'custom' },
     ]"
     :style="noteStyleVars"
+    @mousedown="onContainerMouseDown"
     @mousemove="onContainerMouseMove"
     @mouseleave="onContainerMouseLeave"
   >
@@ -920,20 +922,6 @@ watch(
                 >
                 <span class="opacity-val">{{ settings.opacity }}%</span>
               </div>
-            </div>
-
-            <div class="settings-divider" />
-
-            <div class="settings-action-bar">
-              <button class="settings-action-btn" @click="copyContent">
-                <Check v-if="copied" :size="12" />
-                <Copy v-else :size="12" />
-                <span>{{ copied ? $t('stickyNotes.copied') : $t('stickyNotes.copy') }}</span>
-              </button>
-              <button class="settings-action-btn danger" @click="deleteCurrentNote">
-                <Trash2 :size="12" />
-                <span>{{ $t('stickyNotes.deleteNote') }}</span>
-              </button>
             </div>
           </div>
         </div>

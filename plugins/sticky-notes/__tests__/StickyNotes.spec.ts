@@ -110,6 +110,65 @@ describe('stickyNotes 便签核心逻辑与组件测试', () => {
     expect(drawer.find('.history-search-input').exists()).toBe(true);
     expect(drawer.find('.history-list').exists()).toBe(true);
 
+    // 验证历史便签列表项删除按钮
+    const deleteItemBtn = drawer.find('.item-action-btn.danger');
+    if (deleteItemBtn.exists()) {
+      await deleteItemBtn.trigger('click');
+      await flushPromises();
+    }
+
+    wrapper.unmount();
+  });
+
+  it('设置菜单中应已移除复制与删除便签按钮，保持极简', async () => {
+    const wrapper = mountWithI18n(StickyNotes, {
+      global: {
+        provide: {
+          'pluginData': {},
+          'Symbol(route location)': { query: {} },
+        },
+      },
+    });
+    await flushPromises();
+
+    // 点击设置按钮展开设置浮层
+    const settingsBtn = wrapper
+      .findAll('.floating-btn')
+      .find(b => b.attributes('title')?.includes('设置') || b.attributes('title')?.includes('Settings'));
+    expect(settingsBtn).toBeDefined();
+    await settingsBtn?.trigger('click');
+    await flushPromises();
+
+    // 验证设置浮层存在，但不存在 settings-action-bar 及复制/删除按钮
+    const settingsPopover = wrapper.find('.settings-popover');
+    expect(settingsPopover.exists()).toBe(true);
+    expect(settingsPopover.find('.settings-action-bar').exists()).toBe(false);
+    expect(settingsPopover.text()).not.toContain('复制便签');
+    expect(settingsPopover.text()).not.toContain('删除当前便签');
+
+    wrapper.unmount();
+  });
+
+  it('点击便签空白区域触发 mousedown 时应阻止默认行为以守护输入焦点', async () => {
+    const wrapper = mountWithI18n(StickyNotes, {
+      global: {
+        provide: {
+          'pluginData': {},
+          'Symbol(route location)': { query: {} },
+        },
+      },
+    });
+    await flushPromises();
+
+    const container = wrapper.find('.sticky-container');
+    expect(container.exists()).toBe(true);
+
+    // 模拟在非编辑器区域点击 mousedown
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    container.element.dispatchEvent(event);
+
+    expect(preventDefaultSpy).toHaveBeenCalled();
     wrapper.unmount();
   });
 });

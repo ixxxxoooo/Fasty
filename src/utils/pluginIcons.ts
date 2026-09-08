@@ -16,6 +16,7 @@ import {
   Clipboard,
   ClipboardList,
   Clock,
+  CloudSun,
   Command,
   Database,
   ExternalLink,
@@ -102,6 +103,7 @@ export const pluginIconMap: Record<string, Component> = {
   'scan': Scan,
   'git-fork': GitFork,
   'pin': Pin,
+  'cloud-sun': CloudSun,
 };
 
 /**

@@ -1,0 +1,23 @@
+{
+  "id": "weather",
+  "name": "天气预报",
+  "main": "Weather.vue",
+  "logo": "logo.png",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "精美天气预报，支持实时天气、24小时逐小时预报、7天天气趋势、空气质量与生活气象指数",
+  "icon": "cloud-sun",
+  "category": "utility",
+  "permissions": ["network"],
+  "pluginSetting": {
+    "height": 580
+  },
+  "features": [
+    {
+      "code": "weather",
+      "explain": "查看实时天气、24小时预报与7天气象趋势",
+      "icon": "cloud-sun",
+      "cmds": ["天气", "weather", "气温", "温度", "天气预报", "下雨", "预报", "空气质量"]
+    }
+  ]
+}
