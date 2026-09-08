@@ -2,7 +2,7 @@
   "id": "ai-portal",
   "name": "AI 聚合中文",
   "description": "AI 聚合中文 / AI Portal — DeepSeek, ChatGPT, Gemini, Doubao, Kimi, GLM official web hubs with independent windows and persistent login",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ixxxxoooo",
   "main": "AiPortal.vue",
   "icon": "sparkles",
@@ -25,45 +25,45 @@
   "features": [
     {
       "code": "settings",
-      "explain": "AI 聚合中文 / AI Portal hub — manage official AI web sessions",
+      "explain": "AI 聚合中文设置：管理各官网独立会话窗口",
       "cmds": ["AI 聚合中文", "AI Portal", "AI Aggregation", "AI Hub", "ai portal", "ai-portal", "AI 官网", "AI 设置"],
       "icon": "sparkles"
     },
     {
       "code": "deepseek",
-      "explain": "Open DeepSeek official chat window",
+      "explain": "打开 DeepSeek 官方会话窗口",
       "cmds": ["DeepSeek", "deepseek", "ds", "深度求索"],
-      "icon": "bot"
+      "icon": "ai-deepseek"
     },
     {
       "code": "chatgpt",
-      "explain": "Open ChatGPT official chat window",
+      "explain": "打开 ChatGPT 官方会话窗口",
       "cmds": ["ChatGPT", "chatgpt", "gpt", "openai"],
-      "icon": "bot"
+      "icon": "ai-chatgpt"
     },
     {
       "code": "gemini",
-      "explain": "Open Google Gemini official chat window",
+      "explain": "打开 Google Gemini 官方会话窗口",
       "cmds": ["Gemini", "gemini", "谷歌 Gemini", "bard"],
-      "icon": "bot"
+      "icon": "ai-gemini"
     },
     {
       "code": "doubao",
-      "explain": "Open Doubao (豆包) official chat window",
+      "explain": "打开豆包官方会话窗口",
       "cmds": ["豆包", "doubao", "Doubao"],
-      "icon": "bot"
+      "icon": "ai-doubao"
     },
     {
       "code": "kimi",
-      "explain": "Open Kimi official chat window",
+      "explain": "打开 Kimi 官方会话窗口",
       "cmds": ["Kimi", "kimi", "月之暗面", "moonshot"],
-      "icon": "bot"
+      "icon": "ai-kimi"
     },
     {
       "code": "glm",
-      "explain": "Open GLM (ChatGLM) official chat window",
+      "explain": "打开 GLM / 智谱官方会话窗口",
       "cmds": ["GLM", "glm", "ChatGLM", "智谱", "zhipu"],
-      "icon": "bot"
+      "icon": "ai-glm"
     }
   ]
 }

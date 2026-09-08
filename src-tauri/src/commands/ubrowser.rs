@@ -4,8 +4,34 @@
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::process::Command;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{Emitter, Manager};
+use tauri::webview::NewWindowResponse;
+
+/// 桌面 Safari UA：降低 Google / OpenAI 等对「内嵌 WebView」的拦截概率
+const DESKTOP_SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
+
+/// OAuth 弹窗序号
+static UBROWSER_POPUP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+/// 是否为第三方登录/授权域名（Google / Apple / Microsoft 等）
+fn is_oauth_host(host: &str) -> bool {
+    let h = host.to_ascii_lowercase();
+    h.contains("accounts.google.")
+        || h.contains("appleid.apple.")
+        || h.contains("login.microsoftonline.")
+        || h.contains("login.live.")
+        || h.contains("auth0.com")
+        || h.contains("okta.com")
+        || h.contains("oauth.")
+}
+
+/// 用系统默认浏览器打开 URL（macOS `open`）
+fn open_in_system_browser(url: &str) {
+    let _ = Command::new("open").arg(url).spawn();
+}
 
 /// 浏览器窗口配置
 #[derive(Debug, Deserialize)]
@@ -126,9 +152,12 @@ pub async fn ubrowser_open(
     if opts.center.unwrap_or(true) {
         builder = builder.center();
     }
-    if let Some(ua) = &opts.user_agent {
-        builder = builder.user_agent(ua);
-    }
+    // 默认使用桌面 Safari UA，避免 OAuth 把内嵌 WebView 判为不安全浏览器
+    let ua = opts
+        .user_agent
+        .clone()
+        .unwrap_or_else(|| DESKTOP_SAFARI_UA.to_string());
+    builder = builder.user_agent(&ua);
     if let Some(script) = &opts.initialization_script {
         builder = builder.initialization_script(script);
     }
@@ -153,6 +182,18 @@ pub async fn ubrowser_open(
                             "window.__fasty_set_pinned && window.__fasty_set_pinned({});",
                             new_val
                         ));
+                    }
+                    return false;
+                }
+                "open-external" => {
+                    // 胶囊：用系统浏览器打开指定 URL
+                    let target = nav_url
+                        .query_pairs()
+                        .find(|(k, _)| k == "url")
+                        .map(|(_, v)| v.into_owned())
+                        .unwrap_or_default();
+                    if !target.is_empty() {
+                        open_in_system_browser(&target);
                     }
                     return false;
                 }
@@ -181,6 +222,44 @@ pub async fn ubrowser_open(
             }
         }
         true
+    });
+
+    // 关键 window.open（OAuth 弹窗）：默认 Deny 会导致 Google 登录白屏
+    // 授权域名与其他弹窗一律创建独立子 WebviewWindow（共享 UA），保证登录态可回写
+    let app_popup = app.clone();
+    let parent_ua = ua.clone();
+    builder = builder.on_new_window(move |popup_url, features| {
+        let url_str = popup_url.as_str().to_string();
+        let host = popup_url.host_str().unwrap_or("");
+        let is_oauth = is_oauth_host(host);
+        let seq = UBROWSER_POPUP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let label = if is_oauth {
+            format!("ubrowser_oauth_{seq}")
+        } else {
+            format!("ubrowser_popup_{seq}")
+        };
+        let title = if is_oauth { "登录授权" } else { "Fasty Browser" };
+        let (w, h) = if is_oauth { (520.0, 740.0) } else { (960.0, 720.0) };
+
+        let mut child = tauri::WebviewWindowBuilder::new(
+            &app_popup,
+            &label,
+            tauri::WebviewUrl::External(popup_url.clone()),
+        )
+        .title(title)
+        .inner_size(w, h)
+        .center()
+        .resizable(true)
+        .user_agent(&parent_ua);
+        child = child.window_features(features);
+        match child.build() {
+            Ok(window) => NewWindowResponse::Create { window },
+            Err(e) => {
+                log::warn!("创建弹窗失败，回退系统浏览器: {e}");
+                open_in_system_browser(&url_str);
+                NewWindowResponse::Deny
+            }
+        }
     });
 
     let webview = builder

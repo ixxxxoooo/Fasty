@@ -1008,6 +1008,7 @@ onMounted(async () => {
   // 监听 Tauri 文件拖入事件
   try {
     const unlisten = await listen<{ paths: string[] }>('tauri://drag-drop', (event) => {
+      isDragOver.value = false;
       const paths = event.payload?.paths;
       if (paths && paths.length > 0) {
         void handleFileDrop(paths);
@@ -1019,8 +1020,23 @@ onMounted(async () => {
     const unlistenLeave = await listen('tauri://drag-leave', () => {
       isDragOver.value = false;
     });
+    const unlistenOver = await listen('tauri://drag-over', () => {
+      isDragOver.value = true;
+    });
+    // 防止拖放中断后遮罩卡住：窗口失焦时强制清除
+    const clearDragOverlay = () => {
+      isDragOver.value = false;
+    };
+    window.addEventListener('blur', clearDragOverlay);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden)
+        clearDragOverlay();
+    });
     // 在 onUnmounted 中会一并清理（因为组件会被完全卸载）
-    dragUnlisteners.push(unlisten, unlistenHover, unlistenLeave);
+    dragUnlisteners.push(unlisten, unlistenHover, unlistenLeave, unlistenOver);
+    dragUnlisteners.push(() => {
+      window.removeEventListener('blur', clearDragOverlay);
+    });
   }
   catch {
     // 非 Tauri 环境忽略

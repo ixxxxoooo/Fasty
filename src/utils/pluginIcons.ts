@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 // 插件图标统一映射 — 供 SearchResults、SettingsView 等共用
 
-import type { Component } from 'vue';
+import type { Component, PropType } from 'vue';
 import {
   Activity,
   AppWindow,
@@ -49,9 +49,46 @@ import {
   TrendingUp,
   Wrench,
 } from 'lucide-vue-next';
+import { defineComponent, h } from 'vue';
+
+import logoChatgpt from '../../plugins/ai-portal/assets/chatgpt.png';
+import logoDeepseek from '../../plugins/ai-portal/assets/deepseek.png';
+import logoDoubao from '../../plugins/ai-portal/assets/doubao.png';
+import logoGemini from '../../plugins/ai-portal/assets/gemini.png';
+import logoGlm from '../../plugins/ai-portal/assets/glm.png';
+import logoKimi from '../../plugins/ai-portal/assets/kimi.png';
 
 /**
- * 插件图标名称 → Lucide 组件映射
+ * 将 PNG/SVG logo 包装为可接收 size 的图标组件（供搜索列表使用）
+ */
+function makeLogoIcon(src: string, name: string): Component {
+  return defineComponent({
+    name,
+    props: {
+      size: { type: Number as PropType<number>, default: 20 },
+    },
+    setup(props) {
+      return () =>
+        h('img', {
+          src,
+          width: props.size,
+          height: props.size,
+          alt: '',
+          draggable: false,
+          style: {
+            width: `${props.size}px`,
+            height: `${props.size}px`,
+            objectFit: 'contain',
+            borderRadius: '4px',
+            display: 'block',
+          },
+        });
+    },
+  });
+}
+
+/**
+ * 插件图标名称 → Lucide / Logo 组件映射
  * 所有插件 manifest 中的 icon 字段都应在此注册
  */
 export const pluginIconMap: Record<string, Component> = {
@@ -96,6 +133,13 @@ export const pluginIconMap: Record<string, Component> = {
   'sparkles': Sparkles,
   'bot': Bot,
   'calendar-days': CalendarDays,
+  // AI Portal 各品牌 Logo
+  'ai-deepseek': makeLogoIcon(logoDeepseek, 'AiDeepseekIcon'),
+  'ai-chatgpt': makeLogoIcon(logoChatgpt, 'AiChatgptIcon'),
+  'ai-gemini': makeLogoIcon(logoGemini, 'AiGeminiIcon'),
+  'ai-doubao': makeLogoIcon(logoDoubao, 'AiDoubaoIcon'),
+  'ai-kimi': makeLogoIcon(logoKimi, 'AiKimiIcon'),
+  'ai-glm': makeLogoIcon(logoGlm, 'AiGlmIcon'),
   // OCR 与扫描文字图标
   'scan-text': ScanText,
   'scan-line': ScanLine,

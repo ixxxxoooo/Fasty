@@ -148,15 +148,16 @@ describe('aiPortalUtils 窗口管理', () => {
     );
   });
 
-  it('胶囊脚本应支持主题色、收起、拖动与 ai-portal 设置跳转', () => {
+  it('胶囊脚本应支持主题色、收起、拖动手柄与系统浏览器打开', () => {
     const script = generateCapsuleInjectionScript('gemini', false);
     expect(script).toContain('prefers-color-scheme: dark');
     expect(script).toContain('collapsed');
-    expect(script).toContain('pointerdown');
+    expect(script).toContain('fasty-capsule-grip');
+    expect(script).toContain('mousedown');
     expect(script).toContain('fasty-ai-capsule-pos:');
+    expect(script).toContain('fasty://action/open-external?url=');
     expect(script).toContain('fasty://action/settings?plugin=ai-portal');
     expect(script).toContain('fasty://action/pin');
-    expect(script).toContain('22px');
   });
 
   it('focus / reload / pin / clear / active 应路由到正确窗口', async () => {
