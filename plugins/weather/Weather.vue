@@ -1,5 +1,5 @@
 <!-- @author ixxxxoooo -->
-<!-- 天气预报插件 — 接入 Open-Meteo 与 IP 本地化免费气象接口，macOS 原生玻璃拟态，24小时与7天预报 -->
+<!-- 天气预报插件 — 接入 Open-Meteo 与 IP 本地化免费气象接口，macOS 原生磨砂质感，24小时与7天预报，完全适配 Fasty 统一设计语言 -->
 <script setup lang="ts">
 import type { CityLocation, WeatherData, WeatherSettings } from './types';
 import {
@@ -27,7 +27,7 @@ import {
   Wind,
   X,
 } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import {
@@ -66,6 +66,7 @@ const isSearching = ref(false);
 const searchResults = ref<CityLocation[]>([]);
 const showCityDrawer = ref(false);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let subInputUnlisten: (() => void) | null = null;
 
 // ─────────────────────── 计算属性 ───────────────────────
 const isFahrenheit = computed(() => settings.value.unit === 'f');
@@ -138,7 +139,7 @@ function getTempBarStyle(min: number, max: number) {
   };
 }
 
-/** 天气主题渐变类名 */
+/** 天气主题微光氛围类名 */
 const themeClass = computed(() => {
   if (!weatherData.value)
     return 'theme-sunny';
@@ -181,115 +182,131 @@ const windLevelDisplay = computed(() => {
   return getWindLevelText(weatherData.value.current.windSpeed);
 });
 
-// ─────────────────────── 数据加载与持久化 ───────────────────────
-async function saveSettings() {
+// ─────────────────────── 业务操作 ───────────────────────
+/** 加载设置 */
+async function loadSettings() {
   try {
-    localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings.value));
-    await fasty.db.put('weather', 'settings_v1', JSON.stringify(settings.value));
+    const raw = await fasty.db.get(STORAGE_SETTINGS_KEY);
+    if (raw) {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      settings.value = { ...settings.value, ...parsed };
+      return;
+    }
   }
   catch {
-    // 忽略
+    // 降级使用 localStorage
   }
-}
 
-async function loadSettings() {
   try {
     const local = localStorage.getItem(STORAGE_SETTINGS_KEY);
     if (local) {
       settings.value = { ...settings.value, ...JSON.parse(local) };
-      return;
-    }
-    const db = await fasty.db.get('weather', 'settings_v1');
-    if (db && typeof db === 'string') {
-      settings.value = { ...settings.value, ...JSON.parse(db) };
     }
   }
   catch {
-    // 忽略
+    // 忽略异常
   }
 }
 
-async function loadWeather(city: CityLocation, force = false) {
-  if (!force && weatherData.value?.city.id === city.id && Date.now() - weatherData.value.updatedAt < 10 * 60 * 1000) {
-    return;
+/** 保存设置 */
+async function saveSettings() {
+  const json = JSON.stringify(settings.value);
+  try {
+    await fasty.db.put(STORAGE_SETTINGS_KEY, json);
   }
+  catch {
+    // 降级写入 localStorage
+  }
+  try {
+    localStorage.setItem(STORAGE_SETTINGS_KEY, json);
+  }
+  catch {
+    // 忽略异常
+  }
+}
 
+/** 切换温度单位 */
+function toggleUnit() {
+  settings.value.unit = settings.value.unit === 'c' ? 'f' : 'c';
+}
+
+/** 加载天气数据 */
+async function loadWeather(city: CityLocation) {
   isLoading.value = true;
   errorMsg.value = null;
 
   try {
     const data = await fetchWeatherData(city);
     weatherData.value = data;
+    settings.value.currentCityId = city.id;
+    void saveSettings();
+
     try {
       localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(data));
-      await fasty.db.put('weather', 'data_v1', JSON.stringify(data));
     }
     catch {
       // 忽略
     }
   }
-  catch (err: any) {
-    errorMsg.value = err?.message || t('weather.loadError');
+  catch (e: any) {
+    errorMsg.value = e?.message || t('weather.fetchFailed');
   }
   finally {
     isLoading.value = false;
+    isRefreshing.value = false;
   }
 }
 
+/** 手动刷新天气 */
 async function refreshWeather() {
-  if (!weatherData.value?.city || isRefreshing.value)
+  if (isRefreshing.value || !weatherData.value)
     return;
   isRefreshing.value = true;
-  try {
-    await loadWeather(weatherData.value.city, true);
-  }
-  finally {
-    setTimeout(() => {
-      isRefreshing.value = false;
-    }, 600);
-  }
+  await loadWeather(weatherData.value.city);
 }
 
-function selectCity(city: CityLocation) {
-  settings.value.currentCityId = city.id;
-  void saveSettings();
+/** 切换所选城市 */
+async function selectCity(city: CityLocation) {
   showCityDrawer.value = false;
+  await loadWeather(city);
+}
+
+/** 添加并切换常用城市 */
+async function addFavoriteCity(city: CityLocation) {
+  if (!settings.value.savedCities.some(c => c.name === city.name)) {
+    settings.value.savedCities.push(city);
+    await saveSettings();
+  }
   searchQuery.value = '';
   searchResults.value = [];
-  void loadWeather(city, true);
+  showCityDrawer.value = false;
+  await loadWeather(city);
 }
 
-function addFavoriteCity(city: CityLocation) {
-  if (!settings.value.savedCities.some(c => c.id === city.id || (c.name === city.name && c.admin1 === city.admin1))) {
-    settings.value.savedCities.push(city);
-    void saveSettings();
-  }
-  selectCity(city);
-}
-
-function removeFavoriteCity(cityId: string | number, e: Event) {
-  e.stopPropagation();
+/** 移除常用城市 */
+async function removeFavoriteCity(cityId: string | number, event: MouseEvent) {
+  event.stopPropagation();
   settings.value.savedCities = settings.value.savedCities.filter(c => c.id !== cityId);
-  void saveSettings();
-}
-
-function toggleUnit() {
-  settings.value.unit = settings.value.unit === 'c' ? 'f' : 'c';
-  void saveSettings();
-}
-
-// ─────────────────────── 城市搜索处理 ───────────────────────
-function onSearchInput() {
-  const q = searchQuery.value.trim();
-  if (searchDebounceTimer) {
-    clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = null;
+  if (settings.value.currentCityId === cityId && settings.value.savedCities.length > 0) {
+    await selectCity(settings.value.savedCities[0]);
   }
+  else {
+    await saveSettings();
+  }
+}
+
+/** 搜索城市防抖处理 */
+function onSearchInput() {
+  if (searchDebounceTimer)
+    clearTimeout(searchDebounceTimer);
+
+  const q = searchQuery.value.trim();
   if (!q) {
     searchResults.value = [];
     isSearching.value = false;
     return;
   }
+
   isSearching.value = true;
   searchDebounceTimer = setTimeout(async () => {
     try {
@@ -324,8 +341,6 @@ onMounted(async () => {
   }
 
   // 确定加载的城市：
-  // 1. 如果已有选中的当前城市，加载该城市
-  // 2. 否则通过 IP 自动获取当前所在位置
   let targetCity: CityLocation | undefined = settings.value.savedCities.find(
     c => c.id === settings.value.currentCityId,
   );
@@ -333,7 +348,6 @@ onMounted(async () => {
   if (!targetCity) {
     try {
       targetCity = await detectLocationByIp();
-      // 将当前定位加入常用城市
       if (!settings.value.savedCities.some(c => c.name === targetCity?.name)) {
         settings.value.savedCities.unshift(targetCity);
         settings.value.currentCityId = targetCity.id;
@@ -345,7 +359,38 @@ onMounted(async () => {
     }
   }
 
-  await loadWeather(targetCity, true);
+  await loadWeather(targetCity);
+
+  // 联动顶部输入框快速搜索城市
+  if (typeof fasty?.setSubInput === 'function') {
+    try {
+      subInputUnlisten = await fasty.setSubInput(
+        ({ text }) => {
+          searchQuery.value = text;
+          onSearchInput();
+        },
+        t('weather.searchPlaceholder'),
+        false,
+      );
+    }
+    catch {
+      // 忽略
+    }
+  }
+});
+
+onUnmounted(() => {
+  if (subInputUnlisten) {
+    subInputUnlisten();
+    subInputUnlisten = null;
+  }
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = null;
+  }
+  if (typeof fasty?.removeSubInput === 'function') {
+    void fasty.removeSubInput();
+  }
 });
 
 watch(
@@ -358,15 +403,15 @@ watch(
 
 <template>
   <div class="weather-container" :class="themeClass">
-    <!-- 顶部操作导航栏 -->
+    <!-- 顶部轻量级操作导航栏 -->
     <header class="weather-topbar">
       <!-- 当前城市切换入口 -->
       <button class="city-selector-btn" :title="t('weather.favoriteCities')" @click="showCityDrawer = !showCityDrawer">
-        <MapPin :size="15" class="pin-icon" />
+        <MapPin :size="14" class="pin-icon" />
         <span class="city-name">{{ weatherData?.city.name || t('weather.locating') }}</span>
         <span v-if="weatherData?.city.admin1" class="admin-name">{{ weatherData.city.admin1 }}</span>
         <span v-if="weatherData?.city.isCurrent" class="current-badge">{{ t('weather.currentLocation') }}</span>
-        <ChevronRight :size="13" class="chevron-icon" />
+        <ChevronRight :size="12" class="chevron-icon" />
       </button>
 
       <!-- 搜索输入框 -->
@@ -417,14 +462,14 @@ watch(
           :title="t('weather.refresh')"
           @click="refreshWeather"
         >
-          <RotateCw :size="14" />
+          <RotateCw :size="13" />
         </button>
       </div>
     </header>
 
     <!-- 加载中占位 -->
     <div v-if="isLoading && !weatherData" class="weather-loading-view">
-      <Loader2 :size="32" class="animate-spin text-white/80" />
+      <Loader2 :size="28" class="animate-spin loading-spinner" />
       <span class="loading-text">{{ t('weather.loading') }}</span>
     </div>
 
@@ -464,48 +509,45 @@ watch(
         <div class="hero-right">
           <!-- 天气大图标 -->
           <div class="hero-icon-wrap">
-            <Sun v-if="weatherData.current.weatherIcon === 'sun'" :size="58" class="weather-svg sun" />
-            <Moon v-else-if="weatherData.current.weatherIcon === 'moon'" :size="54" class="weather-svg moon" />
+            <Sun v-if="weatherData.current.weatherIcon === 'sun'" :size="52" class="weather-svg sun" />
+            <Moon v-else-if="weatherData.current.weatherIcon === 'moon'" :size="48" class="weather-svg moon" />
             <CloudSun
               v-else-if="weatherData.current.weatherIcon === 'cloud-sun'"
-              :size="58"
+              :size="52"
               class="weather-svg cloud-sun"
             />
             <CloudMoon
               v-else-if="weatherData.current.weatherIcon === 'cloud-moon'"
-              :size="58"
+              :size="52"
               class="weather-svg cloud-moon"
             />
             <CloudRain
               v-else-if="weatherData.current.weatherIcon === 'cloud-rain'"
-              :size="58"
+              :size="52"
               class="weather-svg rain"
             />
             <CloudDrizzle
               v-else-if="weatherData.current.weatherIcon === 'cloud-drizzle'"
-              :size="58"
+              :size="52"
               class="weather-svg drizzle"
             />
             <CloudSnow
               v-else-if="weatherData.current.weatherIcon === 'cloud-snow'"
-              :size="58"
+              :size="52"
               class="weather-svg snow"
             />
             <CloudLightning
               v-else-if="weatherData.current.weatherIcon === 'cloud-lightning'"
-              :size="58"
+              :size="52"
               class="weather-svg thunder"
             />
-            <CloudFog v-else-if="weatherData.current.weatherIcon === 'cloud-fog'" :size="58" class="weather-svg fog" />
-            <Cloud v-else :size="58" class="weather-svg cloud" />
+            <CloudFog v-else-if="weatherData.current.weatherIcon === 'cloud-fog'" :size="52" class="weather-svg fog" />
+            <Cloud v-else :size="52" class="weather-svg cloud" />
           </div>
 
           <!-- 空气质量标签 -->
-          <div
-            v-if="weatherData.airQuality"
-            class="aqi-pill"
-            :style="{ backgroundColor: weatherData.airQuality.aqiColor }"
-          >
+          <div v-if="weatherData.airQuality" class="aqi-pill">
+            <span class="aqi-dot" :style="{ backgroundColor: weatherData.airQuality.aqiColor }" />
             <span class="aqi-text">AQI {{ weatherData.airQuality.aqi }} · {{ weatherData.airQuality.aqiText }}</span>
           </div>
         </div>
@@ -683,181 +725,202 @@ watch(
     </main>
 
     <!-- ──────────────── 多城市管理滑出抽屉 ──────────────── -->
-    <transition name="drawer">
-      <aside v-if="showCityDrawer" class="city-drawer" @click.stop>
-        <div class="drawer-header">
-          <span class="drawer-title">{{ t('weather.favoriteCities') }}</span>
-          <button class="close-drawer-btn" @click="showCityDrawer = false">
-            <X :size="15" />
-          </button>
-        </div>
+    <transition name="drawer-fade">
+      <div v-if="showCityDrawer" class="city-drawer-backdrop" @click="showCityDrawer = false">
+        <aside class="city-drawer" @click.stop>
+          <div class="drawer-header">
+            <span class="drawer-title">{{ t('weather.favoriteCities') }}</span>
+            <button class="close-drawer-btn" @click="showCityDrawer = false">
+              <X :size="15" />
+            </button>
+          </div>
 
-        <div class="drawer-city-list">
-          <div
-            v-for="c in settings.savedCities"
-            :key="c.id"
-            class="city-row"
-            :class="{ active: c.id === settings.currentCityId }"
-            @click="selectCity(c)"
-          >
-            <div class="city-info">
-              <span class="c-name">{{ c.name }}</span>
-              <span class="c-sub">{{ c.admin1 }} · {{ c.country }}</span>
-              <span v-if="c.isCurrent" class="c-tag">{{ t('weather.currentLocation') }}</span>
-            </div>
-            <button
-              v-if="settings.savedCities.length > 1"
-              class="del-city-btn"
-              :title="t('weather.removeCity')"
-              @click="removeFavoriteCity(c.id, $event)"
+          <div class="drawer-city-list">
+            <div
+              v-for="c in settings.savedCities"
+              :key="c.id"
+              class="city-row"
+              :class="{ active: c.id === settings.currentCityId }"
+              @click="selectCity(c)"
             >
-              <Trash2 :size="13" />
-            </button>
+              <div class="city-info">
+                <span class="c-name">{{ c.name }}</span>
+                <span class="c-sub">{{ c.admin1 }} · {{ c.country }}</span>
+                <span v-if="c.isCurrent" class="c-tag">{{ t('weather.currentLocation') }}</span>
+              </div>
+              <button
+                v-if="settings.savedCities.length > 1"
+                class="del-city-btn"
+                :title="t('weather.removeCity')"
+                @click="removeFavoriteCity(c.id, $event)"
+              >
+                <Trash2 :size="13" />
+              </button>
+            </div>
           </div>
-        </div>
 
-        <!-- 常用热门城市推荐 -->
-        <div class="preset-section">
-          <span class="preset-label">热门推荐</span>
-          <div class="preset-chips">
-            <button v-for="p in POPULAR_CITIES" :key="p.id" class="preset-chip" @click="addFavoriteCity(p)">
-              {{ p.name }}
-            </button>
+          <!-- 常用热门城市推荐 -->
+          <div class="preset-section">
+            <span class="preset-label">热门推荐</span>
+            <div class="preset-chips">
+              <button v-for="p in POPULAR_CITIES" :key="p.id" class="preset-chip" @click="addFavoriteCity(p)">
+                {{ p.name }}
+              </button>
+            </div>
           </div>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </transition>
   </div>
 </template>
 
 <style scoped>
-/* ──────────────── 主容器与动态气象渐变背景 ──────────────── */
+/* ──────────────── 主容器与动态气象微光 ──────────────── */
 .weather-container {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 520px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   user-select: none;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-  color: #ffffff;
-  transition: background 0.8s ease;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif);
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+  --weather-ambient-color: rgba(59, 130, 246, 0.05);
+  background-image: radial-gradient(circle at 50% -20%, var(--weather-ambient-color) 0%, transparent 65%);
 }
 
-/* 动态背景主题色 */
-.theme-sunny {
-  background: linear-gradient(145deg, #1e60bb 0%, #3a86ff 45%, #60a5fa 100%);
+/* 动态背景微光色彩（随天气细腻微调，完全不喧宾夺主） */
+.weather-container.theme-sunny {
+  --weather-ambient-color: rgba(245, 158, 11, 0.08);
 }
-.theme-night {
-  background: linear-gradient(145deg, #0b132b 0%, #1c2541 60%, #3a506b 100%);
+.weather-container.theme-night {
+  --weather-ambient-color: rgba(99, 102, 241, 0.08);
 }
-.theme-night-cloudy {
-  background: linear-gradient(145deg, #0d1b2a 0%, #1b263b 50%, #415a77 100%);
+.weather-container.theme-night-cloudy {
+  --weather-ambient-color: rgba(79, 70, 229, 0.07);
 }
-.theme-cloudy {
-  background: linear-gradient(145deg, #2b4560 0%, #4a6fa5 55%, #749bc2 100%);
+.weather-container.theme-cloudy {
+  --weather-ambient-color: rgba(100, 116, 139, 0.07);
 }
-.theme-overcast {
-  background: linear-gradient(145deg, #374151 0%, #4b5563 50%, #6b7280 100%);
+.weather-container.theme-overcast {
+  --weather-ambient-color: rgba(71, 85, 105, 0.08);
 }
-.theme-rain {
-  background: linear-gradient(145deg, #1f2937 0%, #374151 45%, #475569 100%);
+.weather-container.theme-rain {
+  --weather-ambient-color: rgba(59, 130, 246, 0.08);
 }
-.theme-snow {
-  background: linear-gradient(145deg, #2c3e50 0%, #4ca1af 60%, #c4e0e5 100%);
+.weather-container.theme-snow {
+  --weather-ambient-color: rgba(56, 189, 248, 0.08);
 }
-.theme-thunder {
-  background: linear-gradient(145deg, #111827 0%, #1e1b4b 50%, #312e81 100%);
+.weather-container.theme-thunder {
+  --weather-ambient-color: rgba(147, 51, 234, 0.08);
 }
-.theme-fog {
-  background: linear-gradient(145deg, #4b5563 0%, #64748b 55%, #94a3b8 100%);
+.weather-container.theme-fog {
+  --weather-ambient-color: rgba(148, 163, 184, 0.08);
 }
 
-/* ──────────────── 顶部操作栏 ──────────────── */
+:global(.dark) .weather-container.theme-sunny {
+  --weather-ambient-color: rgba(245, 158, 11, 0.12);
+}
+:global(.dark) .weather-container.theme-rain {
+  --weather-ambient-color: rgba(59, 130, 246, 0.12);
+}
+:global(.dark) .weather-container.theme-thunder {
+  --weather-ambient-color: rgba(147, 51, 234, 0.12);
+}
+
+/* ──────────────── 顶部操作导航栏 ──────────────── */
 .weather-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px;
+  padding: 10px 16px;
   gap: 12px;
   z-index: 10;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  background: rgba(0, 0, 0, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--color-bg-primary);
+  border-bottom: 1px solid var(--color-border-light);
+  flex-shrink: 0;
 }
 
 .city-selector-btn {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md, 8px);
   padding: 5px 10px;
-  color: #fff;
+  color: var(--color-text-primary);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   flex-shrink: 0;
 }
 .city-selector-btn:hover {
-  background: rgba(255, 255, 255, 0.26);
-  transform: translateY(-1px);
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-border);
+}
+.pin-icon {
+  color: var(--color-accent);
 }
 .city-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  color: var(--color-text-primary);
+  letter-spacing: 0.2px;
 }
 .admin-name {
-  font-size: 12px;
-  opacity: 0.75;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 .current-badge {
-  font-size: 9px;
+  font-size: 10px;
   padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.28);
-  color: #fff;
+  border-radius: var(--radius-sm, 4px);
+  background: rgba(10, 132, 255, 0.12);
+  color: var(--color-accent);
+  font-weight: 500;
 }
 .chevron-icon {
-  opacity: 0.65;
+  color: var(--color-text-tertiary);
 }
 
 /* 搜索框 */
 .search-box-wrap {
   position: relative;
   flex: 1;
-  max-width: 320px;
+  max-width: 260px;
 }
 .search-icon {
   position: absolute;
-  left: 10px;
+  left: 9px;
   top: 50%;
   transform: translateY(-50%);
-  opacity: 0.6;
+  color: var(--color-text-tertiary);
 }
 .weather-search-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 30px 6px 28px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  padding: 5px 28px 5px 28px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
   font-size: 12px;
   outline: none;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 .weather-search-input:focus {
-  background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.45);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+  background: var(--color-bg-primary);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.15);
 }
 .weather-search-input::placeholder {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--color-text-tertiary);
 }
 .clear-btn,
 .spinner-icon {
@@ -867,24 +930,27 @@ watch(
   transform: translateY(-50%);
   background: transparent;
   border: none;
-  color: #fff;
-  opacity: 0.7;
+  color: var(--color-text-tertiary);
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.clear-btn:hover {
+  color: var(--color-text-primary);
 }
 
-/* 搜索下拉面板 */
+/* 搜索候选下拉面板 */
 .search-dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: rgba(24, 28, 38, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
   padding: 4px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-window, 0 8px 24px rgba(0, 0, 0, 0.12));
   z-index: 100;
   max-height: 220px;
   overflow-y: auto;
@@ -894,58 +960,60 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 6px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm, 4px);
   border: none;
   background: transparent;
-  color: #fff;
+  color: var(--color-text-primary);
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.12s ease;
 }
 .search-item-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--color-bg-secondary);
 }
 .item-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 .item-name {
   font-size: 13px;
   font-weight: 500;
+  color: var(--color-text-primary);
 }
 .item-sub {
   font-size: 11px;
-  opacity: 0.6;
+  color: var(--color-text-tertiary);
 }
 .add-icon {
-  opacity: 0.6;
+  color: var(--color-text-tertiary);
 }
 
 /* 右侧操作按钮 */
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 .action-capsule-btn {
   display: flex;
   align-items: center;
   gap: 3px;
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 7px;
-  color: rgba(255, 255, 255, 0.7);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md, 8px);
+  color: var(--color-text-tertiary);
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.15s ease;
 }
 .action-capsule-btn:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--color-bg-tertiary);
 }
 .action-capsule-btn .active {
-  color: #fff;
+  color: var(--color-accent);
   font-weight: 700;
 }
 .action-capsule-btn .sep {
@@ -957,15 +1025,16 @@ watch(
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.15s ease;
 }
 .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
 }
 .icon-btn.rotating svg {
   animation: spin 0.6s linear infinite;
@@ -975,22 +1044,28 @@ watch(
 .weather-main-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 20px 24px 20px;
+  padding: 14px 18px 24px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-/* 玻璃拟态卡片基底 */
+/* macOS 风格原生卡片基底 */
 .hero-card,
 .section-card,
 .metric-card {
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 14px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.hero-card:hover,
+.section-card:hover,
+.metric-card:hover {
+  border-color: var(--color-border);
 }
 
 /* ──────────────── 1. 主视觉天气卡片 ──────────────── */
@@ -1006,30 +1081,32 @@ watch(
   line-height: 1;
 }
 .hero-temp-val {
-  font-size: 64px;
+  font-size: 56px;
   font-weight: 200;
   letter-spacing: -2px;
+  color: var(--color-text-primary);
 }
 .hero-temp-unit {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 300;
-  margin-top: 6px;
-  opacity: 0.8;
+  margin-top: 4px;
+  color: var(--color-text-secondary);
 }
 .hero-meta-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 13px;
-  opacity: 0.92;
+  color: var(--color-text-secondary);
 }
 .hero-desc {
   font-weight: 600;
   font-size: 14px;
+  color: var(--color-text-primary);
 }
 .hero-dot {
-  opacity: 0.5;
+  color: var(--color-text-tertiary);
 }
 .hero-right {
   display: flex;
@@ -1038,60 +1115,72 @@ watch(
   gap: 10px;
 }
 .hero-icon-wrap {
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .weather-svg.sun {
-  color: #fbbf24;
+  color: #f59e0b;
 }
 .weather-svg.cloud-sun {
-  color: #fde047;
+  color: #f59e0b;
 }
 .weather-svg.rain,
 .weather-svg.drizzle {
-  color: #60a5fa;
+  color: #3b82f6;
 }
 .weather-svg.snow {
-  color: #e0f2fe;
+  color: #0284c7;
 }
 .weather-svg.thunder {
-  color: #facc15;
+  color: #eab308;
 }
 .weather-svg.cloud,
 .weather-svg.fog {
-  color: #e2e8f0;
+  color: #64748b;
 }
 .weather-svg.moon,
 .weather-svg.cloud-moon {
-  color: #cbd5e1;
+  color: #818cf8;
 }
 
 .aqi-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 3px 10px;
   border-radius: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-sm);
+}
+.aqi-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
 }
 .aqi-text {
   font-size: 11px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text-primary);
   letter-spacing: 0.2px;
 }
 
 /* ──────────────── 2. 24小时逐小时横滑 ──────────────── */
 .section-card {
-  padding: 14px 16px;
+  padding: 12px 16px;
 }
 .section-title {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
-  opacity: 0.72;
+  letter-spacing: 0.5px;
+  color: var(--color-text-tertiary);
   margin: 0 0 10px 0;
 }
 .hourly-scroll-container {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   overflow-x: auto;
   padding-bottom: 4px;
 }
@@ -1099,7 +1188,7 @@ watch(
   height: 4px;
 }
 .hourly-scroll-container::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--color-border);
   border-radius: 4px;
 }
 .hourly-item {
@@ -1108,37 +1197,72 @@ watch(
   align-items: center;
   gap: 6px;
   min-width: 48px;
-  padding: 6px 4px;
-  border-radius: 8px;
-  transition: background 0.15s;
+  padding: 8px 6px;
+  border-radius: var(--radius-md, 8px);
+  transition: all 0.15s ease;
+}
+.hourly-item:hover {
+  background: var(--color-bg-tertiary);
 }
 .hourly-item.active {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-sm);
 }
 .hourly-time {
   font-size: 11px;
-  opacity: 0.8;
+  color: var(--color-text-secondary);
 }
 .hourly-icon {
   margin: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+.hourly-icon .sun {
+  color: #f59e0b;
+}
+.hourly-icon .cloud-sun {
+  color: #f59e0b;
+}
+.hourly-icon .rain,
+.hourly-icon .drizzle {
+  color: #3b82f6;
+}
+.hourly-icon .snow {
+  color: #0284c7;
+}
+.hourly-icon .thunder {
+  color: #eab308;
+}
+.hourly-icon .cloud,
+.hourly-icon .fog {
+  color: #64748b;
+}
+.hourly-icon .moon,
+.hourly-icon .cloud-moon {
+  color: #818cf8;
+}
+
 .hourly-temp {
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text-primary);
 }
 .hourly-pop {
   display: flex;
   align-items: center;
   gap: 2px;
-  font-size: 9px;
-  color: #93c5fd;
+  font-size: 10px;
+  color: var(--color-accent);
+  font-weight: 500;
 }
 
 /* ──────────────── 3. 7 天天气趋势条 ──────────────── */
 .daily-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
 }
 .daily-row {
   display: grid;
@@ -1146,39 +1270,69 @@ watch(
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  padding: 2px 0;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm, 4px);
+  transition: background 0.12s ease;
+}
+.daily-row:hover {
+  background: var(--color-bg-tertiary);
 }
 .daily-day-name {
   font-weight: 500;
-  opacity: 0.9;
+  color: var(--color-text-primary);
 }
 .daily-row.is_today .daily-day-name {
   font-weight: 700;
-  color: #fff;
+  color: var(--color-accent);
 }
 .daily-weather-info {
   display: flex;
   align-items: center;
   gap: 5px;
+  color: var(--color-text-secondary);
 }
+.daily-weather-info .sun,
+.daily-weather-info .cloud-sun {
+  color: #f59e0b;
+}
+.daily-weather-info .rain,
+.daily-weather-info .drizzle {
+  color: #3b82f6;
+}
+.daily-weather-info .snow {
+  color: #0284c7;
+}
+.daily-weather-info .thunder {
+  color: #eab308;
+}
+.daily-weather-info .cloud,
+.daily-weather-info .fog {
+  color: #64748b;
+}
+.daily-weather-info .moon,
+.daily-weather-info .cloud-moon {
+  color: #818cf8;
+}
+
 .daily-desc {
   font-size: 11px;
-  opacity: 0.82;
+  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 .daily-min-temp {
   text-align: right;
-  opacity: 0.7;
+  color: var(--color-text-tertiary);
   font-weight: 500;
 }
 .daily-max-temp {
   text-align: left;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 .daily-bar-track {
   position: relative;
   height: 5px;
-  background: rgba(0, 0, 0, 0.18);
+  background: var(--color-bg-tertiary);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -1187,7 +1341,7 @@ watch(
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: linear-gradient(90deg, #60a5fa 0%, #fbbf24 60%, #f97316 100%);
+  background: linear-gradient(90deg, #38bdf8 0%, #fbbf24 60%, #f97316 100%);
 }
 
 /* ──────────────── 4. 生活指标卡片网格 ──────────────── */
@@ -1197,41 +1351,46 @@ watch(
   gap: 12px;
 }
 .metric-card {
-  padding: 14px 16px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 96px;
+  min-height: 94px;
 }
 .metric-header {
   display: flex;
   align-items: center;
   gap: 5px;
-  opacity: 0.7;
+  color: var(--color-text-tertiary);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  font-weight: 600;
+}
+.metric-icon {
+  color: var(--color-accent);
 }
 .metric-main-val {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
+  color: var(--color-text-primary);
   margin: 6px 0 4px 0;
   display: flex;
   align-items: baseline;
   gap: 6px;
 }
 .metric-sub-val {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 .metric-unit {
   font-size: 12px;
   font-weight: normal;
-  opacity: 0.75;
+  color: var(--color-text-tertiary);
 }
 .metric-footer {
   font-size: 11px;
-  opacity: 0.75;
+  color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1252,21 +1411,31 @@ watch(
   gap: 4px;
   font-size: 13px;
   font-weight: 500;
+  color: var(--color-text-primary);
+}
+.sun-icon {
+  color: #f59e0b;
 }
 
 /* ──────────────── 多城市管理抽屉 ──────────────── */
-.city-drawer {
+.city-drawer-backdrop {
   position: absolute;
   top: 0;
   left: 0;
+  right: 0;
   bottom: 0;
-  width: 270px;
-  background: rgba(18, 22, 32, 0.94);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 50;
+  display: flex;
+}
+.city-drawer {
+  width: 270px;
+  height: 100%;
+  background: var(--color-bg-primary);
+  border-right: 1px solid var(--color-border);
+  box-shadow: var(--shadow-window, 0 8px 30px rgba(0, 0, 0, 0.2));
   display: flex;
   flex-direction: column;
   padding: 14px;
@@ -1277,18 +1446,27 @@ watch(
   justify-content: space-between;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid var(--color-border-light);
 }
 .drawer-title {
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text-primary);
 }
 .close-drawer-btn {
   background: transparent;
   border: none;
-  color: #fff;
-  opacity: 0.7;
+  color: var(--color-text-tertiary);
   cursor: pointer;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.close-drawer-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-secondary);
 }
 .drawer-city-list {
   flex: 1;
@@ -1302,57 +1480,68 @@ watch(
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.15s ease;
 }
 .city-row:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-border);
 }
 .city-row.active {
-  background: rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(10, 132, 255, 0.08);
+  border-color: var(--color-accent);
 }
 .city-info {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 .c-name {
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text-primary);
 }
 .c-sub {
   font-size: 10px;
-  opacity: 0.6;
+  color: var(--color-text-tertiary);
 }
 .c-tag {
   font-size: 9px;
-  background: rgba(59, 130, 246, 0.6);
+  background: rgba(10, 132, 255, 0.15);
+  color: var(--color-accent);
   padding: 1px 4px;
   border-radius: 3px;
   width: fit-content;
   margin-top: 2px;
+  font-weight: 500;
 }
 .del-city-btn {
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--color-text-tertiary);
   cursor: pointer;
   padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .del-city-btn:hover {
-  color: #ef4444;
+  color: var(--color-error);
+  background: rgba(255, 59, 48, 0.1);
 }
 
 .preset-section {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--color-border-light);
 }
 .preset-label {
   font-size: 11px;
-  opacity: 0.6;
+  color: var(--color-text-tertiary);
   margin-bottom: 6px;
   display: block;
 }
@@ -1362,30 +1551,37 @@ watch(
   gap: 6px;
 }
 .preset-chip {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  color: #fff;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-sm, 4px);
+  color: var(--color-text-secondary);
   font-size: 11px;
   padding: 3px 8px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: all 0.15s ease;
 }
 .preset-chip:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
 }
 
 /* 抽屉进出动效 */
-.drawer-enter-active,
-.drawer-leave-active {
-  transition:
-    transform 0.25s ease,
-    opacity 0.25s ease;
+.drawer-fade-enter-active,
+.drawer-fade-leave-active {
+  transition: opacity 0.2s ease;
 }
-.drawer-enter-from,
-.drawer-leave-to {
-  transform: translateX(-100%);
+.drawer-fade-enter-active .city-drawer,
+.drawer-fade-leave-active .city-drawer {
+  transition: transform 0.25s ease;
+}
+.drawer-fade-enter-from,
+.drawer-fade-leave-to {
   opacity: 0;
+}
+.drawer-fade-enter-from .city-drawer,
+.drawer-fade-leave-to .city-drawer {
+  transform: translateX(-100%);
 }
 
 /* 状态视图 */
@@ -1398,26 +1594,32 @@ watch(
   justify-content: center;
   gap: 12px;
 }
-.loading-text,
+.loading-spinner {
+  color: var(--color-accent);
+}
+.loading-text {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
 .error-msg {
   font-size: 13px;
-  opacity: 0.85;
+  color: var(--color-error);
 }
 .retry-btn {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.15s ease;
 }
 .retry-btn:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--color-bg-tertiary);
 }
 
 @keyframes spin {
