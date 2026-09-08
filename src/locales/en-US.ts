@@ -1797,5 +1797,8 @@ export default {
     featureDualModel: 'Full Dual Models',
     featureDualModelDesc: 'Access official DeepSeek-V3 fast inference and DeepSeek-R1 deep reasoning',
     shortcutTip: '💡 Tip: You can bind a global shortcut in Fasty Settings to summon DeepSeek anytime.',
+    backToChat: 'Back to Chat',
+    settingsDesc: 'Manage DeepSeek window and session preferences',
+    openedInBrowser: 'Opened in default browser',
   },
 } as const;

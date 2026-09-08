@@ -18,6 +18,7 @@
     "ubrowser.hide",
     "ubrowser.list",
     "ubrowser.setAlwaysOnTop",
+    "shell.execute",
     "shell.openUrl"
   ],
   "features": [
@@ -26,6 +27,12 @@
       "explain": "DeepSeek 官方智能会话助手",
       "cmds": ["DeepSeek", "deepseek", "ds", "深度求索", "AI", "Chat"],
       "icon": "bot"
+    },
+    {
+      "code": "settings",
+      "explain": "DeepSeek 偏好设置",
+      "cmds": ["DeepSeek 设置", "deepseek settings", "ds setting"],
+      "icon": "settings"
     }
   ]
 }

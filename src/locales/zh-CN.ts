@@ -1824,5 +1824,8 @@ console.log(hello);
     featureDualModel: '双满血模型畅享',
     featureDualModelDesc: '无限制使用官方 DeepSeek-V3 极速推理与 DeepSeek-R1 深度思考',
     shortcutTip: '💡 提示：可在 Fasty 系统设置中为 DeepSeek 绑定全局快捷键，随时一键直达。',
+    backToChat: '返回会话',
+    settingsDesc: '管理 DeepSeek 窗口与会话偏好',
+    openedInBrowser: '已在系统默认浏览器中打开',
   },
 } as const;

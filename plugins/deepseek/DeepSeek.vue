@@ -2,14 +2,17 @@
 <script setup lang="ts">
 import type { DeepSeekSettings } from './types';
 import { Bot, Check, ExternalLink, Pin, PinOff, RefreshCw, ShieldCheck, Sparkles, Trash2, Zap } from 'lucide-vue-next';
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
+import { hideWindow } from '@/services/tauri';
 import {
   checkDeepSeekWindowActive,
   clearDeepSeekSession,
   DEEPSEEK_URL,
   DEFAULT_SETTINGS,
+  focusDeepSeekWindow,
   loadSettings,
   openDeepSeekWindow,
   reloadDeepSeekSession,
@@ -17,6 +20,8 @@ import {
   setDeepSeekAlwaysOnTop,
 } from './deepseekUtils';
 
+const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
 
 const settings = ref<DeepSeekSettings>({ ...DEFAULT_SETTINGS });
@@ -26,19 +31,49 @@ const isActionFeedback = ref(false);
 const feedbackText = ref('');
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+/** 是否处于设置面板模式（仅从悬浮工具栏设置按钮或明确 settings 命令进入时为 true） */
+const isSettingsMode = computed(() => {
+  return route?.query?.command === 'settings' || route?.query?.settings === '1';
+});
+
 /** 刷新窗口活跃状态 */
 async function refreshActiveStatus() {
   isWindowActive.value = await checkDeepSeekWindowActive();
 }
 
-/** 呼出或创建 DeepSeek 会话窗口 */
-async function handleOpenChat() {
+/** 默认启动：直达 DeepSeek 独立窗口，并自动隐藏启动器 */
+async function launchAndHideLauncher() {
   try {
     await openDeepSeekWindow(settings.value);
     isWindowActive.value = true;
   }
   catch (e) {
     console.error('[deepseek] 唤起窗口失败:', e);
+  }
+  try {
+    // 隐藏主启动器并复位路由，确保下次通过快捷键呼出 Launcher 时在搜索首页
+    await router?.replace('/');
+    await hideWindow();
+  }
+  catch {
+    // 忽略
+  }
+}
+
+/** 从设置面板返回会话窗口 */
+async function handleBackToChat() {
+  try {
+    await focusDeepSeekWindow();
+  }
+  catch {
+    await openDeepSeekWindow(settings.value);
+  }
+  try {
+    await router?.replace('/');
+    await hideWindow();
+  }
+  catch {
+    // 忽略
   }
 }
 
@@ -80,8 +115,10 @@ async function handleToggleAutoSummon() {
 async function handleOpenInExternalBrowser() {
   try {
     await fasty.shellOpenUrl(DEEPSEEK_URL);
+    showFeedback(t('deepseek.openedInBrowser'));
   }
-  catch {
+  catch (e) {
+    console.error('[deepseek] 外部浏览器打开失败:', e);
     window.open(DEEPSEEK_URL, '_blank');
   }
 }
@@ -108,24 +145,44 @@ function showFeedback(msg: string) {
   }, 1800);
 }
 
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') {
+    void handleBackToChat();
+  }
+}
+
+// 监听路由参数变化：若从设置切为直达会话，则自动唤起并隐藏 Launcher
+if (route) {
+  watch(
+    () => route.query?.command,
+    async (cmd) => {
+      if (cmd !== 'settings' && route.query?.settings !== '1') {
+        await launchAndHideLauncher();
+      }
+    },
+  );
+}
+
 onMounted(async () => {
   settings.value = await loadSettings();
   await refreshActiveStatus();
 
-  // 若开启了自动唤起，进入插件时自动唤出 DeepSeek 窗口
-  if (settings.value.autoSummon) {
-    setTimeout(() => {
-      void handleOpenChat();
-    }, 120);
+  // 若非明确指定为设置模式，则默认直达：秒开独立浏览器会话并关闭 Launcher
+  if (!isSettingsMode.value) {
+    await launchAndHideLauncher();
+    return;
   }
+
+  window.addEventListener('keydown', handleKeydown);
 
   // 定时同步窗口活跃状态
   pollTimer = setInterval(() => {
     void refreshActiveStatus();
-  }, 2500);
+  }, 2000);
 });
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -169,15 +226,15 @@ onUnmounted(() => {
       <div class="hero-content">
         <div class="hero-text-block">
           <h2 class="hero-heading">
-            {{ isWindowActive ? $t('deepseek.focusChat') : $t('deepseek.launchSession') }}
+            {{ isWindowActive ? $t('deepseek.statusActive') : $t('deepseek.launchSession') }}
           </h2>
           <p class="hero-subheading">
-            {{ $t('deepseek.launchSessionDesc') }}
+            {{ $t('deepseek.settingsDesc') }}
           </p>
         </div>
-        <button class="primary-launch-btn" @click="handleOpenChat">
+        <button class="primary-launch-btn" @click="handleBackToChat">
           <Bot :size="18" />
-          <span>{{ isWindowActive ? $t('deepseek.focusChat') : $t('deepseek.openChat') }}</span>
+          <span>{{ $t('deepseek.backToChat') }}</span>
           <span class="enter-badge">Enter ↵</span>
         </button>
       </div>

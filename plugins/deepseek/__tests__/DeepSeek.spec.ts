@@ -20,6 +20,19 @@ import {
   setDeepSeekAlwaysOnTop,
 } from '../deepseekUtils';
 
+// Mock vue-router
+let mockRouteQuery: Record<string, string> = { command: 'settings' };
+const mockReplace = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: mockRouteQuery }),
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+}));
+
+vi.mock('@/services/tauri', () => ({
+  hideWindow: () => mockHideWindow(),
+}));
+
 // Mock fasty-api
 const mockUbrowserOpen = vi.fn().mockResolvedValue('ubrowser_deepseek');
 const mockUbrowserShow = vi.fn().mockResolvedValue(undefined);
@@ -31,9 +44,13 @@ const mockUbrowserList = vi.fn().mockResolvedValue([{ id: 'ubrowser_deepseek', u
 const mockUbrowserEval = vi.fn().mockResolvedValue(undefined);
 const mockDbGet = vi.fn().mockResolvedValue(null);
 const mockDbPut = vi.fn().mockResolvedValue(true);
+const mockHideWindow = vi.fn().mockResolvedValue(undefined);
+const mockShellOpenUrl = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('@/services/fasty-api', () => ({
   fasty: {
+    hideWindow: () => mockHideWindow(),
+    shellOpenUrl: (...args: unknown[]) => mockShellOpenUrl(...args),
     ubrowser: {
       open: (...args: unknown[]) => mockUbrowserOpen(...args),
       show: (...args: unknown[]) => mockUbrowserShow(...args),
@@ -90,6 +107,7 @@ describe('deepseekUtils 窗口管理与生命周期测试', () => {
       resizable: true,
       center: true,
       hide_on_close: true,
+      initialization_script: expect.stringContaining('fasty-ds-capsule'),
     });
     expect(winId).toBe('ubrowser_deepseek');
   });
@@ -128,9 +146,10 @@ describe('deepSeek.vue 组件渲染与交互测试', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    mockRouteQuery = { command: 'settings' };
   });
 
-  it('正确渲染标题、品牌徽标与操作卡片', async () => {
+  it('设置模式下正确渲染标题、品牌徽标与操作卡片', async () => {
     const wrapper = mountWithI18n(DeepSeek);
     await flushPromises();
 
@@ -143,7 +162,7 @@ describe('deepSeek.vue 组件渲染与交互测试', () => {
     wrapper.unmount();
   });
 
-  it('点击主按钮应触发 openDeepSeekWindow', async () => {
+  it('点击返回会话按钮应聚焦窗口并关闭 Launcher', async () => {
     const wrapper = mountWithI18n(DeepSeek);
     await flushPromises();
 
@@ -151,7 +170,9 @@ describe('deepSeek.vue 组件渲染与交互测试', () => {
     await launchBtn.trigger('click');
     await flushPromises();
 
-    expect(mockUbrowserOpen).toHaveBeenCalled();
+    expect(mockUbrowserShow).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockHideWindow).toHaveBeenCalled();
     wrapper.unmount();
   });
 
@@ -182,6 +203,32 @@ describe('deepSeek.vue 组件渲染与交互测试', () => {
     await flushPromises();
 
     expect(mockUbrowserSetAlwaysOnTop).toHaveBeenCalledWith(DEEPSEEK_WINDOW_ID, true);
+    wrapper.unmount();
+  });
+
+  it('点击外部浏览器打开按钮应调用 fasty.shellOpenUrl', async () => {
+    const wrapper = mountWithI18n(DeepSeek);
+    await flushPromises();
+
+    const buttons = wrapper.findAll('.toolbar-action-btn');
+    const extBtn = buttons.find(b => b.text().includes('外部浏览器') || b.text().includes('Browser'));
+    expect(extBtn).toBeDefined();
+
+    await extBtn?.trigger('click');
+    await flushPromises();
+
+    expect(mockShellOpenUrl).toHaveBeenCalledWith(DEEPSEEK_URL);
+    wrapper.unmount();
+  });
+
+  it('主启动器默认直达模式下应自动唤起窗口并隐藏启动器', async () => {
+    mockRouteQuery = {};
+    const wrapper = mountWithI18n(DeepSeek);
+    await flushPromises();
+
+    expect(mockUbrowserOpen).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockHideWindow).toHaveBeenCalled();
     wrapper.unmount();
   });
 });

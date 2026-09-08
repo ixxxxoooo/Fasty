@@ -476,4 +476,5 @@ export interface UbrowserOptions {
   center?: boolean
   hide_on_close?: boolean
   user_agent?: string
+  initialization_script?: string
 }

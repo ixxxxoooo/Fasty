@@ -5,7 +5,7 @@ use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 /// 浏览器窗口配置
 #[derive(Debug, Deserialize)]
@@ -30,6 +30,8 @@ pub struct UbrowserOptions {
     pub hide_on_close: Option<bool>,
     /// 自定义 User-Agent
     pub user_agent: Option<String>,
+    /// 初始化注入脚本（在页面加载前注入）
+    pub initialization_script: Option<String>,
 }
 
 /// 浏览器窗口信息
@@ -43,6 +45,10 @@ pub struct UbrowserInfo {
 
 /// 活跃浏览器窗口映射
 static UBROWSER_WINDOWS: std::sync::LazyLock<Mutex<HashMap<String, String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// 浏览器窗口置顶状态映射
+static UBROWSER_PINNED: std::sync::LazyLock<Mutex<HashMap<String, bool>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 打开内置浏览器窗口
@@ -70,6 +76,7 @@ pub async fn ubrowser_open(
         center: None,
         hide_on_close: None,
         user_agent: None,
+        initialization_script: None,
     });
 
     let window_id = opts
@@ -89,6 +96,7 @@ pub async fn ubrowser_open(
         let _ = existing_win.set_focus();
         if opts.always_on_top.unwrap_or(false) {
             let _ = existing_win.set_always_on_top(true);
+            UBROWSER_PINNED.lock().unwrap().insert(window_id.clone(), true);
         }
         return Ok(window_id);
     }
@@ -96,6 +104,7 @@ pub async fn ubrowser_open(
     let width = opts.width.unwrap_or(1024.0);
     let height = opts.height.unwrap_or(768.0);
     let title = opts.title.unwrap_or_else(|| "Fasty Browser".into());
+    let initial_pinned = opts.always_on_top.unwrap_or(false);
 
     let mut builder = tauri::WebviewWindowBuilder::new(
         &app,
@@ -113,14 +122,71 @@ pub async fn ubrowser_open(
     if let Some(ua) = &opts.user_agent {
         builder = builder.user_agent(ua);
     }
+    if let Some(script) = &opts.initialization_script {
+        builder = builder.initialization_script(script);
+    }
+
+    let app_nav = app.clone();
+    let win_id_nav = window_id.clone();
+    builder = builder.on_navigation(move |nav_url| {
+        let url_str = nav_url.as_str();
+        if url_str.starts_with("fasty://action/") {
+            let action = &url_str["fasty://action/".len()..];
+            let action_clean = action.split('?').next().unwrap_or("").trim_end_matches('/');
+            match action_clean {
+                "pin" => {
+                    let mut pinned_map = UBROWSER_PINNED.lock().unwrap();
+                    let current = *pinned_map.get(&win_id_nav).unwrap_or(&false);
+                    let new_val = !current;
+                    pinned_map.insert(win_id_nav.clone(), new_val);
+                    drop(pinned_map);
+                    if let Some(w) = app_nav.get_webview_window(&win_id_nav) {
+                        let _ = w.set_always_on_top(new_val);
+                        let _ = w.eval(&format!(
+                            "window.__fasty_set_pinned && window.__fasty_set_pinned({});",
+                            new_val
+                        ));
+                    }
+                    return false;
+                }
+                action_name if action_name.starts_with("settings") => {
+                    let target_plugin = if let Some(query) = nav_url.query() {
+                        query
+                            .split('&')
+                            .find_map(|pair| {
+                                let mut parts = pair.split('=');
+                                if parts.next() == Some("plugin") {
+                                    parts.next().map(|v| v.to_string())
+                                } else {
+                                    None
+                                }
+                            })
+                            .unwrap_or_else(|| "deepseek".to_string())
+                    } else {
+                        "deepseek".to_string()
+                    };
+                    crate::show_window(&app_nav);
+                    let nav_payload = format!("plugin:{target_plugin}:settings");
+                    let _ = app_nav.emit_to("launcher", "navigate", nav_payload);
+                    return false;
+                }
+                _ => return false,
+            }
+        }
+        true
+    });
 
     let webview = builder
         .build()
         .map_err(|e| format!("创建浏览器窗口失败: {e}"))?;
 
-    if opts.always_on_top.unwrap_or(false) {
+    if initial_pinned {
         let _ = webview.set_always_on_top(true);
     }
+    UBROWSER_PINNED
+        .lock()
+        .unwrap()
+        .insert(window_id.clone(), initial_pinned);
 
     if opts.hide_on_close.unwrap_or(false) {
         let w = webview.clone();
@@ -163,6 +229,7 @@ pub fn ubrowser_close(id: String, app: tauri::AppHandle) -> Result<(), String> {
         window.close().map_err(|e| format!("关闭窗口失败: {e}"))?;
     }
     UBROWSER_WINDOWS.lock().unwrap().remove(&id);
+    UBROWSER_PINNED.lock().unwrap().remove(&id);
     Ok(())
 }
 
@@ -243,5 +310,11 @@ pub fn ubrowser_set_always_on_top(
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
     window
         .set_always_on_top(flag)
-        .map_err(|e| format!("设置置顶失败: {e}"))
+        .map_err(|e| format!("设置置顶失败: {e}"))?;
+    UBROWSER_PINNED.lock().unwrap().insert(id, flag);
+    let _ = window.eval(&format!(
+        "window.__fasty_set_pinned && window.__fasty_set_pinned({});",
+        flag
+    ));
+    Ok(())
 }
