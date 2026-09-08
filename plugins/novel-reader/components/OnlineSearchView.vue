@@ -253,7 +253,7 @@ function getCoverBg(title?: string): string {
               <h3 class="result-title">
                 {{ item.title }}
               </h3>
-              <span class="source-tag">{{ item.sourceId }}</span>
+              <span class="source-tag">{{ item.sourceName || item.sourceId }}</span>
             </div>
 
             <div class="result-meta">

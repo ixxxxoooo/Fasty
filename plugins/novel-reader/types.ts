@@ -120,6 +120,35 @@ export interface SearchBookResult {
   sourceName: string
 }
 
+/** 书源模板类型：legacy(经典表格+waps.php) | modern(/info/详情+/search.html POST+base64 混淆正文) */
+export type BookSourceKind = 'legacy' | 'modern';
+
+/** 书源搜索接口配置 */
+export interface BookSourceSearchConfig {
+  /** 搜索请求地址（不含查询串，keyword 通过 param 字段提交） */
+  url: string
+  /** 请求方法：GET / POST，默认 GET */
+  method?: 'GET' | 'POST'
+  /** 关键词字段名：GET 拼为 query，POST 拼为 urlencoded body，默认 searchkey */
+  param?: string
+}
+
+/** 声明式书源配置（快速新增 / 切换笔趣阁镜像，避免重复实现解析器） */
+export interface BookSourceConfig {
+  /** 书源唯一 ID（落库书籍 sourceId 关联用，变更即失效） */
+  id: string
+  /** 书源展示名称 */
+  name: string
+  /** 站点根地址（https://host） */
+  baseUrl: string
+  /** 是否启用 */
+  enabled: boolean
+  /** 站点页面模板类型，决定搜索 / 目录 / 正文解析器 */
+  kind: BookSourceKind
+  /** 搜索接口定义 */
+  search: BookSourceSearchConfig
+}
+
 /** 书源规范定义 */
 export interface BookSource {
   id: string

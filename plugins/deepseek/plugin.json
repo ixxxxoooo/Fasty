@@ -1,0 +1,31 @@
+{
+  "id": "deepseek",
+  "name": "DeepSeek",
+  "description": "DeepSeek 官方 AI 智能助手，网页端免挂梯无限制极速会话，登录态本地持久留存",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "main": "DeepSeek.vue",
+  "icon": "bot",
+  "category": "ai",
+  "permissions": [
+    "browser.execute",
+    "ubrowser.open",
+    "ubrowser.navigate",
+    "ubrowser.close",
+    "ubrowser.setSize",
+    "ubrowser.eval",
+    "ubrowser.show",
+    "ubrowser.hide",
+    "ubrowser.list",
+    "ubrowser.setAlwaysOnTop",
+    "shell.openUrl"
+  ],
+  "features": [
+    {
+      "code": "deepseek",
+      "explain": "DeepSeek 官方智能会话助手",
+      "cmds": ["DeepSeek", "deepseek", "ds", "深度求索", "AI", "Chat"],
+      "icon": "bot"
+    }
+  ]
+}

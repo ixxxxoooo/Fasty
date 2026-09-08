@@ -1,6 +1,14 @@
 // @author ixxxxoooo
+import { Buffer } from 'node:buffer';
 import { describe, expect, it } from 'vitest';
-import { extractBookMetaFromFilename, formatChapterContent, parseTxtContent } from '../parser/txtParser';
+import {
+  decodeTxtBuffer,
+  detectTextEncoding,
+  extractBookMetaFromFilename,
+  formatChapterContent,
+  isValidUtf8,
+  parseTxtContent,
+} from '../parser/txtParser';
 
 describe('txtParser', () => {
   describe('extractBookMetaFromFilename', () => {
@@ -40,6 +48,60 @@ describe('txtParser', () => {
       const formatted = formatChapterContent(raw);
       expect(formatted).toBe('第一段内容。\n\n第二段内容。');
       expect(formatted).not.toContain('本章完');
+    });
+  });
+
+  describe('txt 编码检测与解码（utf-8 / utf-16 / gbk / gb2312 / gb18030）', () => {
+    const sample = '中文测试';
+
+    it('带 BOM 的 UTF-8 文件应识别为 utf-8 并剥离 BOM', () => {
+      const bytes = new Uint8Array([0xEF, 0xBB, 0xBF, ...Buffer.from(sample, 'utf8')]);
+      expect(detectTextEncoding(bytes)).toBe('utf-8');
+      const { text, encoding } = decodeTxtBuffer(bytes);
+      expect(encoding).toBe('utf-8');
+      expect(text).toBe(sample);
+    });
+
+    it('无 BOM 的合法 UTF-8 中文应识别为 utf-8', () => {
+      const bytes = new Uint8Array(Buffer.from(sample, 'utf8'));
+      expect(detectTextEncoding(bytes)).toBe('utf-8');
+      expect(decodeTxtBuffer(bytes).text).toBe(sample);
+    });
+
+    it('带 BOM 的 UTF-16LE 文件应正确解码', () => {
+      const body = Buffer.from(sample, 'utf16le');
+      const bytes = new Uint8Array([0xFF, 0xFE, ...body]);
+      expect(detectTextEncoding(bytes)).toBe('utf-16le');
+      expect(decodeTxtBuffer(bytes).text).toBe(sample);
+    });
+
+    it('带 BOM 的 UTF-16BE 文件应正确解码', () => {
+      const be = Buffer.from(sample, 'utf16le').swap16();
+      const bytes = new Uint8Array([0xFE, 0xFF, ...be]);
+      expect(detectTextEncoding(bytes)).toBe('utf-16be');
+      expect(decodeTxtBuffer(bytes).text).toBe(sample);
+    });
+
+    it('无 BOM 的 UTF-16LE 应通过双字节特征识别', () => {
+      const bytes = new Uint8Array(Buffer.from(sample, 'utf16le'));
+      expect(detectTextEncoding(bytes)).toBe('utf-16le');
+      expect(decodeTxtBuffer(bytes).text).toBe(sample);
+    });
+
+    it('gbk/gb2312/gb18030 中文（无 BOM）应识别并解码为 gb18030', () => {
+      // 「中文测试」的 GBK/GB2312/GB18030 字节（汉字区域三者编码一致）
+      const bytes = new Uint8Array([0xD6, 0xD0, 0xCE, 0xC4, 0xB2, 0xE2, 0xCA, 0xD4]);
+      expect(isValidUtf8(bytes)).toBe(false);
+      expect(detectTextEncoding(bytes)).toBe('gb18030');
+      const { text, encoding } = decodeTxtBuffer(bytes);
+      expect(encoding).toBe('gb18030');
+      expect(text).toBe(sample);
+    });
+
+    it('纯 ASCII 内容应识别为 utf-8 且原样保留', () => {
+      const bytes = new Uint8Array(Buffer.from('Chapter 1 Hello', 'ascii'));
+      expect(detectTextEncoding(bytes)).toBe('utf-8');
+      expect(decodeTxtBuffer(bytes).text).toBe('Chapter 1 Hello');
     });
   });
 

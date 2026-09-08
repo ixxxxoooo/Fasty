@@ -466,11 +466,14 @@ export interface DownloadProgress {
 
 /** 内置浏览器窗口配置 */
 export interface UbrowserOptions {
+  id?: string
   width?: number
   height?: number
   title?: string
   visible?: boolean
   always_on_top?: boolean
   resizable?: boolean
+  center?: boolean
+  hide_on_close?: boolean
   user_agent?: string
 }

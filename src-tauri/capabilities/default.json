@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the launcher window and plugin standalone windows",
-  "windows": ["launcher", "plugin-*", "pin-*", "screenshot-editor-*", "super-panel", "settings-*"],
+  "windows": ["launcher", "plugin-*", "pin-*", "screenshot-editor-*", "super-panel", "settings-*", "ubrowser*"],
   "permissions": [
     "core:default",
     "opener:default",

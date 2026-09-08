@@ -9,7 +9,6 @@ import {
   Columns2,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   LayoutTemplate,
   Loader2,
@@ -311,44 +310,6 @@ async function exportPng() {
 }
 
 /**
- * 打开预览悬浮窗
- */
-async function openFloatPreview() {
-  if (!svgHtml.value) {
-    flashStatus(t('mermaidEditor.needPreview'));
-    return;
-  }
-  try {
-    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgHtml.value)}`;
-    const encoded = encodeURIComponent(dataUrl);
-    const w = 640;
-    const h = 480;
-    const label = `mermaid-preview-${Date.now()}`;
-    const win = new WebviewWindow(label, {
-      url: `/#/pin?type=image&content=${encoded}&w=${w}&h=${h}`,
-      title: t('mermaidEditor.floatTitle'),
-      width: w,
-      height: h,
-      decorations: false,
-      transparent: true,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      shadow: true,
-    });
-    win.once('tauri://error', (err) => {
-      logger.error('mermaid', '悬浮预览创建失败', err);
-      flashStatus(t('mermaidEditor.floatFailed'));
-    });
-    flashStatus(t('mermaidEditor.floatOpened'));
-  }
-  catch (e) {
-    logger.error('mermaid', '悬浮预览失败', e);
-    flashStatus(t('mermaidEditor.floatFailed'));
-  }
-}
-
-/**
  * 运行 AI：生成 / 优化 / 纠错
  */
 async function runAi() {
@@ -525,9 +486,6 @@ onUnmounted(() => {
         <button class="tool-btn" :title="$t('mermaidEditor.exportPng')" @click="exportPng">
           <Download :size="13" />
           <span>PNG</span>
-        </button>
-        <button class="tool-btn" :title="$t('mermaidEditor.floatPreview')" @click="openFloatPreview">
-          <ExternalLink :size="13" />
         </button>
       </div>
 

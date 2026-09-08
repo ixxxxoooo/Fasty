@@ -1,8 +1,193 @@
 // @author ixxxxoooo
 /**
  * 本地 TXT 小说智能正则分章与格式规整引擎
+ * 内置常见文本编码检测与解码（UTF-8 / UTF-16LE / UTF-16BE / GBK / GB2312 / GB18030）
  */
 import type { Chapter } from '../types';
+
+/** 解码结果：纯文本 + 实际使用的编码标签（TextDecoder label） */
+export interface TxtDecodeResult {
+  /** 解码后的文本 */
+  text: string
+  /** 实际使用的编码标签 */
+  encoding: string
+}
+
+/**
+ * 校验字节流是否为合法 UTF-8 序列（同时排除 overlong 与代理区等非法码点）
+ * @param bytes 原始字节流
+ */
+export function isValidUtf8(bytes: Uint8Array): boolean {
+  let i = 0;
+  while (i < bytes.length) {
+    const b = bytes[i];
+    if (b < 0x80) {
+      i++;
+      continue;
+    }
+    let n = 0;
+    let min = 0x80;
+    if (b >= 0xC2 && b <= 0xDF) {
+      n = 1;
+      min = 0x80;
+    }
+    else if (b >= 0xE0 && b <= 0xEF) {
+      n = 2;
+      min = b === 0xE0 ? 0xA0 : 0x80;
+    }
+    else if (b >= 0xF0 && b <= 0xF4) {
+      n = 3;
+      min = b === 0xF0 ? 0x90 : 0x80;
+    }
+    else {
+      return false;
+    }
+    if (i + n >= bytes.length)
+      return false;
+    if (bytes[i + 1] < min || bytes[i + 1] > 0xBF)
+      return false;
+    for (let k = 2; k <= n; k++) {
+      if (bytes[i + k] < 0x80 || bytes[i + k] > 0xBF)
+        return false;
+    }
+    i += n + 1;
+  }
+  return true;
+}
+
+/** 尝试用指定编码解码字节流，失败时返回空串（供检测阶段评分使用） */
+function tryDecode(encoding: string, bytes: Uint8Array): string {
+  try {
+    return new TextDecoder(encoding, { fatal: false }).decode(bytes);
+  }
+  catch {
+    return '';
+  }
+}
+
+/** 解码结果质量评分：分值越低说明越可能为正确编码 */
+function scoreDecoded(text: string): number {
+  let bad = 0;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (code === 0xFFFD) {
+      // 替换字符：错误解码的强信号
+      bad += 3;
+    }
+    else if (code === 0x0000) {
+      // NUL：UTF-16LE 误解码 GBK 时大量出现
+      bad += 2;
+    }
+    else if (code >= 0xD800 && code <= 0xDFFF) {
+      // 孤立代理区：非有效 Unicode 字符
+      bad += 3;
+    }
+    else if (code < 0x20 && code !== 0x09 && code !== 0x0A && code !== 0x0D) {
+      // 非法控制字符
+      bad += 2;
+    }
+  }
+  return bad;
+}
+
+/** 计算文本中 CJK 字符占比（用于平分局时区分 GB18030 与 UTF-16） */
+function cjkRatio(text: string): number {
+  if (!text)
+    return 0;
+  let cjk = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    if ((code >= 0x3400 && code <= 0x9FFF) || (code >= 0xF900 && code <= 0xFAFF))
+      cjk++;
+  }
+  return cjk / text.length;
+}
+
+/**
+ * 检测 TXT 字节流的文本编码（带 BOM 精确识别，无 BOM 做启发式判定）
+ * 优先级：BOM 识别 > UTF-16 双字节特征 > UTF-8 合法性 > UTF-16/GB18030 双解码质量对比
+ * @param bytes 原始字节流
+ */
+export function detectTextEncoding(bytes: Uint8Array): string {
+  // 1. BOM 精确识别
+  if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF)
+    return 'utf-8';
+  if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE)
+    return 'utf-16le';
+  if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF)
+    return 'utf-16be';
+
+  // 2. 无 BOM：0x00 占比高则视为 UTF-16（常见汉字码位含 0x00 字节），
+  //    再按 0x00 出现的字节奇偶位置区分大小端
+  if (bytes.length > 0) {
+    let zeroCount = 0;
+    let evenZero = 0;
+    let oddZero = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] === 0) {
+        zeroCount++;
+        if (i % 2 === 0)
+          evenZero++;
+        else oddZero++;
+      }
+    }
+    if (zeroCount / bytes.length > 0.1) {
+      return evenZero >= oddZero ? 'utf-16le' : 'utf-16be';
+    }
+  }
+
+  // 3. 无 BOM：合法 UTF-8 优先
+  if (isValidUtf8(bytes))
+    return 'utf-8';
+
+  // 4. 无 BOM 且非 UTF-8：UTF-16LE 与 GB18030（兼容 GBK / GB2312）双解码质量对比
+  const leText = tryDecode('utf-16le', bytes);
+  const gbText = tryDecode('gb18030', bytes);
+  const leBad = scoreDecoded(leText);
+  const gbBad = scoreDecoded(gbText);
+  if (leBad !== gbBad)
+    return leBad < gbBad ? 'utf-16le' : 'gb18030';
+  // 5. 双解码均无明显乱码信号时，CJK 占比更高者判为更可能编码
+  return cjkRatio(leText) >= cjkRatio(gbText) ? 'utf-16le' : 'gb18030';
+}
+
+/**
+ * 将 TXT 字节流解码为文本（自动剥离 BOM）
+ * @param bytes 原始字节流
+ */
+export function decodeTxtBuffer(bytes: Uint8Array): TxtDecodeResult {
+  const encoding = detectTextEncoding(bytes);
+  let body = bytes;
+
+  // 剥离 BOM 前缀，避免其被当作正文内容
+  if (encoding === 'utf-8' && bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+    body = bytes.slice(3);
+  }
+  else if (
+    (encoding === 'utf-16le' || encoding === 'utf-16be')
+    && bytes.length >= 2
+    && ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF))
+  ) {
+    body = bytes.slice(2);
+  }
+
+  try {
+    return { text: new TextDecoder(encoding, { fatal: false }).decode(body), encoding };
+  }
+  catch {
+    // 极端运行环境不支持对应编码标签时兜底按 UTF-8 解码，保证不抛错
+    return { text: new TextDecoder('utf-8', { fatal: false }).decode(body), encoding: 'utf-8' };
+  }
+}
+
+/**
+ * 读取本地 TXT 文件并按常见编码解码为文本
+ * @param file 用户选择的 TXT 文件
+ */
+export async function decodeTxtFile(file: File): Promise<TxtDecodeResult> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return decodeTxtBuffer(bytes);
+}
 
 /** 常见中文和西方小说章节匹配正则表达式（按优先级降序） */
 const CHAPTER_REGEXPS = [

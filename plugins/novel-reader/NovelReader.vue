@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n';
 import BookshelfView from './components/BookshelfView.vue';
 import OnlineSearchView from './components/OnlineSearchView.vue';
 import ReaderView from './components/ReaderView.vue';
-import { extractBookMetaFromFilename, parseTxtContent } from './parser/txtParser';
+import { decodeTxtFile, extractBookMetaFromFilename, parseTxtContent } from './parser/txtParser';
 import { BUILTIN_SOURCES } from './sources/builtinSources';
 import { saveChapterContent } from './storage/chapterDb';
 import { DEFAULT_READER_SETTINGS } from './types';
@@ -137,7 +137,8 @@ function handleAddBook(book: Book) {
 async function handleImportFiles(files: File[]) {
   for (const file of files) {
     try {
-      const text = await file.text();
+      // 按文件实际编码解码（UTF-8 / UTF-16 / GBK / GB2312 / GB18030 等），避免乱码
+      const { text } = await decodeTxtFile(file);
       const meta = extractBookMetaFromFilename(file.name);
       const parseResult = parseTxtContent(text);
 
