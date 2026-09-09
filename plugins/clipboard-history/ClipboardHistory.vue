@@ -88,10 +88,7 @@ const categories = computed(() => [
   { key: 'favorites' as ClipboardCategory, label: t('clipboard.favorites'), icon: Star },
 ]);
 
-/** 同步搜索词到 pluginData */
-watch(searchQuery, (val) => {
-  pluginData.content = val;
-});
+// 剪贴板历史为全局历史列表工具，搜索词作为即时过滤不持久化到 pluginData.content
 
 /** 当前展示的条目列表 */
 const displayEntries = computed(() => entries.value);
@@ -548,9 +545,15 @@ let clipboardChangeUnlisten: (() => void) | null = null;
 /** 初始命令（launcher / 快捷键 / 超级面板直达时传入，如 features.code） */
 const initialCommand = inject<import('vue').ComputedRef<string>>('initialCommand');
 
+/** 窗口再次唤醒事件监听注销函数 */
+let windowShownUnlisten: (() => void) | null = null;
+
 onMounted(async () => {
-  if (pluginData.content)
-    searchQuery.value = pluginData.content;
+  // 剪贴板历史作为系统历史管理工具，不需要保留搜索词持久化；清理可能残留的历史 content 脏数据
+  if (pluginData && 'content' in pluginData) {
+    delete pluginData.content;
+  }
+  searchQuery.value = '';
 
   // 使用子输入框
   subInputUnlisten = await fasty.setSubInput(
@@ -562,9 +565,8 @@ onMounted(async () => {
     true,
   );
 
-  if (pluginData.content) {
-    await fasty.setSubInputValue(pluginData.content);
-  }
+  // 保证初始唤起时子输入框为空，展示全量历史记录
+  void fasty.setSubInputValue('');
 
   // 指令直达：搜「剪贴板收藏 / 收藏」进入时自动切到收藏分类
   if (initialCommand?.value === 'favorites') {
@@ -585,6 +587,21 @@ onMounted(async () => {
     if (!searchQuery.value.trim())
       void loadEntries();
   }, 3000);
+
+  // 监听主窗口重新唤起显示事件：每次唤醒均重置搜索框为空并重新拉取最新条目
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    windowShownUnlisten = await listen('fasty:window-shown', () => {
+      if (searchQuery.value) {
+        searchQuery.value = '';
+        void fasty.setSubInputValue('');
+      }
+      void loadEntries();
+    });
+  }
+  catch {
+    // 非 Tauri 环境忽略
+  }
 });
 
 onUnmounted(() => {
@@ -592,6 +609,8 @@ onUnmounted(() => {
     subInputUnlisten();
   if (clipboardChangeUnlisten)
     clipboardChangeUnlisten();
+  if (windowShownUnlisten)
+    windowShownUnlisten();
   void fasty.removeSubInput();
   if (copyTimer)
     clearTimeout(copyTimer);

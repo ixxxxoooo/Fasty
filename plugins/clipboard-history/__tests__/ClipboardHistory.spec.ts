@@ -53,14 +53,14 @@ const entry = {
   created_at: '2026-09-06T00:00:00Z',
 };
 
-function mountWith(options: { command?: string } = {}) {
+function mountWith(options: { command?: string, pluginData?: Record<string, any> } = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
   return mount(ClipboardHistory, {
     global: {
       plugins: [pinia],
       provide: {
-        pluginData: ref<Record<string, any>>({}),
+        pluginData: options.pluginData ?? ref<Record<string, any>>({}),
         initialCommand: ref<string>(options.command ?? ''),
       },
       mocks: { $t: (k: string) => k },
@@ -202,6 +202,32 @@ describe('clipboardHistory 双击填充', () => {
     const timeSpan = wrapper.find('.entry-time');
     expect(timeSpan.exists()).toBe(true);
     expect(timeSpan.text()).toBe('clipboard.justNow');
+    wrapper.unmount();
+  });
+});
+
+describe('clipboardHistory 唤醒与子输入框行为', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (fasty.setSubInput as any).mockImplementation(async () => () => {});
+    (getClipboardHistory as any).mockResolvedValue([entry]);
+    (getClipboardFavorites as any).mockResolvedValue([]);
+  });
+
+  it('挂载时即使注入的 pluginData 包含 content，也不填入子输入框，子输入框保持为空', async () => {
+    const pluginDataObj: Record<string, any> = { content: '复制的文字' };
+    const wrapper = mountWith({ pluginData: pluginDataObj });
+    await flushPromises();
+
+    // 验证 fasty.setSubInputValue 没有被调用传入 '复制的文字'
+    expect(fasty.setSubInputValue).not.toHaveBeenCalledWith('复制的文字');
+    // 初始进入确保调用 setSubInputValue('') 清空子输入框
+    expect(fasty.setSubInputValue).toHaveBeenCalledWith('');
+    // pluginData.content 脏数据被清除
+    expect(pluginDataObj.content).toBeUndefined();
+    // 列表依然加载完整历史
+    expect(getClipboardHistory).toHaveBeenCalled();
+    expect(wrapper.text()).toContain('hello fasty');
     wrapper.unmount();
   });
 });
