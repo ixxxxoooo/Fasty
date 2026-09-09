@@ -1,15 +1,15 @@
 <!-- @author ixxxxoooo -->
 <!-- JSON 格式化 — CodeMirror 语法高亮编辑器 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { AlignLeft, Check, Copy, Minimize2, Trash2 } from 'lucide-vue-next';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import AppSelect from '@/components/common/AppSelect.vue';
-import { fasty } from '@/services/fasty-api';
-import { Copy, Trash2, AlignLeft, Minimize2, Check } from 'lucide-vue-next';
-import { formatJson, minifyJson } from '@/services/tauri';
-import { useKeyboard } from '@/composables/useKeyboard';
 import CodeEditor from '@/components/editor/CodeEditor.vue';
+import { useKeyboard } from '@/composables/useKeyboard';
+import { fasty } from '@/services/fasty-api';
+import { formatJson, minifyJson } from '@/services/tauri';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -23,19 +23,45 @@ const indent = ref(2);
 const copied = ref(false);
 const nodeCount = ref(0);
 
+/** 内部格式化标志，防止 watch(content) 循环触发 */
+let isFormatting = false;
+/** 自动格式化防抖定时器 */
+let autoFormatTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** 检测当前是否深色主题 */
 const isDark = ref(document.documentElement.classList.contains('dark'));
 let themeObserver: MutationObserver | null = null;
 
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** 同步 content 到 pluginData 供分离窗口携带 */
-watch(content, (val) => { pluginData.content = val; });
+/** 同步 content 到 pluginData，并在用户输入后自动触发格式化 */
+watch(content, (newVal, oldVal) => {
+  pluginData.content = newVal;
+  if (isFormatting)
+    return;
+  if (autoFormatTimer) {
+    clearTimeout(autoFormatTimer);
+    autoFormatTimer = null;
+  }
+
+  if (!newVal.trim()) {
+    error.value = null;
+    nodeCount.value = 0;
+    return;
+  }
+
+  // 粘贴/从空到有内容 100ms 快速响应；连续输入 300ms 防抖
+  const delay = !oldVal?.trim() && newVal.trim() ? 100 : 300;
+  autoFormatTimer = setTimeout(() => {
+    void handleFormat();
+  }, delay);
+});
 
 /** 内容字节大小 */
 const contentSize = computed(() => {
   const bytes = new Blob([content.value]).size;
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024)
+    return `${bytes} B`;
   return `${(bytes / 1024).toFixed(1)} KB`;
 });
 
@@ -45,40 +71,48 @@ const contentSize = computed(() => {
  * @returns 节点数量
  */
 function countNodes(obj: unknown): number {
-  if (obj === null || typeof obj !== 'object') return 1;
+  if (obj === null || typeof obj !== 'object')
+    return 1;
   if (Array.isArray(obj)) {
     return 1 + obj.reduce<number>((sum, item) => sum + countNodes(item), 0);
   }
-  return (
-    1 +
-    Object.values(obj as Record<string, unknown>).reduce<number>(
-      (sum, val) => sum + countNodes(val),
-      0,
-    )
-  );
+  return 1 + Object.values(obj as Record<string, unknown>).reduce<number>((sum, val) => sum + countNodes(val), 0);
 }
 
 /**
  * JSON 格式化
  */
 async function handleFormat() {
+  if (autoFormatTimer) {
+    clearTimeout(autoFormatTimer);
+    autoFormatTimer = null;
+  }
   error.value = null;
-  if (!content.value.trim()) return;
+  if (!content.value.trim())
+    return;
 
   try {
     const result = await formatJson(content.value, indent.value);
     if (result.success) {
-      content.value = result.data;
+      if (content.value !== result.data) {
+        isFormatting = true;
+        content.value = result.data;
+        await nextTick();
+        isFormatting = false;
+      }
       try {
         nodeCount.value = countNodes(JSON.parse(result.data));
-      } catch {
+      }
+      catch {
         nodeCount.value = 0;
       }
-    } else {
+    }
+    else {
       error.value = result.error ?? t('jsonFormatter.formatFailed');
       nodeCount.value = 0;
     }
-  } catch (e) {
+  }
+  catch (e) {
     error.value = e instanceof Error ? e.message : t('jsonFormatter.formatFailed');
     nodeCount.value = 0;
   }
@@ -88,23 +122,36 @@ async function handleFormat() {
  * JSON 压缩
  */
 async function handleMinify() {
+  if (autoFormatTimer) {
+    clearTimeout(autoFormatTimer);
+    autoFormatTimer = null;
+  }
   error.value = null;
-  if (!content.value.trim()) return;
+  if (!content.value.trim())
+    return;
 
   try {
     const result = await minifyJson(content.value);
     if (result.success) {
-      content.value = result.data;
+      if (content.value !== result.data) {
+        isFormatting = true;
+        content.value = result.data;
+        await nextTick();
+        isFormatting = false;
+      }
       try {
         nodeCount.value = countNodes(JSON.parse(result.data));
-      } catch {
+      }
+      catch {
         nodeCount.value = 0;
       }
-    } else {
+    }
+    else {
       error.value = result.error ?? t('jsonFormatter.minifyFailed');
       nodeCount.value = 0;
     }
-  } catch (e) {
+  }
+  catch (e) {
     error.value = e instanceof Error ? e.message : t('jsonFormatter.minifyFailed');
     nodeCount.value = 0;
   }
@@ -114,14 +161,17 @@ async function handleMinify() {
  * 复制内容到剪贴板
  */
 async function handleCopy() {
-  if (!content.value) return;
+  if (!content.value)
+    return;
   try {
     await fasty.clipboard.write(content.value);
-  } catch {
+  }
+  catch {
     return;
   }
   copied.value = true;
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copied.value = false), 1500);
 }
 
@@ -129,6 +179,10 @@ async function handleCopy() {
  * 清空内容
  */
 function handleClear() {
+  if (autoFormatTimer) {
+    clearTimeout(autoFormatTimer);
+    autoFormatTimer = null;
+  }
   content.value = '';
   error.value = null;
   nodeCount.value = 0;
@@ -140,28 +194,35 @@ useKeyboard([
     key: 'f',
     meta: true,
     shift: true,
-    handler: () => { void handleFormat(); },
+    handler: () => {
+      void handleFormat();
+    },
     fireInInput: true,
   },
   {
     key: 'm',
     meta: true,
     shift: true,
-    handler: () => { void handleMinify(); },
+    handler: () => {
+      void handleMinify();
+    },
     fireInInput: true,
   },
 ]);
 
 /** 加载初始内容：优先从 pluginData 恢复，有外部传入内容时自动格式化 */
 onMounted(() => {
-  const fromQuery =
-    (typeof route.query.initialContent === 'string' ? route.query.initialContent : '') ||
-    (typeof route.query.text === 'string' ? route.query.text : '');
+  const fromQuery
+    = (typeof route.query.initialContent === 'string' ? route.query.initialContent : '')
+      || (typeof route.query.text === 'string' ? route.query.text : '');
   const init = (pluginData.content || fromQuery) as string;
   if (init) {
+    isFormatting = true;
     content.value = init;
     // 外部传入（超级面板 / 内容识别直达）时直接格式化选中文本
-    void handleFormat();
+    void handleFormat().finally(() => {
+      isFormatting = false;
+    });
   }
   // 监听主题变化
   themeObserver = new MutationObserver(() => {
@@ -171,7 +232,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
+  if (autoFormatTimer)
+    clearTimeout(autoFormatTimer);
   themeObserver?.disconnect();
 });
 
@@ -186,24 +250,13 @@ watch(indent, () => {
   <div class="json-formatter">
     <div class="toolbar">
       <div class="toolbar-left">
-        <button
-          class="tool-btn primary"
-          :title="$t('jsonFormatter.formatShortcut')"
-          @click="handleFormat"
-        >
+        <button class="tool-btn primary" :title="$t('jsonFormatter.formatShortcut')" @click="handleFormat">
           <AlignLeft :size="14" />
-          <span class="btn-label">{{ $t('jsonFormatter.format') }}</span>
         </button>
         <button class="tool-btn" :title="$t('jsonFormatter.minifyShortcut')" @click="handleMinify">
           <Minimize2 :size="14" />
-          <span class="btn-label">{{ $t('jsonFormatter.minify') }}</span>
         </button>
-        <button
-          class="tool-btn"
-          :disabled="!content"
-          :title="$t('jsonFormatter.copy')"
-          @click="handleCopy"
-        >
+        <button class="tool-btn" :disabled="!content" :title="$t('jsonFormatter.copy')" @click="handleCopy">
           <Check v-if="copied" :size="14" class="copied-icon" />
           <Copy v-else :size="14" />
         </button>
@@ -212,18 +265,16 @@ watch(indent, () => {
         </button>
       </div>
       <div class="toolbar-right">
-        <label class="indent-label">
-          {{ $t('jsonFormatter.indent') }}
-          <AppSelect
-            :model-value="indent"
-            :options="[
-              { value: 2, label: $t('jsonFormatter.indentSpaces', { n: 2 }) },
-              { value: 4, label: $t('jsonFormatter.indentSpaces', { n: 4 }) },
-            ]"
-            size="sm"
-            @change="indent = Number($event)"
-          />
-        </label>
+        <AppSelect
+          :model-value="indent"
+          :options="[
+            { value: 2, label: $t('jsonFormatter.indentSpaces', { n: 2 }) },
+            { value: 4, label: $t('jsonFormatter.indentSpaces', { n: 4 }) },
+          ]"
+          size="sm"
+          :title="$t('jsonFormatter.indent')"
+          @change="indent = Number($event)"
+        />
       </div>
     </div>
 
@@ -256,14 +307,16 @@ watch(indent, () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--color-border-light);
   gap: 8px;
   flex-shrink: 0;
 }
 
-.toolbar-left {
+.toolbar-left,
+.toolbar-right {
   display: flex;
+  align-items: center;
   gap: 4px;
 }
 
@@ -271,23 +324,26 @@ watch(indent, () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 5px 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 1px solid var(--color-border);
   background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
 }
 
 .tool-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
   background: var(--color-bg-secondary);
 }
 
 .tool-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
@@ -297,37 +353,14 @@ watch(indent, () => {
   border-color: var(--color-accent);
 }
 
-.tool-btn.primary:hover {
-  background: var(--color-accent-hover);
-}
-
-.btn-label {
-  line-height: 1;
-}
-
-.copied-icon {
-  color: var(--color-success);
-}
-
-.tool-btn.primary .copied-icon {
+.tool-btn.primary:hover:not(:disabled) {
+  background: var(--color-accent-hover, var(--color-accent));
+  opacity: 0.9;
   color: #ffffff;
 }
 
-.indent-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-.indent-select {
-  padding: 3px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 12px;
+.copied-icon {
+  color: var(--color-success, #34c759);
 }
 
 .editor-area {
