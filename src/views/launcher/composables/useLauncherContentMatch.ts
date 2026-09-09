@@ -60,8 +60,10 @@ export function useLauncherContentMatch(options: UseLauncherContentMatchOptions)
     else if (matchPayloadType.value === 'img' && pastedImage.value?.base64) {
       sessionStorage.setItem('fasty_pasted_image', pastedImage.value.base64);
     }
-    void openPluginPage(router, result.plugin_id, query);
-    clearLauncherState();
+    void openPluginPage(router, result.plugin_id, query).then(({ detached }) => {
+      if (!detached)
+        clearLauncherState();
+    });
   }
 
   /**
@@ -95,13 +97,14 @@ export function useLauncherContentMatch(options: UseLauncherContentMatchOptions)
       if (results.length > 0) {
         event.preventDefault();
         if (results.length === 1) {
-          await openPluginPage(router, results[0].plugin_id, {
+          const { detached } = await openPluginPage(router, results[0].plugin_id, {
             command: results[0].feature_code,
             initialContent: text,
             text,
             matchType: results[0].match_type,
           });
-          clearLauncherState();
+          if (!detached)
+            clearLauncherState();
         }
         else {
           contentMatchResults.value = results;

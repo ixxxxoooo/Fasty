@@ -30,6 +30,7 @@ const searchStore = useSearchStore();
 const recentStore = useRecentStore();
 
 const showActionPanel = ref(false);
+const searchResultsRef = ref<InstanceType<typeof SearchResults> | null>(null);
 
 // ── 焦点管理 ──
 const { searchInputRef, focusSearchInput, handleContainerClick, onWindowFocus } = useLauncherFocus(route);
@@ -49,8 +50,8 @@ const imagePaste = useLauncherImagePaste({
   handleHideWindow: () => handleHideWindowRef(),
 });
 
-const { pastedImage, imageActionItems, processPastedImage, handleImageAction, clearPastedImage, resetPastedImage } =
-  imagePaste;
+const { pastedImage, imageActionItems, processPastedImage, handleImageAction, clearPastedImage, resetPastedImage }
+  = imagePaste;
 
 // ── 搜索结果展示 ──
 const {
@@ -125,6 +126,7 @@ const { clearLauncherState } = useLauncherLifecycle({
   handleFileDrop,
   cleanupDragListeners,
   cleanupFileSearch,
+  scrollToTop: () => searchResultsRef.value?.scrollToTop(),
 });
 
 clearLauncherStateRef = clearLauncherState;
@@ -172,6 +174,7 @@ const actions = computed<ActionItem[]>(() => [
     />
     <!-- 搜索结果 / 最近使用列表 — 始终渲染 -->
     <SearchResults
+      ref="searchResultsRef"
       :results="displayResults"
       :file-results="hasQuery && !pastedImage ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
@@ -195,7 +198,9 @@ const actions = computed<ActionItem[]>(() => [
       <div class="match-panel" @click.stop>
         <div class="match-panel-header">
           <span class="match-panel-title">{{ t('launcher.selectPlugin', '选择要使用的功能') }}</span>
-          <button class="match-panel-close" @click="closeMatchPanel">&times;</button>
+          <button class="match-panel-close" @click="closeMatchPanel">
+            &times;
+          </button>
         </div>
         <div class="match-panel-list">
           <button
@@ -229,6 +234,8 @@ const actions = computed<ActionItem[]>(() => [
 .launcher {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   height: 100%;
   position: relative;
   background: var(--color-bg-primary);

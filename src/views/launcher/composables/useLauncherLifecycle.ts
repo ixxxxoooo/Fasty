@@ -18,20 +18,21 @@ import { hideRouteCover } from '@/utils/routeCover';
 const STANDARD_HEIGHT = 560;
 
 interface UseLauncherLifecycleOptions {
-  route: RouteLocationNormalizedLoaded;
-  showActionPanel: Ref<boolean>;
-  focusSearchInput: (selectAll?: boolean) => void;
-  registerGlobalListeners: () => void;
-  unregisterGlobalListeners: () => void;
-  loadDefaultPluginItems: () => Promise<void>;
-  resetFileSearch: () => void;
-  resetPastedImage: () => void;
-  resetMatchPanel: () => void;
-  resetVisibleCount: () => void;
-  setupDragListeners: (handleFileDrop: (paths: string[]) => void) => Promise<void>;
-  handleFileDrop: (paths: string[]) => void;
-  cleanupDragListeners: () => void;
-  cleanupFileSearch: () => void;
+  route: RouteLocationNormalizedLoaded
+  showActionPanel: Ref<boolean>
+  focusSearchInput: (selectAll?: boolean) => void
+  registerGlobalListeners: () => void
+  unregisterGlobalListeners: () => void
+  loadDefaultPluginItems: () => Promise<void>
+  resetFileSearch: () => void
+  resetPastedImage: () => void
+  resetMatchPanel: () => void
+  resetVisibleCount: () => void
+  setupDragListeners: (handleFileDrop: (paths: string[]) => void) => Promise<void>
+  handleFileDrop: (paths: string[]) => void
+  cleanupDragListeners: () => void
+  cleanupFileSearch: () => void
+  scrollToTop?: () => void
 }
 
 export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
@@ -50,6 +51,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     handleFileDrop,
     cleanupDragListeners,
     cleanupFileSearch,
+    scrollToTop,
   } = options;
 
   const searchStore = useSearchStore();
@@ -70,6 +72,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     showActionPanel.value = false;
     resetMatchPanel();
     resetVisibleCount();
+    scrollToTop?.();
   }
 
   /** Launcher 挂载时加载默认列表与设置 */
@@ -78,7 +81,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     registerGlobalListeners();
     hideRouteCover();
 
-    // 事件监听并行注册，不阻塞 notify_launcher_ui_ready（窗口 show 不受 IPC 排队拖累）
+    // 事件监听并行注册，不阻塞 notify_launcher_ui_ready
     const registerListeners = async () => {
       try {
         const unlistenIndex = await listen('plugin-index-ready', () => {
@@ -88,8 +91,21 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
           }
         });
         const unlistenShown = await listen('fasty:window-shown', () => {
+          logger.warn(
+            'launcher',
+            `[window-shown] route=${route.path}, plugins=${pluginsStore.plugins.length}, recent=${recentStore.topRecent.length}`,
+          );
           if (route.path === '/') {
+            clearLauncherState();
             focusSearchInput(true);
+            // 后台刷新默认列表（IPC 返回前 displayResults 仍有 pluginsStore 兜底）
+            void loadDefaultPluginItems();
+            try {
+              void invoke('set_expend_height', { height: STANDARD_HEIGHT });
+            }
+            catch (e: unknown) {
+              logger.debug('launcher', '恢复窗口高度失败（非 Tauri 环境可忽略）', e);
+            }
           }
         });
         const unlistenTauriFocus = await listen('tauri://focus', () => {
@@ -98,7 +114,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
           }
         });
         eventUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
-      } catch (e: unknown) {
+      }
+      catch (e: unknown) {
         logger.debug('launcher', '注册窗口事件监听失败（非 Tauri 环境可忽略）', e);
       }
     };
@@ -114,8 +131,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     void loadDefaultPluginItems();
     clearLauncherState();
 
-    // 窗口 show 信号与数据加载解耦：等浏览器完成首帧合成（2 个 rAF）后再放行，
-    // 避免 Rust show 时 WebView 尚未绘制首帧导致白屏闪烁
+    // 等浏览器完成首帧合成（2 个 rAF）后再放行
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -125,7 +141,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     });
     try {
       await invoke('notify_launcher_ui_ready');
-    } catch (e: unknown) {
+    }
+    catch (e: unknown) {
       logger.debug('launcher', '通知 UI 就绪失败（非 Tauri 环境可忽略）', e);
     }
 
@@ -146,13 +163,15 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     };
     if (typeof idle === 'function') {
       idle(runPreload);
-    } else {
+    }
+    else {
       setTimeout(runPreload, 800);
     }
 
     try {
       await invoke('set_expend_height', { height: STANDARD_HEIGHT });
-    } catch (e: unknown) {
+    }
+    catch (e: unknown) {
       logger.debug('launcher', '设置窗口高度失败（非 Tauri 环境可忽略）', e);
     }
 
@@ -162,7 +181,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
   onUnmounted(() => {
     cleanupFileSearch();
     unregisterGlobalListeners();
-    eventUnlisteners.forEach((fn) => fn());
+    eventUnlisteners.forEach(fn => fn());
     cleanupDragListeners();
   });
 
@@ -174,7 +193,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     focusSearchInput(false);
   });
 
-  /** KeepAlive 进入后台时卸载监听，彻底释放全局按键与焦点控制权 */
+  /** KeepAlive 进入后台时卸载监听 */
   onDeactivated(() => {
     unregisterGlobalListeners();
   });
