@@ -100,23 +100,24 @@ pub mod sys {
             }
         }
 
-        let full_def = if examples.is_empty() {
-            body_lines.join("\n")
-        } else {
-            format!("{}\n\n▸ {}", body_lines.join("\n"), examples.join("\n▸ "))
-        };
-
-        // 4. 提取极简纯净中文（用于列表展示与 Push 卡片）
+        // 4. 提取极简纯净中文（用于列表展示、Push 卡片及超级面板统一数据）
         let brief_cn = extract_brief_chinese(&body_lines);
+        let pure_def = if !brief_cn.is_empty() {
+            brief_cn.clone()
+        } else if !body_lines.is_empty() {
+            body_lines[0].clone()
+        } else {
+            String::new()
+        };
 
         WordEntry {
             word: word.to_string(),
             phonetic,
             phonetic_en,
             phonetic_us,
-            brief_cn,
-            definition: full_def,
-            examples,
+            brief_cn: brief_cn.clone(),
+            definition: pure_def,
+            examples: Vec::new(),
         }
     }
 

@@ -111,6 +111,15 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
         -- 索引：加速插件数据按 plugin_id 查询
         CREATE INDEX IF NOT EXISTS idx_plugin_data_pid
             ON plugin_data(plugin_id);
+
+        -- 离线简明词典表：0 常驻内存，基于 B-Tree 索引极速点查
+        CREATE TABLE IF NOT EXISTS dictionary (
+            word TEXT PRIMARY KEY,
+            phonetic TEXT NOT NULL DEFAULT '',
+            definition TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_dict_word ON dictionary(word);
+        CREATE INDEX IF NOT EXISTS idx_dict_definition ON dictionary(definition);
         ",
     )?;
     migrate_plugins_table(conn)?;
