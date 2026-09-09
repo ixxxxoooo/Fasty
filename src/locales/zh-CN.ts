@@ -112,14 +112,15 @@ export default {
       aiTranslate: 'AI 翻译为{target}',
       aiTranslateButton: 'AI 翻译',
       quickTranslateButton: '快速翻译',
-      switchToAi: '换用 AI 翻译',
-      switchToQuick: '换用快速翻译',
-      translateResult: '翻译结果',
-      quickTranslateResult: '快速翻译结果',
-      aiTranslateResult: 'AI 翻译结果',
+      switchToAi: 'AI 翻译',
+      switchToQuick: '快速翻译',
+      translateResult: '翻译',
+      quickTranslateResult: '翻译',
+      aiTranslateResult: 'AI 翻译',
       translatingText: '翻译中...',
       translateFailed: '翻译失败，请检查网络或配置',
       openInTranslator: '在翻译助手中打开',
+      openTranslatorBrief: '助手',
       openInDictionary: '在词典中查看',
       speak: '发音',
       aiSummarize: 'AI 总结',
@@ -142,7 +143,7 @@ export default {
       searchText: '搜索选中文本',
       copied: '已复制',
       replaced: '已替换原文',
-      replaceOriginal: '替换原文',
+      replaceOriginal: '替换',
       revealInFinder: '在访达中显示',
       openInTerminal: '在终端中打开',
       copyPath: '复制绝对路径',
@@ -924,37 +925,26 @@ export default {
     split: '分栏',
     copyMarkdown: '复制 Markdown',
     copyHtml: '复制 HTML',
-    defaultContent: `# Fasty Markdown 预览
+    defaultContent: `# 欢迎使用 Markdown 预览
+
+在左侧编写 Markdown 内容，右侧即可实时预览排版效果。
 
 ## 特性
-- 实时预览
 - **粗体**、*斜体*、~~删除线~~
-- [链接](https://example.com)
+- 列表、[超链接](https://example.com)、图片与引用
+- 代码块语法高亮
+- 快捷复制 Markdown 源码与 HTML 结构
 
-## 代码
+## 代码示例
 \`\`\`javascript
-const hello = "Fasty";
-console.log(hello);
+const greeting = "Hello, Fasty!";
+console.log(greeting);
 \`\`\`
-
-## 表格
-| 功能 | 状态 |
-|------|------|
-| 编辑 | ✅ |
-| 预览 | ✅ |
 
 ## 任务列表
 - [x] Markdown 编辑
 - [x] 实时预览
-- [ ] 导出功能
-
-> 引用文本
-
----
-
-1. 有序列表
-2. 第二项
-3. 第三项
+- [ ] 导出分享
 `,
   },
 
@@ -1576,8 +1566,10 @@ console.log(hello);
     phonetic: '音标',
     pronounce: '发音',
     definition: '释义',
-    copyWord: '复制单词',
+    copyWord: '复制',
+    copyWordTooltip: '复制单词',
     copyDefinition: '复制释义',
+    copyDefinitionTooltip: '复制释义',
     notFound: '未找到该单词的本地释义',
     history: '查询历史',
     clearHistory: '清空历史',
@@ -1591,7 +1583,8 @@ console.log(hello);
     recentSearches: '最近搜索',
     phoneticEn: '英',
     phoneticUs: '美',
-    aiExplain: 'AI 深度解析',
+    aiExplain: 'AI 解析',
+    aiExplainTooltip: 'AI 深度解析',
     examples: '权威例句',
     systemDictBadge: '系统权威词典',
   },

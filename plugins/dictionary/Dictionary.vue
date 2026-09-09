@@ -554,14 +554,14 @@ onMounted(() => {
             </div>
 
             <div class="dict-action-btns">
-              <!-- AI 深度解析按钮 -->
-              <button class="dict-pill-btn ai-btn" :title="t('dictionary.aiExplain')" @click="openAiDeepExplain">
+              <!-- AI 解析按钮 -->
+              <button class="dict-pill-btn ai-btn" :title="t('dictionary.aiExplainTooltip')" @click="openAiDeepExplain">
                 <Sparkles :size="13" class="text-purple" />
                 <span>{{ t('dictionary.aiExplain') }}</span>
               </button>
               <button
                 class="dict-pill-btn"
-                :title="t('dictionary.copyWord')"
+                :title="t('dictionary.copyWordTooltip')"
                 @click="handleCopy('word', currentResult.word)"
               >
                 <Check v-if="copiedField === 'word'" :size="13" class="text-green" />
@@ -570,7 +570,7 @@ onMounted(() => {
               </button>
               <button
                 class="dict-pill-btn"
-                :title="t('dictionary.copyDefinition')"
+                :title="t('dictionary.copyDefinitionTooltip')"
                 @click="handleCopy('definition', currentResult.definition)"
               >
                 <Check v-if="copiedField === 'definition'" :size="13" class="text-green" />
@@ -996,18 +996,20 @@ onMounted(() => {
 
 .dict-word-info {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
 }
 
 .dict-word-text {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.5px;
   color: #1d1d1f;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  line-height: 1.2;
 }
 
 .dict-phonetic-badge {
@@ -1018,19 +1020,21 @@ onMounted(() => {
   background: rgba(0, 0, 0, 0.04);
   padding: 2px 8px;
   border-radius: 6px;
+  white-space: nowrap;
 }
 
 .dict-voice-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 6px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: rgba(0, 122, 255, 0.08);
   color: #007aff;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.15s;
 }
 
@@ -1058,19 +1062,23 @@ onMounted(() => {
   font-size: 12px;
   color: #86868b;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .dict-action-btns {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 .dict-pill-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
+  padding: 4px 9px;
+  height: 26px;
   background: rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 6px;
@@ -1078,7 +1086,14 @@ onMounted(() => {
   font-weight: 500;
   color: #48484a;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
   transition: all 0.15s;
+}
+
+.dict-pill-btn span {
+  white-space: nowrap;
 }
 
 .dict-pill-btn:hover {

@@ -71,7 +71,7 @@ const { t } = useI18n();
           @click="emit('openTranslator')"
         >
           <ExternalLink :size="12" />
-          <span>{{ t('superPanel.tools.translator') }}</span>
+          <span>{{ t('superPanel.action.openTranslatorBrief') }}</span>
         </button>
         <button
           v-if="!inlineAction.showAiConfigBtn"
@@ -124,11 +124,13 @@ const { t } = useI18n();
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
+  gap: 8px;
 }
 .sp-inline-title-wrap {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 .sp-inline-title {
   font-size: 11px;
@@ -136,6 +138,7 @@ const { t } = useI18n();
   text-transform: uppercase;
   color: #007aff;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 .sp-inline-title.sp-ai-title {
   color: #8b5cf6;
@@ -143,7 +146,9 @@ const { t } = useI18n();
 .sp-inline-ops {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 .sp-mini-btn {
   display: inline-flex;
@@ -156,6 +161,9 @@ const { t } = useI18n();
   font-size: 10px;
   color: #48484a;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.4;
   transition:
     background 0.12s,
     color 0.12s;

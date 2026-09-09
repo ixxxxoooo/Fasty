@@ -18,12 +18,12 @@ describe('superPanelMicroActions', () => {
     expect(wrapper.find('.sp-inline-card').exists()).toBe(false);
   });
 
-  it('快速翻译结果卡片中应提供「换用 AI 翻译」按钮，点击发射 switchTranslateEngine(ai)', async () => {
+  it('快速翻译卡片中应提供「AI 翻译」切换按钮，点击发射 switchTranslateEngine(ai)', async () => {
     const wrapper = mountWithI18n(SuperPanelMicroActions, {
       props: {
         inlineAction: {
           type: 'translate',
-          title: '快速翻译结果',
+          title: '翻译',
           content: '数据库清除同步',
           isLoading: false,
           engine: 'quick',
@@ -36,19 +36,19 @@ describe('superPanelMicroActions', () => {
 
     const switchBtn = wrapper.find('.sp-mini-btn.ai-switch');
     expect(switchBtn.exists()).toBe(true);
-    expect(switchBtn.text()).toContain('换用 AI 翻译');
+    expect(switchBtn.text()).toContain('AI 翻译');
 
     await switchBtn.trigger('click');
     expect(wrapper.emitted('switchTranslateEngine')).toBeTruthy();
     expect(wrapper.emitted('switchTranslateEngine')![0]).toEqual(['ai']);
   });
 
-  it('aI 翻译结果卡片中应提供「换用普通翻译」按钮，点击发射 switchTranslateEngine(quick)', async () => {
+  it('aI 翻译卡片中应提供「快速翻译」切换按钮，点击发射 switchTranslateEngine(quick)', async () => {
     const wrapper = mountWithI18n(SuperPanelMicroActions, {
       props: {
         inlineAction: {
           type: 'translate',
-          title: 'AI 翻译结果',
+          title: 'AI 翻译',
           content: '同步清除数据库',
           isLoading: false,
           engine: 'ai',
@@ -59,9 +59,9 @@ describe('superPanelMicroActions', () => {
     expect(wrapper.find('.sp-inline-card').exists()).toBe(true);
     expect(wrapper.text()).toContain('同步清除数据库');
 
-    // 换用快速翻译的按钮
+    // 快速翻译切换按钮
     const btns = wrapper.findAll('.sp-mini-btn');
-    const switchBackBtn = btns.find(b => b.text().includes('换用快速翻译') || b.text().includes('换用普通翻译'));
+    const switchBackBtn = btns.find(b => b.text().includes('快速翻译') || b.text().includes('快速'));
     expect(switchBackBtn).toBeDefined();
 
     await switchBackBtn!.trigger('click');
