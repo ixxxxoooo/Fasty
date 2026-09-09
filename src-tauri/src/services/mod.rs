@@ -17,6 +17,8 @@ pub mod search_engine;
 pub mod settings_service;
 pub mod shortcut_service;
 pub mod smart_preview;
+pub mod system_actions;
+pub mod system_control_index;
 pub mod theme_switch;
 pub mod tools_service;
 pub mod web_quick;

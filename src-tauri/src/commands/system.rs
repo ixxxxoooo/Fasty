@@ -89,9 +89,19 @@ pub fn shell_beep() {
         .spawn();
 }
 
+/// 确保 macOS 通知使用 Fasty 的 Bundle ID，避免弹出 “Where is use_default?”
+fn ensure_notification_application() {
+    #[cfg(target_os = "macos")]
+    {
+        // notify-rust / mac-notification-sys 默认会查找名为 use_default 的 App，触发选应用对话框
+        let _ = notify_rust::set_application("com.ixxxxoooo.fasty");
+    }
+}
+
 /// 弹出系统通知
 #[tauri::command]
 pub fn show_notification(title: String, body: String) -> Result<(), String> {
+    ensure_notification_application();
     notify_rust::Notification::new()
         .summary(&title)
         .body(&body)
@@ -416,6 +426,7 @@ pub fn show_notification_with_id(
 
     // macOS 通知（notify-rust 支持回调有限，使用 osascript 的方案或简化处理）
     // 简化方案：发送通知并立即设置一个超时检测
+    ensure_notification_application();
     notify_rust::Notification::new()
         .summary(&title)
         .body(&body)

@@ -260,6 +260,50 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         }
     }
 
+    // 系统控制：锁屏 / 睡眠 / 关机等，无内部页面（open 走管理 UI）
+    if plugin_id == "system-control" {
+        let cmd = command.trim();
+        if !cmd.is_empty()
+            && cmd != "open"
+            && cmd != "system-control"
+            && crate::services::system_actions::normalize_command(cmd).is_some()
+        {
+            let cmd = cmd.to_string();
+            let app_clone = app.clone();
+            std::thread::spawn(move || {
+                let title = if crate::services::system_actions::prefer_chinese_locale() {
+                    "系统控制"
+                } else {
+                    "System Control"
+                };
+                match crate::services::system_actions::run(&cmd) {
+                    Ok(Some(body)) => {
+                        log::info!("[system-control] {cmd}: {body}");
+                        if let Err(e) =
+                            crate::commands::system::show_notification(title.into(), body)
+                        {
+                            log::warn!("[system-control] 发送成功通知失败: {e}");
+                        }
+                    }
+                    Ok(None) => {
+                        log::info!("[system-control] 用户取消: {cmd}");
+                    }
+                    Err(e) => {
+                        log::error!("[system-control] {e}");
+                        if let Err(ne) =
+                            crate::commands::system::show_notification(title.into(), e)
+                        {
+                            log::warn!("[system-control] 发送失败通知失败: {ne}");
+                        }
+                        // 失败时重新显示主窗，避免静默失败
+                        crate::show_window(&app_clone);
+                    }
+                }
+            });
+            return;
+        }
+    }
+
     let active = plugin_manager::is_plugin_active(plugin_id);
     if !active {
         log::warn!("[shortcut] 插件未启用或未安装，快捷键无效: {plugin_id}");

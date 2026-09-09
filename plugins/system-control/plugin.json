@@ -1,0 +1,92 @@
+{
+  "id": "system-control",
+  "name": "系统控制",
+  "main": "SystemControl.vue",
+  "logo": "logo.png",
+  "version": "1.1.0",
+  "author": "ixxxxoooo",
+  "description": "通过关键词控制 macOS：屏保、废纸篓、锁屏、睡眠、重启、关机、全部弹出；可开关命令并引导自动化权限",
+  "category": "system",
+  "permissions": [],
+  "pluginSetting": {
+    "height": 520
+  },
+  "features": [
+    {
+      "code": "open",
+      "explain": "管理系统命令开关与自动化权限",
+      "icon": "settings",
+      "cmds": ["系统控制", "system control", "系统命令", "macos 系统"]
+    },
+    {
+      "code": "screensaver",
+      "explain": "启动屏幕保护程序",
+      "icon": "monitor",
+      "mainHide": true,
+      "cmds": ["screensaver", "屏保", "屏幕保护", "screen saver"]
+    },
+    {
+      "code": "trash",
+      "explain": "在 Finder 中打开废纸篓",
+      "icon": "trash-2",
+      "mainHide": true,
+      "cmds": ["trash", "废纸篓", "打开废纸篓", "show trash"]
+    },
+    {
+      "code": "emptytrash",
+      "explain": "清空废纸篓（需确认）",
+      "icon": "trash-2",
+      "mainHide": true,
+      "cmds": ["emptytrash", "清空废纸篓", "empty trash"]
+    },
+    {
+      "code": "logout",
+      "explain": "注销当前用户（需确认）",
+      "icon": "log-out",
+      "mainHide": true,
+      "cmds": ["logout", "注销", "登出", "log out"]
+    },
+    {
+      "code": "sleep",
+      "explain": "让 Mac 进入睡眠",
+      "icon": "moon",
+      "mainHide": true,
+      "cmds": ["sleep", "睡眠", "休眠"]
+    },
+    {
+      "code": "sleepdisplays",
+      "explain": "关闭显示器",
+      "icon": "monitor-off",
+      "mainHide": true,
+      "cmds": ["sleepdisplays", "关闭显示器", "显示器睡眠", "sleep displays"]
+    },
+    {
+      "code": "lock",
+      "explain": "锁定屏幕",
+      "icon": "lock",
+      "mainHide": true,
+      "cmds": ["lock", "锁屏", "锁定", "lock screen"]
+    },
+    {
+      "code": "restart",
+      "explain": "重启 Mac（需确认）",
+      "icon": "rotate-cw",
+      "mainHide": true,
+      "cmds": ["restart", "重启", "reboot"]
+    },
+    {
+      "code": "shutdown",
+      "explain": "关闭 Mac（需确认）",
+      "icon": "power",
+      "mainHide": true,
+      "cmds": ["shutdown", "关机", "shut down"]
+    },
+    {
+      "code": "ejectall",
+      "explain": "弹出全部可移除磁盘（排除系统盘与 Time Machine）",
+      "icon": "hard-drive",
+      "mainHide": true,
+      "cmds": ["ejectall", "全部弹出", "弹出全部", "eject all"]
+    }
+  ]
+}

@@ -21,6 +21,7 @@ pub mod speedtest;
 pub mod stream;
 pub mod sysmon;
 pub mod system;
+pub mod system_control;
 pub mod tools;
 pub mod browser;
 pub mod web_quick;

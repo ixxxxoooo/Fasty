@@ -239,8 +239,12 @@ fn restore_and_show(window: &tauri::WebviewWindow) {
 }
 
 /// 窗口 geometry 防抖保存：收集位置/尺寸后异步写入数据库
-/// 避免频繁失焦/隐藏时同步阻塞 UI 线程
+/// 仅针对 launcher 主窗口保存，防止分离插件或截图等独立窗口覆盖主窗口几何数据
 fn save_window_geometry(window: &tauri::WebviewWindow) {
+    if window.label() != "launcher" {
+        return;
+    }
+
     let pos = window.outer_position().ok();
     let size = window.outer_size().ok();
 
@@ -386,6 +390,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
+            // macOS 通知库默认会查找 "use_default" 应用并弹出选应用对话框；启动时绑定真实 Bundle ID
+            #[cfg(target_os = "macos")]
+            {
+                if let Err(e) = notify_rust::set_application("com.ixxxxoooo.fasty") {
+                    log::warn!("设置通知 Bundle ID 失败（可忽略若已设置）: {e}");
+                }
+            }
+
             // 初始化数据库
             database::init_database(app.handle()).map_err(|e| {
                 log::error!("数据库初始化失败: {e}");
@@ -407,6 +419,8 @@ pub fn run() {
 
                 services::background_worker::init_background_workers(app_handle.clone());
                 services::web_quick::sync_search_index();
+                // 按用户禁用列表过滤系统控制命令索引
+                services::system_control_index::sync_search_index();
                 shortcut_service::init_global_shortcuts(&app_handle);
 
                 // 扫描用户标记为「跟随主程序同时启动运行」的插件，启动其后台任务
@@ -490,12 +504,16 @@ pub fn run() {
                     }
                 });
 
-                // 延迟显示避免白屏闪烁（使用 restore_and_show 保证居中）
-                let window_show = window.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                    restore_and_show(&window_show);
-                });
+                // 等待前端首帧就绪后再显示窗口，彻底消除冷启动白屏
+            // 冷启动（尤其 dev 模式 Vite 编译）耗时远超 100ms，
+            // 必须等前端 notify_launcher_ui_ready 信号，而非固定延迟
+            let window_show = window.clone();
+            std::thread::spawn(move || {
+                // 冷启动超时 8s（dev 模式 Vite 首次编译可能 3~5s）；
+                // 生产构建通常 <500ms，超时仅为兜底防卡死
+                shortcut_service::wait_for_launcher_ui_ready(8000);
+                restore_and_show(&window_show);
+            });
             }
 
             info!("Fasty 后端初始化完成");
@@ -603,6 +621,9 @@ pub fn run() {
             commands::web_quick::list_web_quick_features,
             commands::web_quick::sync_web_quick_features,
             commands::web_quick::web_quick_run,
+            // ═══ 系统控制 (2) ═══
+            commands::system_control::sync_system_control_features,
+            commands::system_control::open_automation_settings,
             // ═══ Shell / 系统 (13) ═══
             shell_open_path,
             shell_open_in_terminal,
