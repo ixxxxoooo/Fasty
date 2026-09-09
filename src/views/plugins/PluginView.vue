@@ -22,6 +22,7 @@ import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
 import { getPluginComponent, preloadPluginComponent } from '@/utils/pluginRegistry';
 import { hideRouteCover } from '@/utils/routeCover';
+import { findExistingPluginWindow, isPluginSingleton } from '@/utils/windowSingleton';
 
 /** 通知后端：当前路由 UI 已绘制就绪，可以安全 show 窗口（避免白闪） */
 async function signalUiReady(reason: string) {
@@ -642,7 +643,27 @@ async function detachToNewWindow() {
     return;
   isOpeningWindow.value = true;
   try {
-    const label = `plugin-${pluginId.value}-${Date.now()}`;
+    const isSingleton = isPluginSingleton(pluginId.value);
+    if (isSingleton) {
+      const existingWin = await findExistingPluginWindow(pluginId.value);
+      if (existingWin) {
+        logger.info('pluginView', `插件 ${pluginId.value} 单例窗口已存在，直接激活聚焦点`);
+        if (typeof existingWin.unminimize === 'function')
+          await existingWin.unminimize();
+        if (typeof existingWin.show === 'function')
+          await existingWin.show();
+        if (typeof existingWin.setFocus === 'function')
+          await existingWin.setFocus();
+        const mainWin = getCurrentWebviewWindow();
+        if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main')) {
+          await mainWin.hide();
+        }
+        router.push('/');
+        return;
+      }
+    }
+
+    const label = isSingleton ? `plugin-window-${pluginId.value}` : `plugin-${pluginId.value}-${Date.now()}`;
     // 将插件当前数据编码到 URL query 中，新窗口可恢复
     const dataParam
       = Object.keys(pluginData).length > 0 ? `?data=${encodeURIComponent(JSON.stringify(pluginData))}` : '';
@@ -858,6 +879,23 @@ onMounted(async () => {
       ? pluginData.miniWindow
       : rtSettings.autoDetach.value || (detachCfg.value?.autoOpen ?? false);
   if (!isStandalone.value && detachAutoOpen && route.query.manage !== '1') {
+    if (isPluginSingleton(pluginId.value)) {
+      const existingWin = await findExistingPluginWindow(pluginId.value);
+      if (existingWin) {
+        if (typeof existingWin.unminimize === 'function')
+          await existingWin.unminimize();
+        if (typeof existingWin.show === 'function')
+          await existingWin.show();
+        if (typeof existingWin.setFocus === 'function')
+          await existingWin.setFocus();
+        const mainWin = getCurrentWebviewWindow();
+        if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main')) {
+          await mainWin.hide();
+        }
+        router.push('/');
+        return;
+      }
+    }
     await nextTick();
     await detachToNewWindow();
   }

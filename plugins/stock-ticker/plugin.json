@@ -7,11 +7,10 @@
   "author": "ixxxxoooo",
   "description": "迷你股票悬浮小窗，实时查看自选股涨跌幅，支持拖拽调整尺寸",
   "category": "utility",
-  "permissions": [
-    "network"
-  ],
+  "permissions": ["network"],
   "pluginSetting": {
     "height": 480,
+    "single": true,
     "detach": {
       "width": 260,
       "height": 220,
@@ -19,7 +18,8 @@
       "minHeight": 100,
       "alwaysOnTop": true,
       "chrome": "compact",
-      "autoOpen": true
+      "autoOpen": true,
+      "singleton": true
     }
   },
   "features": [
@@ -27,15 +27,7 @@
       "code": "main",
       "explain": "迷你悬浮窗查看自选股涨跌",
       "icon": "trending-up",
-      "cmds": [
-        "股票盯盘",
-        "股票",
-        "stock",
-        "盯盘",
-        "行情",
-        "ticker",
-        "涨跌"
-      ]
+      "cmds": ["股票盯盘", "股票", "stock", "盯盘", "行情", "ticker", "涨跌"]
     }
   ]
 }

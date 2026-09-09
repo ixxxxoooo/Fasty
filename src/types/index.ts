@@ -114,6 +114,10 @@ export interface DetachConfig {
   chrome?: 'default' | 'compact' | 'none'
   /** 从 Launcher 打开时自动分离为悬浮窗 */
   autoOpen?: boolean
+  /** 是否单例窗口（若已有独立窗口则不重复创建，直接激活聚焦点） */
+  singleton?: boolean
+  /** 是否单例窗口别名 */
+  single?: boolean
   /** 窗口是否可自由缩放调整大小（默认由 chrome 决定，也可显式声明） */
   resizable?: boolean
   /** 窗口是否有系统阴影（默认由 chrome 决定，也可显式声明） */

@@ -4,6 +4,7 @@
  */
 import type { RouteLocationRaw, Router } from 'vue-router';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
+import { focusPluginWindowIfOpen } from '@/utils/windowSingleton';
 
 /**
  * 预热并打开插件页
@@ -18,7 +19,26 @@ export async function openPluginPage(
 ): Promise<void> {
   if (!pluginId)
     return;
-  // 先拉齐异步组件，再 push，避免 PluginView 首帧空白
+
+  // 1. 若为单例插件且非显式要求管理模式（manage !== '1'），优先聚焦已有独立窗口
+  if (query.manage !== '1') {
+    const focused = await focusPluginWindowIfOpen(pluginId);
+    if (focused) {
+      try {
+        const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+        const mainWin = getCurrentWebviewWindow();
+        if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main' || mainWin.label === 'test')) {
+          await mainWin.hide();
+        }
+      }
+      catch {
+        // 忽略非 Tauri 环境
+      }
+      return;
+    }
+  }
+
+  // 2. 先拉齐异步组件，再 push，避免 PluginView 首帧空白
   await preloadPluginComponent(pluginId);
   const loc: RouteLocationRaw = {
     path: `/plugin/${pluginId}`,
