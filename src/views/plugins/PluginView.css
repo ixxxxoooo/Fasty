@@ -1,0 +1,262 @@
+.plugin-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* 立即铺底色，避免 viewReady / 异步组件加载前内容区透出白闪 */
+  background: var(--color-bg-primary);
+}
+
+.plugin-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+  /* 与 Launcher 搜索栏同色，避免进入插件时顶栏突然换色闪一下 */
+  background: var(--color-bg-primary);
+  flex-shrink: 0;
+}
+
+.header-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.1s ease;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.header-btn:hover:not(:disabled) {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.header-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 钉住激活状态 */
+.header-btn.active {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+/* 关闭按钮悬停为红色 */
+.close-btn:hover {
+  color: var(--color-error) !important;
+  background: color-mix(in srgb, var(--color-error) 12%, transparent) !important;
+}
+
+.header-extra-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.header-extra {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.header-extra-compact {
+  flex: 0 0 auto;
+}
+
+.sub-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.sub-input-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.sub-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  min-width: 0;
+}
+
+.sub-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.sub-input-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: var(--color-text-tertiary);
+  color: var(--color-bg-primary);
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.sub-input-clear:hover {
+  opacity: 1;
+}
+
+.plugin-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  user-select: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.header-actions {
+  display: flex;
+  gap: 2px;
+}
+
+/* ──────── 仅 chrome=compact 的迷你标题栏（不影响其他插件） ──────── */
+.plugin-view.chrome-compact .plugin-header {
+  padding: 3px 8px;
+  min-height: 26px;
+  height: 26px;
+  gap: 4px;
+}
+
+.plugin-view.chrome-compact .plugin-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.plugin-view.chrome-compact .header-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+}
+
+.plugin-view.chrome-compact .header-actions {
+  gap: 2px;
+}
+
+.plugin-view.chrome-compact .sub-input-wrap {
+  padding: 1px 6px;
+}
+
+.plugin-view.chrome-compact .sub-input {
+  font-size: 11px;
+}
+
+.plugin-view.chrome-compact :deep(.header-settings-btn) {
+  width: 20px;
+  height: 20px;
+}
+
+/* chrome=none：无系统标题栏，内容铺满，插件自绘 */
+.plugin-view.chrome-none {
+  background: transparent;
+}
+.plugin-view.chrome-none .chrome-none-slot {
+  display: none;
+}
+
+/* 独立小窗圆角：与窗口 HudWindow radius 一致，避免四角显示为直角 */
+.plugin-view.is-standalone.chrome-compact {
+  border-radius: 10px;
+  overflow: hidden;
+}
+.plugin-view.is-standalone.chrome-none {
+  border-radius: 12px;
+  overflow: hidden;
+}
+.plugin-view.is-standalone:not(.chrome-none):not(.chrome-compact) {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.plugin-content {
+  flex: 1;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+  position: relative;
+}
+
+.plugin-content.content-frameless {
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 插件就绪前的占位层 — 与主题同色，避免白屏闪一下 */
+.plugin-boot-placeholder {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg-primary);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.plugin-not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  color: var(--color-text-secondary);
+}
+
+.back-link {
+  padding: 8px 16px;
+  border: none;
+  background: var(--color-accent);
+  color: #ffffff;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.back-link:hover {
+  background: var(--color-accent-hover);
+}
+
+/* ──────── 第三方插件 iframe ──────── */
+.plugin-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--color-bg-primary);
+}
+
+.plugin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}

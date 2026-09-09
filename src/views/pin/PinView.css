@@ -1,0 +1,250 @@
+/* @author ixxxxoooo */
+/* 钉住浮窗样式 — 图片/文本模式、OCR 高亮与结果面板 */
+
+.pin-root {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  position: relative;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  user-select: none;
+}
+
+.pin-root.is-image {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.pin-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  border-radius: 4px;
+}
+
+/* 悬停操作层 — 按钮排除拖拽区域 */
+.hover-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  z-index: 10;
+}
+.ha-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  -webkit-app-region: no-drag;
+}
+.close-ha:hover {
+  background: rgba(255, 59, 48, 0.85);
+  color: #fff;
+}
+.ocr-ha:hover {
+  background: rgba(0, 122, 255, 0.9);
+  color: #fff;
+}
+.edit-ha:hover {
+  background: rgba(52, 199, 89, 0.9);
+  color: #fff;
+}
+
+/* OCR 文字块高亮 */
+.pin-ocr-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+.pin-ocr-overlay.dimmed {
+  opacity: 0.4;
+}
+.pin-ocr-block {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(0, 122, 255, 0.9);
+  background: rgba(0, 122, 255, 0.12);
+  border-radius: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.pin-ocr-block:hover {
+  background: rgba(0, 122, 255, 0.28);
+}
+.pin-ocr-block.active {
+  background: rgba(0, 122, 255, 0.38);
+}
+
+/* OCR 结果浮层 */
+.pin-ocr-panel {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(28, 28, 30, 0.88);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ocr-p-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+}
+.ocr-p-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  flex: 1;
+}
+.ocr-p-actions {
+  display: flex;
+  gap: 4px;
+}
+.ocr-p-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ocr-p-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+.ocr-p-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ocr-p-btn .ok {
+  color: #34c759;
+}
+.ocr-p-status {
+  padding: 8px 10px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.ocr-p-text {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 10px;
+  border: none;
+  resize: none;
+  outline: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.15s;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* 文本模式 */
+.pin-bar {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.bar-btn {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+.bar-btn:hover {
+  background: rgba(255, 59, 48, 0.8);
+  color: #fff;
+}
+.pin-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+.pin-file {
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.7);
+  word-break: break-all;
+  padding: 6px;
+}
+.pin-text {
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.85);
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+  padding: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pin-root:not(.is-image) {
+    background: rgba(40, 40, 45, 0.88);
+  }
+  .pin-root.is-image {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+  .bar-btn {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.5);
+  }
+  .pin-file {
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .pin-text {
+    color: rgba(255, 255, 255, 0.9);
+  }
+}

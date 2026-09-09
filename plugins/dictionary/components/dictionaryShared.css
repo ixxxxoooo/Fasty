@@ -1,0 +1,38 @@
+/* @author ixxxxoooo */
+/* 简明英汉词典 — 子组件共享样式 */
+
+.text-muted {
+  color: var(--color-text-tertiary);
+}
+
+.text-success {
+  color: var(--color-success);
+}
+
+.text-accent {
+  color: var(--color-accent);
+}
+
+.text-purple {
+  color: color-mix(in srgb, var(--color-accent) 45%, var(--color-text-primary));
+}
+
+.selectable-text {
+  user-select: text !important;
+  cursor: text;
+}
+
+.text-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes dict-pulse {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}

@@ -1,0 +1,165 @@
+/* @author ixxxxoooo — 剪贴板历史条目样式 */
+
+.entry-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.entry-item:hover {
+  background: var(--color-bg-secondary);
+}
+.entry-item.selected {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.entry-item.pinned {
+  border-left: 2px solid var(--color-accent);
+}
+.entry-item.favorited {
+  border-left: 2px solid var(--color-warning);
+}
+
+.entry-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-text {
+  font-size: 13px;
+  color: var(--color-text-primary);
+  line-height: 1.4;
+  word-break: break-all;
+  user-select: text;
+  margin-bottom: 3px;
+}
+
+.entry-image-preview {
+  margin-bottom: 4px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  max-height: 120px;
+}
+.preview-img {
+  max-width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+}
+
+.entry-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.file-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+.file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.file-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-path {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry-meta {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  align-items: center;
+}
+.entry-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 500;
+}
+.entry-badge.fav {
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
+}
+.entry-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  max-width: 140px;
+  user-select: none;
+}
+.entry-source .source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entry-source .source-icon {
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+.entry-type-badge {
+  padding: 0 4px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+}
+
+.entry-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.1s;
+  flex-shrink: 0;
+}
+.entry-item:hover .entry-actions,
+.entry-item.selected .entry-actions {
+  opacity: 1;
+}
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.action-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.fav-icon {
+  color: var(--color-warning);
+}
+.copied-icon {
+  color: var(--color-success);
+}

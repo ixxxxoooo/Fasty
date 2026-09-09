@@ -1,0 +1,433 @@
+.lunar-calendar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px 14px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* ─── 头部 ─── */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-nav-btn {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.cal-nav-btn:hover {
+  background: var(--color-bg-tertiary);
+}
+.cal-nav-btn.active {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.cal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cal-title-main {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: -0.01em;
+}
+.cal-today-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+}
+.cal-today-btn:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* ─── 设置面板（浮层覆盖在日历上，不挤压布局） ─── */
+.cal-settings {
+  position: absolute;
+  top: 40px;
+  left: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+  font-size: 11px;
+}
+.cal-settings-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.cal-settings-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+.cal-settings-close:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.cal-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-setting-label {
+  color: var(--color-text-secondary);
+}
+.cal-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+}
+.cal-seg-btn {
+  padding: 2px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+}
+.cal-seg-btn.active {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.cal-settings-hint {
+  font-size: 9px;
+  color: var(--color-text-tertiary);
+}
+
+/* ─── 假期倒计时 ─── */
+.cal-next-holiday {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+  font-size: 11px;
+}
+.cal-next-icon {
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+.cal-next-name {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.cal-next-days {
+  margin-left: auto;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── 星期表头 ─── */
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.cal-week-cell {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+  padding: 4px 0;
+}
+.cal-week-cell.cal-weekend {
+  color: var(--color-accent);
+}
+
+/* ─── 日期网格 ─── */
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+}
+.cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 3px 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  min-height: 0;
+  transition: background 0.1s;
+}
+.cal-cell:hover {
+  background: var(--color-bg-tertiary);
+}
+.cal-cell--out {
+  opacity: 0.35;
+}
+/* 周末：柔和底色 + 数字灰调，与工作日区分 */
+.cal-cell--weekend {
+  background: color-mix(in srgb, var(--color-text-tertiary) 6%, transparent);
+}
+.cal-cell--weekend .cal-cell-day {
+  color: var(--color-text-tertiary);
+}
+.cal-cell--today .cal-cell-day {
+  color: #fff;
+  background: var(--color-accent);
+  border-radius: 50%;
+}
+.cal-cell--selected {
+  outline: 1.5px solid var(--color-accent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.cal-cell--holiday .cal-cell-day {
+  color: var(--color-error);
+  font-weight: 600;
+}
+.cal-cell--workday .cal-cell-day {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+.cal-cell--weekend.cal-cell--today .cal-cell-day {
+  color: #fff;
+}
+
+.cal-cell-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+.cal-cell-lunar {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-cell-tag {
+  font-size: 10px;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+.cal-cell-tag.holiday {
+  color: var(--color-error);
+  font-weight: 600;
+}
+.cal-cell-tag.festival {
+  color: var(--color-error);
+}
+.cal-cell-tag.term {
+  color: var(--color-accent);
+}
+.cal-cell-tag.workday {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+/* ─── 详情 ─── */
+.cal-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.cal-detail--empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  padding: 10px;
+}
+.cal-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-detail-date {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.cal-detail-lunar {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+  margin-left: 6px;
+}
+.cal-detail-badges {
+  display: flex;
+  gap: 4px;
+}
+.cal-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+}
+.cal-badge.holiday {
+  color: var(--color-error);
+}
+.cal-badge.festival {
+  color: var(--color-error);
+}
+.cal-badge.term {
+  color: var(--color-accent);
+}
+.cal-badge.workday {
+  color: var(--color-warning);
+}
+.cal-detail-lunar-info {
+  color: var(--color-text-secondary);
+}
+
+.cal-yjh {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cal-yjh-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cal-yjh-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+.cal-yjh-label.good {
+  color: #34c759;
+}
+.cal-yjh-label.bad {
+  color: var(--color-error);
+}
+.cal-yjh-value {
+  color: var(--color-text-secondary);
+}
+
+/* ─── 提醒开关 ─── */
+.cal-remind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  flex-shrink: 0;
+}
+.cal-remind-info {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-primary);
+}
+.cal-remind-icon {
+  color: var(--color-accent);
+}
+.cal-remind-hint {
+  font-size: 9px;
+  color: var(--color-text-tertiary);
+}
+
+.cal-toggle {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.cal-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.cal-toggle-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--color-bg-tertiary);
+  transition: background 0.15s;
+}
+.cal-toggle-slider::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.cal-toggle input:checked + .cal-toggle-slider {
+  background: var(--color-accent);
+}
+.cal-toggle input:checked + .cal-toggle-slider::before {
+  transform: translateX(16px);
+}

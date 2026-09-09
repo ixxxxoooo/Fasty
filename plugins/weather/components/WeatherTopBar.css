@@ -1,0 +1,211 @@
+/* @author ixxxxoooo */
+.weather-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  gap: 12px;
+  z-index: 10;
+  background: var(--color-bg-primary);
+  border-bottom: 1px solid var(--color-border-light);
+  flex-shrink: 0;
+}
+
+.city-selector-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md, 8px);
+  padding: 5px 10px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+.city-selector-btn:hover {
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-border);
+}
+.pin-icon {
+  color: var(--color-accent);
+}
+.city-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: 0.2px;
+}
+.admin-name {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.current-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm, 4px);
+  background: rgba(10, 132, 255, 0.12);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+.chevron-icon {
+  color: var(--color-text-tertiary);
+}
+
+.search-box-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 260px;
+}
+.search-icon {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-tertiary);
+}
+.weather-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 28px 5px 28px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  outline: none;
+  transition: all 0.15s ease;
+}
+.weather-search-input:focus {
+  background: var(--color-bg-primary);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.15);
+}
+.weather-search-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+.clear-btn,
+.spinner-icon {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.clear-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.search-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  padding: 4px;
+  box-shadow: var(--shadow-window, 0 8px 24px rgba(0, 0, 0, 0.12));
+  z-index: 100;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.search-item-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm, 4px);
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.search-item-btn:hover {
+  background: var(--color-bg-secondary);
+}
+.item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.item-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.item-sub {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.add-icon {
+  color: var(--color-text-tertiary);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.action-capsule-btn {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md, 8px);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.action-capsule-btn:hover {
+  background: var(--color-bg-tertiary);
+}
+.action-capsule-btn .active {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.action-capsule-btn .sep {
+  opacity: 0.4;
+}
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.icon-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+.icon-btn.rotating svg {
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

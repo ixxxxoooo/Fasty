@@ -1,21 +1,22 @@
 <!-- @author ixxxxoooo -->
 <!-- DNS 切换 — macOS 网络服务 DNS 一键切换 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, type Ref } from 'vue';
+import type { Ref } from 'vue';
+import { Check, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { computed, inject, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty } from '@/services/fasty-api';
-import { RefreshCw, Plus, Trash2, Check, Loader2 } from 'lucide-vue-next';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 
 /** DNS 方案 */
 interface DnsProfile {
-  id: string;
-  name: string;
-  servers: string[];
-  builtin?: boolean;
+  id: string
+  name: string
+  servers: string[]
+  builtin?: boolean
 }
 
 /** 内置 DNS 方案 */
@@ -28,6 +29,7 @@ const builtinProfiles = computed<DnsProfile[]>(() => [
   { id: 'dhcp', name: t('dns.restoreDefault'), servers: [], builtin: true },
 ]);
 
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
 const services = ref<string[]>([]);
 const selectedService = ref('');
@@ -45,7 +47,8 @@ const allProfiles = computed(() => [...builtinProfiles.value, ...customProfiles.
 
 /** 当前 DNS 显示文本 */
 const currentDnsText = computed(() => {
-  if (!currentDns.value.length) return t('dns.systemDefault');
+  if (!currentDns.value.length)
+    return t('dns.systemDefault');
   return currentDns.value.join(' · ');
 });
 
@@ -84,8 +87,12 @@ function parseNetworkServices(stdout: string): string[] {
  */
 function parseDnsServers(stdout: string): string[] {
   const text = stdout.trim();
-  if (!text || text.includes("aren't any DNS Servers")) return [];
-  return text.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!text || text.includes('aren\'t any DNS Servers'))
+    return [];
+  return text
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
 }
 
 /** 列出网络服务 */
@@ -97,26 +104,27 @@ async function loadServices() {
       selectedService.value = services.value.find(s => s === 'Wi-Fi') ?? services.value[0];
       saveData();
     }
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('dns-switch', '获取网络服务失败', e);
   }
 }
 
 /** 读取当前 DNS */
 async function loadCurrentDns() {
-  if (!selectedService.value) return;
+  if (!selectedService.value)
+    return;
   loading.value = true;
   try {
-    const result = await fasty.execCommand('networksetup', [
-      '-getdnsservers',
-      selectedService.value,
-    ]);
+    const result = await fasty.execCommand('networksetup', ['-getdnsservers', selectedService.value]);
     currentDns.value = parseDnsServers(result.stdout);
     matchActiveProfile();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('dns-switch', '读取 DNS 失败', e);
     currentDns.value = [];
-  } finally {
+  }
+  finally {
     loading.value = false;
   }
 }
@@ -124,9 +132,11 @@ async function loadCurrentDns() {
 /** 匹配当前 DNS 对应方案 */
 function matchActiveProfile() {
   const current = currentDns.value;
-  const matched = allProfiles.value.find(p => {
-    if (p.servers.length === 0 && current.length === 0) return true;
-    if (p.servers.length !== current.length) return false;
+  const matched = allProfiles.value.find((p) => {
+    if (p.servers.length === 0 && current.length === 0)
+      return true;
+    if (p.servers.length !== current.length)
+      return false;
     return p.servers.every((s, i) => s === current[i]);
   });
   activeProfileId.value = matched?.id ?? null;
@@ -137,14 +147,16 @@ function matchActiveProfile() {
  * @param profile DNS 方案
  */
 async function applyProfile(profile: DnsProfile) {
-  if (!selectedService.value || switching.value) return;
+  if (!selectedService.value || switching.value)
+    return;
   switching.value = true;
   try {
     const service = selectedService.value.replace(/"/g, '\\"');
     let cmd: string;
     if (profile.servers.length === 0) {
       cmd = `networksetup -setdnsservers "${service}" Empty`;
-    } else {
+    }
+    else {
       const servers = profile.servers.join(' ');
       cmd = `networksetup -setdnsservers "${service}" ${servers}`;
     }
@@ -152,9 +164,11 @@ async function applyProfile(profile: DnsProfile) {
     await fasty.execCommand('osascript', ['-e', script]);
     activeProfileId.value = profile.id;
     await loadCurrentDns();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('dns-switch', '切换 DNS 失败', e);
-  } finally {
+  }
+  finally {
     switching.value = false;
   }
 }
@@ -178,7 +192,8 @@ function addCustomProfile() {
     .split(/[,，\s]+/)
     .map(s => s.trim())
     .filter(s => /^\d+\.\d+\.\d+\.\d+$/.test(s));
-  if (!name || !servers.length) return;
+  if (!name || !servers.length)
+    return;
   customProfiles.value.push({
     id: `custom-${Date.now()}`,
     name,
@@ -193,13 +208,15 @@ function addCustomProfile() {
 /** 删除自定义方案 */
 function removeCustomProfile(id: string) {
   customProfiles.value = customProfiles.value.filter(p => p.id !== id);
-  if (activeProfileId.value === id) activeProfileId.value = null;
+  if (activeProfileId.value === id)
+    activeProfileId.value = null;
   saveData();
 }
 
 /** 方案 DNS 显示 */
 function profileDnsText(profile: DnsProfile): string {
-  if (!profile.servers.length) return t('dns.dhcpAuto');
+  if (!profile.servers.length)
+    return t('dns.dhcpAuto');
   return profile.servers.join(' · ');
 }
 
@@ -242,7 +259,7 @@ onMounted(async () => {
       <button
         v-for="profile in allProfiles"
         :key="profile.id"
-        :class="['profile-card', { active: isActive(profile) }]"
+        class="profile-card" :class="[{ active: isActive(profile) }]"
         :disabled="switching"
         @click="applyProfile(profile)"
       >
@@ -258,12 +275,14 @@ onMounted(async () => {
     <div class="custom-section">
       <div class="custom-head">
         <span class="section-title">{{ $t('dns.customProfiles') }}</span>
-        <button class="add-btn" @click="showAdd = !showAdd"><Plus :size="13" /> {{ $t('dns.add') }}</button>
+        <button class="add-btn" @click="showAdd = !showAdd">
+          <Plus :size="13" /> {{ $t('dns.add') }}
+        </button>
       </div>
 
       <div v-if="showAdd" class="add-panel">
-        <input v-model="newName" class="input" :placeholder="$t('dns.profileName')" />
-        <input v-model="newServers" class="input" :placeholder="$t('dns.serversPlaceholder')" />
+        <input v-model="newName" class="input" :placeholder="$t('dns.profileName')">
+        <input v-model="newServers" class="input" :placeholder="$t('dns.serversPlaceholder')">
         <button class="btn primary" :disabled="!newName.trim() || !newServers.trim()" @click="addCustomProfile">
           {{ $t('common.save') }}
         </button>
@@ -285,302 +304,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.dns-switch {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  padding: 10px;
-  gap: 10px;
-}
-
-.label {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-}
-
-.top-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.service-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.service-row :deep(.app-select) {
-  flex: 1;
-  min-width: 0;
-}
-
-.service-sel {
-  flex: 1;
-  padding: 5px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-  cursor: pointer;
-}
-
-.service-sel:focus {
-  border-color: var(--color-accent);
-}
-
-.refresh-btn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.refresh-btn:hover:not(:disabled) {
-  background: var(--color-bg-tertiary);
-}
-
-.refresh-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.spin {
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.current-dns {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--color-bg-tertiary);
-  border-radius: var(--radius-sm);
-}
-
-.dns-value {
-  font-size: 12px;
-  font-family: 'SF Mono', Menlo, monospace;
-  color: var(--color-text-primary);
-}
-
-.profile-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.profile-card {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px;
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-primary);
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.12s;
-}
-
-.profile-card:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg-primary));
-}
-
-.profile-card.active {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
-}
-
-.profile-card:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.card-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.check-icon {
-  color: var(--color-accent);
-}
-
-.card-dns {
-  font-size: 10px;
-  font-family: 'SF Mono', Menlo, monospace;
-  color: var(--color-text-tertiary);
-}
-
-.custom-section {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.custom-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.section-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.add-btn {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.add-btn:hover {
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
-
-.add-panel {
-  display: flex;
-  gap: 6px;
-  padding: 8px;
-  background: var(--color-bg-tertiary);
-  border-radius: var(--radius-md);
-}
-
-.input {
-  flex: 1;
-  padding: 5px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-  min-width: 0;
-}
-
-.input:focus {
-  border-color: var(--color-accent);
-}
-
-.btn {
-  padding: 5px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.btn.primary {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.custom-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.custom-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.custom-apply {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  cursor: pointer;
-  text-align: left;
-}
-
-.custom-apply:hover:not(:disabled) {
-  background: var(--color-bg-tertiary);
-}
-
-.custom-apply:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.custom-name {
-  font-size: 11px;
-  color: var(--color-text-primary);
-}
-
-.custom-dns {
-  font-size: 10px;
-  font-family: 'SF Mono', Menlo, monospace;
-  color: var(--color-text-tertiary);
-}
-
-.del-btn {
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.del-btn:hover {
-  background: var(--color-error);
-  color: #fff;
-}
+@import './DnsSwitch.css';
 </style>

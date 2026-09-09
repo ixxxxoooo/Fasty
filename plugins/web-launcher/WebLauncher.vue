@@ -23,7 +23,15 @@ interface WebQuickFeature {
 }
 
 const route = useRoute();
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
 const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+
+/** 旧版书签数据结构（迁移兼容） */
+interface LegacyBookmark {
+  id?: string
+  name?: string
+  url?: string
+}
 const features = ref<WebQuickFeature[]>([]);
 const query = ref('');
 const showAdd = ref(false);
@@ -95,7 +103,7 @@ function loadData() {
   }
   else if (Array.isArray(pluginData?.value?.bookmarks) && pluginData.value.bookmarks.length > 0) {
     // 兼容旧书签数据
-    features.value = pluginData.value.bookmarks.map((b: any, i: number) => ({
+    features.value = (pluginData.value.bookmarks as LegacyBookmark[]).map((b, i) => ({
       id: b.id || `legacy-${i}`,
       name: b.name || t('webLauncher.untitled'),
       keyword: (b.name || 'web').slice(0, 2).toLowerCase(),
@@ -317,250 +325,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.web-quick {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 8px;
-  padding: 10px 12px;
-  overflow: hidden;
-}
-.tip {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 1.45;
-  flex-shrink: 0;
-}
-.tip code {
-  font-family: var(--font-mono);
-  color: var(--color-accent);
-}
-.toolbar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-shrink: 0;
-}
-.search-wrap {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  height: 32px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-primary);
-  color: var(--color-text-tertiary);
-}
-.search-wrap:focus-within {
-  border-color: var(--color-accent);
-}
-.search-input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 12px;
-  color: var(--color-text-primary);
-}
-.btn-accent {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 12px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #fff;
-  font-size: 12px;
-  cursor: pointer;
-}
-.btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-}
-.editor {
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.kind-tabs {
-  display: flex;
-  gap: 4px;
-}
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 11px;
-  cursor: pointer;
-}
-.tab.active {
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  color: var(--color-accent);
-}
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-.field {
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  outline: none;
-}
-.field.full {
-  grid-column: 1 / -1;
-}
-.field:focus {
-  border-color: var(--color-accent);
-}
-.form-actions {
-  display: flex;
-  gap: 6px;
-}
-.list {
-  flex: 1;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  transition: background 0.12s;
-}
-.row:hover {
-  background: var(--color-bg-tertiary);
-}
-.row.off {
-  opacity: 0.45;
-}
-.toggle {
-  width: 28px;
-  height: 16px;
-  border-radius: 999px;
-  border: none;
-  background: var(--color-border);
-  position: relative;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.toggle.on {
-  background: var(--color-accent);
-}
-.toggle .dot {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  transition: left 0.15s;
-}
-.toggle.on .dot {
-  left: 14px;
-}
-.meta {
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-.kw {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  color: var(--color-accent);
-}
-.badge {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-}
-.url {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.icon-btn {
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.icon-btn:hover {
-  background: var(--color-bg-secondary);
-  color: var(--color-text-primary);
-}
-.icon-btn.del:hover {
-  background: var(--color-error);
-  color: #fff;
-}
-.empty {
-  text-align: center;
-  padding: 32px;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-}
+@import './WebLauncher.css';
 </style>

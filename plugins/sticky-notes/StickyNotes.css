@@ -1,0 +1,56 @@
+/* @author ixxxxoooo */
+/* 便签插件全局容器样式 */
+
+.sticky-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  user-select: none;
+  overflow: hidden;
+  transition:
+    background-color 0.2s ease,
+    opacity 0.15s ease;
+  opacity: var(--note-opacity, 1);
+  background-color: var(--note-bg-light);
+  color: var(--note-text-light);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+:global(.dark) .sticky-container:not(.is-custom-color) {
+  background-color: var(--note-bg-dark);
+  color: var(--note-text-dark);
+}
+
+.sticky-container.is-custom-color {
+  background-color: var(--note-bg);
+  color: var(--note-text);
+}
+
+/* 字号阶梯 */
+.sticky-container.font-sm {
+  font-size: 12.5px;
+}
+.sticky-container.font-md {
+  font-size: 14px;
+}
+.sticky-container.font-lg {
+  font-size: 15.5px;
+}
+.sticky-container.font-xl {
+  font-size: 17px;
+}
+
+/* 抽屉平滑滑入动效 */
+.drawer-enter-active,
+.drawer-leave-active {
+  transition:
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+
+.drawer-enter-from,
+.drawer-leave-to {
+  transform: translateX(-100%);
+  opacity: 0;
+}
