@@ -1,8 +1,9 @@
-import { invoke } from '@tauri-apps/api/core';
 // @author ixxxxoooo
+import { invoke } from '@tauri-apps/api/core';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setLauncherShortcut, setSetting } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -72,7 +73,7 @@ export const useSettingsStore = defineStore('settings', () => {
       isLoaded.value = true;
     }
     catch (e) {
-      console.error('加载设置失败:', e);
+      logger.error('settings', '加载设置失败', e);
     }
     finally {
       isLoading.value = false;
@@ -207,7 +208,7 @@ export const useSettingsStore = defineStore('settings', () => {
       await emit('setting-changed', { key, value });
     }
     catch (e) {
-      console.warn('[settings] 广播设置变更事件失败:', e);
+      logger.warn('settings', '广播设置变更事件失败', e);
     }
     // 剪贴板开关立即生效
     if (key === 'clipboard_enabled') {

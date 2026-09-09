@@ -7,8 +7,8 @@ import { Settings2, X } from 'lucide-vue-next';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import {
-
   createEmptyData,
   deleteSession,
   getActiveSession,
@@ -24,6 +24,7 @@ import { useAiChatScroll } from './composables/useAiChatScroll';
 import { useAiChatStream } from './composables/useAiChatStream';
 
 const { t } = useI18n();
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器，字段由各插件自行定义
 const pluginData = inject<Record<string, any>>('pluginData', {});
 
 // ─── 状态 ───
@@ -132,7 +133,7 @@ async function loadConfig() {
       }
     }
     catch (e) {
-      console.warn('[ai-chat] 读取深度思考全局设置失败:', e);
+      logger.warn('ai-chat', '读取深度思考全局设置失败', e);
     }
   }
   catch (e) {
@@ -282,7 +283,7 @@ onMounted(async () => {
     unlisteners.push(unlisten);
   }
   catch (e) {
-    console.warn('[ai-chat] 监听设置变更事件失败:', e);
+    logger.warn('ai-chat', '监听设置变更事件失败', e);
   }
 });
 

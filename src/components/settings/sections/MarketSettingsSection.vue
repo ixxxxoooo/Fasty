@@ -23,6 +23,11 @@ function openPluginDetail(plugin: PluginInfo) {
 function closePluginDetail() {
   detailPlugin.value = null;
 }
+
+/** 提取 feature.cmds 中的字符串关键词（预计算，避免模板内 .filter()）（AGENTS.md 第 8 节） */
+function getStringCmds(cmds: (string | Record<string, unknown>)[]): string[] {
+  return cmds.filter((c): c is string => typeof c === 'string');
+}
 /** 插件市场搜索词 */
 const marketSearch = ref('');
 
@@ -142,18 +147,12 @@ async function handleReinstall(id: string) {
           <div class="detail-commands">
             <div v-for="feature in detailPlugin.features" :key="feature.code" class="detail-cmd-item">
               <div class="cmd-header">
-                <span class="cmd-title">{{
-                  feature.cmds.find((c: any) => typeof c === 'string') || feature.code
-                }}</span>
+                <span class="cmd-title">{{ getStringCmds(feature.cmds)[0] || feature.code }}</span>
                 <span v-if="feature.explain" class="cmd-subtitle">{{ feature.explain }}</span>
               </div>
-              <div v-if="feature.cmds.filter((c: any) => typeof c === 'string').length" class="cmd-keywords">
+              <div v-if="getStringCmds(feature.cmds).length" class="cmd-keywords">
                 <span class="keyword-label">{{ $t('webLauncher.keyword') }}：</span>
-                <span
-                  v-for="kw in feature.cmds.filter((c: any) => typeof c === 'string')"
-                  :key="String(kw)"
-                  class="keyword-tag"
-                >{{ kw }}</span>
+                <span v-for="kw in getStringCmds(feature.cmds)" :key="String(kw)" class="keyword-tag">{{ kw }}</span>
               </div>
             </div>
           </div>
@@ -202,7 +201,8 @@ async function handleReinstall(id: string) {
         <button
           v-for="cat in pluginCategories"
           :key="cat.key"
-          class="market-cat-btn" :class="[{ active: marketCategory === cat.key }]"
+          class="market-cat-btn"
+          :class="[{ active: marketCategory === cat.key }]"
           @click="marketCategory = cat.key"
         >
           {{ cat.label }}

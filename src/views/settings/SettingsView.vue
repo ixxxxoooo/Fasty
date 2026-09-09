@@ -35,6 +35,7 @@ import { formatShortcut, useKeyboard } from '@/composables/useKeyboard';
 import { hideWindow } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -147,10 +148,10 @@ async function detachSettingsWindow() {
       },
     });
     win.once('tauri://created', () => {
-      console.info('[settings] 独立窗口已创建:', label);
+      logger.info('settings', `独立窗口已创建: ${label}`);
     });
     win.once('tauri://error', (err) => {
-      console.error('设置分离窗口创建失败:', err);
+      logger.error('settings', '设置分离窗口创建失败', err);
     });
 
     // 与插件分离一致：主窗先回到首页再隐藏
@@ -158,7 +159,7 @@ async function detachSettingsWindow() {
     await hideWindow();
   }
   catch (e) {
-    console.error('分离设置窗口失败:', e);
+    logger.error('settings', '分离设置窗口失败', e);
   }
   finally {
     isOpeningDetach = false;
@@ -210,7 +211,7 @@ onMounted(async () => {
         isPinned.value = await win.isAlwaysOnTop();
       }
       catch (e) {
-        console.warn('[settings] 获取置顶状态失败:', e);
+        logger.warn('settings', '获取置顶状态失败', e);
       }
     }
   }

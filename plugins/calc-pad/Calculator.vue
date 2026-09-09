@@ -1,11 +1,11 @@
 <!-- @author ixxxxoooo -->
 <!-- 计算稿纸 — 多行输入实时计算，支持变量赋值 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { Check, ChevronDown, ChevronUp, Copy, Trash2 } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
-import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-vue-next';
 import { calculate } from '@/services/tauri';
 
 const { t } = useI18n();
@@ -14,10 +14,10 @@ const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface LineResult {
-  lineIndex: number;
-  expression: string;
-  result: string | null;
-  error: string | null;
+  lineIndex: number
+  expression: string
+  result: string | null
+  error: string | null
 }
 
 const route = useRoute();
@@ -26,7 +26,7 @@ const input = ref('');
 const lineResults = ref<LineResult[]>([]);
 const variables = ref<Record<string, number>>({});
 const historyExpanded = ref(false);
-const history = ref<Array<{ expression: string; result: string }>>([]);
+const history = ref<Array<{ expression: string, result: string }>>([]);
 const copiedIndex = ref<number | null>(null);
 
 /** 计算版本号，用于丢弃过期计算 */
@@ -45,9 +45,7 @@ const resultMap = computed(() => {
 });
 
 /** 对齐行与结果，供模板一次遍历 */
-const alignedLines = computed(() =>
-  lines.value.map((line, index) => ({ line, index, ...resultMap.value.get(index) })),
-);
+const alignedLines = computed(() => lines.value.map((line, index) => ({ line, index, ...resultMap.value.get(index) })));
 
 /**
  * 替换表达式中的变量引用
@@ -55,8 +53,8 @@ const alignedLines = computed(() =>
  * @returns 替换后的表达式
  */
 function substituteVariables(expr: string): string {
-  return expr.replace(/\b([a-zA-Z_]\w*)\b/g, (match) => {
-    if (Object.prototype.hasOwnProperty.call(variables.value, match)) {
+  return expr.replace(/\b([a-z_]\w*)\b/gi, (match) => {
+    if (Object.hasOwn(variables.value, match)) {
       return String(variables.value[match]);
     }
     return match;
@@ -77,22 +75,26 @@ async function evaluateLine(line: string, index: number, version: number) {
   }
 
   // 变量赋值
-  const assignMatch = trimmed.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
+  // eslint-disable-next-line regexp/no-super-linear-backtracking -- 变量赋值格式匹配，输入为单行计算表达式，不存在超线性回溯风险
+  const assignMatch = trimmed.match(/^([a-z_]\w*)\s*=\s*(.+)$/i);
   if (assignMatch) {
     const varName = assignMatch[1];
     const expr = substituteVariables(assignMatch[2]);
     try {
       const res = await calculate(expr);
       // 过期计算不写入变量，避免污染最新计算
-      if (version !== computeVersion) return;
+      if (version !== computeVersion)
+        return;
       if (res.success) {
         variables.value[varName] = parseFloat(res.data);
         updateLineResult(index, trimmed, res.data, null, version);
         addToHistory(trimmed, res.data);
-      } else {
+      }
+      else {
         updateLineResult(index, trimmed, null, res.error ?? t('calculator.calcFailed'), version);
       }
-    } catch (e) {
+    }
+    catch (e) {
       updateLineResult(index, trimmed, null, e instanceof Error ? e.message : t('calculator.calcFailed'), version);
     }
     return;
@@ -105,10 +107,12 @@ async function evaluateLine(line: string, index: number, version: number) {
     if (res.success) {
       updateLineResult(index, trimmed, res.data, null, version);
       addToHistory(trimmed, res.data);
-    } else {
+    }
+    else {
       updateLineResult(index, trimmed, null, res.error ?? t('calculator.calcFailed'), version);
     }
-  } catch (e) {
+  }
+  catch (e) {
     updateLineResult(index, trimmed, null, e instanceof Error ? e.message : t('calculator.calcFailed'), version);
   }
 }
@@ -123,12 +127,14 @@ function updateLineResult(
   error: string | null,
   version: number,
 ) {
-  if (version !== computeVersion) return;
-  const existing = lineResults.value.findIndex((r) => r.lineIndex === index);
+  if (version !== computeVersion)
+    return;
+  const existing = lineResults.value.findIndex(r => r.lineIndex === index);
   const entry: LineResult = { lineIndex: index, expression, result, error };
   if (existing >= 0) {
     lineResults.value[existing] = entry;
-  } else {
+  }
+  else {
     lineResults.value.push(entry);
   }
 }
@@ -138,9 +144,11 @@ function updateLineResult(
  */
 function addToHistory(expression: string, result: string) {
   const last = history.value[0];
-  if (last && last.expression === expression && last.result === result) return;
+  if (last && last.expression === expression && last.result === result)
+    return;
   history.value.unshift({ expression, result });
-  if (history.value.length > 50) history.value.pop();
+  if (history.value.length > 50)
+    history.value.pop();
 }
 
 /**
@@ -151,11 +159,13 @@ function addToHistory(expression: string, result: string) {
 async function copyResult(result: string, index: number) {
   try {
     await fasty.clipboard.write(result);
-  } catch {
+  }
+  catch {
     return;
   }
   copiedIndex.value = index;
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedIndex.value = null), 1500);
 }
 
@@ -171,10 +181,11 @@ function handleClear() {
 function loadInitialContent() {
   if (pluginData.content) {
     input.value = pluginData.content;
-  } else {
-    const initial =
-      (typeof route.query.initialContent === 'string' ? route.query.initialContent : '') ||
-      (typeof route.query.text === 'string' ? route.query.text : '');
+  }
+  else {
+    const initial
+      = (typeof route.query.initialContent === 'string' ? route.query.initialContent : '')
+        || (typeof route.query.text === 'string' ? route.query.text : '');
     if (initial) {
       input.value = initial;
     }
@@ -184,14 +195,16 @@ function loadInitialContent() {
 /** 防抖计算所有行；同步到 pluginData */
 watch(input, () => {
   pluginData.content = input.value;
-  if (evalTimer) clearTimeout(evalTimer);
+  if (evalTimer)
+    clearTimeout(evalTimer);
   const version = ++computeVersion;
   evalTimer = setTimeout(async () => {
     variables.value = {};
     lineResults.value = [];
     const currentLines = input.value.split('\n');
     for (let i = 0; i < currentLines.length; i++) {
-      if (version !== computeVersion) return;
+      if (version !== computeVersion)
+        return;
       await evaluateLine(currentLines[i], i, version);
     }
   }, 200);
@@ -202,8 +215,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (evalTimer) clearTimeout(evalTimer);
-  if (copyTimer) clearTimeout(copyTimer);
+  if (evalTimer)
+    clearTimeout(evalTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
 });
 </script>
 
@@ -262,7 +277,7 @@ onUnmounted(() => {
         {{ $t('calculator.historyCount', { n: history.length }) }}
       </button>
       <ul v-if="historyExpanded" class="history-list">
-        <li v-for="(item, index) in history" :key="index" class="history-item">
+        <li v-for="item in history" :key="`${item.expression}=${item.result}`" class="history-item">
           <span class="history-expr">{{ item.expression }}</span>
           <span class="history-eq">=</span>
           <span class="history-result">{{ item.result }}</span>

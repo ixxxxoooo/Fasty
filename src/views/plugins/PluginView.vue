@@ -87,6 +87,7 @@ provide('chromeMode', chromeMode);
  * 插件数据共享容器 —— 用于分离窗口时携带当前数据
  * 各插件组件通过 inject('pluginData') 获取并读写
  */
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为各插件共享的动态存储容器，字段由插件自行定义
 const pluginData = reactive<Record<string, any>>({});
 provide('pluginData', pluginData);
 
@@ -315,8 +316,8 @@ async function exitToBackground() {
       const win = getCurrentWebviewWindow();
       await win.hide();
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('pluginView', '隐藏窗口失败（非 Tauri 环境可忽略）', e);
     }
   }
   else {
@@ -353,8 +354,8 @@ async function stopRunning() {
       const win = getCurrentWebviewWindow();
       await win.destroy();
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('pluginView', '销毁窗口失败', e);
     }
   }
   else {
@@ -578,8 +579,8 @@ async function closeWindow() {
     const win = getCurrentWebviewWindow();
     await win.destroy();
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('pluginView', '关闭独立窗口失败', e);
   }
 }
 
@@ -590,8 +591,8 @@ async function togglePin() {
     isPinned.value = !isPinned.value;
     await win.setAlwaysOnTop(isPinned.value);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('pluginView', '切换钉住状态失败', e);
   }
 }
 
@@ -616,8 +617,8 @@ function readSavedDetachSize(pluginId: string): { width: number, height: number 
       return { width: parsed.width, height: parsed.height };
     }
   }
-  catch {
-    // 忽略损坏数据
+  catch (e: unknown) {
+    logger.debug('pluginView', '解析分离窗口尺寸缓存失败', e);
   }
   return null;
 }
@@ -627,8 +628,8 @@ function saveDetachSize(pluginId: string, size: { width: number, height: number 
   try {
     localStorage.setItem(detachSizeKey(pluginId), JSON.stringify(size));
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.warn('pluginView', '保存分离窗口尺寸失败', e);
   }
 }
 
@@ -833,6 +834,7 @@ onMounted(async () => {
   const rawData = route.query.data;
   if (typeof rawData === 'string' && rawData) {
     try {
+      // eslint-disable-next-line ts/no-explicit-any -- JSON.parse 返回值为动态插件数据
       const parsed = JSON.parse(rawData) as Record<string, any>;
       Object.assign(pluginData, parsed);
       logger.debug('pluginView', '已恢复插件数据', parsed);

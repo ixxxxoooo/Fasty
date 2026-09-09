@@ -1049,14 +1049,17 @@ onMounted(async () => {
       isDragOver.value = false;
     };
     window.addEventListener('blur', clearDragOverlay);
-    document.addEventListener('visibilitychange', () => {
+    // 使用具名函数，确保 onUnmounted 时能正确 removeEventListener（AGENTS.md 第 12 节）
+    const onVisibilityChange = () => {
       if (document.hidden)
         clearDragOverlay();
-    });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     // 在 onUnmounted 中会一并清理（因为组件会被完全卸载）
     dragUnlisteners.push(unlisten, unlistenHover, unlistenLeave, unlistenOver);
     dragUnlisteners.push(() => {
       window.removeEventListener('blur', clearDragOverlay);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     });
   }
   catch {

@@ -33,6 +33,7 @@ interface MemoNote {
   updatedAt: number
 }
 
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
 const rawPluginData = inject<any>('pluginData');
 const notes = ref<MemoNote[]>([]);
 const activeId = ref<string | null>(null);
@@ -48,6 +49,7 @@ let autoSaveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let autoSaveHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
 /** 获取宿主注入的插件存储容器（兼容普通 reactive 对象与 Ref） */
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 动态存储容器返回类型
 function getStorage(): Record<string, any> | null {
   if (!rawPluginData)
     return null;
@@ -475,6 +477,9 @@ watch(filteredNotes, (list) => {
 });
 
 onUnmounted(async () => {
+  // 销毁 TipTap 编辑器实例，防止内存泄漏（AGENTS.md 第 12 节）
+  editor.value?.destroy();
+
   if (autoSaveDebounceTimer) {
     clearTimeout(autoSaveDebounceTimer);
   }

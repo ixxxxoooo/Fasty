@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import type { AiChatMessage } from '../aiChatStore';
 import { ArrowDown, Bot, Brain, Check, ChevronDown, Copy, Loader2, User } from 'lucide-vue-next';
+import { computed } from 'vue';
 import { renderMarkdown } from '@/composables/useMarkdown';
 
 const props = defineProps<{
@@ -33,13 +34,21 @@ function setStreamingReasoningEl(el: unknown) {
   props.bindStreamingReasoningEl(el instanceof HTMLDivElement ? el : null);
 }
 
-function messageHtml(content: string): string {
-  return renderMarkdown(content);
-}
+// 预缓存已完成消息的 Markdown 渲染结果，避免每次 render 都重新解析（AGENTS.md 第 8 节）
+const messagesHtmlCache = computed(() =>
+  props.messages.map(msg => ({
+    content: msg.content ? renderMarkdown(msg.content) : '',
+    reasoning: msg.reasoning_content ? renderMarkdown(msg.reasoning_content) : '',
+  })),
+);
 
-function reasoningHtml(content: string): string {
-  return renderMarkdown(content);
-}
+// 流式输出内容单独 computed，仅在流式内容变化时重算
+const streamContentHtml = computed(() =>
+  props.currentStreamContent ? renderMarkdown(props.currentStreamContent) : '',
+);
+const streamReasoningHtml = computed(() =>
+  props.currentReasoningContent ? renderMarkdown(props.currentReasoningContent) : '',
+);
 </script>
 
 <template>
@@ -57,7 +66,7 @@ function reasoningHtml(content: string): string {
         </p>
       </div>
 
-      <div v-for="(msg, idx) in messages" :key="idx" class="message" :class="[msg.role]">
+      <div v-for="(msg, idx) in messages" :key="msg.timestamp" class="message" :class="[msg.role]">
         <div v-if="msg.role === 'assistant'" class="message-avatar">
           <Bot :size="14" />
         </div>
@@ -68,12 +77,12 @@ function reasoningHtml(content: string): string {
               <span>{{ $t('aiChat.thinkingDone') }}</span>
               <ChevronDown :size="11" class="reasoning-caret" />
             </summary>
-            <div class="reasoning-content" v-html="reasoningHtml(msg.reasoning_content)" />
+            <div class="reasoning-content" v-html="messagesHtmlCache[idx].reasoning" />
           </details>
           <div
             v-if="msg.role === 'assistant' && msg.content"
             class="message-content markdown-body"
-            v-html="messageHtml(msg.content)"
+            v-html="messagesHtmlCache[idx].content"
           />
           <div v-else-if="msg.role === 'assistant' && !msg.content" class="message-content empty-content-hint">
             ⚠️ {{ $t('aiChat.noContentGenerated') }}
@@ -108,11 +117,11 @@ function reasoningHtml(content: string): string {
               :ref="setStreamingReasoningEl"
               class="reasoning-content"
               @scroll="emit('reasoningScroll')"
-              v-html="reasoningHtml(currentReasoningContent)"
+              v-html="streamReasoningHtml"
             />
           </details>
           <div v-if="currentStreamContent" class="message-content markdown-body">
-            <div v-html="messageHtml(currentStreamContent)" />
+            <div v-html="streamContentHtml" />
             <span class="cursor-blink">▊</span>
           </div>
           <div v-else-if="!currentReasoningContent" class="message-content streaming-placeholder">

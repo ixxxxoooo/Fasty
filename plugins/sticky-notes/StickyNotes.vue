@@ -12,9 +12,11 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { getMarkdownIt } from '@/composables/useMarkdown';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { DEFAULT_SETTINGS, getColorTheme, getNextRandomColor, NOTE_COLORS } from './constants';
 
 const { t } = useI18n();
+// eslint-disable-next-line ts/no-explicit-any -- useRoute() 在独立窗口中不可用，需要 catch 后赋 null
 let route: any = null;
 try {
   route = useRoute();
@@ -22,6 +24,7 @@ try {
 catch {
   route = null;
 }
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
 const pluginData = inject<Record<string, any>>('pluginData', {});
 
 // ─────────────────────── 数据状态 ───────────────────────
@@ -145,8 +148,8 @@ async function broadcastSync() {
     const { emit } = await import('@tauri-apps/api/event');
     await emit('sticky-notes:sync', { lastActiveId: currentNoteId.value });
   }
-  catch {
-    // 忽略异常
+  catch (e: unknown) {
+    logger.debug('StickyNotes', '广播同步失败（非 Tauri 环境可忽略）', e);
   }
 }
 
@@ -160,15 +163,15 @@ async function saveAllData(shouldBroadcast = true) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value));
   }
-  catch {
-    // 忽略异常
+  catch (e: unknown) {
+    logger.warn('StickyNotes', 'localStorage 保存失败', e);
   }
   try {
     await fasty.db.put('sticky-notes', 'notes_v3', JSON.stringify(payload));
     await fasty.db.put('sticky-notes', 'settings_v3', JSON.stringify(settings.value));
   }
-  catch {
-    // 忽略异常
+  catch (e: unknown) {
+    logger.warn('StickyNotes', 'SQLite 保存失败', e);
   }
   if (shouldBroadcast) {
     void broadcastSync();
@@ -743,6 +746,9 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  // 销毁 TipTap 编辑器实例，防止内存泄漏（AGENTS.md 第 12 节）
+  editor.value?.destroy();
+
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', onKeydown);
   }

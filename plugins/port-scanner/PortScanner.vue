@@ -141,7 +141,8 @@ onUnmounted(() => {
         <span v-if="queryResults.length" class="tab-count">{{ queryResults.length }}</span>
       </button>
       <button
-        class="tab-btn" :class="[{ active: activeTab === 'listening' }]"
+        class="tab-btn"
+        :class="[{ active: activeTab === 'listening' }]"
         @click="
           activeTab = 'listening';
           loadListening();
@@ -177,7 +178,7 @@ onUnmounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(p, i) in queryResults" :key="i">
+          <tr v-for="p in queryResults" :key="p.port">
             <td class="mono">
               {{ p.port }}
             </td>
@@ -218,7 +219,7 @@ onUnmounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(p, i) in listeningPorts" :key="i" @click="copyText(String(p.port), `lp-${i}`)">
+          <tr v-for="p in listeningPorts" :key="p.port" @click="copyText(String(p.port), `lp-${p.port}`)">
             <td class="mono port-num">
               {{ p.port }}
             </td>

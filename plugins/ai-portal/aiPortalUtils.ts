@@ -289,7 +289,7 @@ export function generateCapsuleInjectionScript(providerId: AiProviderId, initial
         capsule.style.top = Math.max(0, saved.top) + 'px';
         capsule.style.right = 'auto';
       }
-    } catch (e) {}
+    } catch (e) { console.warn('[Fasty] 胶囊位置恢复失败', e); }
 
     var grip = document.createElement('div');
     grip.className = 'fasty-capsule-grip';
@@ -412,7 +412,7 @@ export function generateCapsuleInjectionScript(providerId: AiProviderId, initial
             left: parseFloat(capsule.style.left) || 0,
             top: parseFloat(capsule.style.top) || 0,
           }));
-        } catch (err) {}
+        } catch (err) { console.warn('[Fasty] 胶囊位置保存失败', err); }
       }
       capsule.classList.remove('dragging');
       dragState = null;
@@ -639,7 +639,7 @@ try {
   sessionStorage.clear();
   if (__pos) localStorage.setItem(${posKey}, __pos);
   location.href = ${safeUrl};
-} catch(e) {}
+} catch(e) { console.warn('[Fasty] 清理存储失败', e); }
 `.trim();
 
   try {

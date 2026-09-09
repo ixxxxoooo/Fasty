@@ -248,8 +248,8 @@ async function loadWeather(city: CityLocation) {
       // 忽略
     }
   }
-  catch (e: any) {
-    errorMsg.value = e?.message || t('weather.fetchFailed');
+  catch (e: unknown) {
+    errorMsg.value = e instanceof Error ? e.message : t('weather.fetchFailed');
   }
   finally {
     isLoading.value = false;
@@ -559,7 +559,12 @@ watch(
           {{ t('weather.hourlyForecast') }}
         </h2>
         <div class="hourly-scroll-container">
-          <div v-for="(item, idx) in weatherData.hourly" :key="idx" class="hourly-item" :class="{ active: idx === 0 }">
+          <div
+            v-for="(item, idx) in weatherData.hourly"
+            :key="item.displayTime"
+            class="hourly-item"
+            :class="{ active: idx === 0 }"
+          >
             <span class="hourly-time">{{ item.displayTime }}</span>
             <div class="hourly-icon">
               <Sun v-if="item.weatherIcon === 'sun'" :size="20" class="sun" />
@@ -588,7 +593,12 @@ watch(
           {{ t('weather.dailyForecast') }}
         </h2>
         <div class="daily-list">
-          <div v-for="(day, idx) in weatherData.daily" :key="idx" class="daily-row" :class="{ is_today: idx === 0 }">
+          <div
+            v-for="(day, idx) in weatherData.daily"
+            :key="day.displayDay"
+            class="daily-row"
+            :class="{ is_today: idx === 0 }"
+          >
             <div class="daily-day-name">
               {{ day.displayDay }}
             </div>

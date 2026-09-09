@@ -1,12 +1,13 @@
+import { createPinia } from 'pinia';
 // @author ixxxxoooo
 import { createApp } from 'vue';
-import { createPinia } from 'pinia';
 import App from './App.vue';
-import router from './router';
 import i18n from './locales';
-import './assets/main.css';
+import router from './router';
 import { applyBootThemeEarly } from './utils/bootCache';
 import { setupDesktopInteraction } from './utils/desktopInteraction';
+import { logger } from './utils/logger';
+import './assets/main.css';
 
 // 同步应用缓存主题，早于 Vue 挂载，降低首次唤起白闪
 applyBootThemeEarly();
@@ -15,6 +16,18 @@ applyBootThemeEarly();
 setupDesktopInteraction();
 
 const app = createApp(App);
+
+// Vue 全局错误捕获 — 防止插件运行时异常导致白屏（AGENTS.md 第 10 节）
+app.config.errorHandler = (err, instance, info) => {
+  const componentName = instance?.$options?.name || instance?.$options?.__name || '未知组件';
+  logger.error('Vue', `组件 [${componentName}] 发生未捕获错误 (${info})`, err);
+};
+
+app.config.warnHandler = (msg, instance, trace) => {
+  const componentName = instance?.$options?.name || instance?.$options?.__name || '未知组件';
+  logger.warn('Vue', `组件 [${componentName}] 警告: ${msg}`, trace);
+};
+
 app.use(createPinia());
 app.use(i18n);
 app.use(router);
