@@ -1,11 +1,11 @@
+import { invoke } from '@tauri-apps/api/core';
+import { emitTo, listen } from '@tauri-apps/api/event';
+import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
 // 超级面板携带规则回归测试：
 // 规则 = 「有选中文本时，常用工具宫格 / 最近使用进入插件必须携带 text + initialContent；无选中文本则不携带」
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { flushPromises } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
-import { listen, emitTo } from '@tauri-apps/api/event';
-import { invoke } from '@tauri-apps/api/core';
 import SuperPanelView from '../SuperPanelView.vue';
 
 vi.mock('@/services/tauri', () => ({
@@ -32,12 +32,12 @@ function findShowHandler(): ((payload: { payload: any }) => void) | null {
 }
 
 /** 最近一次发射到 launcher 的 super-panel-navigate 载荷 */
-function lastNavigatePayload(): { pluginId: string; query: Record<string, string> } | null {
+function lastNavigatePayload(): { pluginId: string, query: Record<string, string> } | null {
   const calls = (emitTo as unknown as ReturnType<typeof vi.fn>).mock.calls;
   for (let i = calls.length - 1; i >= 0; i -= 1) {
     const c = calls[i];
     if (c[0] === 'launcher' && c[1] === 'super-panel-navigate') {
-      return c[2] as { pluginId: string; query: Record<string, string> };
+      return c[2] as { pluginId: string, query: Record<string, string> };
     }
   }
   return null;
@@ -52,7 +52,8 @@ async function mountPanel() {
 /** 模拟超级面板被唤起并携带指定选中文本 */
 async function triggerSelection(selectedText: string, recents: unknown[] = []) {
   (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (cmd: string) => {
-    if (cmd === 'get_recent_usage') return recents;
+    if (cmd === 'get_recent_usage')
+      return recents;
     return undefined;
   });
   const handler = findShowHandler();
@@ -61,7 +62,7 @@ async function triggerSelection(selectedText: string, recents: unknown[] = []) {
   await flushPromises();
 }
 
-describe('SuperPanelView 携带规则（有选中文本必须携带）', () => {
+describe('superPanelView 携带规则（有选中文本必须携带）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -126,5 +127,51 @@ describe('SuperPanelView 携带规则（有选中文本必须携带）', () => {
     expect(nav!.pluginId).toBe('timestamp-converter');
     expect(nav!.query.text).toBe('1234567890');
     expect(nav!.query.initialContent).toBe('1234567890');
+  });
+
+  it('常用工具宫格：点击剪贴板历史即使有选中文本也绝不携带 text 与 initialContent', async () => {
+    const wrapper = await mountPanel();
+    await triggerSelection('1234567890');
+
+    const tabBtns = wrapper.findAll('.sp-tab-btn');
+    await tabBtns[1].trigger('click');
+
+    const toolCards = wrapper.findAll('.sp-tool-card');
+    expect(toolCards.length).toBeGreaterThanOrEqual(2);
+    await toolCards[1].trigger('click');
+    await flushPromises();
+
+    const nav = lastNavigatePayload();
+    expect(nav).not.toBeNull();
+    expect(nav!.pluginId).toBe('clipboard-history');
+    expect(nav!.query.text).toBeUndefined();
+    expect(nav!.query.initialContent).toBeUndefined();
+  });
+
+  it('最近使用：进入剪贴板历史即使有选中文本也不携带 text 与 initialContent', async () => {
+    const recents = [
+      {
+        id: 'plugin:clipboard-history',
+        plugin_id: 'clipboard-history',
+        title: '剪贴板历史',
+        item_type: 'plugin',
+      },
+    ];
+    const wrapper = await mountPanel();
+    await triggerSelection('1234567890', recents);
+
+    const tabBtns = wrapper.findAll('.sp-tab-btn');
+    await tabBtns[1].trigger('click');
+
+    const recentRow = wrapper.find('.sp-recent-row');
+    expect(recentRow.exists()).toBe(true);
+    await recentRow.trigger('click');
+    await flushPromises();
+
+    const nav = lastNavigatePayload();
+    expect(nav).not.toBeNull();
+    expect(nav!.pluginId).toBe('clipboard-history');
+    expect(nav!.query.text).toBeUndefined();
+    expect(nav!.query.initialContent).toBeUndefined();
   });
 });

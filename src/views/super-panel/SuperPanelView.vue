@@ -78,6 +78,13 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   return getPluginIconComponent(fallbackIcon || 'puzzle');
 }
 
+/** 是否需要透传选中文本给插件（剪贴板历史作为历史管理工具，绝不透传选中文本，避免污染搜索框） */
+function getPluginExtraQuery(targetPluginId: string): Record<string, string> | undefined {
+  if (targetPluginId === 'clipboard-history')
+    return undefined;
+  return selectedText.value ? { text: selectedText.value } : undefined;
+}
+
 const renderedQuickTools = computed(() => {
   return configuredToolIds.value.map((id) => {
     const meta = KNOWN_TOOLS_META[id];
@@ -87,7 +94,7 @@ const renderedQuickTools = computed(() => {
       id,
       name,
       iconComponent: resolvePluginIcon(id, meta?.fallbackIcon),
-      action: () => launchQuickTool(id, selectedText.value ? { text: selectedText.value } : undefined),
+      action: () => launchQuickTool(id, getPluginExtraQuery(id)),
     };
   });
 });
@@ -198,7 +205,7 @@ const { actionList } = useSuperPanelActions({
   selectPluginMatch,
 });
 
-const { adjustWindowHeight, initResizeObserver } = useSuperPanelLayout([
+const { adjustWindowHeight, initResizeObserver, setPopupDirection } = useSuperPanelLayout([
   actionList,
   inlineAction,
   activeTab,
@@ -418,7 +425,7 @@ async function handleRecentClick(item: RecentUsageItem) {
     return;
   }
   const pid = item.plugin_id || item.id.replace(/^plugin:/, '');
-  await launchQuickTool(pid, selectedText.value ? { text: selectedText.value } : undefined);
+  await launchQuickTool(pid, getPluginExtraQuery(pid));
 }
 
 async function closePanel() {
@@ -488,7 +495,7 @@ function handleKeydown(e: KeyboardEvent) {
           const toolId = configuredToolIds.value[idx];
           if (toolId) {
             e.preventDefault();
-            void launchQuickTool(toolId, selectedText.value ? { text: selectedText.value } : undefined);
+            void launchQuickTool(toolId, getPluginExtraQuery(toolId));
           }
         }
       }
@@ -601,8 +608,13 @@ onMounted(async () => {
     windowInfo: ActiveWindowInfo | null
     matches: ContentMatchResult[]
     previews: SmartPreview[]
+    direction?: { x: string, y: 'down' | 'up' }
+    initialHeight?: number
   }>('super-panel-show-v2', async (event) => {
     const data = event.payload;
+    if (data.direction?.y) {
+      setPopupDirection(data.direction.y, data.initialHeight);
+    }
     selectedText.value = data.selectedText || '';
     windowInfo.value = data.windowInfo || null;
     pluginMatches.value = data.matches || [];

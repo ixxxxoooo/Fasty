@@ -44,6 +44,9 @@ static LAST_MOUSE_X: AtomicU64 = AtomicU64::new(0);
 /// 最新记录的鼠标全局 Y 坐标
 static LAST_MOUSE_Y: AtomicU64 = AtomicU64::new(0);
 
+/// 是否已记录过有效的鼠标移动事件
+static HAS_MOUSE_MOVED: AtomicBool = AtomicBool::new(false);
+
 /// 鼠标中键触发是否启用（缓存）
 static MIDDLE_CLICK_ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -81,11 +84,11 @@ fn now_ms() -> u64 {
         .as_millis() as u64
 }
 
-/// 获取最后记录的鼠标位置（如果有效）
+/// 获取最后记录的鼠标位置（多显示器下支持负坐标，如左侧/上方副屏）
 pub fn get_last_cursor_position() -> Option<(f64, f64)> {
-    let x = load_f64(&LAST_MOUSE_X);
-    let y = load_f64(&LAST_MOUSE_Y);
-    if x > 0.0 || y > 0.0 {
+    if HAS_MOUSE_MOVED.load(Ordering::SeqCst) {
+        let x = load_f64(&LAST_MOUSE_X);
+        let y = load_f64(&LAST_MOUSE_Y);
         Some((x, y))
     } else {
         None
@@ -303,6 +306,7 @@ fn start_cg_event_tap() {
             let pos = CGEventGetLocation(event);
             store_f64(&LAST_MOUSE_X, pos.x);
             store_f64(&LAST_MOUSE_Y, pos.y);
+            HAS_MOUSE_MOVED.store(true, Ordering::SeqCst);
 
             match event_type {
                 K_CG_EVENT_RIGHT_MOUSE_DOWN => {

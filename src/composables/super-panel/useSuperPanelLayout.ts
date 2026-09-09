@@ -1,5 +1,5 @@
 import type { WatchSource } from 'vue';
-import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
+import { getCurrentWindow, LogicalPosition, LogicalSize } from '@tauri-apps/api/window';
 // @author ixxxxoooo
 // 超级面板窗口高度自适应 composable
 import { nextTick, onUnmounted, watch } from 'vue';
@@ -10,12 +10,25 @@ const ROOT_SELECTOR = '.super-panel-root';
 let lastAppliedHeight = 0;
 let adjustRafId: number | null = null;
 let resizeObserver: ResizeObserver | null = null;
+let popupDirY: 'down' | 'up' = 'down';
 
 /**
  * 超级面板窗口高度自适应
  * @param watchSources 内容变化时需重新计算高度的响应式源
  */
 export function useSuperPanelLayout(watchSources: WatchSource<unknown>[] = []) {
+  /**
+   * 设置当前垂直弹出方向与初始参考高度（由后端 super-panel-show-v2 事件驱动）
+   * @param dir 垂直弹出方向：'down'（向下）或 'up'（向上）
+   * @param initialHeight 窗口初始逻辑高度（默认 320）
+   */
+  function setPopupDirection(dir: 'down' | 'up', initialHeight?: number) {
+    popupDirY = dir;
+    if (initialHeight && initialHeight > 0) {
+      lastAppliedHeight = initialHeight;
+    }
+  }
+
   /** 动态调整独立浮动窗口高度 */
   async function adjustWindowHeight() {
     await nextTick();
@@ -31,9 +44,17 @@ export function useSuperPanelLayout(watchSources: WatchSource<unknown>[] = []) {
         const naturalHeight = Math.max(scrollH, rectH);
         const targetHeight = Math.min(Math.max(Math.ceil(naturalHeight), 120), 620);
         if (Math.abs(targetHeight - lastAppliedHeight) >= 2) {
+          const win = getCurrentWindow();
+          const heightDelta = targetHeight - lastAppliedHeight;
           lastAppliedHeight = targetHeight;
           try {
-            await getCurrentWindow().setSize(new LogicalSize(390, targetHeight));
+            // 当向上弹出时，窗口尺寸伸缩必须以底边为锚点，保持底边与鼠标光标距离恒定（<= 10px）
+            if (popupDirY === 'up') {
+              const currentPos = await win.innerPosition();
+              const newY = currentPos.y - heightDelta;
+              await win.setPosition(new LogicalPosition(currentPos.x, newY));
+            }
+            await win.setSize(new LogicalSize(390, targetHeight));
           }
           catch {
             // 忽略平台特定微缩放异常
@@ -91,5 +112,6 @@ export function useSuperPanelLayout(watchSources: WatchSource<unknown>[] = []) {
     adjustWindowHeight,
     initResizeObserver,
     destroyLayout,
+    setPopupDirection,
   };
 }
