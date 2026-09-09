@@ -1,16 +1,19 @@
 <!-- @author ixxxxoooo -->
 <!-- Markdown 预览 — 实时编辑与预览，支持 GFM 语法 -->
 <script setup lang="ts">
-import { Check, Copy, Edit3, Eye } from 'lucide-vue-next';
-import { computed, inject, onMounted, ref, watch } from 'vue';
+import { Check, Copy, Edit3, Eye, Trash2 } from 'lucide-vue-next';
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import { renderMarkdown } from '@/composables/useMarkdown';
 import { fasty } from '@/services/fasty-api';
 
 const { t } = useI18n();
+const route = useRoute();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const input = ref('');
+const textareaRef = ref<HTMLTextAreaElement | null>(null);
 
 const viewMode = ref<'split' | 'edit' | 'preview'>('split');
 const copiedField = ref('');
@@ -23,8 +26,15 @@ watch(input, (v) => {
   pluginData.content = v;
 });
 
-function copyText(text: string, field: string) {
-  fasty.clipboard.write(text);
+async function copyText(text: string, field: string) {
+  try {
+    await fasty.clipboard.write(text);
+  }
+  catch {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+    }
+  }
   copiedField.value = field;
   if (copyTimer)
     clearTimeout(copyTimer);
@@ -32,16 +42,53 @@ function copyText(text: string, field: string) {
 }
 
 function copyHtml() {
-  copyText(rendered.value, 'html');
+  void copyText(rendered.value, 'html');
 }
 
-onMounted(() => {
-  if (pluginData.content) {
+function handleClear() {
+  input.value = '';
+  pluginData.content = '';
+  textareaRef.value?.focus();
+}
+
+function handleTab() {
+  const textarea = textareaRef.value;
+  if (!textarea)
+    return;
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const val = input.value;
+  input.value = `${val.substring(0, start)}  ${val.substring(end)}`;
+  nextTick(() => {
+    textarea.selectionStart = textarea.selectionEnd = start + 2;
+  });
+}
+
+function syncInputFromRouteOrPluginData() {
+  const fromQuery
+    = (typeof route?.query?.initialContent === 'string' ? route.query.initialContent : '')
+      || (typeof route?.query?.text === 'string' ? route.query.text : '');
+
+  if (fromQuery) {
+    input.value = fromQuery;
+  }
+  else if (pluginData.content !== undefined && pluginData.content !== '') {
     input.value = pluginData.content;
   }
-  else {
+  else if (!input.value) {
     input.value = t('markdown.defaultContent');
   }
+}
+
+watch(
+  () => [route?.query?.initialContent, route?.query?.text],
+  () => {
+    syncInputFromRouteOrPluginData();
+  },
+);
+
+onMounted(() => {
+  syncInputFromRouteOrPluginData();
 });
 </script>
 
@@ -60,18 +107,28 @@ onMounted(() => {
         </button>
       </div>
       <div class="toolbar-spacer" />
+      <button class="tool-btn" :title="$t('common.clear')" @click="handleClear">
+        <Trash2 :size="13" />
+      </button>
       <button class="tool-btn" :title="$t('markdown.copyMarkdown')" @click="copyText(input, 'md')">
         <Check v-if="copiedField === 'md'" :size="13" class="copied" />
         <Copy v-else :size="13" />
       </button>
       <button class="tool-btn" :title="$t('markdown.copyHtml')" @click="copyHtml">
-        HTML
+        <Check v-if="copiedField === 'html'" :size="13" class="copied" />
+        <span v-else>HTML</span>
       </button>
     </div>
 
     <div class="panels" :class="viewMode">
       <div v-if="viewMode !== 'preview'" class="edit-panel">
-        <textarea v-model="input" class="edit-textarea" :placeholder="$t('markdown.inputPlaceholder')" />
+        <textarea
+          ref="textareaRef"
+          v-model="input"
+          class="edit-textarea"
+          :placeholder="$t('markdown.inputPlaceholder')"
+          @keydown.tab.prevent="handleTab"
+        />
       </div>
       <div v-if="viewMode !== 'edit'" class="preview-panel">
         <div class="markdown-body" v-html="rendered" />
@@ -140,21 +197,27 @@ onMounted(() => {
   flex: 1;
   display: flex;
   overflow: hidden;
+  min-height: 0;
 }
 .panels.split .edit-panel,
 .panels.split .preview-panel {
   flex: 1;
+  min-width: 0;
 }
 .panels.edit .edit-panel {
   flex: 1;
+  min-width: 0;
 }
 .panels.preview .preview-panel {
   flex: 1;
+  min-width: 0;
 }
 .edit-panel {
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--color-border-light);
+  min-width: 0;
+  min-height: 0;
 }
 .panels.edit .edit-panel {
   border-right: none;
@@ -170,18 +233,23 @@ onMounted(() => {
   background: var(--color-bg-primary);
   resize: none;
   outline: none;
+  min-height: 0;
 }
 .preview-panel {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
   background: var(--color-bg-primary);
+  min-width: 0;
+  min-height: 0;
 }
 .markdown-body {
   padding: 16px;
   font-size: 14px;
   line-height: 1.7;
   color: var(--color-text-primary);
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 .copied {
   color: var(--color-success);
