@@ -16,13 +16,7 @@
       "code": "open",
       "explain": "记录和管理便签笔记",
       "icon": "sticky-note",
-      "cmds": [
-        "备忘录",
-        "memo",
-        "note",
-        "笔记",
-        "便签"
-      ]
+      "cmds": ["备忘录", "memo", "note", "笔记", "便签"]
     }
   ]
 }

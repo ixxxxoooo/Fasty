@@ -17,3 +17,33 @@ defineProps<{
     </span>
   </div>
 </template>
+
+<style scoped>
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.status-item {
+  color: var(--color-text-tertiary);
+}
+.status-hint {
+  display: flex;
+  gap: 8px;
+  color: var(--color-text-tertiary);
+}
+.status-hint kbd {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  background: var(--color-bg-tertiary);
+  border-radius: 2px;
+  border: 1px solid var(--color-border);
+}
+</style>

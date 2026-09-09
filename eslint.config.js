@@ -5,6 +5,21 @@ import antfu from '@antfu/eslint-config';
 export default antfu({
   vue: true,
   typescript: true,
+  // 仅检查手写源码，排除生成产物 / Rust 后端 / 文档 / 工程配置
+  // （避免 public/fasty-sdk.js、Cargo.toml、历史 md 代码块等产生 270+ 假 error，淹没真实问题）
+  ignores: [
+    'dist/**',
+    'coverage/**',
+    'public/**', // gen-sdk.ts 生成的 fasty-sdk.js
+    'src-tauri/**', // Rust 后端由 cargo/clippy 校验
+    '.specstory/**', // 历史设计文档快照
+    '.opencode/**',
+    '**/*.md', // 文档内代码块不参与 lint
+    '**/*.json',
+    '**/*.toml',
+    '**/*.yaml',
+    'vite.config.ts', // 根级工程配置，格式交由 prettier 管理
+  ],
   rules: {
     // ─── 代码质量（对应 AGENTS.md 第 7 节：文件拆分与组件设计） ───
     'max-depth': ['warn', 4], // 嵌套深度上限 4 层

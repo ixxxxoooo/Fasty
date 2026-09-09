@@ -3,13 +3,7 @@
 <script setup lang="ts">
 import type { AppContextMenuItem } from '@/composables/useAppContextMenu';
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import {
-
-  closeContextMenu,
-  isMenuVisible,
-  menuItems,
-  menuPosition,
-} from '@/composables/useAppContextMenu';
+import { closeContextMenu, isMenuVisible, menuItems, menuPosition } from '@/composables/useAppContextMenu';
 import { logger } from '@/utils/logger';
 
 const menuRef = ref<HTMLDivElement | null>(null);
@@ -38,14 +32,12 @@ function updatePosition() {
 
 /** 执行菜单项动作并关闭菜单 */
 async function onItemClick(item: AppContextMenuItem) {
-  if (item.disabled || item.separator)
-    return;
+  if (item.disabled || item.separator) return;
   closeContextMenu();
   if (item.action) {
     try {
       await item.action();
-    }
-    catch (err) {
+    } catch (err) {
       logger.error('context-menu', '执行菜单项动作失败', err);
     }
   }
@@ -53,8 +45,7 @@ async function onItemClick(item: AppContextMenuItem) {
 
 /** 外部点击关闭 */
 function handlePointerDown(e: PointerEvent) {
-  if (!isMenuVisible.value)
-    return;
+  if (!isMenuVisible.value) return;
   if (menuRef.value && !menuRef.value.contains(e.target as Node)) {
     closeContextMenu();
   }

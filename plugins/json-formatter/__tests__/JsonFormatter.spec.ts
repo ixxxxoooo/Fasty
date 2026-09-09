@@ -59,7 +59,7 @@ describe('jsonFormatter.vue', () => {
     vi.useRealTimers();
   });
 
-  it('组件能正常渲染，工具栏按钮不包含文本标签', async () => {
+  it('组件能正常渲染，工具栏按钮包含图文标签且保留快捷键提示', async () => {
     const wrapper = mountWithI18n(JsonFormatter, {
       global: {
         provide: { pluginData: {} },
@@ -68,10 +68,13 @@ describe('jsonFormatter.vue', () => {
     await flushPromises();
 
     expect(wrapper.exists()).toBe(true);
-    expect(wrapper.find('.btn-label').exists()).toBe(false);
 
     const buttons = wrapper.findAll('.toolbar-left .tool-btn');
     expect(buttons.length).toBe(4);
+    expect(buttons[0].text()).toContain('格式化');
+    expect(buttons[1].text()).toContain('压缩');
+    expect(buttons[2].text()).toContain('复制');
+    expect(buttons[3].text()).toContain('清空');
     expect(buttons[0].attributes('title')).toContain('⌘⇧F');
     expect(buttons[1].attributes('title')).toContain('⌘⇧M');
 

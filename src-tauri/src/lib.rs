@@ -71,15 +71,25 @@ pub(crate) fn toggle_window(app: &tauri::AppHandle) {
         if window.is_visible().unwrap_or(false) {
             let _ = window.hide();
         } else {
-            restore_and_show(&window);
+            show_window(app);
         }
     }
 }
 
 /// 显示 launcher 窗口（跟随鼠标所在显示器；同屏可保留上次位置）
+///
+/// 与 open_plugin 路径一致：异步等待前端首帧就绪后再显示，
+/// 消除冷启动「先白屏后内容」的闪烁（WebView 首帧合成完成前不 show）。
 pub(crate) fn show_window(app: &tauri::AppHandle) {
-    if let Some(window) = app.get_webview_window("launcher") {
-        restore_and_show(&window);
+    if app.get_webview_window("launcher").is_some() {
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            // 前端 notify_launcher_ui_ready 就绪信号；最多等 80ms 兜底避免卡死
+            shortcut_service::wait_for_launcher_ui_ready(80);
+            if let Some(w) = app_clone.get_webview_window("launcher") {
+                restore_and_show(&w);
+            }
+        });
     }
 }
 

@@ -257,17 +257,21 @@ watch(indent, () => {
     <div class="toolbar">
       <div class="toolbar-left">
         <button class="tool-btn primary" :title="$t('jsonFormatter.formatShortcut')" @click="handleFormat">
-          <AlignLeft :size="14" />
+          <AlignLeft :size="13" />
+          <span>{{ $t('jsonFormatter.format') }}</span>
         </button>
         <button class="tool-btn" :title="$t('jsonFormatter.minifyShortcut')" @click="handleMinify">
-          <Minimize2 :size="14" />
+          <Minimize2 :size="13" />
+          <span>{{ $t('jsonFormatter.minify') }}</span>
         </button>
         <button class="tool-btn" :disabled="!content" :title="$t('jsonFormatter.copy')" @click="handleCopy">
-          <Check v-if="copied" :size="14" class="copied-icon" />
-          <Copy v-else :size="14" />
+          <Check v-if="copied" :size="13" class="copied-icon" />
+          <Copy v-else :size="13" />
+          <span>{{ copied ? $t('common.copied') : $t('jsonFormatter.copy') }}</span>
         </button>
         <button class="tool-btn" :title="$t('jsonFormatter.clear')" @click="handleClear">
-          <Trash2 :size="14" />
+          <Trash2 :size="13" />
+          <span>{{ $t('jsonFormatter.clear') }}</span>
         </button>
       </div>
       <div class="toolbar-right">
@@ -315,37 +319,52 @@ watch(indent, () => {
   justify-content: space-between;
   padding: 4px 10px;
   border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
   gap: 8px;
   flex-shrink: 0;
 }
 
-.toolbar-left,
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .tool-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
+  gap: 4px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
+  white-space: nowrap;
+  transition: all 0.1s;
 }
 
 .tool-btn:hover:not(:disabled) {
-  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+  background: var(--color-bg-tertiary);
+}
+
+.tool-btn.primary {
   color: var(--color-accent);
-  background: var(--color-bg-secondary);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-weight: 600;
+}
+
+.tool-btn.primary:hover:not(:disabled) {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 
 .tool-btn:disabled {
@@ -353,16 +372,9 @@ watch(indent, () => {
   cursor: not-allowed;
 }
 
-.tool-btn.primary {
-  background: var(--color-accent);
-  color: #ffffff;
-  border-color: var(--color-accent);
-}
-
-.tool-btn.primary:hover:not(:disabled) {
-  background: var(--color-accent-hover, var(--color-accent));
-  opacity: 0.9;
-  color: #ffffff;
+.tool-btn:disabled:hover {
+  background: transparent;
+  color: var(--color-text-tertiary);
 }
 
 .copied-icon {

@@ -7,50 +7,34 @@
   "author": "ixxxxoooo",
   "description": "屏幕截图工具，支持区域/窗口/全屏截图，内置编辑器",
   "category": "utility",
-  "permissions": [
-    "clipboard.write",
-    "screen",
-    "filesystem"
-  ],
+  "permissions": ["clipboard.write", "screen", "filesystem"],
   "features": [
     {
       "code": "capture",
       "explain": "区域截图 / 窗口截图 / 全屏截图",
       "icon": "camera",
-      "cmds": [
-        "截图工具",
-        "截图",
-        "截屏",
-        "screenshot"
-      ]
+      "cmds": ["截图工具", "截图", "截屏", "screenshot"]
     },
     {
       "code": "area",
       "explain": "框选屏幕区域截图",
       "icon": "camera",
       "mainHide": true,
-      "cmds": [
-        "区域截图",
-        "框选"
-      ]
+      "cmds": ["区域截图", "框选"]
     },
     {
       "code": "fullscreen",
       "explain": "截取整个屏幕",
       "icon": "camera",
       "mainHide": true,
-      "cmds": [
-        "全屏截图"
-      ]
+      "cmds": ["全屏截图"]
     },
     {
       "code": "window",
       "explain": "点击选择窗口截图",
       "icon": "camera",
       "mainHide": true,
-      "cmds": [
-        "窗口截图"
-      ]
+      "cmds": ["窗口截图"]
     },
     {
       "code": "pin",

@@ -18,8 +18,8 @@ const DEFAULT_VISIBLE_COUNT = 20;
 const LOAD_MORE_STEP = 20;
 
 interface UseLauncherDisplayOptions {
-  pastedImage: Ref<PastedImageData | null>
-  imageActionItems: ComputedRef<SearchItem[]>
+  pastedImage: Ref<PastedImageData | null>;
+  imageActionItems: ComputedRef<SearchItem[]>;
 }
 
 export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
@@ -33,6 +33,9 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
 
   /** 后端已过滤的默认插件列表（内置 + 已启用） */
   const defaultPluginItems = ref<SearchItem[]>(readCachedDefaultItems() ?? []);
+
+  /** 默认列表是否仍在首次加载（无缓存时展示骨架，避免空白感） */
+  const isListLoading = ref(false);
 
   /** 是否有搜索词 */
   const hasQuery = computed(() => searchStore.query.trim().length > 0);
@@ -49,21 +52,20 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
     }
     if (hasQuery.value) {
       const push = searchStore.pushResults;
-      if (push.length === 0)
-        return searchStore.results;
+      if (push.length === 0) return searchStore.results;
       // 高优先级推送（计算器、显式查词 ?word 等 score >= 500）置顶显示
-      const highPush = push.filter(p => (p.score ?? 0) >= 500);
+      const highPush = push.filter((p) => (p.score ?? 0) >= 500);
       // 隐式轻量推送（如普通英文单词隐式匹配 score < 500）排在常规搜索结果之后
-      const lowPush = push.filter(p => (p.score ?? 0) < 500);
+      const lowPush = push.filter((p) => (p.score ?? 0) < 500);
       return [...highPush, ...searchStore.results, ...lowPush];
     }
-    const recent = recentStore.topRecent.map(item => ({
+    const recent = recentStore.topRecent.map((item) => ({
       ...item,
       subtitle: item.subtitle || t('common.recentUsage'),
     }));
     // 内置插件中去重最近使用已有的条目，避免重复显示
-    const recentIds = new Set(recent.map(i => i.id));
-    const builtins = defaultPluginItems.value.filter(i => !recentIds.has(i.id));
+    const recentIds = new Set(recent.map((i) => i.id));
+    const builtins = defaultPluginItems.value.filter((i) => !recentIds.has(i.id));
     return [...recent, ...builtins.slice(0, visibleCount.value)];
   });
 
@@ -75,7 +77,12 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
   /** 加载默认插件列表（先展示缓存，再后台刷新） */
   async function loadDefaultPluginItems() {
     try {
+      // 无缓存且列表为空时进入加载态，让 UI 显示骨架而非空白
+      if (defaultPluginItems.value.length === 0 && !hasQuery.value) {
+        isListLoading.value = true;
+      }
       const items = await getDefaultPluginItems();
+      isListLoading.value = false;
       // 空结果不覆盖已有缓存/列表，避免异步初始化竞态导致白屏空列表
       if (items.length === 0) {
         if (defaultPluginItems.value.length === 0) {
@@ -85,8 +92,8 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
       }
       defaultPluginItems.value = items;
       writeCachedDefaultItems(items);
-    }
-    catch (e) {
+    } catch (e) {
+      isListLoading.value = false;
       logger.error('launcher', '加载默认插件列表失败', e);
       // 保留缓存，避免清空成白屏空列表
     }
@@ -94,7 +101,7 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
 
   /** 插件启用/禁用状态变化后，重新拉取后端过滤结果 */
   watch(
-    () => pluginsStore.plugins.map(p => `${p.id}:${p.enabled}`).join(','),
+    () => pluginsStore.plugins.map((p) => `${p.id}:${p.enabled}`).join(','),
     () => {
       void loadDefaultPluginItems();
     },
@@ -102,10 +109,8 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
 
   /** 滚动接近底部时加载更多内置插件 */
   function handleLoadMore() {
-    if (hasQuery.value || pastedImage.value)
-      return;
-    if (visibleCount.value >= defaultPluginItems.value.length)
-      return;
+    if (hasQuery.value || pastedImage.value) return;
+    if (visibleCount.value >= defaultPluginItems.value.length) return;
     visibleCount.value += LOAD_MORE_STEP;
   }
 
@@ -128,6 +133,7 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
     selectedItem,
     visibleCount,
     defaultPluginItems,
+    isListLoading,
     loadDefaultPluginItems,
     handleLoadMore,
     resetVisibleCount,

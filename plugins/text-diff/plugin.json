@@ -7,10 +7,7 @@
   "author": "ixxxxoooo",
   "description": "左右双栏对比文本差异，支持语法高亮",
   "category": "development",
-  "permissions": [
-    "clipboard.read",
-    "clipboard.write"
-  ],
+  "permissions": ["clipboard.read", "clipboard.write"],
   "pluginSetting": {
     "height": 544
   },
@@ -19,13 +16,7 @@
       "code": "diff",
       "explain": "对比两段文本的差异",
       "icon": "file-diff",
-      "cmds": [
-        "文本对比",
-        "diff",
-        "对比",
-        "比较",
-        "差异"
-      ]
+      "cmds": ["文本对比", "diff", "对比", "比较", "差异"]
     }
   ]
 }

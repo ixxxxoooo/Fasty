@@ -49,12 +49,19 @@ const imagePaste = useLauncherImagePaste({
   handleHideWindow: () => handleHideWindowRef(),
 });
 
-const { pastedImage, imageActionItems, processPastedImage, handleImageAction, clearPastedImage, resetPastedImage }
-  = imagePaste;
+const { pastedImage, imageActionItems, processPastedImage, handleImageAction, clearPastedImage, resetPastedImage } =
+  imagePaste;
 
 // ── 搜索结果展示 ──
-const { displayResults, hasQuery, selectedItem, loadDefaultPluginItems, handleLoadMore, resetVisibleCount }
-  = useLauncherDisplay({ pastedImage, imageActionItems });
+const {
+  displayResults,
+  hasQuery,
+  selectedItem,
+  isListLoading,
+  loadDefaultPluginItems,
+  handleLoadMore,
+  resetVisibleCount,
+} = useLauncherDisplay({ pastedImage, imageActionItems });
 
 // ── 生命周期（clearLauncherState 稍后可用） ──
 let clearLauncherStateRef: () => void = () => {};
@@ -168,7 +175,7 @@ const actions = computed<ActionItem[]>(() => [
       :results="displayResults"
       :file-results="hasQuery && !pastedImage ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
-      :is-loading="searchStore.isLoading"
+      :is-loading="isListLoading || searchStore.isLoading"
       :section-label="
         pastedImage
           ? t('launcher.imageActionSection')
@@ -188,9 +195,7 @@ const actions = computed<ActionItem[]>(() => [
       <div class="match-panel" @click.stop>
         <div class="match-panel-header">
           <span class="match-panel-title">{{ t('launcher.selectPlugin', '选择要使用的功能') }}</span>
-          <button class="match-panel-close" @click="closeMatchPanel">
-            &times;
-          </button>
+          <button class="match-panel-close" @click="closeMatchPanel">&times;</button>
         </div>
         <div class="match-panel-list">
           <button

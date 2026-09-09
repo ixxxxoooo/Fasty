@@ -17,14 +17,14 @@ const cpuAlertThreshold = ref(80);
 const alertedPids = new Set<number>();
 
 interface ProcessInfo {
-  pid: number
-  name: string
-  cpu_usage: number
-  memory: number
-  status: string
-  exe: string
-  run_time: number
-  user: string
+  pid: number;
+  name: string;
+  cpu_usage: number;
+  memory: number;
+  status: string;
+  exe: string;
+  run_time: number;
+  user: string;
 }
 
 const processes = ref<ProcessInfo[]>([]);
@@ -54,11 +54,11 @@ const filteredProcesses = computed(() => {
   let list = processes.value;
   if (q) {
     list = list.filter(
-      p =>
-        p.name.toLowerCase().includes(q)
-        || String(p.pid).includes(q)
-        || p.exe.toLowerCase().includes(q)
-        || p.user.toLowerCase().includes(q),
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        String(p.pid).includes(q) ||
+        p.exe.toLowerCase().includes(q) ||
+        p.user.toLowerCase().includes(q),
     );
   }
   // 前端列排序（升/降序）
@@ -97,29 +97,24 @@ watch(searchQuery, () => {
 
 /** 加载进程列表（全量拉取，前端排序） */
 async function loadProcesses(isFirst = false) {
-  if (isFirst)
-    isInitialLoading.value = true;
+  if (isFirst) isInitialLoading.value = true;
   try {
     processes.value = await invoke<ProcessInfo[]>('get_processes', {
       limit: 1000,
     });
     // 检查高 CPU 进程告警
     checkCpuAlerts();
-  }
-  catch (e) {
+  } catch (e) {
     logger.error('process-manager', '获取进程列表失败', e);
-  }
-  finally {
-    if (isFirst)
-      isInitialLoading.value = false;
+  } finally {
+    if (isFirst) isInitialLoading.value = false;
   }
 }
 
 /** 滚动加载更多行 */
 function onListScroll() {
   const el = listRef.value;
-  if (!el || !hasMore.value)
-    return;
+  if (!el || !hasMore.value) return;
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - 60) {
     visibleCount.value = Math.min(visibleCount.value + 40, filteredProcesses.value.length);
   }
@@ -127,27 +122,24 @@ function onListScroll() {
 
 /** 终止进程 */
 async function handleKillProcess(pid: number, name: string) {
-  if (!confirm(t('processManager.killConfirm', { name, pid })))
-    return;
+  if (!confirm(t('processManager.killConfirm', { name, pid }))) return;
   killingPid.value = pid;
   try {
     const msg = await fasty.killProcess(pid);
     logger.info('process-manager', msg);
     // 乐观移除，避免刷新延迟造成“没杀掉”的错觉
-    processes.value = processes.value.filter(p => p.pid !== pid);
+    processes.value = processes.value.filter((p) => p.pid !== pid);
     await loadProcesses();
     // 若刷新后仍在列表中，提示用户可能被守护进程拉起
-    if (processes.value.some(p => p.pid === pid)) {
+    if (processes.value.some((p) => p.pid === pid)) {
       alert(t('processManager.killStillAlive', { name, pid }));
     }
-  }
-  catch (e: unknown) {
+  } catch (e: unknown) {
     const errorMessage = e instanceof Error ? e.message : String(e);
     logger.error('process-manager', `终止进程失败: ${errorMessage}`);
     alert(t('processManager.killFailed', { error: errorMessage }));
     await loadProcesses();
-  }
-  finally {
+  } finally {
     killingPid.value = null;
   }
 }
@@ -156,8 +148,7 @@ async function handleKillProcess(pid: number, name: string) {
 function toggleSort(field: typeof sortField.value) {
   if (sortField.value === field) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  }
-  else {
+  } else {
     sortField.value = field;
     // 数值列默认降序，文本列默认升序
     sortDir.value = field === 'cpu' || field === 'memory' || field === 'run_time' ? 'desc' : 'asc';
@@ -167,8 +158,7 @@ function toggleSort(field: typeof sortField.value) {
 
 /** 格式化字节 */
 function formatBytes(bytes: number): string {
-  if (bytes === 0)
-    return '0 B';
+  if (bytes === 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   return `${(bytes / 1024 ** i).toFixed(1)} ${units[i]}`;
@@ -176,42 +166,32 @@ function formatBytes(bytes: number): string {
 
 /** 格式化运行时间 */
 function formatRuntime(secs: number): string {
-  if (secs < 60)
-    return `${secs}s`;
-  if (secs < 3600)
-    return `${Math.floor(secs / 60)}m`;
-  if (secs < 86400)
-    return `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`;
+  if (secs < 60) return `${secs}s`;
+  if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+  if (secs < 86400) return `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`;
   return `${Math.floor(secs / 86400)}d`;
 }
 
 /** CPU 使用率颜色 */
 function cpuColor(usage: number): string {
-  if (usage > 80)
-    return 'var(--color-error)';
-  if (usage > 50)
-    return 'var(--color-warning)';
-  if (usage > 10)
-    return 'var(--color-accent)';
+  if (usage > 80) return 'var(--color-error)';
+  if (usage > 50) return 'var(--color-warning)';
+  if (usage > 10) return 'var(--color-accent)';
   return 'var(--color-text-primary)';
 }
 
 /** 内存颜色 */
 function memColor(bytes: number): string {
   const mb = bytes / (1024 * 1024);
-  if (mb > 1024)
-    return 'var(--color-error)';
-  if (mb > 500)
-    return 'var(--color-warning)';
+  if (mb > 1024) return 'var(--color-error)';
+  if (mb > 500) return 'var(--color-warning)';
   return 'var(--color-text-primary)';
 }
 
 /** 页面可见时才自动刷新 */
 function tickRefresh() {
-  if (!autoRefresh.value)
-    return;
-  if (document.visibilityState !== 'visible')
-    return;
+  if (!autoRefresh.value) return;
+  if (document.visibilityState !== 'visible') return;
   void loadProcesses();
 }
 
@@ -230,16 +210,14 @@ function checkCpuAlerts() {
     }
   }
   // 清理已结束的进程 PID
-  const currentPids = new Set(processes.value.map(p => p.pid));
+  const currentPids = new Set(processes.value.map((p) => p.pid));
   for (const pid of alertedPids) {
-    if (!currentPids.has(pid))
-      alertedPids.delete(pid);
+    if (!currentPids.has(pid)) alertedPids.delete(pid);
   }
 }
 
 onMounted(async () => {
-  if (pluginData.content)
-    searchQuery.value = pluginData.content;
+  if (pluginData.content) searchQuery.value = pluginData.content;
 
   subInputUnlisten = await fasty.setSubInput(
     ({ text }) => {
@@ -258,11 +236,9 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  if (subInputUnlisten)
-    subInputUnlisten();
+  if (subInputUnlisten) subInputUnlisten();
   void fasty.removeSubInput();
-  if (refreshTimer)
-    clearInterval(refreshTimer);
+  if (refreshTimer) clearInterval(refreshTimer);
 });
 </script>
 
@@ -272,21 +248,24 @@ onUnmounted(() => {
     <div class="toolbar">
       <div class="sort-group">
         <button
-          class="sort-btn" :class="[{ active: sortField === 'cpu' }]"
+          class="sort-btn"
+          :class="[{ active: sortField === 'cpu' }]"
           :title="$t('processManager.sortByCpu')"
           @click="toggleSort('cpu')"
         >
           <Cpu :size="12" /> {{ $t('processManager.cpu') }}
         </button>
         <button
-          class="sort-btn" :class="[{ active: sortField === 'memory' }]"
+          class="sort-btn"
+          :class="[{ active: sortField === 'memory' }]"
           :title="$t('processManager.sortByMemory')"
           @click="toggleSort('memory')"
         >
           <MemoryStick :size="12" /> {{ $t('processManager.memory') }}
         </button>
         <button
-          class="sort-btn" :class="[{ active: sortField === 'name' }]"
+          class="sort-btn"
+          :class="[{ active: sortField === 'name' }]"
           :title="$t('processManager.sortByName')"
           @click="toggleSort('name')"
         >
@@ -294,12 +273,12 @@ onUnmounted(() => {
         </button>
       </div>
       <label class="auto-refresh-toggle">
-        <input v-model="autoRefresh" type="checkbox">
+        <input v-model="autoRefresh" type="checkbox" />
         <span>{{ $t('processManager.autoRefresh') }}</span>
       </label>
       <label class="auto-refresh-toggle" :title="$t('processManager.cpuAlertThreshold') ?? 'CPU 告警阈值'">
         <Bell :size="12" />
-        <input v-model.number="cpuAlertThreshold" type="number" min="50" max="100" class="threshold-input">
+        <input v-model.number="cpuAlertThreshold" type="number" min="50" max="100" class="threshold-input" />
         <span>%</span>
       </label>
       <button class="refresh-btn" :title="$t('processManager.refresh')" @click="loadProcesses()">
@@ -387,9 +366,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-else class="loading-state">
-      <Loader2 :size="20" class="spin" /> {{ $t('common.loading') }}
-    </div>
+    <div v-else class="loading-state"><Loader2 :size="20" class="spin" /> {{ $t('common.loading') }}</div>
   </div>
 </template>
 

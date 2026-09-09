@@ -178,7 +178,7 @@ onUnmounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="p in queryResults" :key="p.port">
+          <tr v-for="(p, i) in queryResults" :key="p.port">
             <td class="mono">
               {{ p.port }}
             </td>

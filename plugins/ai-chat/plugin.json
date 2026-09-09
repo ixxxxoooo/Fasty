@@ -7,11 +7,7 @@
   "author": "ixxxxoooo",
   "description": "AI 对话助手，支持流式输出、多模型切换、对话历史、AI 绘画",
   "category": "utility",
-  "permissions": [
-    "ai",
-    "fs.write",
-    "shell.execute"
-  ],
+  "permissions": ["ai", "fs.write", "shell.execute"],
   "pluginSetting": {
     "height": 560
   },
@@ -20,14 +16,7 @@
       "code": "ai-chat",
       "explain": "与 AI 进行对话",
       "icon": "bot",
-      "cmds": [
-        "AI 助手",
-        "AI 对话",
-        "AI Chat",
-        "chat",
-        "ask",
-        "问一下"
-      ]
+      "cmds": ["AI 助手", "AI 对话", "AI Chat", "chat", "ask", "问一下"]
     }
   ]
 }

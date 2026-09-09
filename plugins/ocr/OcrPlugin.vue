@@ -60,8 +60,8 @@ function handleClearResult(): void {
   clearBlocksOnReset();
 }
 
-function handleCopyText(text?: string): void {
-  void copyText(text, selectedText.value);
+function handleCopyText(text?: string): Promise<void> {
+  return copyText(text, selectedText.value);
 }
 
 function handleTranslateResult(): void {
@@ -74,6 +74,7 @@ useOcrLifecycle({
   imageContainerRef,
   updateImageLayout,
   clearCopyTimer,
+  resetBlockSelection: () => blockApi.resetBlockSelection(),
 });
 </script>
 

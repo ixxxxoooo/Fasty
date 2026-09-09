@@ -7,9 +7,7 @@
   "author": "ixxxxoooo",
   "description": "查看系统进程、CPU/内存占用，支持搜索和终止进程",
   "category": "system",
-  "permissions": [
-    "shell"
-  ],
+  "permissions": ["shell"],
   "pluginSetting": {
     "height": 544
   },
@@ -18,12 +16,7 @@
       "code": "list",
       "explain": "查看和管理系统进程",
       "icon": "activity",
-      "cmds": [
-        "进程管理",
-        "进程",
-        "process",
-        "任务管理"
-      ]
+      "cmds": ["进程管理", "进程", "process", "任务管理"]
     }
   ]
 }

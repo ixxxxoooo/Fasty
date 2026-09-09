@@ -7,11 +7,7 @@
   "author": "ixxxxoooo",
   "description": "管理和快速切换 /etc/hosts 方案",
   "category": "development",
-  "permissions": [
-    "shell.execute",
-    "fs.read",
-    "fs.write"
-  ],
+  "permissions": ["shell.execute", "fs.read", "fs.write"],
   "pluginSetting": {
     "height": 500
   },
@@ -20,14 +16,7 @@
       "code": "manage",
       "explain": "管理和切换 hosts 方案",
       "icon": "server",
-      "cmds": [
-        "Hosts 切换",
-        "hosts",
-        "域名",
-        "dns",
-        "切换",
-        "开发"
-      ]
+      "cmds": ["Hosts 切换", "hosts", "域名", "dns", "切换", "开发"]
     }
   ]
 }

@@ -14,7 +14,6 @@ import { useWeatherCities } from './composables/useWeatherCities';
 import { useWeatherData } from './composables/useWeatherData';
 import { useWeatherDisplay } from './composables/useWeatherDisplay';
 import { useWeatherSettings } from './composables/useWeatherSettings';
-import { useWeatherSubInput } from './composables/useWeatherSubInput';
 
 const { t } = useI18n();
 
@@ -53,23 +52,15 @@ const {
   windLevelDisplay,
 } = useWeatherDisplay({ weatherData, settings });
 
-const { setupSubInput, cleanupSubInput } = useWeatherSubInput({
-  searchQuery,
-  onSearchInput,
-  t,
-});
-
 onMounted(async () => {
   await loadSettings();
   loadCachedData();
 
   const targetCity = await resolveInitialCity();
   await loadWeather(targetCity);
-  await setupSubInput();
 });
 
 onUnmounted(() => {
-  cleanupSubInput();
   cleanupSearchTimer();
 });
 </script>

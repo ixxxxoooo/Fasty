@@ -18,20 +18,20 @@ import { hideRouteCover } from '@/utils/routeCover';
 const STANDARD_HEIGHT = 560;
 
 interface UseLauncherLifecycleOptions {
-  route: RouteLocationNormalizedLoaded
-  showActionPanel: Ref<boolean>
-  focusSearchInput: (selectAll?: boolean) => void
-  registerGlobalListeners: () => void
-  unregisterGlobalListeners: () => void
-  loadDefaultPluginItems: () => Promise<void>
-  resetFileSearch: () => void
-  resetPastedImage: () => void
-  resetMatchPanel: () => void
-  resetVisibleCount: () => void
-  setupDragListeners: (handleFileDrop: (paths: string[]) => void) => Promise<void>
-  handleFileDrop: (paths: string[]) => void
-  cleanupDragListeners: () => void
-  cleanupFileSearch: () => void
+  route: RouteLocationNormalizedLoaded;
+  showActionPanel: Ref<boolean>;
+  focusSearchInput: (selectAll?: boolean) => void;
+  registerGlobalListeners: () => void;
+  unregisterGlobalListeners: () => void;
+  loadDefaultPluginItems: () => Promise<void>;
+  resetFileSearch: () => void;
+  resetPastedImage: () => void;
+  resetMatchPanel: () => void;
+  resetVisibleCount: () => void;
+  setupDragListeners: (handleFileDrop: (paths: string[]) => void) => Promise<void>;
+  handleFileDrop: (paths: string[]) => void;
+  cleanupDragListeners: () => void;
+  cleanupFileSearch: () => void;
 }
 
 export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
@@ -78,28 +78,31 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     registerGlobalListeners();
     hideRouteCover();
 
-    try {
-      const unlistenIndex = await listen('plugin-index-ready', () => {
-        void loadDefaultPluginItems();
-        if (pluginsStore.plugins.length === 0) {
-          void pluginsStore.loadPlugins(true);
-        }
-      });
-      const unlistenShown = await listen('fasty:window-shown', () => {
-        if (route.path === '/') {
-          focusSearchInput(true);
-        }
-      });
-      const unlistenTauriFocus = await listen('tauri://focus', () => {
-        if (route.path === '/') {
-          focusSearchInput();
-        }
-      });
-      eventUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
-    }
-    catch (e: unknown) {
-      logger.debug('launcher', '注册窗口事件监听失败（非 Tauri 环境可忽略）', e);
-    }
+    // 事件监听并行注册，不阻塞 notify_launcher_ui_ready（窗口 show 不受 IPC 排队拖累）
+    const registerListeners = async () => {
+      try {
+        const unlistenIndex = await listen('plugin-index-ready', () => {
+          void loadDefaultPluginItems();
+          if (pluginsStore.plugins.length === 0) {
+            void pluginsStore.loadPlugins(true);
+          }
+        });
+        const unlistenShown = await listen('fasty:window-shown', () => {
+          if (route.path === '/') {
+            focusSearchInput(true);
+          }
+        });
+        const unlistenTauriFocus = await listen('tauri://focus', () => {
+          if (route.path === '/') {
+            focusSearchInput();
+          }
+        });
+        eventUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
+      } catch (e: unknown) {
+        logger.debug('launcher', '注册窗口事件监听失败（非 Tauri 环境可忽略）', e);
+      }
+    };
+    void registerListeners();
 
     if (!settingsStore.isLoaded) {
       void settingsStore.loadSettings();
@@ -111,10 +114,18 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     void loadDefaultPluginItems();
     clearLauncherState();
 
+    // 窗口 show 信号与数据加载解耦：等浏览器完成首帧合成（2 个 rAF）后再放行，
+    // 避免 Rust show 时 WebView 尚未绘制首帧导致白屏闪烁
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
     try {
       await invoke('notify_launcher_ui_ready');
-    }
-    catch (e: unknown) {
+    } catch (e: unknown) {
       logger.debug('launcher', '通知 UI 就绪失败（非 Tauri 环境可忽略）', e);
     }
 
@@ -135,15 +146,13 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     };
     if (typeof idle === 'function') {
       idle(runPreload);
-    }
-    else {
+    } else {
       setTimeout(runPreload, 800);
     }
 
     try {
       await invoke('set_expend_height', { height: STANDARD_HEIGHT });
-    }
-    catch (e: unknown) {
+    } catch (e: unknown) {
       logger.debug('launcher', '设置窗口高度失败（非 Tauri 环境可忽略）', e);
     }
 
@@ -153,7 +162,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
   onUnmounted(() => {
     cleanupFileSearch();
     unregisterGlobalListeners();
-    eventUnlisteners.forEach(fn => fn());
+    eventUnlisteners.forEach((fn) => fn());
     cleanupDragListeners();
   });
 

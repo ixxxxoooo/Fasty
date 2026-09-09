@@ -24,7 +24,7 @@ function generateUUID(): string {
 }
 
 function formatUUID(uuid: string): string {
-  let result = withHyphens.value ? uuid : uuid.replace(/-/g, '');
+  const result = withHyphens.value ? uuid : uuid.replace(/-/g, '');
   return uppercase.value ? result.toUpperCase() : result;
 }
 
@@ -36,8 +36,7 @@ function generate() {
 function copyText(text: string, field: string) {
   fasty.clipboard.write(text);
   copiedField.value = field;
-  if (copyTimer)
-    clearTimeout(copyTimer);
+  if (copyTimer) clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
 }
 
@@ -55,17 +54,17 @@ onMounted(() => {
     <div class="controls">
       <div class="control-group">
         <label class="ctrl-label">{{ $t('uuid.count') }}</label>
-        <input v-model.number="count" type="number" min="1" max="100" class="ctrl-input" @change="generate">
+        <input v-model.number="count" type="number" min="1" max="100" class="ctrl-input" @change="generate" />
       </div>
       <div class="control-group">
         <label class="toggle-label">
-          <input v-model="uppercase" type="checkbox" @change="generate">
+          <input v-model="uppercase" type="checkbox" @change="generate" />
           <span>{{ $t('uuid.uppercase') }}</span>
         </label>
       </div>
       <div class="control-group">
         <label class="toggle-label">
-          <input v-model="withHyphens" type="checkbox" @change="generate">
+          <input v-model="withHyphens" type="checkbox" @change="generate" />
           <span>{{ $t('uuid.hyphens') }}</span>
         </label>
       </div>

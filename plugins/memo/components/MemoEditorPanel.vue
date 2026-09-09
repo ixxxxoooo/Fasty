@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 备忘录右侧编辑区：顶部操作栏、沉浸式书写与底部状态栏 -->
 <script setup lang="ts">
-import type { Editor } from '@tiptap/core';
+import type { Editor } from '@tiptap/vue-3';
 import type { MemoNote, MemoSaveStatus } from '../types';
 import { EditorContent } from '@tiptap/vue-3';
 import { Loader2, PanelLeftOpen, Trash2, Volume2, VolumeX } from 'lucide-vue-next';

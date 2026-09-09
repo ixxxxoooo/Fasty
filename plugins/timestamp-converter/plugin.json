@@ -36,11 +36,7 @@
       "explain": "复制当前 Unix 时间戳",
       "icon": "clock",
       "mainHide": true,
-      "cmds": [
-        "获取当前时间戳",
-        "当前时间",
-        "now"
-      ]
+      "cmds": ["获取当前时间戳", "当前时间", "now"]
     }
   ]
 }

@@ -7,13 +7,7 @@
   "author": "ixxxxoooo",
   "description": "多语言翻译，支持中英日韩法德西俄",
   "category": "utility",
-  "permissions": [
-    "network",
-    "clipboard.read",
-    "clipboard.write",
-    "media.tts",
-    "ai"
-  ],
+  "permissions": ["network", "clipboard.read", "clipboard.write", "media.tts", "ai"],
   "pluginSetting": {
     "height": 480
   },

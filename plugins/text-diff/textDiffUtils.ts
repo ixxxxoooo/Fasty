@@ -15,8 +15,8 @@ import { xml } from '@codemirror/lang-xml';
 
 /** 行级 Diff 结果 */
 export interface DiffLineResult {
-  leftDiff: Set<number>
-  rightDiff: Set<number>
+  leftDiff: Set<number>;
+  rightDiff: Set<number>;
 }
 
 /**
@@ -32,7 +32,7 @@ export function computeDiffLines(a: string[], b: string[]): DiffLineResult {
   // LCS 动态规划
   const m = a.length;
   const n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => Array.from({ length: n + 1 }).fill(0));
+  const dp: number[][] = Array.from({ length: m + 1 }, () => Array.from({ length: n + 1 }).fill(0) as number[]);
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
       dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
@@ -50,22 +50,18 @@ export function computeDiffLines(a: string[], b: string[]): DiffLineResult {
       matchedRight.add(j - 1);
       i--;
       j--;
-    }
-    else if (dp[i - 1][j] >= dp[i][j - 1]) {
+    } else if (dp[i - 1][j] >= dp[i][j - 1]) {
       i--;
-    }
-    else {
+    } else {
       j--;
     }
   }
 
   for (let k = 0; k < m; k++) {
-    if (!matchedLeft.has(k))
-      leftDiff.add(k + 1);
+    if (!matchedLeft.has(k)) leftDiff.add(k + 1);
   }
   for (let k = 0; k < n; k++) {
-    if (!matchedRight.has(k))
-      rightDiff.add(k + 1);
+    if (!matchedRight.has(k)) rightDiff.add(k + 1);
   }
 
   return { leftDiff, rightDiff };

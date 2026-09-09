@@ -8,12 +8,7 @@
   "author": "ixxxxoooo",
   "description": "极便捷的 OCR 文字识别工具，截图/粘贴/选图一键提取文字",
   "category": "utility",
-  "permissions": [
-    "media.ocr",
-    "clipboard.read",
-    "clipboard.write",
-    "input.simulate"
-  ],
+  "permissions": ["media.ocr", "clipboard.read", "clipboard.write", "input.simulate"],
   "pluginSetting": {
     "height": 520
   },
@@ -41,22 +36,14 @@
       "explain": "截图识别文字",
       "icon": "scan-text",
       "mainHide": true,
-      "cmds": [
-        "截图识别",
-        "截图OCR",
-        "screenshot ocr"
-      ]
+      "cmds": ["截图识别", "截图OCR", "screenshot ocr"]
     },
     {
       "code": "screenshot-ocr-copy",
       "explain": "截图识别文字并复制",
       "icon": "scan-text",
       "mainHide": true,
-      "cmds": [
-        "截图识别并复制",
-        "截图OCR复制",
-        "screenshot ocr copy"
-      ]
+      "cmds": ["截图识别并复制", "截图OCR复制", "screenshot ocr copy"]
     }
   ]
 }

@@ -1,8 +1,8 @@
 // @author ixxxxoooo
 // Mermaid 编辑器 — 核心编辑、渲染、剪贴板与 AI 辅助
 
+import type Mermaid from 'mermaid';
 import type { ComputedRef, Ref } from 'vue';
-import mermaid from 'mermaid';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -42,6 +42,9 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
   const { t } = useI18n();
   const pluginData = inject<Record<string, unknown>>('pluginData', {});
   const initialContent = inject<{ value: string } | string | null>('initialContent', null);
+
+  /** Mermaid 模块懒加载缓存（首次渲染时按需加载） */
+  let mermaid: typeof Mermaid | null = null;
 
   /** 编辑器源码 */
   const code = ref('');
@@ -118,8 +121,12 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
     return MERMAID_TEMPLATES[0].code;
   }
 
-  /** 初始化 / 切换 Mermaid 主题 */
-  function ensureMermaid(dark: boolean): void {
+  /** 懒加载并初始化 / 切换 Mermaid 主题 */
+  async function ensureMermaid(dark: boolean): Promise<void> {
+    if (!mermaid) {
+      const mod = await import('mermaid');
+      mermaid = mod.default ?? mod;
+    }
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'loose',
@@ -147,12 +154,12 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
       return;
     }
     if (!mermaidReady)
-      ensureMermaid(isDark.value);
+      await ensureMermaid(isDark.value);
 
     const seq = ++renderSeq;
     try {
       const id = `mermaid-fasty-${Date.now()}-${seq}`;
-      const { svg } = await mermaid.render(id, src);
+      const { svg } = await mermaid!.render(id, src);
       if (seq !== renderSeq)
         return;
       svgHtml.value = svg;
@@ -315,12 +322,11 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
   });
 
   watch(isDark, (dark) => {
-    ensureMermaid(dark);
-    scheduleRender();
+    void ensureMermaid(dark).then(() => scheduleRender());
   });
 
   onMounted(async () => {
-    ensureMermaid(isDark.value);
+    await ensureMermaid(isDark.value);
     code.value = resolveInitialCode();
     await nextTick();
     await renderPreview();

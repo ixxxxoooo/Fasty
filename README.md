@@ -44,25 +44,25 @@ Search → Select → Execute → Done
 
 ## 功能概览
 
-| 能力 | 状态 |
-|------|------|
-| 全局唤起（默认 ⌥Space）+ 失焦自动隐藏 | ✅ |
-| 多源搜索（插件 / 应用 / 文件 / 设置 / 网页快开 / 数学表达式），支持拼音全拼与首字母 | ✅ |
-| 26 个内置插件（JSON、时间戳、剪贴板历史、截图、进程管理等）+ 第三方 HTML 插件 | ✅ |
-| 插件启用 / 禁用 / 卸载 / 重装 / 目录安装 | ✅ |
-| 插件动态组件映射（plugin id ↔ Vue 组件零配置注册） | ✅ |
-| 插件数据按插件隔离持久化 + 自动保存 | ✅ |
-| 内容识别（复制/粘贴 URL、JSON 文本推荐对应插件） | ✅ |
-| 分离窗口（⌘D）+ 自定义 detach 尺寸 / 置顶 | ✅ |
-| Pin 置顶浮窗（图片 / 文本 / 文件） | ✅ |
-| 全局 / 插件命令快捷键自定义 + 冲突检测 + 录制 UI | ✅ |
-| 剪贴板后台监听（文本入库、图片落盘、置顶/收藏、去重与上限） | ✅ |
-| 网页快开（`%s` 关键字模板 + 剪贴板关键字 + 快捷键直达） | ✅ |
-| 截图 + 独立编辑器（区域 / 窗口 / 全屏 + 取色器） | ✅ |
-| 本地插件管理 UI + 拖拽安装 | ✅（非远程市场） |
-| 远程插件市场 / zip 安装 | ⏸ 暂缓 |
-| iframe/WASM 第三方沙箱 | ⏸ 暂缓 |
-| Keychain 安全存储 | ⏸ 暂缓（无密钥需求时） |
+| 能力                                                                                | 状态                   |
+| ----------------------------------------------------------------------------------- | ---------------------- |
+| 全局唤起（默认 ⌥Space）+ 失焦自动隐藏                                               | ✅                     |
+| 多源搜索（插件 / 应用 / 文件 / 设置 / 网页快开 / 数学表达式），支持拼音全拼与首字母 | ✅                     |
+| 26 个内置插件（JSON、时间戳、剪贴板历史、截图、进程管理等）+ 第三方 HTML 插件       | ✅                     |
+| 插件启用 / 禁用 / 卸载 / 重装 / 目录安装                                            | ✅                     |
+| 插件动态组件映射（plugin id ↔ Vue 组件零配置注册）                                  | ✅                     |
+| 插件数据按插件隔离持久化 + 自动保存                                                 | ✅                     |
+| 内容识别（复制/粘贴 URL、JSON 文本推荐对应插件）                                    | ✅                     |
+| 分离窗口（⌘D）+ 自定义 detach 尺寸 / 置顶                                           | ✅                     |
+| Pin 置顶浮窗（图片 / 文本 / 文件）                                                  | ✅                     |
+| 全局 / 插件命令快捷键自定义 + 冲突检测 + 录制 UI                                    | ✅                     |
+| 剪贴板后台监听（文本入库、图片落盘、置顶/收藏、去重与上限）                         | ✅                     |
+| 网页快开（`%s` 关键字模板 + 剪贴板关键字 + 快捷键直达）                             | ✅                     |
+| 截图 + 独立编辑器（区域 / 窗口 / 全屏 + 取色器）                                    | ✅                     |
+| 本地插件管理 UI + 拖拽安装                                                          | ✅（非远程市场）       |
+| 远程插件市场 / zip 安装                                                             | ⏸ 暂缓                 |
+| iframe/WASM 第三方沙箱                                                              | ⏸ 暂缓                 |
+| Keychain 安全存储                                                                   | ⏸ 暂缓（无密钥需求时） |
 
 ---
 
@@ -156,15 +156,15 @@ fasty/
 
 ### 前端（Vue 3）
 
-| 层 | 职责 | 关键文件 |
-|----|------|----------|
-| 路由 | hash 模式 5 路由 | `router/index.ts` |
-| 视图 | 主面板 / 插件容器 / 设置 / Pin 浮窗 / 截图编辑器 | `views/*` |
-| Store | 搜索防抖与结果、插件列表、设置主题/剪贴板开关 | `stores/*` |
-| 宿主服务 | Launcher/Settings 调用后端的薄封装（无权限判断） | `services/tauri.ts` |
-| 插件服务 | 导出 uTools 风格 `fasty` 对象，**内置前端权限拦截** | `services/fasty-api.ts` |
-| 动态组件 | plugin id(kebab) → 组件(PascalCase) 自动映射 | `utils/pluginRegistry.ts` |
-| 插件持久化 | 500ms 防抖自动保存 + 卸载兜底保存 | `composables/usePluginStorage.ts` |
+| 层         | 职责                                                | 关键文件                          |
+| ---------- | --------------------------------------------------- | --------------------------------- |
+| 路由       | hash 模式 5 路由                                    | `router/index.ts`                 |
+| 视图       | 主面板 / 插件容器 / 设置 / Pin 浮窗 / 截图编辑器    | `views/*`                         |
+| Store      | 搜索防抖与结果、插件列表、设置主题/剪贴板开关       | `stores/*`                        |
+| 宿主服务   | Launcher/Settings 调用后端的薄封装（无权限判断）    | `services/tauri.ts`               |
+| 插件服务   | 导出 uTools 风格 `fasty` 对象，**内置前端权限拦截** | `services/fasty-api.ts`           |
+| 动态组件   | plugin id(kebab) → 组件(PascalCase) 自动映射        | `utils/pluginRegistry.ts`         |
+| 插件持久化 | 500ms 防抖自动保存 + 卸载兜底保存                   | `composables/usePluginStorage.ts` |
 
 #### 关键交互模型
 
@@ -176,38 +176,38 @@ fasty/
 
 `lib.rs` 的 `invoke_handler` 注册 112 条命令，按模块分组如下（完整清单见 `lib.rs:297`）：
 
-| 模块 | 代表命令 | 说明 |
-|------|----------|------|
-| search | `search` / `search_files` | 内存索引搜索 + mdfind 文件搜索 |
-| app | `open_app` / `get_app_icon` / `refresh_apps` | macOS 应用 |
-| settings | `get/set/all/reset` | 设置读写 |
-| clipboard | `get/search/add/delete/clear`、`toggle_pin/favorite`、`write_*`、`set_clipboard_monitor` | 剪贴板历史 API |
-| tools | `format_json`、`timestamp↔date`、`calculate`、`base64_*`、`compute_hash`、`translate_text` | 纯函数工具 |
-| plugin | `get/enable/disable/uninstall/reinstall`、`match_content`、`install_third_party_plugin`、`pick_plugin_directory`、`check_plugin_permission`、`execute_main_hide_command`、`get_plugin_base_path` | 插件生命周期 |
-| web_quick | `list/sync/run` | 网页快开 |
-| shortcuts | `get/set_launcher_shortcut`、`get/set_plugin_shortcut` | 全局快捷键 |
-| fs | `read_file/write_file/read_dir/file_exists/file_metadata` | 文件系统（带插件权限） |
-| http | `http_request`、`exec_command`、`spawn_process` | 网络 / 进程（带插件权限） |
-| system | `shell_open_*`、`trash/beep/notification`、`get_path/get_platform/...`、`read_current_folder_path/browser_url` | Shell 与系统 |
-| input | `paste_text` / `paste_file` / `type_string` | 输入模拟 |
-| window | `show_main_window`、`set_window_size/always_on_top`、`show_open/save_dialog`、`is_dark_mode`、`start_drag`、`set_expend_height` | 窗口 |
-| screen | `get_*_display`、`get_cursor_position`、`screen_capture`、`screen_color_pick` | 屏幕 / 取色 |
-| screenshot | `capture_area/fullscreen/window`、历史读写删、`open_screenshot_editor` | 截图工具 |
-| sysmon | `get_system_info`、`get_processes`、`kill_process`、端口/IP 查询 | 系统监控 |
-| db | `db_put/get/remove/list/clear` | 插件键值存储（按插件隔离） |
+| 模块       | 代表命令                                                                                                                                                                                         | 说明                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| search     | `search` / `search_files`                                                                                                                                                                        | 内存索引搜索 + mdfind 文件搜索 |
+| app        | `open_app` / `get_app_icon` / `refresh_apps`                                                                                                                                                     | macOS 应用                     |
+| settings   | `get/set/all/reset`                                                                                                                                                                              | 设置读写                       |
+| clipboard  | `get/search/add/delete/clear`、`toggle_pin/favorite`、`write_*`、`set_clipboard_monitor`                                                                                                         | 剪贴板历史 API                 |
+| tools      | `format_json`、`timestamp↔date`、`calculate`、`base64_*`、`compute_hash`、`translate_text`                                                                                                       | 纯函数工具                     |
+| plugin     | `get/enable/disable/uninstall/reinstall`、`match_content`、`install_third_party_plugin`、`pick_plugin_directory`、`check_plugin_permission`、`execute_main_hide_command`、`get_plugin_base_path` | 插件生命周期                   |
+| web_quick  | `list/sync/run`                                                                                                                                                                                  | 网页快开                       |
+| shortcuts  | `get/set_launcher_shortcut`、`get/set_plugin_shortcut`                                                                                                                                           | 全局快捷键                     |
+| fs         | `read_file/write_file/read_dir/file_exists/file_metadata`                                                                                                                                        | 文件系统（带插件权限）         |
+| http       | `http_request`、`exec_command`、`spawn_process`                                                                                                                                                  | 网络 / 进程（带插件权限）      |
+| system     | `shell_open_*`、`trash/beep/notification`、`get_path/get_platform/...`、`read_current_folder_path/browser_url`                                                                                   | Shell 与系统                   |
+| input      | `paste_text` / `paste_file` / `type_string`                                                                                                                                                      | 输入模拟                       |
+| window     | `show_main_window`、`set_window_size/always_on_top`、`show_open/save_dialog`、`is_dark_mode`、`start_drag`、`set_expend_height`                                                                  | 窗口                           |
+| screen     | `get_*_display`、`get_cursor_position`、`screen_capture`、`screen_color_pick`                                                                                                                    | 屏幕 / 取色                    |
+| screenshot | `capture_area/fullscreen/window`、历史读写删、`open_screenshot_editor`                                                                                                                           | 截图工具                       |
+| sysmon     | `get_system_info`、`get_processes`、`kill_process`、端口/IP 查询                                                                                                                                 | 系统监控                       |
+| db         | `db_put/get/remove/list/clear`                                                                                                                                                                   | 插件键值存储（按插件隔离）     |
 
 #### 事件总线
 
-| 事件（emit → listen） | 载荷 | 用途 |
-|------------------------|------|------|
-| Rust `emit_to("launcher","navigate")` → `App.vue` | `"settings"` / `"plugin:{id}[:cmd]"` | 托盘/全局快捷键驱动主窗口路由 |
-| Rust `theme-changed` → 前端 | `"dark" / "light"` | 系统主题切换推送 |
-| Rust `clipboard-change` → 前端 | `ClipboardEntry` | 剪贴板变化广播 |
-| `PluginView` emit `plugin-enter / plugin-out` → `fasty.onPluginEnter/Out` | `{pluginId, command}` | 插件生命周期 |
-| `fasty.redirect` → `plugin-redirect` | `{target, payload}` | 插件间跳转传参 |
-| `fasty.setFeature/removeFeature` → `feature-register/unregister` | 指令定义 | 运行时增删搜索指令 |
-| 插件 `setSubInput` 系列 → `PluginView` 渲染子输入框；值变化回传 `sub-input-change` | `{text}` | 子输入框（uTools 风格） |
-| `main-push-request/response/select` | 搜索结果 | 搜索框推送 / 数学表达式即时结果 |
+| 事件（emit → listen）                                                              | 载荷                                 | 用途                            |
+| ---------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------- |
+| Rust `emit_to("launcher","navigate")` → `App.vue`                                  | `"settings"` / `"plugin:{id}[:cmd]"` | 托盘/全局快捷键驱动主窗口路由   |
+| Rust `theme-changed` → 前端                                                        | `"dark" / "light"`                   | 系统主题切换推送                |
+| Rust `clipboard-change` → 前端                                                     | `ClipboardEntry`                     | 剪贴板变化广播                  |
+| `PluginView` emit `plugin-enter / plugin-out` → `fasty.onPluginEnter/Out`          | `{pluginId, command}`                | 插件生命周期                    |
+| `fasty.redirect` → `plugin-redirect`                                               | `{target, payload}`                  | 插件间跳转传参                  |
+| `fasty.setFeature/removeFeature` → `feature-register/unregister`                   | 指令定义                             | 运行时增删搜索指令              |
+| 插件 `setSubInput` 系列 → `PluginView` 渲染子输入框；值变化回传 `sub-input-change` | `{text}`                             | 子输入框（uTools 风格）         |
+| `main-push-request/response/select`                                                | 搜索结果                             | 搜索框推送 / 数学表达式即时结果 |
 
 ### 后端（Rust / Tauri 2）
 
@@ -223,18 +223,18 @@ storage（SQLite）+ models（serde 结构体）
 
 #### services 一览
 
-| 服务 | 核心职责 | 并发方式 |
-|------|----------|----------|
-| `search_engine.rs` | 内存搜索索引；预计算拼音/首字母；打分排序；内容匹配正则预编译 | `OnceLock<RwLock>`，读并发写独占 |
-| `plugin_manager.rs` | 扫描内置+用户插件、解析 plugin.json、生命周期、内容匹配、权限判定 | `OnceLock<Mutex>` |
-| `app_scanner.rs` | 扫描 `/Applications` 等 3 目录应用，图标缓存，注册搜索 | 启动后台线程 |
-| `clipboard_service.rs` | 800ms 轮询剪贴板，文本入库/图片落盘、指纹去重、上限清理、emit 事件 | 独立线程 + `AtomicBool` 启停 |
-| `file_search.rs` | mdfind 子进程流式搜索，请求代数失效即 kill | 子进程 + `AtomicU64` |
-| `shortcut_service.rs` | 全局快捷键注册、冲突检测、持久化、唤醒插件/截图/网页快开特判 | 插件回调线程 |
-| `settings_service.rs` | 默认值 + DB 读写 | — |
-| `web_quick.rs` | 网页快开条目 CRUD（存插件 `data`）、注册搜索、`%s` 替换执行 | `OnceLock<Mutex>` 缓存 |
-| `tools_service.rs` | JSON/时间戳/表达式计算器/Base64/Hash/翻译 | 纯函数 |
-| `permission_guard.rs` | 插件权限强制校验（系统调用放行） | — |
+| 服务                   | 核心职责                                                           | 并发方式                         |
+| ---------------------- | ------------------------------------------------------------------ | -------------------------------- |
+| `search_engine.rs`     | 内存搜索索引；预计算拼音/首字母；打分排序；内容匹配正则预编译      | `OnceLock<RwLock>`，读并发写独占 |
+| `plugin_manager.rs`    | 扫描内置+用户插件、解析 plugin.json、生命周期、内容匹配、权限判定  | `OnceLock<Mutex>`                |
+| `app_scanner.rs`       | 扫描 `/Applications` 等 3 目录应用，图标缓存，注册搜索             | 启动后台线程                     |
+| `clipboard_service.rs` | 800ms 轮询剪贴板，文本入库/图片落盘、指纹去重、上限清理、emit 事件 | 独立线程 + `AtomicBool` 启停     |
+| `file_search.rs`       | mdfind 子进程流式搜索，请求代数失效即 kill                         | 子进程 + `AtomicU64`             |
+| `shortcut_service.rs`  | 全局快捷键注册、冲突检测、持久化、唤醒插件/截图/网页快开特判       | 插件回调线程                     |
+| `settings_service.rs`  | 默认值 + DB 读写                                                   | —                                |
+| `web_quick.rs`         | 网页快开条目 CRUD（存插件 `data`）、注册搜索、`%s` 替换执行        | `OnceLock<Mutex>` 缓存           |
+| `tools_service.rs`     | JSON/时间戳/表达式计算器/Base64/Hash/翻译                          | 纯函数                           |
+| `permission_guard.rs`  | 插件权限强制校验（系统调用放行）                                   | —                                |
 
 #### 关键启动时序（`lib.rs:216`）
 
@@ -253,15 +253,15 @@ storage（SQLite）+ models（serde 结构体）
 
 ### 并发与后台线程模型
 
-| 组件 | 原语 / 方式 | 备注 |
-|------|-------------|------|
-| SQLite | 全局 `OnceLock<Mutex<Connection>>`，进程级串行 | WAL + busy_timeout 5s |
-| 搜索索引 | `OnceLock<RwLock>` | 搜索命令走 `spawn_blocking` |
-| 剪贴板监听 | `thread::spawn` 轮询 | 800ms，`AtomicBool` 启停 |
-| 应用扫描 | 启动 `thread::spawn` | 不阻塞启动 |
-| 文件搜索 | mdfind 子进程流式 | 代数失配即 kill |
-| 网络 / Shell / 文件 | async 命令 + `spawn_blocking` | 避免阻塞 IPC 线程 |
-| 系统监控 | `OnceLock<Mutex<System>>` + 用户名 TTL 缓存 | 进程列表复用 sysinfo 实例 |
+| 组件                | 原语 / 方式                                    | 备注                        |
+| ------------------- | ---------------------------------------------- | --------------------------- |
+| SQLite              | 全局 `OnceLock<Mutex<Connection>>`，进程级串行 | WAL + busy_timeout 5s       |
+| 搜索索引            | `OnceLock<RwLock>`                             | 搜索命令走 `spawn_blocking` |
+| 剪贴板监听          | `thread::spawn` 轮询                           | 800ms，`AtomicBool` 启停    |
+| 应用扫描            | 启动 `thread::spawn`                           | 不阻塞启动                  |
+| 文件搜索            | mdfind 子进程流式                              | 代数失配即 kill             |
+| 网络 / Shell / 文件 | async 命令 + `spawn_blocking`                  | 避免阻塞 IPC 线程           |
+| 系统监控            | `OnceLock<Mutex<System>>` + 用户名 TTL 缓存    | 进程列表复用 sysinfo 实例   |
 
 ---
 
@@ -315,22 +315,23 @@ plugins/json-formatter/
 ```
 
 **目录位置与优先级：**
+
 - 内置：`plugins/<id>/`（源码目录，bundle 打包为 `Resources/plugins`）；
 - 第三方：`~/.fasty/plugins/<id>/`（设置页目录选择或拖拽安装，asset 协议白名单内）；
 - 用户插件按 id **覆盖**内置插件。
 
 ### plugin.json 核心字段
 
-| 字段 | 说明 |
-|------|------|
-| `id / name / version / author / description` | 元信息（`id` 为 kebab-case 唯一键） |
-| `main` | **必填**：UI 入口文件；`.vue` = 编译型内置插件，`.html` = iframe 加载的第三方插件 |
-| `logo` | 插件图标文件路径（对标 uTools） |
-| `icon` | Lucide 图标名（可省略，运行时自动从 `features[0].icon` 填充） |
-| `category` | `development / utility / system / network` |
-| `permissions[]` | 声明权限（`clipboard.read/write`、`fs.read/write`、`shell.execute`、`network`、`notification`、`screen`、`filesystem`…） |
-| `pluginSetting` | `height`（主窗口高度）、`detach`（分离窗口宽高/最小尺寸/置顶/chrome 外壳）、`single` |
-| `features[]` | 功能列表（对标 uTools features）：`code/explain/icon/mainHide` + `cmds[]`（字符串为关键词指令，对象为匹配指令 `regex/over/img/files/window`） |
+| 字段                                         | 说明                                                                                                                                          |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id / name / version / author / description` | 元信息（`id` 为 kebab-case 唯一键）                                                                                                           |
+| `main`                                       | **必填**：UI 入口文件；`.vue` = 编译型内置插件，`.html` = iframe 加载的第三方插件                                                             |
+| `logo`                                       | 插件图标文件路径（对标 uTools）                                                                                                               |
+| `icon`                                       | Lucide 图标名（可省略，运行时自动从 `features[0].icon` 填充）                                                                                 |
+| `category`                                   | `development / utility / system / network`                                                                                                    |
+| `permissions[]`                              | 声明权限（`clipboard.read/write`、`fs.read/write`、`shell.execute`、`network`、`notification`、`screen`、`filesystem`…）                      |
+| `pluginSetting`                              | `height`（主窗口高度）、`detach`（分离窗口宽高/最小尺寸/置顶/chrome 外壳）、`single`                                                          |
+| `features[]`                                 | 功能列表（对标 uTools features）：`code/explain/icon/mainHide` + `cmds[]`（字符串为关键词指令，对象为匹配指令 `regex/over/img/files/window`） |
 
 > `builtin` 不再是 plugin.json 字段，运行时由 `main` 扩展名自动判定（`PluginInfo.builtin` 仅为运行时字段）。
 
@@ -346,22 +347,22 @@ plugins/json-formatter/
 
 ### 插件前端 API（`fasty` 对象，uTools 风格）
 
-| 分组 | 代表性能力 | 所需权限 |
-|------|-----------|----------|
-| Shell / 系统 | `shellOpenPath/ShowInFolder/OpenUrl/TrashItem`、`showNotification`、`getPath/getFileIcon/getPlatform/getAppVersion`、读 Finder 路径 / 浏览器 URL | `shell.execute` |
-| 窗口 | `show/hideMainWindow`、`setWindowSize`、`setWindowAlwaysOnTop`、`getWindowType`、`showOpen/SaveDialog`、`isDarkMode` | — |
-| 输入模拟 | `pasteText/pasteFile/typeString` | `clipboard.write` |
-| `fasty.db` | `put/get/remove/list/clear`（显式传 pluginId，按插件隔离） | — |
-| `fasty.clipboard` | 历史/收藏/搜索/写入/增删/置顶/收藏 | `clipboard.read/write` |
-| 屏幕 | 显示器/鼠标坐标/截图/取色器 | `screen` |
-| `fasty.fs` | `readFile/writeFile/readDir/fileExists/fileMetadata` | `fs.read/write` |
-| HTTP/进程 | `httpRequest`、`execCommand/spawnProcess`、`killProcess` | `network`、`shell.execute`、`shell` |
-| 拖拽 | `startDrag(paths)` | `filesystem` |
-| 插件通信 | `redirect(pluginId\|[插件名,指令名], payload)`、`setFeature/removeFeature`（动态搜索指令） | — |
-| 子输入框 | `setSubInput` 系列（value/focus/blur/select + onChange） | — |
-| 搜索框推送 | `onMainPush(callback, onSelect)`（输入时推送候选结果） | — |
-| 事件 | `onPluginEnter/Out/Detach/ThemeChanged/ClipboardChange/Redirect` | — |
-| AI 工具 | `registerTool(name, handler)`（向 AI Agent 注册可调用能力） | — |
+| 分组              | 代表性能力                                                                                                                                       | 所需权限                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| Shell / 系统      | `shellOpenPath/ShowInFolder/OpenUrl/TrashItem`、`showNotification`、`getPath/getFileIcon/getPlatform/getAppVersion`、读 Finder 路径 / 浏览器 URL | `shell.execute`                     |
+| 窗口              | `show/hideMainWindow`、`setWindowSize`、`setWindowAlwaysOnTop`、`getWindowType`、`showOpen/SaveDialog`、`isDarkMode`                             | —                                   |
+| 输入模拟          | `pasteText/pasteFile/typeString`                                                                                                                 | `clipboard.write`                   |
+| `fasty.db`        | `put/get/remove/list/clear`（显式传 pluginId，按插件隔离）                                                                                       | —                                   |
+| `fasty.clipboard` | 历史/收藏/搜索/写入/增删/置顶/收藏                                                                                                               | `clipboard.read/write`              |
+| 屏幕              | 显示器/鼠标坐标/截图/取色器                                                                                                                      | `screen`                            |
+| `fasty.fs`        | `readFile/writeFile/readDir/fileExists/fileMetadata`                                                                                             | `fs.read/write`                     |
+| HTTP/进程         | `httpRequest`、`execCommand/spawnProcess`、`killProcess`                                                                                         | `network`、`shell.execute`、`shell` |
+| 拖拽              | `startDrag(paths)`                                                                                                                               | `filesystem`                        |
+| 插件通信          | `redirect(pluginId\|[插件名,指令名], payload)`、`setFeature/removeFeature`（动态搜索指令）                                                       | —                                   |
+| 子输入框          | `setSubInput` 系列（value/focus/blur/select + onChange）                                                                                         | —                                   |
+| 搜索框推送        | `onMainPush(callback, onSelect)`（输入时推送候选结果）                                                                                           | —                                   |
+| 事件              | `onPluginEnter/Out/Detach/ThemeChanged/ClipboardChange/Redirect`                                                                                 | —                                   |
+| AI 工具           | `registerTool(name, handler)`（向 AI Agent 注册可调用能力）                                                                                      | —                                   |
 
 > 完整 API 与开发示例见 **[插件开发指南](./.specstory/history/docs/20260905_Fasty插件开发指南.md)**（plugin.json 规范、权限表、内置 / 第三方示例）。事件监听建议用 `usePluginEvents` composable（挂载订阅、卸载退订）。
 
@@ -373,17 +374,17 @@ SQLite（`fasty.db`），**单连接 + `Mutex` + WAL**（`journal_mode=WAL`、`b
 
 **9 张表：**
 
-| 表 | 用途 |
-|----|------|
-| `settings(key PK, value, updated_at)` | 应用设置（窗口几何也存这里） |
-| `clipboard_history` | 剪贴板文本历史（图片仅存路径），含 `is_pinned / is_favorited` |
-| `clipboard_categories` | 剪贴板分类 |
-| `search_history` | 搜索历史 |
-| `usage_stats` | 使用频次（预留排序提权） |
-| `favorites` | 收藏项（预留） |
-| `plugins` | 插件启用/安装状态（内置 + 第三方同表） |
-| `command_shortcuts` | 插件命令自定义快捷键（空串即删除） |
-| `plugin_data(plugin_id, key, value)` | 插件键值存储（按插件隔离） |
+| 表                                    | 用途                                                          |
+| ------------------------------------- | ------------------------------------------------------------- |
+| `settings(key PK, value, updated_at)` | 应用设置（窗口几何也存这里）                                  |
+| `clipboard_history`                   | 剪贴板文本历史（图片仅存路径），含 `is_pinned / is_favorited` |
+| `clipboard_categories`                | 剪贴板分类                                                    |
+| `search_history`                      | 搜索历史                                                      |
+| `usage_stats`                         | 使用频次（预留排序提权）                                      |
+| `favorites`                           | 收藏项（预留）                                                |
+| `plugins`                             | 插件启用/安装状态（内置 + 第三方同表）                        |
+| `command_shortcuts`                   | 插件命令自定义快捷键（空串即删除）                            |
+| `plugin_data(plugin_id, key, value)`  | 插件键值存储（按插件隔离）                                    |
 
 内置默认设置键：`theme / language / shortcut / result_count / compact_mode / clipboard_enabled / clipboard_limit / clipboard_retention / file_search_enabled / show_recent_usage`（及动态的 `window_x/y/width/height`）。
 

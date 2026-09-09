@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import type { ClipboardEntry } from '@/types';
 import { AppWindow, Check, Copy, File, Pin, Star, StarOff, Trash2 } from 'lucide-vue-next';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   contentTypeLabel,
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const currentLocale = computed(() => (typeof locale === 'string' ? locale : locale.value));
 </script>
 
 <template>
@@ -78,7 +80,7 @@ const { t, locale } = useI18n();
           <AppWindow :size="10" class="source-icon" />
           <span class="source-name">{{ entry.source_app }}</span>
         </span>
-        <span class="entry-time">{{ formatClipboardTime(entry.created_at, t, locale.value) }}</span>
+        <span class="entry-time">{{ formatClipboardTime(entry.created_at, t, currentLocale) }}</span>
         <span v-if="entry.content_type !== 'text'" class="entry-type-badge">
           {{ contentTypeLabel(entry.content_type, t) }}
         </span>

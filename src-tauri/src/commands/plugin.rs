@@ -50,7 +50,9 @@ pub async fn get_plugins_lite() -> Vec<PluginListItem> {
 #[tauri::command]
 pub async fn get_default_plugin_items() -> Vec<SearchItem> {
     tokio::task::spawn_blocking(|| {
-        wait_plugin_manager_ready(5000);
+        // 前端已有 bootCache 缓存 + 骨架占位兜底：未就绪时先返回空，
+        // 由 plugin-index-ready 事件驱动前端异步刷新，避免首帧 IPC 挂起 5s
+        wait_plugin_manager_ready(120);
         let pm = get_plugin_manager();
         let pm = pm.lock().expect("插件管理器锁被污染");
         let mut items = Vec::new();
@@ -77,12 +79,18 @@ pub async fn get_default_plugin_items() -> Vec<SearchItem> {
 pub fn get_recent_usage() -> Vec<SearchItem> {
     use crate::services::plugin_manager::wait_plugin_manager_ready;
     use crate::services::settings_service;
-    wait_plugin_manager_ready(5000);
+    // 缩短等待：未就绪时先返回未过滤记录，避免首帧 IPC 挂起（禁用插件过滤由下次刷新修正）
+    wait_plugin_manager_ready(120);
     let raw = settings_service::get_setting("recent_usage").unwrap_or_default();
     if raw.is_empty() {
         return Vec::new();
     }
     let items: Vec<SearchItem> = serde_json::from_str(&raw).unwrap_or_default();
+
+    // 插件管理器未就绪时跳过过滤，直接返回（保证首屏最近使用立即出现）
+    if !crate::services::plugin_manager::is_plugin_manager_ready() {
+        return items;
+    }
 
     let pm = get_plugin_manager();
     let pm = pm.lock().expect("插件管理器锁被污染");

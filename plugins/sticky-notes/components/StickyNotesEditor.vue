@@ -1,15 +1,15 @@
 <!-- @author ixxxxoooo -->
 <!-- 便签 TipTap 编辑器区域 -->
 <script setup lang="ts">
-import type { Editor } from '@tiptap/core';
+import type { Editor } from '@tiptap/vue-3';
 import { EditorContent } from '@tiptap/vue-3';
 
 defineProps<{
-  editor: Editor | undefined
+  editor: Editor | undefined;
 }>();
 
 const emit = defineEmits<{
-  dismissPopovers: []
+  dismissPopovers: [];
 }>();
 </script>
 

@@ -16,13 +16,7 @@
       "code": "hash",
       "explain": "MD5 / SHA-1 / SHA-256 / SHA-512",
       "icon": "hash",
-      "cmds": [
-        "Hash 计算器",
-        "hash",
-        "哈希",
-        "md5",
-        "sha"
-      ]
+      "cmds": ["Hash 计算器", "hash", "哈希", "md5", "sha"]
     }
   ]
 }

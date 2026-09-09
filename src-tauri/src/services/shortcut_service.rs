@@ -31,7 +31,7 @@ pub fn mark_launcher_ui_ready() {
 }
 
 /// 阻塞等待前端 UI 就绪，超时后仍继续（兜底避免卡死）
-fn wait_for_launcher_ui_ready(timeout_ms: u64) {
+pub fn wait_for_launcher_ui_ready(timeout_ms: u64) {
     let step = 16u64;
     let mut waited = 0u64;
     while waited < timeout_ms {

@@ -15,9 +15,9 @@ import {
 } from 'lucide-vue-next';
 
 defineProps<{
-  icon: string
-  size?: number
-  variant?: 'hero' | 'hourly' | 'daily'
+  icon: string;
+  size?: number;
+  variant?: 'hero' | 'hourly' | 'daily';
 }>();
 </script>
 
@@ -27,34 +27,45 @@ defineProps<{
   <CloudSun
     v-else-if="icon === 'cloud-sun'"
     :size="size ?? 20"
-    class="weather-icon cloud-sun" :class="[variant ?? 'hourly']"
+    class="weather-icon cloud-sun"
+    :class="[variant ?? 'hourly']"
   />
   <CloudMoon
     v-else-if="icon === 'cloud-moon'"
     :size="size ?? 20"
-    class="weather-icon cloud-moon" :class="[variant ?? 'hourly']"
+    class="weather-icon cloud-moon"
+    :class="[variant ?? 'hourly']"
   />
   <CloudRain
     v-else-if="icon === 'cloud-rain'"
     :size="size ?? 20"
-    class="weather-icon rain" :class="[variant ?? 'hourly']"
+    class="weather-icon rain"
+    :class="[variant ?? 'hourly']"
   />
   <CloudDrizzle
     v-else-if="icon === 'cloud-drizzle'"
     :size="size ?? 20"
-    class="weather-icon drizzle" :class="[variant ?? 'hourly']"
+    class="weather-icon drizzle"
+    :class="[variant ?? 'hourly']"
   />
   <CloudSnow
     v-else-if="icon === 'cloud-snow'"
     :size="size ?? 20"
-    class="weather-icon snow" :class="[variant ?? 'hourly']"
+    class="weather-icon snow"
+    :class="[variant ?? 'hourly']"
   />
   <CloudLightning
     v-else-if="icon === 'cloud-lightning'"
     :size="size ?? 20"
-    class="weather-icon thunder" :class="[variant ?? 'hourly']"
+    class="weather-icon thunder"
+    :class="[variant ?? 'hourly']"
   />
-  <CloudFog v-else-if="icon === 'cloud-fog'" :size="size ?? 20" class="weather-icon fog" :class="[variant ?? 'hourly']" />
+  <CloudFog
+    v-else-if="icon === 'cloud-fog'"
+    :size="size ?? 20"
+    class="weather-icon fog"
+    :class="[variant ?? 'hourly']"
+  />
   <Cloud v-else :size="size ?? 20" class="weather-icon cloud" :class="[variant ?? 'hourly']" />
 </template>
 

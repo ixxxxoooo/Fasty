@@ -16,14 +16,7 @@
       "code": "list",
       "explain": "管理待办事项",
       "icon": "check-square",
-      "cmds": [
-        "ToDo 待办",
-        "待办",
-        "todo",
-        "任务",
-        "清单",
-        "task"
-      ]
+      "cmds": ["ToDo 待办", "待办", "todo", "任务", "清单", "task"]
     }
   ]
 }

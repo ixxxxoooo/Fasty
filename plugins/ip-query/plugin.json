@@ -7,9 +7,7 @@
   "author": "ixxxxoooo",
   "description": "查询本机IP、公网IP、IP地理位置信息",
   "category": "network",
-  "permissions": [
-    "network"
-  ],
+  "permissions": ["network"],
   "pluginSetting": {
     "height": 500
   },

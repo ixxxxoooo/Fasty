@@ -61,3 +61,27 @@ const emit = defineEmits<{
     />
   </ul>
 </template>
+
+<style scoped>
+.empty-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+}
+.empty-content {
+  text-align: center;
+}
+.empty-hint {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.entry-list {
+  list-style: none;
+  flex: 1;
+  overflow-y: auto;
+}
+</style>

@@ -7,9 +7,7 @@
   "author": "ixxxxoooo",
   "description": "快速切换 macOS 网络 DNS 服务器",
   "category": "network",
-  "permissions": [
-    "shell.execute"
-  ],
+  "permissions": ["shell.execute"],
   "pluginSetting": {
     "height": 480
   },
@@ -18,14 +16,7 @@
       "code": "switch",
       "explain": "一键切换 DNS 服务器",
       "icon": "network",
-      "cmds": [
-        "DNS 切换",
-        "dns",
-        "域名",
-        "网络",
-        "8.8.8.8",
-        "cloudflare"
-      ]
+      "cmds": ["DNS 切换", "dns", "域名", "网络", "8.8.8.8", "cloudflare"]
     }
   ]
 }

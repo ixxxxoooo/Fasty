@@ -7,20 +7,13 @@
   "author": "ixxxxoooo",
   "description": "批量生成 UUID，支持大写和去连字符",
   "category": "development",
-  "permissions": [
-    "clipboard.write"
-  ],
+  "permissions": ["clipboard.write"],
   "features": [
     {
       "code": "generate",
       "explain": "生成随机 UUID",
       "icon": "fingerprint",
-      "cmds": [
-        "UUID 生成器",
-        "uuid",
-        "guid",
-        "生成"
-      ]
+      "cmds": ["UUID 生成器", "uuid", "guid", "生成"]
     }
   ]
 }

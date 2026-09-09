@@ -26,15 +26,7 @@
       "code": "clock",
       "explain": "复古机械翻页时钟",
       "icon": "clock",
-      "cmds": [
-        "翻页时钟",
-        "时钟",
-        "时间",
-        "clock",
-        "flip clock",
-        "翻页钟",
-        "桌面时钟"
-      ]
+      "cmds": ["翻页时钟", "时钟", "时间", "clock", "flip clock", "翻页钟", "桌面时钟"]
     }
   ]
 }

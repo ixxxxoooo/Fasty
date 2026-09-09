@@ -18,7 +18,7 @@ function mockItem(id: string) {
     keywords: [],
     score: 0,
     plugin_id: id,
-  }
+  };
 }
 
 describe('useRecentStore', () => {
@@ -55,7 +55,7 @@ describe('useRecentStore', () => {
 
     expect(store.items[0].id).toBe('new-item');
     expect(store.items).toHaveLength(30);
-    expect(store.items.some(x => x.id === 'item-29')).toBe(false);
+    expect(store.items.some((x) => x.id === 'item-29')).toBe(false);
   });
 
   it('record 重复项应移到顶部', async () => {

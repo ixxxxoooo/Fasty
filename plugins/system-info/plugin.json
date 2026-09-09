@@ -16,13 +16,7 @@
       "code": "info",
       "explain": "CPU / 内存 / 磁盘 / 网络概览",
       "icon": "monitor",
-      "cmds": [
-        "系统信息",
-        "系统",
-        "system",
-        "信息",
-        "硬件"
-      ]
+      "cmds": ["系统信息", "系统", "system", "信息", "硬件"]
     }
   ]
 }

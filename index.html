@@ -6,14 +6,23 @@
     <title>Fasty</title>
     <!-- 首屏关键样式 + 实色打底：彻底消除 HudWindow 毛玻璃蓝色渐变闪白 -->
     <style>
-      html, body, #app {
+      html,
+      body,
+      #app {
         height: 100%;
         margin: 0;
         overflow: hidden;
       }
+      /* 首帧即带圆角：避免 Vue 挂载 / main.css 加载前出现直角窗口帧 */
+      html {
+        border-radius: 16px;
+      }
       /* 裸壳窗口（pin / super-panel / screenshot-editor）需要透明底 */
-      html.is-bare-shell, html.is-bare-shell body, html.is-bare-shell #app {
+      html.is-bare-shell,
+      html.is-bare-shell body,
+      html.is-bare-shell #app {
         background: transparent !important;
+        border-radius: 0;
       }
     </style>
     <script>
@@ -23,9 +32,14 @@
           var theme = localStorage.getItem('fasty-boot-theme') || 'system';
           var root = document.documentElement;
           var isDark = false;
-          if (theme === 'dark') { root.classList.add('dark'); isDark = true; }
-          else if (theme === 'light') { root.classList.add('light'); }
-          else { isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; }
+          if (theme === 'dark') {
+            root.classList.add('dark');
+            isDark = true;
+          } else if (theme === 'light') {
+            root.classList.add('light');
+          } else {
+            isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          }
 
           /* 裸壳窗口保持透明（pin / super-panel / screenshot-editor / desktop-pet / sticky-notes 等） */
           var h = location.hash || '';

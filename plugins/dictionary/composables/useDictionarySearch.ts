@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 // 简明英汉词典 — 搜索与输入处理
 
+import type { Ref } from 'vue';
 import type { WordDefinition } from '@/services/tauri';
 import { onUnmounted, ref } from 'vue';
 import { dictSearch } from '@/services/tauri';
