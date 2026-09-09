@@ -8,6 +8,7 @@
 import type { Book, ReaderSettings } from './types';
 import { inject, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { logger } from '@/utils/logger';
 import BookshelfView from './components/BookshelfView.vue';
 import OnlineSearchView from './components/OnlineSearchView.vue';
 import ReaderView from './components/ReaderView.vue';
@@ -19,6 +20,7 @@ import { DEFAULT_READER_SETTINGS } from './types';
 const { t } = useI18n();
 
 /** 插件持久化共享数据 */
+// eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器，字段由插件自行定义
 const pluginData = inject<Record<string, any>>('pluginData', {});
 
 /** 视图状态：bookshelf (书架), search (在线搜索), reader (沉浸阅读) */
@@ -167,7 +169,7 @@ async function handleImportFiles(files: File[]) {
       books.value.unshift(newBook);
     }
     catch (err) {
-      console.error('Failed to import txt file:', file.name, err);
+      logger.error('novel-reader', '导入 TXT 文件失败', file.name, err);
     }
   }
 }

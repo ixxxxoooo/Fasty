@@ -3,6 +3,7 @@
 
 import type { Ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 
 export interface UseWeatherSubInputOptions {
   searchQuery: Ref<string>
@@ -35,8 +36,8 @@ export function useWeatherSubInput(options: UseWeatherSubInputOptions): UseWeath
         false,
       );
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('weather', '注册子输入框失败', e);
     }
   }
 

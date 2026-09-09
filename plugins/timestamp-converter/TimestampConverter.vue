@@ -6,6 +6,7 @@ import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { detectInputType, parseTimestampInput } from '@/utils/time';
 
 const route = useRoute();
@@ -152,7 +153,8 @@ async function copyText(text: string, key: string) {
   try {
     await fasty.clipboard.write(text);
   }
-  catch {
+  catch (e: unknown) {
+    logger.warn('timestamp-converter', '复制到剪贴板失败', e);
     return;
   }
   copiedKey.value = key;

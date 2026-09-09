@@ -5,6 +5,7 @@ import type { ComputedRef, Ref } from 'vue';
 import type { WeatherSettings } from '../types';
 import { computed, ref, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { DEFAULT_CITY, POPULAR_CITIES } from '../weatherApi';
 
 export const STORAGE_SETTINGS_KEY = 'fasty-weather-settings-v1';
@@ -42,8 +43,8 @@ export function useWeatherSettings(): UseWeatherSettingsReturn {
         return;
       }
     }
-    catch {
-      // 降级使用 localStorage
+    catch (e: unknown) {
+      logger.debug('weather', '从数据库加载设置失败，降级使用 localStorage', e);
     }
 
     try {
@@ -52,8 +53,8 @@ export function useWeatherSettings(): UseWeatherSettingsReturn {
         settings.value = { ...settings.value, ...JSON.parse(local) };
       }
     }
-    catch {
-      // 忽略异常
+    catch (e: unknown) {
+      logger.warn('weather', '从 localStorage 加载设置失败', e);
     }
   }
 
@@ -63,14 +64,14 @@ export function useWeatherSettings(): UseWeatherSettingsReturn {
     try {
       await fasty.db.put(STORAGE_SETTINGS_KEY, json);
     }
-    catch {
-      // 降级写入 localStorage
+    catch (e: unknown) {
+      logger.debug('weather', '保存设置到数据库失败，降级写入 localStorage', e);
     }
     try {
       localStorage.setItem(STORAGE_SETTINGS_KEY, json);
     }
-    catch {
-      // 忽略异常
+    catch (e: unknown) {
+      logger.warn('weather', '保存设置到 localStorage 失败', e);
     }
   }
 

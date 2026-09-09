@@ -6,6 +6,7 @@ import type { AiStyle, EngineMode } from '../types';
 import { invoke } from '@tauri-apps/api/core';
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { logger } from '@/utils/logger';
 
 export interface UseTranslatorEngineReturn {
   engine: Ref<EngineMode>
@@ -35,7 +36,8 @@ export function useTranslatorEngine(): UseTranslatorEngineReturn {
       }>('ai_get_config');
       aiAvailable.value = Boolean(config?.has_api_key && config?.enabled !== false);
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('translator', '检查 AI 可用性失败', e);
       aiAvailable.value = false;
     }
   }
@@ -55,7 +57,8 @@ export function useTranslatorEngine(): UseTranslatorEngineReturn {
       await emit('super-panel-navigate', { pluginId: 'settings', query: { tab: 'ai' } });
       await router.push('/settings');
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('translator', '导航到设置页失败，直接跳转', e);
       await router.push('/settings');
     }
   }

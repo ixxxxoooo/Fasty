@@ -85,7 +85,8 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
         }
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '加载设置失败，使用默认配置', e);
       settings.value = { ...DEFAULT_SETTINGS };
     }
 
@@ -109,8 +110,8 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
           }
         }
       }
-      catch {
-        // 忽略
+      catch (e: unknown) {
+        logger.debug('StickyNotes', '从 localStorage 加载便签失败', e);
       }
     }
 
@@ -125,8 +126,8 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
           }
         }
       }
-      catch {
-        // 忽略
+      catch (e: unknown) {
+        logger.debug('StickyNotes', '从 SQLite 加载便签失败', e);
       }
     }
 
@@ -233,13 +234,13 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
         try {
           mergeRemoteNotes(JSON.parse(localData));
         }
-        catch {
-          // 忽略解析错误
+        catch (e: unknown) {
+          logger.debug('StickyNotes', '解析同步数据失败', e);
         }
       });
     }
-    catch {
-      // 忽略非 Tauri 环境
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '设置同步监听失败（非 Tauri 环境可忽略）', e);
     }
   }
 

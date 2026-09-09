@@ -6,6 +6,8 @@
  * 避免数百万字挤占 SQLite 单行 JSON 导致的序列化卡顿与内存激增。
  */
 
+import { logger } from '@/utils/logger';
+
 const DB_NAME = 'fasty_novel_cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'chapters';
@@ -63,8 +65,8 @@ export async function saveChapterContent(bookId: string, chapterIndex: number, c
       req.onerror = () => reject(req.error);
     });
   }
-  catch {
-    // 降级使用内存存储
+  catch (e: unknown) {
+    logger.debug('novel-reader', 'IndexedDB 保存章节失败，降级内存存储', e);
     memoryFallback.set(key, content);
   }
 }
@@ -86,7 +88,8 @@ export async function getChapterContent(bookId: string, chapterIndex: number): P
       req.onerror = () => reject(req.error);
     });
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('novel-reader', 'IndexedDB 读取章节失败，降级内存存储', e);
     return memoryFallback.get(key) || null;
   }
 }
@@ -107,7 +110,8 @@ export async function batchSaveChapters(bookId: string, chapters: { index: numbe
       tx.onerror = () => reject(tx.error);
     });
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('novel-reader', 'IndexedDB 批量保存失败，降级内存存储', e);
     for (const item of chapters) {
       memoryFallback.set(`${bookId}:${item.index}`, item.content);
     }
@@ -142,7 +146,8 @@ export async function deleteBookChapters(bookId: string): Promise<void> {
       req.onerror = () => reject(req.error);
     });
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('novel-reader', 'IndexedDB 删除书籍章节失败，降级内存存储', e);
     for (const key of Array.from(memoryFallback.keys())) {
       if (key.startsWith(prefix)) {
         memoryFallback.delete(key);

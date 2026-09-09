@@ -10,14 +10,8 @@ import AppSelect from '@/components/common/AppSelect.vue';
 import CodeEditor from '@/components/editor/CodeEditor.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
-import {
-  formatSql,
-  minifySql,
-  normalizeDialect,
-  SQL_DIALECT_OPTIONS,
-
-  toCodeMirrorDialect,
-} from './sqlFormatUtils';
+import { logger } from '@/utils/logger';
+import { formatSql, minifySql, normalizeDialect, SQL_DIALECT_OPTIONS, toCodeMirrorDialect } from './sqlFormatUtils';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -122,7 +116,8 @@ function handleFormat() {
     }
     statusOk.value = true;
   }
-  catch (e) {
+  catch (e: unknown) {
+    logger.warn('sql-formatter', 'SQL 格式化失败', e);
     error.value = e instanceof Error ? e.message : t('sqlFormatter.formatFailed');
   }
 }
@@ -151,7 +146,8 @@ function handleMinify() {
     }
     statusOk.value = true;
   }
-  catch (e) {
+  catch (e: unknown) {
+    logger.warn('sql-formatter', 'SQL 压缩失败', e);
     error.value = e instanceof Error ? e.message : t('sqlFormatter.minifyFailed');
   }
 }
@@ -165,7 +161,8 @@ async function handleCopy() {
   try {
     await fasty.clipboard.write(content.value);
   }
-  catch {
+  catch (e: unknown) {
+    logger.warn('sql-formatter', '复制到剪贴板失败', e);
     return;
   }
   copied.value = true;

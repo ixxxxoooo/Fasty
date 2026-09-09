@@ -5,6 +5,7 @@ import type { ActionItem } from '@/types';
 import { Search, X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { cn } from '@/utils/cn';
+import { logger } from '@/utils/logger';
 
 interface Props {
   actions: ActionItem[]
@@ -95,7 +96,7 @@ async function executeAction(action: ActionItem) {
     await action.action();
   }
   catch (e) {
-    console.error('执行操作失败:', e);
+    logger.error('action-panel', '执行操作失败', e);
     return;
   }
   emit('execute', action);

@@ -1,13 +1,14 @@
 <!-- @author ixxxxoooo -->
 <!-- Base64 编解码工具 — 验证插件系统的示例插件 -->
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { ArrowRightLeft, Binary, Check, Copy, Trash2 } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { fasty } from '@/services/fasty-api';
-import { Copy, Trash2, ArrowRightLeft, Check, Binary } from 'lucide-vue-next';
-import { base64Encode, base64Decode } from '@/services/tauri';
+import { useRoute } from 'vue-router';
 import { useKeyboard } from '@/composables/useKeyboard';
+import { fasty } from '@/services/fasty-api';
+import { base64Decode, base64Encode } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -19,7 +20,9 @@ const content = ref('');
 const mode = ref<'encode' | 'decode'>('encode');
 
 /** 同步到 pluginData */
-watch(content, (val) => { pluginData.content = val; });
+watch(content, (val) => {
+  pluginData.content = val;
+});
 const error = ref<string | null>(null);
 const copied = ref(false);
 
@@ -28,7 +31,8 @@ let copyTimer: ReturnType<typeof setTimeout> | null = null;
 /** 内容字节大小 */
 const contentSize = computed(() => {
   const bytes = new Blob([content.value]).size;
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024)
+    return `${bytes} B`;
   return `${(bytes / 1024).toFixed(1)} KB`;
 });
 
@@ -41,16 +45,20 @@ function toggleMode() {
 /** 执行 Base64 编码 */
 async function handleEncode() {
   error.value = null;
-  if (!content.value.trim()) return;
+  if (!content.value.trim())
+    return;
 
   try {
     const result = await base64Encode(content.value);
     if (result.success) {
       content.value = result.data;
-    } else {
+    }
+    else {
       error.value = result.error ?? t('base64.encodeFailed');
     }
-  } catch (e) {
+  }
+  catch (e: unknown) {
+    logger.warn('base64-codec', 'Base64 编码失败', e);
     error.value = e instanceof Error ? e.message : t('base64.encodeFailed');
   }
 }
@@ -58,16 +66,20 @@ async function handleEncode() {
 /** 执行 Base64 解码 */
 async function handleDecode() {
   error.value = null;
-  if (!content.value.trim()) return;
+  if (!content.value.trim())
+    return;
 
   try {
     const result = await base64Decode(content.value);
     if (result.success) {
       content.value = result.data;
-    } else {
+    }
+    else {
       error.value = result.error ?? t('base64.decodeFailed');
     }
-  } catch (e) {
+  }
+  catch (e: unknown) {
+    logger.warn('base64-codec', 'Base64 解码失败', e);
     error.value = e instanceof Error ? e.message : t('base64.decodeFailed');
   }
 }
@@ -76,21 +88,25 @@ async function handleDecode() {
 async function handleTransform() {
   if (mode.value === 'encode') {
     await handleEncode();
-  } else {
+  }
+  else {
     await handleDecode();
   }
 }
 
 /** 复制内容到剪贴板 */
 async function handleCopy() {
-  if (!content.value) return;
+  if (!content.value)
+    return;
   try {
     await fasty.clipboard.write(content.value);
     copied.value = true;
-    if (copyTimer) clearTimeout(copyTimer);
+    if (copyTimer)
+      clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copied.value = false), 1500);
-  } catch {
-    // 忽略
+  }
+  catch (e: unknown) {
+    logger.warn('base64-codec', '复制到剪贴板失败', e);
   }
 }
 
@@ -121,10 +137,11 @@ useKeyboard([
 onMounted(() => {
   if (pluginData.content) {
     content.value = pluginData.content;
-  } else {
-    const initial =
-      (typeof route.query.initialContent === 'string' ? route.query.initialContent : '') ||
-      (typeof route.query.text === 'string' ? route.query.text : '');
+  }
+  else {
+    const initial
+      = (typeof route.query.initialContent === 'string' ? route.query.initialContent : '')
+        || (typeof route.query.text === 'string' ? route.query.text : '');
     if (initial) {
       content.value = initial;
     }
@@ -132,7 +149,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (copyTimer) clearTimeout(copyTimer);
+  if (copyTimer)
+    clearTimeout(copyTimer);
 });
 </script>
 
@@ -141,16 +159,10 @@ onUnmounted(() => {
     <div class="toolbar">
       <div class="toolbar-left">
         <div class="mode-switch">
-          <button
-            :class="['mode-btn', { active: mode === 'encode' }]"
-            @click="mode = 'encode'"
-          >
+          <button class="mode-btn" :class="[{ active: mode === 'encode' }]" @click="mode = 'encode'">
             {{ $t('base64.encode') }}
           </button>
-          <button
-            :class="['mode-btn', { active: mode === 'decode' }]"
-            @click="mode = 'decode'"
-          >
+          <button class="mode-btn" :class="[{ active: mode === 'decode' }]" @click="mode = 'decode'">
             {{ $t('base64.decode') }}
           </button>
         </div>
@@ -161,12 +173,7 @@ onUnmounted(() => {
         <button class="tool-btn" :title="$t('base64.switchMode')" @click="toggleMode">
           <ArrowRightLeft :size="14" />
         </button>
-        <button
-          class="tool-btn"
-          :disabled="!content"
-          :title="$t('base64.copy')"
-          @click="handleCopy"
-        >
+        <button class="tool-btn" :disabled="!content" :title="$t('base64.copy')" @click="handleCopy">
           <Check v-if="copied" :size="14" class="copied-icon" />
           <Copy v-else :size="14" />
         </button>

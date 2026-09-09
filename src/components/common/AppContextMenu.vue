@@ -1,14 +1,16 @@
 <!-- @author ixxxxoooo -->
 <!-- 全局应用原生风格右键上下文菜单 — 模拟 macOS 原生弹出菜单质感 -->
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
+import type { AppContextMenuItem } from '@/composables/useAppContextMenu';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
-  isMenuVisible,
-  menuPosition,
-  menuItems,
+
   closeContextMenu,
-  type AppContextMenuItem,
+  isMenuVisible,
+  menuItems,
+  menuPosition,
 } from '@/composables/useAppContextMenu';
+import { logger } from '@/utils/logger';
 
 const menuRef = ref<HTMLDivElement | null>(null);
 const pos = ref({ top: 0, left: 0 });
@@ -36,20 +38,23 @@ function updatePosition() {
 
 /** 执行菜单项动作并关闭菜单 */
 async function onItemClick(item: AppContextMenuItem) {
-  if (item.disabled || item.separator) return;
+  if (item.disabled || item.separator)
+    return;
   closeContextMenu();
   if (item.action) {
     try {
       await item.action();
-    } catch (err) {
-      console.error('[ContextMenu] 执行菜单项动作失败:', err);
+    }
+    catch (err) {
+      logger.error('context-menu', '执行菜单项动作失败', err);
     }
   }
 }
 
 /** 外部点击关闭 */
 function handlePointerDown(e: PointerEvent) {
-  if (!isMenuVisible.value) return;
+  if (!isMenuVisible.value)
+    return;
   if (menuRef.value && !menuRef.value.contains(e.target as Node)) {
     closeContextMenu();
   }
@@ -114,12 +119,7 @@ onUnmounted(() => {
           @click="onItemClick(item)"
         >
           <!-- 图标 -->
-          <component
-            :is="item.icon"
-            v-if="item.icon"
-            :size="14"
-            class="app-ctx-menu__item-icon"
-          />
+          <component :is="item.icon" v-if="item.icon" :size="14" class="app-ctx-menu__item-icon" />
 
           <!-- 标签文本 -->
           <span class="app-ctx-menu__item-label">{{ item.label }}</span>
@@ -189,7 +189,9 @@ onUnmounted(() => {
   text-align: left;
   cursor: pointer;
   outline: none;
-  transition: background 0.06s ease, color 0.06s ease;
+  transition:
+    background 0.06s ease,
+    color 0.06s ease;
   line-height: 1.3;
 }
 
@@ -227,7 +229,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   font-size: 11px;
   color: var(--color-text-tertiary);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   letter-spacing: 0.5px;
 }
 </style>

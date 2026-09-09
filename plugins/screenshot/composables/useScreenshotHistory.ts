@@ -48,7 +48,8 @@ export function useScreenshotHistory() {
     try {
       previewDataUrl.value = await invoke<string>('read_image_as_base64', { path: record.path });
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('screenshot', '读取原图失败，降级缩略图预览', e);
       previewDataUrl.value = `data:image/png;base64,${record.thumbnail}`;
     }
     finally {

@@ -4,9 +4,10 @@
 import type { AiChatData, AiDrawRecord } from '../aiChatStore';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { Check, Copy, FolderOpen, Image as ImageIcon, Loader2, Palette, Sparkles, Trash2 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { addDrawRecord, generateId, removeDrawRecord } from '../aiChatStore';
 
 const props = defineProps<{
@@ -23,6 +24,7 @@ const DRAW_SIZES = ['1024x1024', '1024x1792', '1792x1024'] as const;
 
 const drawInput = ref('');
 const isGenerating = ref(false);
+let copyPromptTimer: ReturnType<typeof setTimeout> | null = null;
 const drawError = ref('');
 const selectedSize = ref('1024x1024');
 const copiedPromptId = ref<string | null>(null);
@@ -74,7 +76,8 @@ async function generateImage() {
     emit('update:selectedImageId', record.id);
     drawInput.value = '';
   }
-  catch (e) {
+  catch (e: unknown) {
+    logger.error('ai-chat', 'AI 绘画生成失败', e);
     drawError.value = e instanceof Error ? e.message : String(e);
   }
   finally {
@@ -91,8 +94,8 @@ async function deleteImage(record: AiDrawRecord) {
   try {
     await fasty.fs.delete(record.path);
   }
-  catch {
-    // 文件可能已不存在，忽略
+  catch (e: unknown) {
+    logger.debug('ai-chat', '删除绘画文件失败（文件可能已不存在）', e);
   }
 }
 
@@ -101,14 +104,21 @@ async function copyPrompt(record: AiDrawRecord) {
   try {
     await fasty.clipboard.write(record.prompt);
     copiedPromptId.value = record.id;
-    setTimeout(() => {
+    if (copyPromptTimer)
+      clearTimeout(copyPromptTimer);
+    copyPromptTimer = setTimeout(() => {
       copiedPromptId.value = null;
     }, 1500);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.warn('ai-chat', '复制绘画提示词失败', e);
   }
 }
+
+onUnmounted(() => {
+  if (copyPromptTimer)
+    clearTimeout(copyPromptTimer);
+});
 
 /** 在 Finder 中显示图片 */
 async function openInFolder(record: AiDrawRecord) {
@@ -116,7 +126,7 @@ async function openInFolder(record: AiDrawRecord) {
     await fasty.shellShowInFolder(record.path);
   }
   catch (e) {
-    console.error('打开所在文件夹失败:', e);
+    logger.error('ai-chat', '打开所在文件夹失败', e);
   }
 }
 </script>

@@ -10,6 +10,7 @@ import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
 import { useSearchStore } from '@/stores/search';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
 import { hideRouteCover } from '@/utils/routeCover';
 
@@ -96,8 +97,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
       });
       eventUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('launcher', '注册窗口事件监听失败（非 Tauri 环境可忽略）', e);
     }
 
     if (!settingsStore.isLoaded) {
@@ -113,8 +114,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     try {
       await invoke('notify_launcher_ui_ready');
     }
-    catch {
-      // 非 Tauri 忽略
+    catch (e: unknown) {
+      logger.debug('launcher', '通知 UI 就绪失败（非 Tauri 环境可忽略）', e);
     }
 
     const preloadIds = [
@@ -142,8 +143,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     try {
       await invoke('set_expend_height', { height: STANDARD_HEIGHT });
     }
-    catch {
-      // 非 Tauri 忽略
+    catch (e: unknown) {
+      logger.debug('launcher', '设置窗口高度失败（非 Tauri 环境可忽略）', e);
     }
 
     await setupDragListeners(handleFileDrop);

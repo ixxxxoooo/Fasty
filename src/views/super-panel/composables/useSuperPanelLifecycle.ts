@@ -134,7 +134,8 @@ export function useSuperPanelLifecycle(options: UseSuperPanelLifecycleOptions) {
         recentPlugins.value = [];
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('super-panel', '加载最近使用插件失败', e);
       recentPlugins.value = [];
     }
   }

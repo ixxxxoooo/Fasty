@@ -95,7 +95,8 @@ onMounted(async () => {
     const win = getCurrentWebviewWindow();
     isStandalone.value = win.label !== 'launcher';
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('stock-ticker', '检测独立窗口失败', e);
     isStandalone.value = false;
   }
 

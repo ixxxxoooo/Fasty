@@ -43,7 +43,8 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     try {
       await getCurrentWebviewWindow().close();
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('screenshot-editor', '关闭编辑器窗口失败，降级 window.close', e);
       window.close();
     }
   }

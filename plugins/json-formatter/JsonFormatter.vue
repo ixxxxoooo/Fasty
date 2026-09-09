@@ -10,6 +10,7 @@ import CodeEditor from '@/components/editor/CodeEditor.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
 import { formatJson, minifyJson } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -103,7 +104,8 @@ async function handleFormat() {
       try {
         nodeCount.value = countNodes(JSON.parse(result.data));
       }
-      catch {
+      catch (e: unknown) {
+        logger.debug('json-formatter', '统计 JSON 节点数失败', e);
         nodeCount.value = 0;
       }
     }
@@ -112,7 +114,8 @@ async function handleFormat() {
       nodeCount.value = 0;
     }
   }
-  catch (e) {
+  catch (e: unknown) {
+    logger.warn('json-formatter', 'JSON 格式化失败', e);
     error.value = e instanceof Error ? e.message : t('jsonFormatter.formatFailed');
     nodeCount.value = 0;
   }
@@ -142,7 +145,8 @@ async function handleMinify() {
       try {
         nodeCount.value = countNodes(JSON.parse(result.data));
       }
-      catch {
+      catch (e: unknown) {
+        logger.debug('json-formatter', '统计 JSON 节点数失败', e);
         nodeCount.value = 0;
       }
     }
@@ -151,7 +155,8 @@ async function handleMinify() {
       nodeCount.value = 0;
     }
   }
-  catch (e) {
+  catch (e: unknown) {
+    logger.warn('json-formatter', 'JSON 压缩失败', e);
     error.value = e instanceof Error ? e.message : t('jsonFormatter.minifyFailed');
     nodeCount.value = 0;
   }
@@ -166,7 +171,8 @@ async function handleCopy() {
   try {
     await fasty.clipboard.write(content.value);
   }
-  catch {
+  catch (e: unknown) {
+    logger.warn('json-formatter', '复制到剪贴板失败', e);
     return;
   }
   copied.value = true;

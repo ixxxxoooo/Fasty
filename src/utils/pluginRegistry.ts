@@ -18,6 +18,7 @@ import type { Component } from 'vue';
  * 无需手动修改任何映射文件。
  */
 import { defineAsyncComponent } from 'vue';
+import { logger } from '@/utils/logger';
 
 /**
  * 特殊映射：manifest id → Vue 文件名（不含 .vue 后缀）
@@ -163,8 +164,8 @@ export async function preloadPluginComponent(pluginId: string): Promise<void> {
     await loader();
     getPluginComponent(pluginId);
   }
-  catch {
-    // 预加载失败不影响正式打开
+  catch (e: unknown) {
+    logger.debug('pluginRegistry', `预加载插件组件失败: ${pluginId}`, e);
   }
 }
 

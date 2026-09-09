@@ -3,6 +3,7 @@ import { getCurrentWindow, LogicalPosition, LogicalSize } from '@tauri-apps/api/
 // @author ixxxxoooo
 // 超级面板窗口高度自适应 composable
 import { nextTick, onUnmounted, watch } from 'vue';
+import { logger } from '@/utils/logger';
 
 const ROOT_SELECTOR = '.super-panel-root';
 
@@ -56,8 +57,8 @@ export function useSuperPanelLayout(watchSources: WatchSource<unknown>[] = []) {
             }
             await win.setSize(new LogicalSize(390, targetHeight));
           }
-          catch {
-            // 忽略平台特定微缩放异常
+          catch (e: unknown) {
+            logger.debug('super-panel', '调整窗口高度失败（平台微缩放异常可忽略）', e);
           }
         }
       }

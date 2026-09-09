@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n';
 import FileIcon from '@/components/common/FileIcon.vue';
 import { getAppIcon } from '@/services/tauri';
 import { cn } from '@/utils/cn';
+import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 interface Props {
@@ -165,8 +166,8 @@ async function processIconQueue() {
       setIconCache(path, base64);
     }
   }
-  catch {
-    // 图标加载失败时保持占位符
+  catch (e: unknown) {
+    logger.debug('searchResults', `加载应用图标失败: ${path}`, e);
   }
   finally {
     activeIconLoads--;

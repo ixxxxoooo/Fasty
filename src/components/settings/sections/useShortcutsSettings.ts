@@ -10,6 +10,7 @@ import { formatShortcut } from '@/composables/useKeyboard';
 import { getPluginShortcuts, setPluginShortcut } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 import { filterCommandsByKeyword, resolveBestCommandMatch } from '@/utils/shortcutBinding';
 
@@ -79,7 +80,8 @@ export function useShortcutsSettings() {
           icon: 'external-link',
         }));
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('settings', '加载网页快开命令失败', e);
       webQuickCommands.value = [];
     }
   }
@@ -189,7 +191,8 @@ export function useShortcutsSettings() {
         binding.shortcut = canonical || binding.shortcut;
         shortcutError.value = null;
       }
-      catch (e) {
+      catch (e: unknown) {
+        logger.warn('settings', '保存插件快捷键绑定失败', e);
         shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
       }
     }
@@ -242,7 +245,7 @@ export function useShortcutsSettings() {
         await setPluginShortcut(binding.pluginId, binding.commandName, '');
       }
       catch (e) {
-        console.error('清除快捷键失败:', e);
+        logger.error('settings', '清除快捷键失败', e);
       }
     }
     shortcutBindings.value = shortcutBindings.value.filter(b => b.id !== binding.id);
@@ -261,7 +264,8 @@ export function useShortcutsSettings() {
         try {
           await setPluginShortcut(binding.pluginId, binding.commandName, '');
         }
-        catch (e) {
+        catch (e: unknown) {
+          logger.warn('settings', '清除插件快捷键失败', e);
           binding.shortcut = previous;
           shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
         }
@@ -291,7 +295,8 @@ export function useShortcutsSettings() {
       const canonical = await setPluginShortcut(binding.pluginId, binding.commandName, shortcut);
       binding.shortcut = canonical || shortcut;
     }
-    catch (e) {
+    catch (e: unknown) {
+      logger.warn('settings', '设置插件快捷键失败', e);
       binding.shortcut = previous;
       shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
     }
@@ -332,7 +337,7 @@ export function useShortcutsSettings() {
       shortcutBindings.value = bindings;
     }
     catch (e) {
-      console.error('加载插件快捷键失败:', e);
+      logger.error('settings', '加载插件快捷键失败', e);
     }
   }
 
@@ -347,7 +352,8 @@ export function useShortcutsSettings() {
     try {
       await settingsStore.updateGlobalShortcut(shortcut);
     }
-    catch (e) {
+    catch (e: unknown) {
+      logger.warn('settings', '设置全局唤起快捷键失败', e);
       shortcutError.value = e instanceof Error ? e.message : t('settings.shortcuts.setFailed');
     }
   }

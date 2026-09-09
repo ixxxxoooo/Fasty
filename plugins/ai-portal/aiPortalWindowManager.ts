@@ -3,6 +3,7 @@
 
 import type { AiPortalSettings, AiProviderId } from './types';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { ensureWindowSizeListener, loadSettings } from './aiPortalSettings';
 import { generateCapsuleInjectionScript } from './capsuleInjectionScript';
 import { AI_PROVIDERS, getProvider, resolveWindowSize } from './providers';
@@ -63,7 +64,8 @@ export async function focusProviderWindow(providerId: AiProviderId): Promise<voi
     await ensureWindowSizeListener();
     await fasty.browser.show(provider.windowId);
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('ai-portal', '聚焦窗口失败，重新打开', e);
     await openProviderWindow(providerId);
   }
 }
@@ -76,8 +78,8 @@ export async function hideProviderWindow(providerId: AiProviderId): Promise<void
   try {
     await fasty.browser.hide(provider.windowId);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '隐藏窗口失败', e);
   }
 }
 
@@ -89,8 +91,8 @@ export async function closeProviderWindow(providerId: AiProviderId): Promise<voi
   try {
     await fasty.browser.close(provider.windowId);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '关闭窗口失败', e);
   }
 }
 
@@ -102,7 +104,8 @@ export async function reloadProviderSession(providerId: AiProviderId): Promise<v
   try {
     await fasty.browser.navigate(provider.windowId, provider.url);
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('ai-portal', '重新加载会话失败，重新打开窗口', e);
     await openProviderWindow(providerId);
   }
 }
@@ -115,8 +118,8 @@ export async function setProviderAlwaysOnTop(providerId: AiProviderId, flag: boo
   try {
     await fasty.browser.setAlwaysOnTop(provider.windowId, flag);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '设置窗口置顶失败', e);
   }
 }
 
@@ -131,8 +134,8 @@ export async function checkProviderWindowActive(providerId: AiProviderId): Promi
       return list.some(item => item.id === provider.windowId);
     }
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '检查窗口活跃状态失败', e);
   }
   return false;
 }
@@ -150,8 +153,8 @@ export async function checkAllWindowsActive(): Promise<Record<AiProviderId, bool
       }
     }
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '批量查询窗口活跃状态失败', e);
   }
   return result;
 }

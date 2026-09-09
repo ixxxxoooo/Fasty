@@ -3,6 +3,7 @@
 
 import type { Book, BookSource, BookSourceConfig, Chapter, SearchBookResult } from '../types';
 import { invoke } from '@tauri-apps/api/core';
+import { logger } from '@/utils/logger';
 import { saveChapterContent } from '../storage/chapterDb';
 import { cleanNovelContent, decodeObfuscatedContent, extractContentInner, normalizeUrl } from './sourceContentUtils';
 import { getSourceConfig, registerSourceConfig } from './sourceRegistry';
@@ -119,7 +120,7 @@ export async function searchOnlineBooks(sourceId: string, keyword: string): Prom
     return relevant.map(r => ({ ...r, sourceId: cfg.id, sourceName: cfg.name }));
   }
   catch (err) {
-    console.error('searchOnlineBooks remote error:', err);
+    logger.error('novel-reader', '在线搜索失败', err);
   }
 
   return [];
@@ -210,7 +211,7 @@ export async function fetchOnlineToc(
     return cfg.kind === 'modern' ? await fetchModernToc(cfg, detailUrl) : await fetchLegacyToc(cfg, detailUrl);
   }
   catch (err) {
-    console.error('fetchOnlineToc remote error:', err);
+    logger.error('novel-reader', '获取在线目录失败', err);
   }
 
   return { chapters: [] };
@@ -242,7 +243,7 @@ export async function fetchOnlineChapter(sourceId: string, chapterUrl: string): 
     return inner ? cleanNovelContent(inner) : CHAPTER_FETCH_FAIL_TEXT;
   }
   catch (err) {
-    console.error('fetchOnlineChapter remote error:', err);
+    logger.error('novel-reader', '获取在线章节失败', err);
   }
 
   return CHAPTER_FETCH_FAIL_TEXT;
@@ -264,7 +265,8 @@ export async function searchBooksAcrossSources(keyword: string, sources?: BookSo
       try {
         return (await source.search(trimmed)) || [];
       }
-      catch {
+      catch (e: unknown) {
+        logger.debug('novel-reader', `书源 ${source.name} 搜索失败`, e);
         return [];
       }
     }),

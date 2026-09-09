@@ -60,8 +60,8 @@ async function signalUiReady(routePath: string, reason: string) {
     await invoke('notify_launcher_ui_ready');
     await emit('launcher-ui-ready', { reason, path: routePath });
   }
-  catch {
-    // 非 Tauri 忽略
+  catch (e: unknown) {
+    logger.debug('pluginView', '通知 UI 就绪失败（非 Tauri 环境可忽略）', e);
   }
 }
 
@@ -106,7 +106,8 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
       const win = getCurrentWebviewWindow();
       isStandalone.value = win.label !== 'launcher';
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('pluginView', '检测独立窗口状态失败', e);
       isStandalone.value = false;
     }
 
@@ -126,8 +127,8 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
         Object.assign(pluginData, parsed);
         logger.debug('pluginView', '已恢复插件数据', parsed);
       }
-      catch {
-        logger.warn('pluginView', '恢复插件数据失败');
+      catch (e: unknown) {
+        logger.warn('pluginView', '恢复插件数据失败', e);
       }
       await listenersPromise;
     }

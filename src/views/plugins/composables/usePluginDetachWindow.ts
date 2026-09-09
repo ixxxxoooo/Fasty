@@ -183,8 +183,8 @@ export function usePluginDetachWindow(options: UsePluginDetachWindowOptions) {
             height: Math.round(size.height / sf),
           });
         }
-        catch {
-          // 忽略
+        catch (e: unknown) {
+          logger.debug('pluginView', '保存分离窗口尺寸失败', e);
         }
       });
 

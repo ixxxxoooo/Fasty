@@ -83,7 +83,8 @@ export function useSuperPanelAi(options: UseSuperPanelAiOptions) {
       const hasKey = !!aiConfig?.has_api_key;
       hasAiConfig = !!(aiConfig && aiConfig.enabled !== false && (hasKey || isOllama));
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('super-panel', '读取 AI 配置失败', e);
       hasAiConfig = false;
     }
 

@@ -6,6 +6,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 
+import { logger } from '@/utils/logger';
 import { callerPluginId, requirePermission } from './permission';
 
 /** AI 流式事件类型 */
@@ -163,7 +164,8 @@ async function executeToolCallRound(
           tool_call_id: tc.id,
         });
       }
-      catch (e) {
+      catch (e: unknown) {
+        logger.warn('fasty-ai', `AI 工具执行失败: ${tc.name}`, e);
         chatMessages.push({
           role: 'tool',
           content: `工具执行失败: ${e instanceof Error ? e.message : String(e)}`,
@@ -256,7 +258,8 @@ export async function registerTool(
       const result = await handler(event.payload.input);
       await emit(`ai-tool-result-${event.payload.requestId}`, { success: true, data: result });
     }
-    catch (e) {
+    catch (e: unknown) {
+      logger.warn('fasty-ai', `AI 工具处理器失败: ${toolName}`, e);
       await emit(`ai-tool-result-${event.payload.requestId}`, { success: false, error: String(e) });
     }
   });

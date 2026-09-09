@@ -6,8 +6,9 @@
  * 复用已有的 get_setting / set_setting Tauri 命令
  */
 
-import { ref, watch, type Ref } from 'vue';
+import type { Ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import { ref, watch } from 'vue';
 import { logger } from '@/utils/logger';
 
 /** 插件运行时设置键名 */
@@ -39,9 +40,12 @@ function settingsKey(pluginId: string, key: PluginRtKey): string {
 export async function getPluginRtSetting(pluginId: string, key: PluginRtKey): Promise<boolean> {
   try {
     const val = await invoke<string | null>('get_setting', { key: settingsKey(pluginId, key) });
-    if (val === null || val === undefined) return DEFAULTS[key];
+    if (val === null || val === undefined)
+      return DEFAULTS[key];
     return val === 'true';
-  } catch {
+  }
+  catch (e: unknown) {
+    logger.debug('pluginRtSettings', `读取插件运行时设置失败: ${pluginId}/${key}`, e);
     return DEFAULTS[key];
   }
 }
@@ -91,7 +95,8 @@ export function usePluginRuntimeSettings(pluginId: Ref<string>) {
    */
   async function load(): Promise<void> {
     const id = pluginId.value;
-    if (!id) return;
+    if (!id)
+      return;
 
     const keys: PluginRtKey[] = ['auto_detach', 'exit_kill', 'auto_start', 'allow_push'];
     await Promise.all(
@@ -109,7 +114,8 @@ export function usePluginRuntimeSettings(pluginId: Ref<string>) {
    */
   async function toggle(key: PluginRtKey): Promise<void> {
     const id = pluginId.value;
-    if (!id) return;
+    if (!id)
+      return;
 
     const newVal = !refMap[key].value;
     refMap[key].value = newVal;
@@ -118,12 +124,16 @@ export function usePluginRuntimeSettings(pluginId: Ref<string>) {
   }
 
   // 插件 ID 变化时重新加载
-  watch(pluginId, (newId) => {
-    if (newId) {
-      loaded.value = false;
-      void load();
-    }
-  }, { immediate: true });
+  watch(
+    pluginId,
+    (newId) => {
+      if (newId) {
+        loaded.value = false;
+        void load();
+      }
+    },
+    { immediate: true },
+  );
 
   return {
     autoDetach,

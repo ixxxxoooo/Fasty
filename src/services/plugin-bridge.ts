@@ -189,6 +189,7 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
 
   // postToIframe 辅助函数引用（在闭包中传递）
   let postToIframe: (msg: BridgeResponse | BridgeEvent) => void = () => {};
+  // eslint-disable-next-line ts/no-explicit-any -- 插件桥接动态 handler，运行时注入 postMessage 回调
   (handlers as any)._setPostToIframe = (fn: typeof postToIframe) => {
     postToIframe = fn;
   };
@@ -228,9 +229,11 @@ export function createPluginBridge(
   }
 
   // 将 postToPlugin 传递给 ai.chatStream 的特殊处理器
-  if ((handlers as any)._setPostToIframe) {
-    (handlers as any)._setPostToIframe(postToPlugin);
-    delete (handlers as any)._setPostToIframe;
+  // eslint-disable-next-line ts/no-explicit-any -- 插件桥接动态 handler，运行时注入 postMessage 回调
+  const bridgeHandlers = handlers as any;
+  if (bridgeHandlers._setPostToIframe) {
+    bridgeHandlers._setPostToIframe(postToPlugin);
+    delete bridgeHandlers._setPostToIframe;
   }
 
   /**

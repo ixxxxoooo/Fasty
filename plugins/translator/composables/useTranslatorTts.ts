@@ -17,6 +17,7 @@ export interface UseTranslatorTtsReturn {
 export function useTranslatorTts(): UseTranslatorTtsReturn {
   const isSpeaking = ref(false);
   const speakingField = ref<SpeakingField | null>(null);
+  let fallbackResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   async function speakText(text: string, field: SpeakingField): Promise<void> {
     if (!text.trim())
@@ -62,12 +63,15 @@ export function useTranslatorTts(): UseTranslatorTtsReturn {
       }
     }
     finally {
-      setTimeout(
+      if (fallbackResetTimer)
+        clearTimeout(fallbackResetTimer);
+      fallbackResetTimer = setTimeout(
         () => {
           if (speakingField.value === field) {
             isSpeaking.value = false;
             speakingField.value = null;
           }
+          fallbackResetTimer = null;
         },
         Math.min(Math.max(text.length * 90, 1500), 12000),
       );
@@ -75,6 +79,10 @@ export function useTranslatorTts(): UseTranslatorTtsReturn {
   }
 
   onUnmounted(async () => {
+    if (fallbackResetTimer) {
+      clearTimeout(fallbackResetTimer);
+      fallbackResetTimer = null;
+    }
     if (isSpeaking.value) {
       await fasty.tts.stop().catch(() => {});
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {

@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { Component } from 'vue';
-import type { PluginInfo } from '@/types';
+import type { FeatureCmd, PluginInfo } from '@/types';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { ChevronDown, ChevronRight, FolderPlus, Puzzle, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n';
 import { formatShortcut } from '@/composables/useKeyboard';
 import { getPluginShortcuts, pickPluginDirectory } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
+import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 const { t } = useI18n();
@@ -32,7 +33,7 @@ async function handleUninstallPlugin(id: string) {
     await pluginsStore.removePlugin(id);
   }
   catch (e) {
-    console.error('卸载插件失败:', e);
+    logger.error('settings', '卸载插件失败', e);
   }
 }
 
@@ -56,7 +57,7 @@ async function loadPluginShortcutsForDisplay() {
       }));
   }
   catch (e) {
-    console.error('加载插件快捷键失败:', e);
+    logger.error('settings', '加载插件快捷键失败', e);
   }
 }
 
@@ -75,7 +76,7 @@ async function handleTogglePlugin(plugin: PluginInfo) {
     await pluginsStore.togglePlugin(plugin.id, !plugin.enabled);
   }
   catch (e) {
-    console.error('切换插件状态失败:', e);
+    logger.error('settings', '切换插件状态失败', e);
   }
 }
 
@@ -93,7 +94,7 @@ async function installFromPath(sourcePath: string) {
     installMessage.value = t('settings.install.failed', {
       error: e instanceof Error ? e.message : String(e),
     });
-    console.error('安装插件失败:', e);
+    logger.error('settings', '安装插件失败', e);
   }
   finally {
     isInstalling.value = false;
@@ -107,10 +108,11 @@ async function handleInstallPlugin() {
     if (path)
       await installFromPath(path);
   }
-  catch (e) {
+  catch (e: unknown) {
     installMessage.value = t('settings.install.failed', {
       error: e instanceof Error ? e.message : String(e),
     });
+    logger.error('settings', '选择插件目录失败', e);
   }
 }
 
@@ -140,8 +142,8 @@ onMounted(async () => {
       }
     });
   }
-  catch {
-    // 非 Tauri 环境忽略
+  catch (e: unknown) {
+    logger.debug('settings', '注册插件拖拽安装监听失败（非 Tauri 环境可忽略）', e);
   }
 });
 
@@ -231,7 +233,7 @@ onUnmounted(() => {
               <li v-for="feature in plugin.features" :key="feature.code" class="command-item">
                 <div class="command-info">
                   <span class="command-title">{{
-                    feature.cmds.find((c: any) => typeof c === 'string') || feature.code
+                    feature.cmds.find((c: FeatureCmd): c is string => typeof c === 'string') || feature.code
                   }}</span>
                   <span class="command-subtitle">{{ feature.explain }}</span>
                 </div>

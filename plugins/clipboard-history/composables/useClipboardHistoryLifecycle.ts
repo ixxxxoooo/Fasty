@@ -6,6 +6,7 @@ import type { ClipboardCategory } from '@/types';
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 
 interface UseClipboardHistoryLifecycleOptions {
   pluginData: Record<string, string>
@@ -82,8 +83,8 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
         void loadEntries();
       });
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('clipboard', '监听剪贴板事件失败（非 Tauri 环境可忽略）', e);
     }
   });
 

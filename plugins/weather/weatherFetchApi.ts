@@ -10,6 +10,7 @@ import type {
   WeatherData,
 } from './types';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { evaluateAqi, getWeatherCodeMeta, getWindDirectionText } from './weatherMetaUtils';
 
 /**
@@ -22,8 +23,8 @@ export async function sendRequest(url: string): Promise<Record<string, unknown>>
       return JSON.parse(res.body) as Record<string, unknown>;
     }
   }
-  catch {
-    // 降级使用 Web fetch
+  catch (e: unknown) {
+    logger.debug('weather', 'fasty.httpRequest 失败，降级使用 Web fetch', e);
   }
   const fallbackRes = await fetch(url);
   if (!fallbackRes.ok) {

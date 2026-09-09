@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle2, Download, Search } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePluginsStore } from '@/stores/plugins';
+import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 const { t } = useI18n();
@@ -76,7 +77,7 @@ async function handleReinstall(id: string) {
     await pluginsStore.installPlugin(id);
   }
   catch (e) {
-    console.error('重新安装插件失败:', e);
+    logger.error('settings', '重新安装插件失败', e);
   }
 }
 </script>

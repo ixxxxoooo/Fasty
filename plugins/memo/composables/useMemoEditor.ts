@@ -9,6 +9,7 @@ import { useEditor } from '@tiptap/vue-3';
 import Turndown from 'turndown';
 import { watch } from 'vue';
 import { getMarkdownIt } from '@/composables/useMarkdown';
+import { logger } from '@/utils/logger';
 
 export interface UseMemoEditorOptions {
   activeNote: ComputedRef<MemoNote | null>
@@ -65,8 +66,8 @@ export function useMemoEditor(options: UseMemoEditorOptions) {
         note.content = turndown.turndown(html);
       }
     }
-    catch {
-      // 忽略转换异常
+    catch (e: unknown) {
+      logger.warn('memo', 'HTML 转 Markdown 失败', e);
     }
   }
 

@@ -3,6 +3,7 @@
  * 进入插件的统一导航 — 先预热 chunk 再跳转，避免路由切换时空一帧闪白
  */
 import type { RouteLocationRaw, Router } from 'vue-router';
+import { logger } from '@/utils/logger';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
 import { focusPluginWindowIfOpen } from '@/utils/windowSingleton';
 
@@ -31,8 +32,8 @@ export async function openPluginPage(
           await mainWin.hide();
         }
       }
-      catch {
-        // 忽略非 Tauri 环境
+      catch (e: unknown) {
+        logger.debug('openPlugin', '隐藏主窗口失败（非 Tauri 环境可忽略）', e);
       }
       return;
     }

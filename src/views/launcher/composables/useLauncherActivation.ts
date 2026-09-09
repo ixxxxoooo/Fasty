@@ -27,8 +27,8 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
     try {
       await hideWindow();
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('launcher', '隐藏窗口失败（非 Tauri 环境可忽略）', e);
     }
   }
 

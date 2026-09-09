@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
 import { calculate } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 
@@ -94,7 +95,8 @@ async function evaluateLine(line: string, index: number, version: number) {
         updateLineResult(index, trimmed, null, res.error ?? t('calculator.calcFailed'), version);
       }
     }
-    catch (e) {
+    catch (e: unknown) {
+      logger.warn('calculator', '变量赋值计算失败', e);
       updateLineResult(index, trimmed, null, e instanceof Error ? e.message : t('calculator.calcFailed'), version);
     }
     return;
@@ -112,7 +114,8 @@ async function evaluateLine(line: string, index: number, version: number) {
       updateLineResult(index, trimmed, null, res.error ?? t('calculator.calcFailed'), version);
     }
   }
-  catch (e) {
+  catch (e: unknown) {
+    logger.warn('calculator', '表达式计算失败', e);
     updateLineResult(index, trimmed, null, e instanceof Error ? e.message : t('calculator.calcFailed'), version);
   }
 }
@@ -160,7 +163,8 @@ async function copyResult(result: string, index: number) {
   try {
     await fasty.clipboard.write(result);
   }
-  catch {
+  catch (e: unknown) {
+    logger.warn('calculator', '复制结果失败', e);
     return;
   }
   copiedIndex.value = index;

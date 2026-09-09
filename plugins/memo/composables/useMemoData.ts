@@ -5,6 +5,7 @@ import type { MemoNote, MemoSaveStatus } from '../types';
 import { invoke } from '@tauri-apps/api/core';
 import { computed, inject, ref, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { AUTO_SAVE_DEBOUNCE_MS, MEMO_BACKUP_STORAGE_KEY, SIDEBAR_COLLAPSED_KEY } from '../constants';
 import { stripMarkdown } from '../memoUtils';
 
@@ -47,8 +48,8 @@ export function useMemoData(options: UseMemoDataOptions) {
       isSidebarCollapsed.value = saved === 'true';
     }
   }
-  catch {
-    // 忽略存储异常
+  catch (e: unknown) {
+    logger.warn('memo', '读取侧边栏折叠状态失败', e);
   }
 
   function toggleSidebar(): void {
@@ -56,8 +57,8 @@ export function useMemoData(options: UseMemoDataOptions) {
     try {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed.value));
     }
-    catch {
-      // 忽略存储异常
+    catch (e: unknown) {
+      logger.warn('memo', '保存侧边栏折叠状态失败', e);
     }
   }
 
@@ -98,8 +99,8 @@ export function useMemoData(options: UseMemoDataOptions) {
         }
       }
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('memo', '从 SQLite 加载数据失败，尝试 localStorage', e);
     }
 
     try {
@@ -112,8 +113,8 @@ export function useMemoData(options: UseMemoDataOptions) {
         }
       }
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('memo', '从 localStorage 加载数据失败', e);
     }
   }
 
@@ -135,19 +136,19 @@ export function useMemoData(options: UseMemoDataOptions) {
     try {
       localStorage.setItem(MEMO_BACKUP_STORAGE_KEY, JSON.stringify(payload));
     }
-    catch {
-      // 忽略存储超限等异常
+    catch (e: unknown) {
+      logger.warn('memo', 'localStorage 保存失败', e);
     }
 
     try {
       await invoke('db_put', { pluginId: 'memo', key: 'data', value: JSON.stringify({ notes: payload }) });
     }
-    catch {
+    catch (e: unknown) {
       try {
         await fasty.db.put('data', JSON.stringify({ notes: payload }));
       }
-      catch {
-        // 忽略非 Tauri / 无权限情况
+      catch (fallbackErr: unknown) {
+        logger.warn('memo', 'SQLite 保存失败', fallbackErr);
       }
     }
 
@@ -227,8 +228,8 @@ export function useMemoData(options: UseMemoDataOptions) {
       isSpeaking.value = true;
       await fasty.tts.speak(stripMarkdown(note.content));
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.warn('memo', 'TTS 朗读失败', e);
     }
     finally {
       isSpeaking.value = false;
@@ -242,8 +243,8 @@ export function useMemoData(options: UseMemoDataOptions) {
     try {
       localStorage.setItem(MEMO_BACKUP_STORAGE_KEY, JSON.stringify(payload));
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.warn('memo', '卸载前 localStorage 备份失败', e);
     }
     void saveDataNow();
   }

@@ -34,8 +34,8 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
       showToast(t('superPanel.action.copied'));
       setTimeout(() => void closePanel(), 400);
     }
-    catch {
-      logger.warn('super-panel', '写入剪贴板失败');
+    catch (e: unknown) {
+      logger.warn('super-panel', '写入剪贴板失败', e);
     }
   }
 
@@ -67,7 +67,8 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
         latestClipboard.value = '';
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('super-panel', '加载剪贴板预览失败', e);
       latestClipboard.value = '';
     }
   }
@@ -76,7 +77,8 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
     try {
       await invoke('plugin:opener|open_url', { url });
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('super-panel', 'Tauri 打开链接失败，降级 window.open', e);
       window.open(url, '_blank');
     }
     await getCurrentWindow().hide();
@@ -148,7 +150,7 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
         await closePanel();
       }
       catch (e) {
-        console.error('打开应用失败:', e);
+        logger.error('super-panel', '打开应用失败', e);
       }
       return;
     }

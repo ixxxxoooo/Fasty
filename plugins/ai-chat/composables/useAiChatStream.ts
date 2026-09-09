@@ -5,14 +5,8 @@ import type { AiStreamChunk } from '@/services/fasty-api';
 // @author ixxxxoooo
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
-import {
-
-  appendMessage,
-  getActiveSession,
-  getSession,
-  newSession,
-  popLastAssistant,
-} from '../aiChatStore';
+import { logger } from '@/utils/logger';
+import { appendMessage, getActiveSession, getSession, newSession, popLastAssistant } from '../aiChatStore';
 import { separateThinkingAndContent } from '../utils/thinkingParser';
 
 export interface AiConfigState {
@@ -193,7 +187,8 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
       });
       currentAbort = abortable.abort.bind(abortable);
     }
-    catch (e) {
+    catch (e: unknown) {
+      logger.error('ai-chat', 'AI 流式对话失败', e);
       appendMessage(data.value, sessionId, {
         role: 'assistant',
         content: `⚠️ ${e instanceof Error ? e.message : String(e)}`,

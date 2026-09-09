@@ -1,18 +1,18 @@
 <!-- @author ixxxxoooo -->
 <!-- 经典复古 3D 机械翻页卡片组件 -->
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
     /** 当前显示的字符/数字 */
-    value: string;
+    value: string
     /** 尺寸: 'mini' | 'normal' | 'large' */
-    size?: 'mini' | 'normal' | 'large';
+    size?: 'mini' | 'normal' | 'large'
   }>(),
   {
     size: 'normal',
-  }
+  },
 );
 
 const currentVal = ref(props.value);
@@ -23,11 +23,13 @@ let flipTimer: ReturnType<typeof setTimeout> | null = null;
 watch(
   () => props.value,
   (newVal, oldVal) => {
-    if (newVal === currentVal.value) return;
+    if (newVal === currentVal.value)
+      return;
     prevVal.value = oldVal !== undefined ? oldVal : currentVal.value;
     currentVal.value = newVal;
 
-    if (flipTimer) clearTimeout(flipTimer);
+    if (flipTimer)
+      clearTimeout(flipTimer);
     isFlipping.value = false;
 
     // 强制触发 DOM 重新执行动画
@@ -38,12 +40,17 @@ watch(
         prevVal.value = currentVal.value;
       }, 520);
     });
-  }
+  },
 );
+
+onUnmounted(() => {
+  if (flipTimer)
+    clearTimeout(flipTimer);
+});
 </script>
 
 <template>
-  <div :class="['flip-card-unit', `size-${size}`]">
+  <div class="flip-card-unit" :class="[`size-${size}`]">
     <!-- 1. 底层静止卡片：新数字的上半页（翻完后露出的新数字） -->
     <div class="card-leaf top top-back">
       <span class="digit-text">{{ currentVal }}</span>
@@ -55,19 +62,13 @@ watch(
     </div>
 
     <!-- 3. 动态翻转卡片：旧数字的上半页，从 0deg 向下翻折到 -90deg -->
-    <div
-      v-if="isFlipping"
-      class="card-leaf top top-front anim-flip-down"
-    >
+    <div v-if="isFlipping" class="card-leaf top top-front anim-flip-down">
       <span class="digit-text">{{ prevVal }}</span>
       <div class="shadow-overlay top-shadow" />
     </div>
 
     <!-- 4. 动态翻转卡片：新数字的下半页，从 90deg 翻转展开到 0deg -->
-    <div
-      v-if="isFlipping"
-      class="card-leaf bottom bottom-front anim-flip-up"
-    >
+    <div v-if="isFlipping" class="card-leaf bottom bottom-front anim-flip-up">
       <span class="digit-text">{{ currentVal }}</span>
       <div class="shadow-overlay bottom-shadow" />
     </div>
@@ -129,8 +130,8 @@ watch(
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
   transform-origin: 50% 100%;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 0%, rgba(0, 0, 0, 0.25) 100%),
-              var(--flip-card-bg, #1e1e20);
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 0%, rgba(0, 0, 0, 0.25) 100%), var(--flip-card-bg, #1e1e20);
   border-bottom: 1px solid rgba(0, 0, 0, 0.6);
 }
 
@@ -140,8 +141,8 @@ watch(
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
   transform-origin: 50% 0%;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.15) 0%, rgba(255, 255, 255, 0.03) 100%),
-              var(--flip-card-bg, #1e1e20);
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.15) 0%, rgba(255, 255, 255, 0.03) 100%), var(--flip-card-bg, #1e1e20);
 }
 
 /* 数字文本容器：上下半截对齐核心魔法 */
@@ -153,7 +154,13 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Bebas Neue", "Impact", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-family:
+    'Bebas Neue',
+    'Impact',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Helvetica Neue',
+    sans-serif;
   font-weight: 700;
   color: var(--flip-text-color, #f0f0f2);
   letter-spacing: -1px;
@@ -254,12 +261,20 @@ watch(
 }
 
 @keyframes topShadow {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 @keyframes bottomShadow {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 </style>

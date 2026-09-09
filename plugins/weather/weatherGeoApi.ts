@@ -2,6 +2,7 @@
 // 天气插件：IP 定位与城市搜索
 
 import type { CityLocation } from './types';
+import { logger } from '@/utils/logger';
 import { DEFAULT_CITY, POPULAR_CITIES } from './weatherConstants';
 import { sendRequest } from './weatherFetchApi';
 
@@ -23,8 +24,8 @@ export async function detectLocationByIp(): Promise<CityLocation> {
       };
     }
   }
-  catch {
-    // 忽略异常
+  catch (e: unknown) {
+    logger.debug('weather', 'IP 定位请求失败，使用默认城市', e);
   }
   return { ...DEFAULT_CITY, isCurrent: true };
 }
@@ -60,8 +61,8 @@ export async function searchCities(query: string): Promise<CityLocation[]> {
       );
     }
   }
-  catch {
-    // 本地常用城市过滤保底
+  catch (e: unknown) {
+    logger.debug('weather', '城市搜索 API 失败，使用本地常用城市过滤', e);
     return POPULAR_CITIES.filter(c => c.name.includes(q) || (c.admin1 && c.admin1.includes(q)));
   }
   return [];

@@ -6,6 +6,7 @@
 
 import type { ThemeMode } from '@/stores/settings';
 import type { SearchItem } from '@/types';
+import { logger } from '@/utils/logger';
 
 const THEME_KEY = 'fasty-boot-theme';
 const LANGUAGE_KEY = 'fasty-boot-language';
@@ -37,7 +38,8 @@ export function readBootUiCache(): Partial<BootUiCache> {
     }
     return result;
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('bootCache', '读取 UI 启动缓存失败', e);
     return {};
   }
 }
@@ -53,8 +55,8 @@ export function writeBootUiCache(partial: Partial<BootUiCache>) {
       localStorage.setItem(COMPACT_KEY, String(partial.compactMode));
     }
   }
-  catch {
-    // 忽略配额/隐私模式异常
+  catch (e: unknown) {
+    logger.debug('bootCache', '写入 UI 启动缓存失败（配额/隐私模式可忽略）', e);
   }
 }
 
@@ -77,7 +79,8 @@ export function readCachedDefaultItems(): SearchItem[] | null {
     // 空数组视为无效缓存（可能是异步初始化竞态写入的脏数据）
     return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('bootCache', '读取默认插件列表缓存失败', e);
     return null;
   }
 }
@@ -87,7 +90,7 @@ export function writeCachedDefaultItems(items: SearchItem[]) {
   try {
     localStorage.setItem(DEFAULT_ITEMS_KEY, JSON.stringify(items));
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('bootCache', '写入默认插件列表缓存失败', e);
   }
 }

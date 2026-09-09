@@ -4,7 +4,7 @@
 import type { ComputedRef, Ref } from 'vue';
 import type { AiStyle, EngineMode } from '../types';
 import { invoke } from '@tauri-apps/api/core';
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { logger } from '@/utils/logger';
 
 const TRANSLATE_DEBOUNCE_MS = 400;
@@ -231,6 +231,11 @@ export function useTranslatorTranslate(options: UseTranslatorTranslateOptions): 
         clearTimeout(translateTimer);
       void triggerTranslationFlow();
     }
+  });
+
+  onUnmounted(() => {
+    if (translateTimer)
+      clearTimeout(translateTimer);
   });
 
   return {

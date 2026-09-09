@@ -1,6 +1,8 @@
 // @author ixxxxoooo
 // 小说阅读器：正文清洗、URL 规范化与混淆解码
 
+import { logger } from '@/utils/logger';
+
 /**
  * 规范化书籍与章节的绝对 URL
  * @param url 原始地址（绝对 / 协议相对 / 站内相对）
@@ -46,8 +48,8 @@ export function decodeObfuscatedContent(html: string): string | null {
         total += seg.length;
       }
     }
-    catch {
-      // 非标准 base64 片段直接忽略
+    catch (e: unknown) {
+      logger.debug('novel-reader', '解码 base64 正文片段失败', e);
     }
   }
   return total > 0 ? parts.join('\n') : null;

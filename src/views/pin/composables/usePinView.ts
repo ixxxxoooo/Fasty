@@ -77,7 +77,8 @@ export function usePinView() {
     try {
       await getCurrentWebviewWindow().destroy();
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('pin', '销毁钉住窗口失败，降级 window.close', e);
       window.close();
     }
   }
@@ -242,7 +243,8 @@ export function usePinView() {
         content.value = parsed.content || '';
         contentType.value = parsed.type || 'text';
       }
-      catch {
+      catch (e: unknown) {
+        logger.warn('pin', '解析路由 data 参数失败', e);
         content.value = '';
       }
     }
@@ -263,7 +265,8 @@ export function usePinView() {
       baseW = size.width / sf;
       baseH = size.height / sf;
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('pin', '读取窗口尺寸失败，使用 viewport 兜底', e);
       baseW = window.innerWidth;
       baseH = window.innerHeight;
     }

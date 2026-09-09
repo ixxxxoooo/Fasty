@@ -17,6 +17,7 @@ import {
 } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 export interface UseSuperPanelSettingsReturn {
@@ -72,7 +73,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await refreshAccessibilityStatus();
     }
     catch (e) {
-      console.error('加载超级面板配置失败:', e);
+      logger.error('super-panel-settings', '加载超级面板配置失败', e);
     }
   }
 
@@ -83,7 +84,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await setSuperPanelMouseEnabled(enabled);
     }
     catch (e) {
-      console.error('设置超级面板鼠标触发失败:', e);
+      logger.error('super-panel-settings', '设置超级面板鼠标触发失败', e);
     }
   }
 
@@ -94,7 +95,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await setSuperPanelMiddleClickEnabled(enabled);
     }
     catch (e) {
-      console.error('设置超级面板中键触发失败:', e);
+      logger.error('super-panel-settings', '设置超级面板中键触发失败', e);
     }
   }
 
@@ -105,7 +106,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await setSuperPanelMouseThreshold(value);
     }
     catch (e) {
-      console.error('设置超级面板阈值失败:', e);
+      logger.error('super-panel-settings', '设置超级面板阈值失败', e);
     }
   }
 
@@ -117,7 +118,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await refreshAccessibilityStatus();
     }
     catch (e) {
-      console.error('请求辅助功能权限失败:', e);
+      logger.error('super-panel-settings', '请求辅助功能权限失败', e);
     }
   }
 
@@ -129,7 +130,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       accessibilityGranted.value = status.trusted;
     }
     catch (e) {
-      console.error('检查权限失败:', e);
+      logger.error('super-panel-settings', '检查权限失败', e);
     }
   }
 
@@ -139,7 +140,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await openAccessibilitySettings();
     }
     catch (e) {
-      console.error('打开辅助功能设置失败:', e);
+      logger.error('super-panel-settings', '打开辅助功能设置失败', e);
     }
   }
 
@@ -154,7 +155,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       }, 2500);
     }
     catch (e) {
-      console.error('清空最近使用记录失败:', e);
+      logger.error('super-panel-settings', '清空最近使用记录失败', e);
     }
   }
 
@@ -262,7 +263,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
       await settingsStore.updateSuperPanelShortcut(shortcut);
     }
     catch (e) {
-      console.error('设置超级面板快捷键失败:', e);
+      logger.error('super-panel-settings', '设置超级面板快捷键失败', e);
     }
   }
 

@@ -6,6 +6,7 @@ import { Check, ClipboardPaste, Copy, FileText, Sparkles, Trash2 } from 'lucide-
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { analyzeText, formatDuration, generateReport, SAMPLE_TEXT } from './wordCounterUtils';
 
 const { t } = useI18n();
@@ -73,8 +74,8 @@ async function pasteFromClipboard() {
       selectionText.value = '';
     }
   }
-  catch {
-    // 忽略剪贴板读取异常
+  catch (e: unknown) {
+    logger.debug('word-counter', '读取剪贴板失败', e);
   }
 }
 
@@ -98,8 +99,8 @@ async function copyReport() {
       copied.value = false;
     }, 1500);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.warn('word-counter', '复制报告失败', e);
   }
 }
 

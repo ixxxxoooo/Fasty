@@ -158,9 +158,10 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
       svgHtml.value = svg;
       renderError.value = '';
     }
-    catch (e) {
+    catch (e: unknown) {
       if (seq !== renderSeq)
         return;
+      logger.warn('mermaid', 'Mermaid 渲染失败', e);
       svgHtml.value = '';
       renderError.value = e instanceof Error ? e.message : String(e);
     }
@@ -199,14 +200,15 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
         return await navigator.clipboard.readText();
       }
     }
-    catch {
-      // 权限拒绝时回退历史
+    catch (e: unknown) {
+      logger.debug('mermaid', '读取系统剪贴板失败，回退历史记录', e);
     }
     try {
       const history = await fasty.clipboard.getHistory(5, 'text');
       return history?.[0]?.content ?? '';
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('mermaid', '读取剪贴板历史失败', e);
       return '';
     }
   }
@@ -240,7 +242,8 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
       const text = await readClipboardText();
       clipboardHint.value = looksLikeMermaid(text) && extractMermaidCode(text) !== code.value.trim();
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('mermaid', '检测剪贴板 Mermaid 提示失败', e);
       clipboardHint.value = false;
     }
   }

@@ -6,8 +6,9 @@
  * 按年拉取官方放假安排（含调休补班），并按需缓存。
  */
 
-import { fasty } from '@/services/fasty-api';
 import type { ApiHolidayItem, HolidayDataMap } from './lunarUtils';
+import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 
 /** timor.tech 年度节假日接口地址 */
 const HOLIDAY_API = 'https://timor.tech/api/holiday/year/';
@@ -24,12 +25,14 @@ export async function fetchHolidayYear(year: number): Promise<HolidayDataMap> {
       method: 'GET',
       timeout: 8000,
     });
-    if (resp.status !== 200) return {};
+    if (resp.status !== 200)
+      return {};
     const data = JSON.parse(resp.body) as {
-      code?: number;
-      holiday?: Record<string, ApiHolidayItem>;
+      code?: number
+      holiday?: Record<string, ApiHolidayItem>
     };
-    if (data.code !== 0 || !data.holiday) return {};
+    if (data.code !== 0 || !data.holiday)
+      return {};
     // 统一补全 date 字段（API 部分条目缺失 date）
     const map: HolidayDataMap = {};
     for (const [mmdd, item] of Object.entries(data.holiday)) {
@@ -37,8 +40,9 @@ export async function fetchHolidayYear(year: number): Promise<HolidayDataMap> {
       map[date] = { ...item, date };
     }
     return map;
-  } catch {
-    // 网络失败或解析失败时返回空，组件回退到 tyme4ts 内置数据
+  }
+  catch (e: unknown) {
+    logger.debug('lunar-calendar', '拉取节假日 API 失败，回退内置数据', e);
     return {};
   }
 }

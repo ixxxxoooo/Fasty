@@ -1,5 +1,6 @@
 // @author ixxxxoooo
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { logger } from '@/utils/logger';
 // Launcher / Plugin 同步导入：避免进入插件时异步 chunk 未到导致中间空帧闪白
 import LauncherView from '@/views/launcher/LauncherView.vue';
 import PluginView from '@/views/plugins/PluginView.vue';
@@ -50,8 +51,8 @@ router.beforeEach(async (to, from, next) => {
       return;
     }
   }
-  catch {
-    // 非 Tauri 环境直接放行
+  catch (e: unknown) {
+    logger.debug('router', '超级面板路由守卫检测失败（非 Tauri 环境可忽略）', e);
   }
 
   // Launcher ↔ 插件切换时盖住空帧，目标页就绪后再揭开（见 routeCover）

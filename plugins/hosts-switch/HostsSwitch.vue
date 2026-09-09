@@ -59,7 +59,8 @@ async function readSystemHosts(): Promise<string> {
     const result = await fasty.execCommand('cat', ['/etc/hosts']);
     return result.stdout;
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('hosts-switch', '读取 hosts 文件失败', e);
     return '';
   }
 }
@@ -78,8 +79,8 @@ async function flushDns() {
       = 'do shell script "dscacheutil -flushcache && killall -HUP mDNSResponder 2>/dev/null || true" with administrator privileges';
     await fasty.execCommand('osascript', ['-e', script]);
   }
-  catch {
-    /* 忽略 DNS 刷新失败 */
+  catch (e: unknown) {
+    logger.debug('hosts-switch', '刷新 DNS 缓存失败', e);
   }
 }
 
@@ -212,7 +213,8 @@ onMounted(async () => {
         <div
           v-for="s in schemes"
           :key="s.id"
-          class="scheme-item" :class="[{ active: selectedId === s.id, enabled: s.enabled }]"
+          class="scheme-item"
+          :class="[{ active: selectedId === s.id, enabled: s.enabled }]"
           @click="selectScheme(s)"
         >
           <div class="scheme-row">

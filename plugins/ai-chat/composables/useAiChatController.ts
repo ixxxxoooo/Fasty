@@ -158,8 +158,8 @@ export function useAiChatController() {
         copiedIdx.value = null;
       }, 1500);
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.warn('ai-chat', '复制消息失败', e);
     }
   }
 
@@ -222,8 +222,8 @@ export function useAiChatController() {
     try {
       await fasty.fs.delete(record.path);
     }
-    catch {
-      // 文件可能已不存在，忽略
+    catch (e: unknown) {
+      logger.debug('ai-chat', '删除绘画文件失败（文件可能已不存在）', e);
     }
   }
 

@@ -3,6 +3,7 @@
 
 import type { AiProviderDef, AiProviderId } from './types';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { openProviderWindow } from './aiPortalWindowManager';
 import { AI_PROVIDERS, getProvider } from './providers';
 
@@ -29,13 +30,14 @@ try {
   try {
     await fasty.browser.eval(provider.windowId, clearScript);
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('ai-portal', '清理会话 eval 失败，重新打开窗口', e);
     await openProviderWindow(providerId);
     try {
       await fasty.browser.eval(provider.windowId, clearScript);
     }
-    catch {
-      // 忽略
+    catch (retryErr: unknown) {
+      logger.warn('ai-portal', '清理会话重试失败', retryErr);
     }
   }
 }

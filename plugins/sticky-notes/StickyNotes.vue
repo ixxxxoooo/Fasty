@@ -5,6 +5,7 @@ import type { StickyNoteItem } from './constants';
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import { logger } from '@/utils/logger';
 import StickyNotesEditor from './components/StickyNotesEditor.vue';
 import StickyNotesFloatingBar from './components/StickyNotesFloatingBar.vue';
 import StickyNotesHistoryDrawer from './components/StickyNotesHistoryDrawer.vue';
@@ -22,7 +23,8 @@ let route: any = null;
 try {
   route = useRoute();
 }
-catch {
+catch (e: unknown) {
+  logger.debug('StickyNotes', '独立窗口中 useRoute 不可用', e);
   route = null;
 }
 

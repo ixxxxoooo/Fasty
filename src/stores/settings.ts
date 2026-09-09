@@ -148,8 +148,8 @@ export const useSettingsStore = defineStore('settings', () => {
             superPanelQuickTools.value = parsed.map(String);
           }
         }
-        catch {
-          // 保持默认
+        catch (e: unknown) {
+          logger.debug('settings', '解析 super_panel_quick_tools 失败，保持默认', e);
         }
         break;
       // ── AI 配置 ──
@@ -188,7 +188,8 @@ export const useSettingsStore = defineStore('settings', () => {
             aiCustomProviders.value = parsed;
           }
         }
-        catch {
+        catch (e: unknown) {
+          logger.warn('settings', '解析 ai_custom_providers 失败', e);
           aiCustomProviders.value = [];
         }
         break;

@@ -7,6 +7,7 @@ import { SolarDay } from 'tyme4ts';
 import { onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { fetchHolidayYear } from '../holidayApi';
 import { getHolidayName, isOffDay } from '../lunarUtils';
 
@@ -48,8 +49,8 @@ export function useLunarCalendarHoliday(options: UseLunarCalendarHolidayOptions)
         await fasty.showNotificationWithId(t('calendar.todayIsHoliday'), name, `lunar-holiday-${key}`);
         remindedKeys.add(key);
       }
-      catch {
-        // 忽略通知错误
+      catch (e: unknown) {
+        logger.debug('lunar-calendar', '发送假日通知失败', e);
       }
     }
   }

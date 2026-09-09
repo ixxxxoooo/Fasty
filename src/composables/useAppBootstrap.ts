@@ -43,8 +43,8 @@ async function notifyUiReadyForShow() {
   try {
     await invoke('notify_launcher_ui_ready');
   }
-  catch {
-    // 非 Tauri 忽略
+  catch (e: unknown) {
+    logger.debug('app', '通知 UI 就绪失败（非 Tauri 环境可忽略）', e);
   }
 }
 
@@ -118,8 +118,8 @@ export function useAppBootstrap() {
         await notifyUiReadyForShow();
       });
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('app', '注册 navigate 监听失败（非 Tauri 环境可忽略）', e);
     }
 
     try {
@@ -133,8 +133,8 @@ export function useAppBootstrap() {
           try {
             await hideWindow();
           }
-          catch {
-            // 忽略
+          catch (e: unknown) {
+            logger.debug('app', '隐藏窗口失败（toggle-plugin 回首页）', e);
           }
           router.push('/');
           return;
@@ -142,8 +142,8 @@ export function useAppBootstrap() {
         await openPluginPage(router, pluginId, query);
       });
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('app', '注册 toggle-plugin 监听失败', e);
     }
 
     try {
@@ -162,13 +162,13 @@ export function useAppBootstrap() {
         try {
           await invoke('show_main_window');
         }
-        catch {
-          // 忽略
+        catch (e: unknown) {
+          logger.debug('app', '显示主窗口失败（super-panel-navigate）', e);
         }
       });
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('app', '注册 super-panel-navigate 监听失败（非 Tauri 环境可忽略）', e);
     }
   }
 
@@ -218,8 +218,8 @@ export function useAppBootstrap() {
         void pluginsStore.loadPlugins(true);
       });
     }
-    catch {
-      // 非 Tauri 忽略
+    catch (e: unknown) {
+      logger.debug('app', '注册 plugin-index-ready 监听失败（非 Tauri 环境可忽略）', e);
     }
 
     let isLauncherWindow = true;
@@ -232,7 +232,8 @@ export function useAppBootstrap() {
         void router.replace('/super-panel');
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('app', '检测窗口类型失败', e);
       isDetachWindow.value = false;
     }
 
@@ -246,8 +247,8 @@ export function useAppBootstrap() {
         await win.setFocus();
       }
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('app', '设置窗口焦点失败（非 Tauri 环境可忽略）', e);
     }
   });
 

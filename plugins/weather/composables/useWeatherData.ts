@@ -4,6 +4,7 @@
 import type { Ref } from 'vue';
 import type { CityLocation, WeatherData, WeatherSettings } from '../types';
 import { ref } from 'vue';
+import { logger } from '@/utils/logger';
 import { fetchWeatherData } from '../weatherApi';
 
 export const STORAGE_DATA_KEY = 'fasty-weather-data-v1';
@@ -44,8 +45,8 @@ export function useWeatherData(options: UseWeatherDataOptions): UseWeatherDataRe
         }
       }
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('weather', '读取本地缓存失败', e);
     }
   }
 
@@ -63,11 +64,12 @@ export function useWeatherData(options: UseWeatherDataOptions): UseWeatherDataRe
       try {
         localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(data));
       }
-      catch {
-        // 忽略
+      catch (e: unknown) {
+        logger.debug('weather', '缓存天气数据到 localStorage 失败', e);
       }
     }
     catch (e: unknown) {
+      logger.warn('weather', '获取天气数据失败', e);
       errorMsg.value = e instanceof Error ? e.message : t('weather.fetchFailed');
     }
     finally {

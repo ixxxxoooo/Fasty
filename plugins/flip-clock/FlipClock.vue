@@ -96,8 +96,8 @@ function playFlipSound() {
     osc.start(nowTime);
     osc.stop(nowTime + 0.05);
   }
-  catch {
-    // 忽略音频异常
+  catch (e: unknown) {
+    logger.debug('flip-clock', '播放翻页音效失败', e);
   }
 }
 
@@ -162,8 +162,8 @@ async function updateWindowSize() {
 
     await win.setSize(new LogicalSize(targetW, targetH));
   }
-  catch {
-    // 忽略非 Tauri 运行环境错误
+  catch (e: unknown) {
+    logger.debug('flip-clock', '调整窗口尺寸失败（非 Tauri 环境可忽略）', e);
   }
 }
 

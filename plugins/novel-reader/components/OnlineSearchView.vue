@@ -8,6 +8,7 @@ import type { Book, BookSource, SearchBookResult } from '../types';
 import { ArrowLeft, BookOpen, Check, Download, Loader2, Plus, Search, Sparkles, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { logger } from '@/utils/logger';
 import { batchDownloadBook, fetchBookDetail, searchBooksAcrossSources } from '../sources/sourceManager';
 
 const props = defineProps<{
@@ -84,7 +85,8 @@ async function handleSearch() {
     const results = await searchBooksAcrossSources(keyword, props.sources);
     searchResults.value = results;
   }
-  catch (err) {
+  catch (err: unknown) {
+    logger.warn('novel-reader', '在线搜索失败', err);
     searchError.value = err instanceof Error ? err.message : String(err);
   }
   finally {
@@ -107,7 +109,7 @@ async function handleAddToShelf(item: SearchBookResult, andRead = false) {
     }
   }
   catch (err) {
-    console.error('Failed to add book to shelf:', err);
+    logger.error('novel-reader', '加入书架失败', err);
   }
   finally {
     addingIds.value[key] = false;
@@ -151,7 +153,7 @@ async function handleBatchDownload(item: SearchBookResult) {
     };
   }
   catch (err) {
-    console.error('Batch download failed:', err);
+    logger.error('novel-reader', '批量下载失败', err);
     delete downloadStatus.value[key];
   }
 }

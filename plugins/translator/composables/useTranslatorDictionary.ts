@@ -82,7 +82,8 @@ export function useTranslatorDictionary(): UseTranslatorDictionaryReturn {
         };
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('translator', '查询词典失败', e);
       dictEntry.value = null;
     }
     finally {

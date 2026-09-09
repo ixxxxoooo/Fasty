@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { formatShortcut } from '@/composables/useKeyboard';
+import { logger } from '@/utils/logger';
 
 export interface UseShortcutRecorderOptions {
   modelValue: Ref<string>
@@ -158,8 +159,8 @@ export function useShortcutRecorder(options: UseShortcutRecorderOptions) {
     try {
       await invoke('set_shortcuts_suspended', { suspended });
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('shortcutRecorder', '注册全局快捷键拦截失败（非 Tauri 环境可忽略）', e);
     }
   }
 

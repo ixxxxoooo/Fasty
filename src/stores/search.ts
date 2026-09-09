@@ -64,8 +64,8 @@ export const useSearchStore = defineStore('search', () => {
           });
         }
       }
-      catch {
-        // 计算失败忽略
+      catch (e: unknown) {
+        logger.debug('search', '计算器推送失败（可忽略）', e);
       }
     }
 
@@ -119,8 +119,8 @@ export const useSearchStore = defineStore('search', () => {
           });
         }
       }
-      catch {
-        // 查询失败忽略
+      catch (e: unknown) {
+        logger.debug('search', '词典查询失败（可忽略）', e);
       }
     }
 

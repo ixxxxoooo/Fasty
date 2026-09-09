@@ -1,26 +1,21 @@
+import type { Component } from 'vue';
+import { invoke } from '@tauri-apps/api/core';
+import { CheckSquare, ClipboardPaste, Copy, ExternalLink, Link, Scissors } from 'lucide-vue-next';
 // @author ixxxxoooo
 // 全局应用右键上下文菜单状态管理与智能上下文识别器
-import { ref, type Component, markRaw } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { markRaw, ref } from 'vue';
 import i18n from '@/locales';
-import {
-  Copy,
-  Scissors,
-  ClipboardPaste,
-  CheckSquare,
-  ExternalLink,
-  Link,
-} from 'lucide-vue-next';
+import { logger } from '@/utils/logger';
 
 /** 菜单项定义 */
 export interface AppContextMenuItem {
-  id?: string;
-  label?: string;
-  shortcut?: string;
-  icon?: Component;
-  disabled?: boolean;
-  separator?: boolean;
-  action?: () => void | Promise<void>;
+  id?: string
+  label?: string
+  shortcut?: string
+  icon?: Component
+  disabled?: boolean
+  separator?: boolean
+  action?: () => void | Promise<void>
 }
 
 /** 菜单全局状态 */
@@ -38,13 +33,18 @@ export async function writeClipboardText(text: string): Promise<void> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
-    } else {
+    }
+    else {
       await invoke('write_to_clipboard', { text });
     }
-  } catch {
+  }
+  catch (e: unknown) {
+    logger.debug('contextMenu', 'Clipboard API 写入失败，尝试 Tauri 降级', e);
     try {
       await invoke('write_to_clipboard', { text });
-    } catch {
+    }
+    catch (fallbackErr: unknown) {
+      logger.debug('contextMenu', 'Tauri 写入剪贴板失败，降级 execCommand', fallbackErr);
       // 降级使用 textarea + execCommand
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -68,17 +68,22 @@ export async function readClipboardText(): Promise<string> {
       limit: 1,
     });
     return history?.[0]?.content || '';
-  } catch {
+  }
+  catch (e: unknown) {
+    logger.debug('contextMenu', '读取剪贴板失败', e);
     return '';
   }
 }
 
 /** 打开外部链接 */
 export async function openExternalUrl(url: string): Promise<void> {
-  if (!url) return;
+  if (!url)
+    return;
   try {
     await invoke('shell_open_url', { url });
-  } catch {
+  }
+  catch (e: unknown) {
+    logger.debug('contextMenu', 'Tauri 打开链接失败，降级 window.open', e);
     window.open(url, '_blank');
   }
 }
@@ -97,7 +102,8 @@ export function closeContextMenu(): void {
  */
 export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
   const target = e.target as HTMLElement | null;
-  if (!target) return null;
+  if (!target)
+    return null;
 
   const items: AppContextMenuItem[] = [];
 
@@ -107,11 +113,8 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
   ) as HTMLElement | null;
 
   if (inputEl) {
-    const isInputElement =
-      inputEl.tagName === 'INPUT' || inputEl.tagName === 'TEXTAREA';
-    const isReadOnly =
-      (inputEl as HTMLInputElement).readOnly ||
-      (inputEl as HTMLInputElement).disabled;
+    const isInputElement = inputEl.tagName === 'INPUT' || inputEl.tagName === 'TEXTAREA';
+    const isReadOnly = (inputEl as HTMLInputElement).readOnly || (inputEl as HTMLInputElement).disabled;
 
     let selectedText = '';
     let hasSelection = false;
@@ -124,7 +127,8 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
         selectedText = field.value.substring(start, end);
         hasSelection = true;
       }
-    } else {
+    }
+    else {
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed) {
         selectedText = sel.toString();
@@ -150,7 +154,8 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
             field.setSelectionRange(start, start);
             field.dispatchEvent(new Event('input', { bubbles: true }));
             field.dispatchEvent(new Event('change', { bubbles: true }));
-          } else {
+          }
+          else {
             await writeClipboardText(selectedText);
             document.execCommand('delete');
           }
@@ -180,7 +185,8 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
         icon: markRaw(ClipboardPaste),
         action: async () => {
           const text = await readClipboardText();
-          if (!text) return;
+          if (!text)
+            return;
           if (isInputElement) {
             const field = inputEl as HTMLInputElement | HTMLTextAreaElement;
             const start = field.selectionStart ?? 0;
@@ -191,7 +197,8 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
             field.setSelectionRange(newPos, newPos);
             field.dispatchEvent(new Event('input', { bubbles: true }));
             field.dispatchEvent(new Event('change', { bubbles: true }));
-          } else {
+          }
+          else {
             document.execCommand('insertText', false, text);
           }
         },
@@ -211,7 +218,8 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
       action: () => {
         if (isInputElement) {
           (inputEl as HTMLInputElement | HTMLTextAreaElement).select();
-        } else {
+        }
+        else {
           const sel = window.getSelection();
           if (sel) {
             sel.selectAllChildren(inputEl);
@@ -225,8 +233,7 @@ export function inspectContextMenu(e: MouseEvent): AppContextMenuItem[] | null {
 
   // 2. 判断是否处于超链接内或带有 URL
   const linkEl = target.closest('a[href], [data-url]') as HTMLElement | null;
-  const href =
-    linkEl?.getAttribute('href') || linkEl?.getAttribute('data-url') || '';
+  const href = linkEl?.getAttribute('href') || linkEl?.getAttribute('data-url') || '';
 
   // 检查页面是否有主动选中的文本
   const windowSelection = window.getSelection();

@@ -5,6 +5,7 @@ import type { ComputedRef, Ref } from 'vue';
 import type { StickyNoteItem, StickyNoteSettings } from '../constants';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { logger } from '@/utils/logger';
 import { getNextRandomColor } from '../constants';
 
 export interface UseStickyNotesWindowOptions {
@@ -86,7 +87,8 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
       const pluginUrl = `/#/plugin/sticky-notes?noteId=${encodeURIComponent(newId)}&color=${encodeURIComponent(nextColor)}&blank=1&manage=1`;
       await createStickyWindow(pluginUrl);
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '创建独立窗口失败，回退到当前窗口', e);
       currentNoteId.value = newId;
       applyNoteToEditor(newNote);
     }
@@ -101,7 +103,8 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
       await createStickyWindow(pluginUrl);
       showHistory.value = false;
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '在新窗口打开便签失败，回退到当前窗口', e);
       currentNoteId.value = noteId;
       applyNoteToEditor(allNotes.value[noteId]);
     }
@@ -114,8 +117,8 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
       const win = getCurrentWebviewWindow();
       await win.setAlwaysOnTop(isPinned.value);
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '切换置顶失败', e);
     }
   }
 
@@ -125,8 +128,8 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
       const win = getCurrentWebviewWindow();
       await win.close();
     }
-    catch {
-      // 忽略
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '关闭窗口失败', e);
     }
   }
 
@@ -140,7 +143,8 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
         await win.setAlwaysOnTop(true);
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '初始化独立窗口失败', e);
       isStandalone.value = false;
     }
   }

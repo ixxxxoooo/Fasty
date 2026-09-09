@@ -2,11 +2,12 @@
 <!-- Markdown 预览 — 实时编辑与预览，支持 GFM 语法 -->
 <script setup lang="ts">
 import { Check, Copy, Edit3, Eye, Trash2 } from 'lucide-vue-next';
-import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { renderMarkdown } from '@/composables/useMarkdown';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -30,7 +31,8 @@ async function copyText(text: string, field: string) {
   try {
     await fasty.clipboard.write(text);
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('markdown-preview', 'fasty 复制失败，降级浏览器剪贴板', e);
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(text);
     }
@@ -50,6 +52,11 @@ function handleClear() {
   pluginData.content = '';
   textareaRef.value?.focus();
 }
+
+onUnmounted(() => {
+  if (copyTimer)
+    clearTimeout(copyTimer);
+});
 
 function handleTab() {
   const textarea = textareaRef.value;

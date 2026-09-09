@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
 import { hideWindow } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 import {
   checkAllWindowsActive,
   clearProviderSession,
@@ -72,14 +73,14 @@ async function launchProviderAndHide(providerId: AiProviderId) {
     activeMap.value = { ...activeMap.value, [providerId]: true };
   }
   catch (e) {
-    console.error('[ai-portal] 唤起窗口失败:', providerId, e);
+    logger.error('ai-portal', '唤起窗口失败', providerId, e);
   }
   try {
     await router?.replace('/');
     await hideWindow();
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '隐藏启动器失败', e);
   }
 }
 
@@ -99,7 +100,7 @@ async function handleOpenProvider(providerId: AiProviderId) {
     await hideWindow();
   }
   catch (e) {
-    console.error('[ai-portal] 打开失败:', e);
+    logger.error('ai-portal', '打开失败', e);
   }
 }
 
@@ -112,7 +113,7 @@ async function handleReload(providerId: AiProviderId) {
     showFeedback(t('aiPortal.reloading'));
   }
   catch (e) {
-    console.error('[ai-portal] 刷新失败:', e);
+    logger.error('ai-portal', '刷新失败', e);
   }
   finally {
     setTimeout(() => {
@@ -143,7 +144,7 @@ async function handleOpenExternal(providerId: AiProviderId) {
     showFeedback(t('aiPortal.openedInBrowser'));
   }
   catch (e) {
-    console.error('[ai-portal] 外部浏览器打开失败:', e);
+    logger.error('ai-portal', '外部浏览器打开失败', e);
     window.open(provider.url, '_blank');
   }
 }
@@ -158,7 +159,7 @@ async function handleClearSession(providerId: AiProviderId) {
     showFeedback(t('aiPortal.clearedSuccess'));
   }
   catch (e) {
-    console.error('[ai-portal] 清理会话失败:', e);
+    logger.error('ai-portal', '清理会话失败', e);
   }
 }
 

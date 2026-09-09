@@ -5,6 +5,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { AiPortalSettings, BrowserResizedPayload } from './types';
 import { listen } from '@tauri-apps/api/event';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { AI_PROVIDERS, DEFAULT_SETTINGS, PLUGIN_ID, SETTINGS_STORAGE_KEY } from './providers';
 
 /** 窗口尺寸变更监听（模块单例，避免重复订阅） */
@@ -39,8 +40,8 @@ export async function loadSettings(): Promise<AiPortalSettings> {
       return mergeSettings(JSON.parse(local));
     }
   }
-  catch {
-    // 忽略解析异常
+  catch (e: unknown) {
+    logger.debug('ai-portal', '从 localStorage 加载设置失败，尝试数据库', e);
   }
 
   try {
@@ -49,8 +50,8 @@ export async function loadSettings(): Promise<AiPortalSettings> {
       return mergeSettings(JSON.parse(dbVal));
     }
   }
-  catch {
-    // 忽略异常
+  catch (e: unknown) {
+    logger.debug('ai-portal', '从数据库加载设置失败，使用默认配置', e);
   }
 
   return {
@@ -68,14 +69,14 @@ export async function saveSettings(settings: AiPortalSettings): Promise<void> {
   try {
     localStorage.setItem(SETTINGS_STORAGE_KEY, serialized);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.warn('ai-portal', '保存设置到 localStorage 失败', e);
   }
   try {
     await fasty.db.put(PLUGIN_ID, 'settings_v1', serialized);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.warn('ai-portal', '保存设置到数据库失败', e);
   }
 }
 
@@ -120,7 +121,7 @@ export async function ensureWindowSizeListener(): Promise<void> {
       }, 280);
     });
   }
-  catch {
-    // 非 Tauri 环境（单测）忽略
+  catch (e: unknown) {
+    logger.debug('ai-portal', '订阅窗口尺寸变更失败（非 Tauri 环境可忽略）', e);
   }
 }

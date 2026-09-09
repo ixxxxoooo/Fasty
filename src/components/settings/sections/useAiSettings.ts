@@ -8,6 +8,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 
 interface OfficialAiProvider {
   id: string
@@ -197,7 +198,8 @@ export function useAiSettings(): UseAiSettingsReturn {
         fetchModelMsg.value = t('settings.ai.fetchModelsFailed');
       }
     }
-    catch {
+    catch (e: unknown) {
+      logger.warn('settings', '拉取 AI 模型列表失败', e);
       fetchModelMsg.value = t('settings.ai.fetchModelsFailed');
     }
     finally {

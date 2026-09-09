@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 const settingsStore = useSettingsStore();
@@ -22,7 +23,7 @@ async function updateLanguage(lang: string) {
     await settingsStore.updateSetting('language', lang);
   }
   catch (e) {
-    console.error('更新语言失败:', e);
+    logger.error('settings', '更新语言失败', e);
   }
 }
 </script>

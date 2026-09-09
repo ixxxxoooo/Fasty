@@ -7,6 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { REMINDER_CHECK_INTERVAL_MS } from '../constants';
 
 interface UseTodoRemindersOptions {
@@ -40,8 +41,8 @@ export function useTodoReminders(options: UseTodoRemindersOptions) {
           item.reminded = true;
           saveData();
         }
-        catch {
-          // 忽略通知错误
+        catch (e: unknown) {
+          logger.debug('todo-list', '发送到期提醒通知失败', e);
         }
       }
     }

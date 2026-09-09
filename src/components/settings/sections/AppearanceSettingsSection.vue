@@ -5,6 +5,7 @@ import { Palette } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/settings';
+import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 const settingsStore = useSettingsStore();
@@ -26,7 +27,7 @@ async function updateTheme(theme: ThemeMode) {
     await settingsStore.updateSetting('theme', theme);
   }
   catch (e) {
-    console.error('更新主题失败:', e);
+    logger.error('settings', '更新主题失败', e);
   }
 }
 </script>
@@ -53,7 +54,8 @@ async function updateTheme(theme: ThemeMode) {
         <button
           v-for="opt in themeOptions"
           :key="opt.value"
-          class="theme-option" :class="[{ active: settingsStore.theme === opt.value }]"
+          class="theme-option"
+          :class="[{ active: settingsStore.theme === opt.value }]"
           @click="updateTheme(opt.value)"
         >
           <span class="theme-label">{{ opt.label }}</span>

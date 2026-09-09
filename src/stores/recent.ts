@@ -1,12 +1,13 @@
+import type { SearchItem } from '@/types';
 // @author ixxxxoooo
 /**
  * 最近使用记录 — 供 Launcher「最近使用」展示
  * 持久化到 settings.recent_usage（JSON）
  */
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
-import { setSetting, getRecentUsage } from '@/services/tauri';
-import type { SearchItem } from '@/types';
+import { computed, ref } from 'vue';
+import { getRecentUsage, setSetting } from '@/services/tauri';
+import { logger } from '@/utils/logger';
 
 const MAX_RECENT = 30;
 const SHOW_COUNT = 10;
@@ -20,15 +21,19 @@ export const useRecentStore = defineStore('recent', () => {
 
   /** 从后端加载（已过滤被禁用插件的条目） */
   async function load() {
-    if (loaded.value) return;
+    if (loaded.value)
+      return;
     try {
       const parsed = await getRecentUsage();
       if (Array.isArray(parsed)) {
         items.value = parsed.slice(0, MAX_RECENT);
       }
-    } catch {
+    }
+    catch (e: unknown) {
+      logger.warn('recent', '加载最近使用记录失败', e);
       items.value = [];
-    } finally {
+    }
+    finally {
       loaded.value = true;
     }
   }
@@ -37,8 +42,9 @@ export const useRecentStore = defineStore('recent', () => {
   async function persist() {
     try {
       await setSetting('recent_usage', JSON.stringify(items.value));
-    } catch {
-      // 忽略
+    }
+    catch (e: unknown) {
+      logger.warn('recent', '持久化最近使用记录失败', e);
     }
   }
 
@@ -47,7 +53,8 @@ export const useRecentStore = defineStore('recent', () => {
    * @param item 被激活的搜索项
    */
   async function record(item: SearchItem) {
-    if (!item?.id || item.item_type === 'push') return;
+    if (!item?.id || item.item_type === 'push')
+      return;
     const snapshot: SearchItem = {
       id: item.id,
       title: item.title,
@@ -58,10 +65,7 @@ export const useRecentStore = defineStore('recent', () => {
       score: 0,
       plugin_id: item.plugin_id,
     };
-    items.value = [
-      snapshot,
-      ...items.value.filter((x) => x.id !== snapshot.id),
-    ].slice(0, MAX_RECENT);
+    items.value = [snapshot, ...items.value.filter(x => x.id !== snapshot.id)].slice(0, MAX_RECENT);
     await persist();
   }
 

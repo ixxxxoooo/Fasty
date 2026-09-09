@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core';
 import { Check, Copy, Hash, Loader2 } from 'lucide-vue-next';
-import { inject, onMounted, ref, watch } from 'vue';
+import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
@@ -80,6 +80,13 @@ onMounted(async () => {
   if (pluginData.content) {
     input.value = pluginData.content;
   }
+});
+
+onUnmounted(() => {
+  if (copyTimer)
+    clearTimeout(copyTimer);
+  if (computeTimer)
+    clearTimeout(computeTimer);
 });
 </script>
 

@@ -90,8 +90,8 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
           await requestAccessibilityPermission();
         }
       }
-      catch {
-        // 非 Tauri / 旧构建忽略
+      catch (e: unknown) {
+        logger.debug('clipboard', '粘贴到前台应用失败（非 Tauri 环境可忽略）', e);
       }
 
       const ok = await copyEntry(entry, { silent: true });

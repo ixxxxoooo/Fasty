@@ -4,6 +4,7 @@
  * 内置常见文本编码检测与解码（UTF-8 / UTF-16LE / UTF-16BE / GBK / GB2312 / GB18030）
  */
 import type { Chapter } from '../types';
+import { logger } from '@/utils/logger';
 
 /** 解码结果：纯文本 + 实际使用的编码标签（TextDecoder label） */
 export interface TxtDecodeResult {
@@ -60,7 +61,8 @@ function tryDecode(encoding: string, bytes: Uint8Array): string {
   try {
     return new TextDecoder(encoding, { fatal: false }).decode(bytes);
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('novel-reader', `尝试 ${encoding} 解码失败`, e);
     return '';
   }
 }
@@ -174,8 +176,8 @@ export function decodeTxtBuffer(bytes: Uint8Array): TxtDecodeResult {
   try {
     return { text: new TextDecoder(encoding, { fatal: false }).decode(body), encoding };
   }
-  catch {
-    // 极端运行环境不支持对应编码标签时兜底按 UTF-8 解码，保证不抛错
+  catch (e: unknown) {
+    logger.debug('novel-reader', `编码 ${encoding} 解码失败，降级 UTF-8`, e);
     return { text: new TextDecoder('utf-8', { fatal: false }).decode(body), encoding: 'utf-8' };
   }
 }

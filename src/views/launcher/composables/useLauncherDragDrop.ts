@@ -3,6 +3,7 @@
 
 import { listen } from '@tauri-apps/api/event';
 import { ref } from 'vue';
+import { logger } from '@/utils/logger';
 
 export function useLauncherDragDrop() {
   const isDragOver = ref(false);
@@ -48,8 +49,8 @@ export function useLauncherDragDrop() {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       });
     }
-    catch {
-      // 非 Tauri 环境忽略
+    catch (e: unknown) {
+      logger.debug('launcher', '注册拖拽监听失败（非 Tauri 环境可忽略）', e);
     }
   }
 

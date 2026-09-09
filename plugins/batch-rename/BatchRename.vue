@@ -78,8 +78,8 @@ function updatePreview() {
               const regex = new RegExp(searchPattern.value, flags);
               newName = newName.replace(regex, replaceWith.value);
             }
-            catch {
-              /* 无效正则 */
+            catch (e: unknown) {
+              logger.debug('batch-rename', '无效正则表达式', e);
             }
           }
           else {

@@ -3,17 +3,6 @@
 
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { cpp } from '@codemirror/lang-cpp';
-import { css } from '@codemirror/lang-css';
-import { html } from '@codemirror/lang-html';
-import { java } from '@codemirror/lang-java';
-import { javascript } from '@codemirror/lang-javascript';
-import { json } from '@codemirror/lang-json';
-import { markdown } from '@codemirror/lang-markdown';
-import { python } from '@codemirror/lang-python';
-import { rust } from '@codemirror/lang-rust';
-import { sql } from '@codemirror/lang-sql';
-import { xml } from '@codemirror/lang-xml';
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -21,6 +10,8 @@ import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
+import { computeDiffLines, getLanguageExtension } from '../textDiffUtils';
 
 /** 插件数据共享 */
 export function useTextDiff() {
@@ -68,58 +59,6 @@ export function useTextDiff() {
     pluginData.rightText = val;
   });
 
-  /**
-   * 简单行级 Diff 算法 — 返回差异行索引
-   * @param a 左侧文本行
-   * @param b 右侧文本行
-   * @returns 左右各自的差异行号集合
-   */
-  function computeDiffLines(a: string[], b: string[]): { leftDiff: Set<number>, rightDiff: Set<number> } {
-    const leftDiff = new Set<number>();
-    const rightDiff = new Set<number>();
-
-    // LCS 动态规划
-    const m = a.length;
-    const n = b.length;
-    const dp: number[][] = Array.from({ length: m + 1 }, () => Array.from({ length: n + 1 }).fill(0));
-    for (let i = 1; i <= m; i++) {
-      for (let j = 1; j <= n; j++) {
-        dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
-      }
-    }
-
-    // 回溯找差异行
-    let i = m;
-    let j = n;
-    const matchedLeft = new Set<number>();
-    const matchedRight = new Set<number>();
-    while (i > 0 && j > 0) {
-      if (a[i - 1] === b[j - 1]) {
-        matchedLeft.add(i - 1);
-        matchedRight.add(j - 1);
-        i--;
-        j--;
-      }
-      else if (dp[i - 1][j] >= dp[i][j - 1]) {
-        i--;
-      }
-      else {
-        j--;
-      }
-    }
-
-    for (let k = 0; k < m; k++) {
-      if (!matchedLeft.has(k))
-        leftDiff.add(k + 1);
-    }
-    for (let k = 0; k < n; k++) {
-      if (!matchedRight.has(k))
-        rightDiff.add(k + 1);
-    }
-
-    return { leftDiff, rightDiff };
-  }
-
   /** Diff 结果 */
   const diffResult = computed(() => {
     if (!leftText.value && !rightText.value)
@@ -139,28 +78,6 @@ export function useTextDiff() {
       same: diffResult.value.leftDiff.size === 0 && diffResult.value.rightDiff.size === 0,
     };
   });
-
-  /**
-   * 获取语言扩展
-   * @param lang 语言标识
-   * @returns 扩展数组
-   */
-  function getLanguageExtension(lang: string) {
-    const map: Record<string, () => ReturnType<typeof json>> = {
-      json,
-      javascript,
-      html,
-      css,
-      xml,
-      markdown,
-      python,
-      java,
-      sql,
-      rust,
-      cpp,
-    };
-    return map[lang] ? [map[lang]()] : [];
-  }
 
   /**
    * 构建编辑器扩展
@@ -255,8 +172,8 @@ export function useTextDiff() {
           if (lineEl)
             lineEl.classList.add('diff-line-removed');
         }
-        catch {
-          /* 行号越界忽略 */
+        catch (e: unknown) {
+          logger.debug('text-diff', '高亮左侧差异行失败（行号越界）', e);
         }
       }
     }
@@ -273,8 +190,8 @@ export function useTextDiff() {
           if (lineEl)
             lineEl.classList.add('diff-line-added');
         }
-        catch {
-          /* 行号越界忽略 */
+        catch (e: unknown) {
+          logger.debug('text-diff', '高亮右侧差异行失败（行号越界）', e);
         }
       }
     }
@@ -341,8 +258,8 @@ export function useTextDiff() {
         clearTimeout(copyTimer);
       copyTimer = setTimeout(() => (copied.value = false), 1500);
     }
-    catch {
-      /* 忽略 */
+    catch (e: unknown) {
+      logger.warn('text-diff', '复制差异结果失败', e);
     }
   }
 

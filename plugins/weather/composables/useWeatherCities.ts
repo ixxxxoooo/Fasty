@@ -4,6 +4,7 @@
 import type { Ref } from 'vue';
 import type { CityLocation, WeatherSettings } from '../types';
 import { ref } from 'vue';
+import { logger } from '@/utils/logger';
 import { DEFAULT_CITY, detectLocationByIp, searchCities } from '../weatherApi';
 
 export interface UseWeatherCitiesOptions {
@@ -49,7 +50,8 @@ export function useWeatherCities(options: UseWeatherCitiesOptions): UseWeatherCi
           void saveSettings();
         }
       }
-      catch {
+      catch (e: unknown) {
+        logger.debug('weather', 'IP 定位失败，使用默认城市', e);
         targetCity = DEFAULT_CITY;
       }
     }
@@ -104,7 +106,8 @@ export function useWeatherCities(options: UseWeatherCitiesOptions): UseWeatherCi
       try {
         searchResults.value = await searchCities(q);
       }
-      catch {
+      catch (e: unknown) {
+        logger.warn('weather', '搜索城市失败', e);
         searchResults.value = [];
       }
       finally {

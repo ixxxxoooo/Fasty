@@ -4,6 +4,7 @@
 import type { Book, ReaderSettings } from '../types';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { logger } from '@/utils/logger';
 import { fetchOnlineChapter } from '../sources/sourceManager';
 import { getChapterContent, saveChapterContent } from '../storage/chapterDb';
 
@@ -166,7 +167,8 @@ export function useReaderView(props: UseReaderViewProps, emit: UseReaderViewEmit
       // 记录阅读进度
       emit('updateProgress', index, progressPercent.value);
     }
-    catch {
+    catch (e: unknown) {
+      logger.warn('novel-reader', '加载章节失败', e);
       chapterContent.value = t('novelReader.loadChapterFailed');
     }
     finally {

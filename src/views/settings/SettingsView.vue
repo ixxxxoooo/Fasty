@@ -87,8 +87,8 @@ async function closeWindow() {
     const win = getCurrentWebviewWindow();
     await win.destroy();
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('settings', '关闭设置独立窗口失败', e);
   }
 }
 
@@ -99,8 +99,8 @@ async function togglePin() {
     isPinned.value = !isPinned.value;
     await win.setAlwaysOnTop(isPinned.value);
   }
-  catch {
-    // 忽略
+  catch (e: unknown) {
+    logger.debug('settings', '切换置顶状态失败', e);
   }
 }
 
@@ -215,7 +215,8 @@ onMounted(async () => {
       }
     }
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('settings', '检测独立窗口状态失败', e);
     isStandalone.value = route.query.standalone === '1';
   }
 

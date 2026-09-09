@@ -3,7 +3,9 @@
  * 插件独立窗口单例管理工具
  * 负责检测并激活已存在的插件独立窗口，避免重复打开多个悬浮窗
  */
+import type { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { usePluginsStore } from '@/stores/plugins';
+import { logger } from '@/utils/logger';
 
 /**
  * 判断插件是否为单例模式（已有打开窗口时禁止重复新建）
@@ -29,8 +31,8 @@ export function isPluginSingleton(pluginId: string): boolean {
     if (plugin.pluginSetting?.single === true)
       return true;
   }
-  catch {
-    // Pinia 未初始化等环境异常兜底
+  catch (e: unknown) {
+    logger.debug('windowSingleton', '判断插件单例模式失败', e);
   }
   return false;
 }
@@ -39,7 +41,7 @@ export function isPluginSingleton(pluginId: string): boolean {
  * 查找指定插件当前是否已有运行中的独立窗口
  * @param pluginId 插件 ID
  */
-export async function findExistingPluginWindow(pluginId: string): Promise<any | null> {
+export async function findExistingPluginWindow(pluginId: string): Promise<WebviewWindow | null> {
   if (!pluginId)
     return null;
   try {
@@ -58,14 +60,15 @@ export async function findExistingPluginWindow(pluginId: string): Promise<any | 
           : [];
 
     const found = all.find(
-      (w: any) =>
+      (w: WebviewWindow) =>
         w.label === `plugin-window-${pluginId}`
         || w.label === `plugin-${pluginId}`
         || w.label.startsWith(`plugin-${pluginId}-`),
     );
     return found ?? null;
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('windowSingleton', '查找插件独立窗口失败', e);
     return null;
   }
 }
@@ -92,7 +95,8 @@ export async function focusPluginWindowIfOpen(pluginId: string): Promise<boolean
       await win.setFocus();
     return true;
   }
-  catch {
+  catch (e: unknown) {
+    logger.debug('windowSingleton', '聚焦插件独立窗口失败', e);
     return false;
   }
 }
