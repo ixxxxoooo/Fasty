@@ -66,6 +66,13 @@ router.beforeEach(async (to, from, next) => {
     showRouteCover();
   }
 
+  // 从插件退出返回 Launcher 时，在路由切换首帧立即清空搜索状态
+  if (switchingToLauncher) {
+    const { useSearchStore } = await import('@/stores/search');
+    const searchStore = useSearchStore();
+    searchStore.clearSearch();
+  }
+
   next();
 });
 

@@ -199,9 +199,19 @@ export const useSearchStore = defineStore('search', () => {
       selectedIndex.value--;
   }
 
-  /** 清空搜索状态（触发防抖，自动加载默认列表） */
-  function clearSearch() {
+  /** 清空搜索状态（立即清空搜索词与结果，并触发重新加载） */
+  function clearSearch(immediate = true) {
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+    }
     query.value = '';
+    results.value = [];
+    pushResults.value = [];
+    selectedIndex.value = 0;
+    if (immediate) {
+      void runSearch('');
+    }
   }
 
   /** 立即加载默认列表 */

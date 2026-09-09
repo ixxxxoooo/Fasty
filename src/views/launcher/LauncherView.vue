@@ -400,6 +400,7 @@ async function activateItem(item: SearchItem) {
       if (commandName)
         query.command = commandName;
       await openPluginPage(router, item.plugin_id, query);
+      clearLauncherState();
     }
   }
   else if (item.item_type === 'setting') {
@@ -606,6 +607,7 @@ async function handlePaste(event: ClipboardEvent) {
           text,
           matchType: results[0].match_type,
         });
+        clearLauncherState();
       }
       else {
         contentMatchResults.value = results;
@@ -677,6 +679,7 @@ function selectMatchResult(result: ContentMatchResult) {
     sessionStorage.setItem('fasty_pasted_image', pastedImage.value.base64);
   }
   void openPluginPage(router, result.plugin_id, query);
+  clearLauncherState();
 }
 
 /** 关闭匹配面板 */
@@ -927,6 +930,27 @@ function onWindowFocus() {
   }
 }
 
+/**
+ * 清空主窗口所有搜索输入与状态（从插件返回或需要彻底重置时调用）
+ */
+function clearLauncherState() {
+  searchStore.clearSearch();
+  pastedImage.value = null;
+  imagePluginMatches.value = [];
+  sessionStorage.removeItem('fasty_pasted_image');
+  fileResults.value = [];
+  if (fileSearchTimer) {
+    clearTimeout(fileSearchTimer);
+    fileSearchTimer = null;
+  }
+  fileSearchSeq++;
+  showActionPanel.value = false;
+  showMatchPanel.value = false;
+  contentMatchResults.value = [];
+  matchPayload.value = '';
+  visibleCount.value = DEFAULT_VISIBLE_COUNT;
+}
+
 /** Launcher 挂载时加载默认列表与设置 */
 onMounted(async () => {
   // 挂载时立即保障聚焦搜索框与注册监听
@@ -969,10 +993,7 @@ onMounted(async () => {
     void pluginsStore.loadPlugins();
   }
   void loadDefaultPluginItems();
-  // 从插件页返回时 query 可能仍保留，必须重新跑搜索；
-  // 不可只清空 results，否则 watch(query) 不会触发，会一直「未找到匹配项」
-  searchStore.selectedIndex = -1;
-  void searchStore.initSearch();
+  clearLauncherState();
 
   // 通知后端：Launcher 首页已就绪（快捷键直达插件路径会另由 PluginView 再通知）
   try {
@@ -1050,11 +1071,12 @@ onUnmounted(() => {
   dragUnlisteners.forEach(fn => fn());
 });
 
-/** KeepAlive 从插件返回时揭开遮罩并重新聚焦与绑定监听 */
+/** KeepAlive 从插件返回时揭开遮罩、清空状态并重新聚焦与绑定监听 */
 onActivated(() => {
   hideRouteCover();
+  clearLauncherState();
   registerGlobalListeners();
-  focusSearchInput(true);
+  focusSearchInput(false);
 });
 
 /** KeepAlive 进入后台（打开插件/设置等）时卸载监听，彻底释放全局按键与焦点控制权 */

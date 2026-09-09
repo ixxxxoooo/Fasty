@@ -111,4 +111,45 @@ describe('launcherView.vue', () => {
 
     wrapper.unmount();
   });
+
+  it('从插件返回（重新激活 KeepAlive）时应清空搜索框及状态', async () => {
+    const { useSearchStore } = await import('@/stores/search');
+    const searchStore = useSearchStore();
+    const TestApp = {
+      components: { LauncherView },
+      props: ['activeView'],
+      template: `
+        <KeepAlive>
+          <LauncherView v-if="activeView === 'launcher'" />
+          <div v-else class="mock-plugin">Plugin</div>
+        </KeepAlive>
+      `,
+    };
+
+    const wrapper = mountWithI18n(TestApp, {
+      props: { activeView: 'launcher' },
+    });
+    await flushPromises();
+
+    // 用户在搜索框中输入文字
+    searchStore.query = 'test query';
+    await flushPromises();
+    const input = wrapper.find('input').element as HTMLInputElement;
+    expect(input.value).toBe('test query');
+
+    // 跳转到插件（LauncherView 被 deactivate）
+    await wrapper.setProps({ activeView: 'plugin' });
+    await flushPromises();
+    expect(wrapper.find('.mock-plugin').exists()).toBe(true);
+
+    // 从插件返回到主窗口（LauncherView 触发 onActivated）
+    await wrapper.setProps({ activeView: 'launcher' });
+    await flushPromises();
+
+    // 搜索框及 store 状态应已清空
+    expect(searchStore.query).toBe('');
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('');
+
+    wrapper.unmount();
+  });
 });
