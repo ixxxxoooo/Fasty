@@ -109,7 +109,7 @@ const {
         <div v-else class="paragraphs-list">
           <p
             v-for="(para, idx) in paragraphs"
-            :key="idx"
+            :key="`${currentChapterIndex}-${idx}-${para.slice(0, 32)}`"
             class="content-p"
             :class="{ 'content-indent': settings.indent }"
           >

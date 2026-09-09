@@ -1,24 +1,19 @@
 <!-- @author ixxxxoooo -->
 <!-- 测网速 — 国内+国外同测；过程中实时刷新数值（参考 LibreSpeed / Speedtest 仪表风格） -->
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { listen } from '@tauri-apps/api/event';
-import { Download, Upload, Activity, Play, RotateCcw, Globe2, MapPin } from 'lucide-vue-next';
+import { Activity, Download, Globe2, MapPin, Play, RotateCcw, Upload } from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
-type Phase =
-  | 'idle'
-  | 'cn-ping' | 'cn-down'
-  | 'intl-ping' | 'intl-down' | 'intl-up'
-  | 'done'
-  | 'error';
+type Phase = 'idle' | 'cn-ping' | 'cn-down' | 'intl-ping' | 'intl-down' | 'intl-up' | 'done' | 'error';
 
 interface RegionMetrics {
-  pingMs: number | null;
-  downloadMbps: number | null;
-  uploadMbps: number | null;
+  pingMs: number | null
+  downloadMbps: number | null
+  uploadMbps: number | null
 }
 
 const { t } = useI18n();
@@ -46,10 +41,10 @@ let unlistenProgress: (() => void) | null = null;
 onMounted(async () => {
   // 监听 Rust 流式测速进度，实时刷新速度表
   unlistenProgress = await listen<{
-    phase: string;
-    mbps: number;
-    bytes: number;
-    elapsed_ms: number;
+    phase: string
+    mbps: number
+    bytes: number
+    elapsed_ms: number
   }>('speed-test-progress', (e) => {
     if (e.payload.phase === 'download' || e.payload.phase === 'upload') {
       setLiveSpeed(e.payload.mbps);
@@ -58,27 +53,38 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  if (unlistenProgress) unlistenProgress();
+  if (unlistenProgress)
+    unlistenProgress();
 });
 
 const statusText = computed(() => {
   switch (phase.value) {
-    case 'cn-ping': return t('speedTest.cnPing');
-    case 'cn-down': return t('speedTest.cnDown');
-    case 'intl-ping': return t('speedTest.intlPing');
-    case 'intl-down': return t('speedTest.intlDown');
-    case 'intl-up': return t('speedTest.intlUp');
-    case 'done': return t('speedTest.completed');
-    case 'error': return errorMsg.value || t('speedTest.failed');
-    default: return t('speedTest.idleHint');
+    case 'cn-ping':
+      return t('speedTest.cnPing');
+    case 'cn-down':
+      return t('speedTest.cnDown');
+    case 'intl-ping':
+      return t('speedTest.intlPing');
+    case 'intl-down':
+      return t('speedTest.intlDown');
+    case 'intl-up':
+      return t('speedTest.intlUp');
+    case 'done':
+      return t('speedTest.completed');
+    case 'error':
+      return errorMsg.value || t('speedTest.failed');
+    default:
+      return t('speedTest.idleHint');
   }
 });
 
 const heroDisplay = computed(() => {
-  if (phase.value === 'idle') return '—';
+  if (phase.value === 'idle')
+    return '—';
   if (phase.value.includes('ping')) {
     const v = phase.value.startsWith('cn') ? cn.value.pingMs : intl.value.pingMs;
-    if (v == null) return '…';
+    if (v == null)
+      return '…';
     return v >= 100 ? v.toFixed(0) : v.toFixed(1);
   }
   if (liveMbps.value > 0) {
@@ -86,21 +92,24 @@ const heroDisplay = computed(() => {
   }
   if (phase.value === 'done') {
     const v = intl.value.downloadMbps ?? cn.value.downloadMbps;
-    if (v == null) return '—';
+    if (v == null)
+      return '—';
     return v >= 100 ? v.toFixed(0) : v.toFixed(1);
   }
   return '…';
 });
 
 const heroUnit = computed(() => {
-  if (phase.value.includes('ping')) return t('speedTest.msUnit');
+  if (phase.value.includes('ping'))
+    return t('speedTest.msUnit');
   return liveLabel.value;
 });
 
 const gaugePct = computed(() => Math.min(100, Math.max(0, progress.value)));
 
 function fmt(v: number | null, unit: string): string {
-  if (v == null) return '—';
+  if (v == null)
+    return '—';
   return `${v.toFixed(v >= 100 ? 0 : 1)} ${unit}`;
 }
 
@@ -112,11 +121,7 @@ function setLiveSpeed(mbps: number) {
 /**
  * 测延迟：每轮结束后立刻刷新面板数值
  */
-async function measurePing(
-  url: string,
-  onSample: (ms: number) => void,
-  rounds = 5,
-): Promise<number> {
+async function measurePing(url: string, onSample: (ms: number) => void, rounds = 5): Promise<number> {
   const samples: number[] = [];
   for (let i = 0; i < rounds; i++) {
     const t0 = performance.now();
@@ -152,7 +157,8 @@ async function measureUpload(): Promise<number> {
 }
 
 async function runTest() {
-  if (running.value) return;
+  if (running.value)
+    return;
   running.value = true;
   errorMsg.value = '';
   cn.value = { pingMs: null, downloadMbps: null, uploadMbps: null };
@@ -199,11 +205,13 @@ async function runTest() {
 
     phase.value = 'done';
     liveMbps.value = intlDown;
-  } catch (e) {
+  }
+  catch (e) {
     phase.value = 'error';
     errorMsg.value = e instanceof Error ? e.message : String(e);
     logger.error('speed-test', '测速失败', e);
-  } finally {
+  }
+  finally {
     running.value = false;
   }
 }
@@ -223,13 +231,7 @@ function reset() {
     <div class="hero">
       <div class="meter" :class="{ active: running }">
         <svg viewBox="0 0 200 120" class="meter-svg">
-          <path
-            class="arc-bg"
-            d="M20 100 A80 80 0 0 1 180 100"
-            fill="none"
-            stroke-width="12"
-            stroke-linecap="round"
-          />
+          <path class="arc-bg" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke-width="12" stroke-linecap="round" />
           <path
             class="arc-fg"
             d="M20 100 A80 80 0 0 1 180 100"
@@ -244,7 +246,9 @@ function reset() {
           <span class="unit">{{ heroUnit }}</span>
         </div>
       </div>
-      <p class="status">{{ statusText }}</p>
+      <p class="status">
+        {{ statusText }}
+      </p>
     </div>
 
     <div class="board">
@@ -429,17 +433,28 @@ function reset() {
   padding: 8px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--color-bg-primary) 75%, transparent);
-  transition: box-shadow 0.2s, border-color 0.2s;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
   border: 1px solid transparent;
 }
 .stat.pulse {
   border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
-.stat svg { grid-row: 1 / span 2; align-self: center; }
-.c-ping { color: #0ea5e9; }
-.c-down { color: #22c55e; }
-.c-up { color: #f59e0b; }
+.stat svg {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.c-ping {
+  color: #0ea5e9;
+}
+.c-down {
+  color: #22c55e;
+}
+.c-up {
+  color: #f59e0b;
+}
 .stat em {
   font-style: normal;
   font-size: 10px;
@@ -475,7 +490,10 @@ function reset() {
   font-weight: 600;
   cursor: pointer;
 }
-.go:disabled { opacity: 0.55; cursor: not-allowed; }
+.go:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .reset {
   width: 40px;
   height: 40px;
@@ -488,10 +506,17 @@ function reset() {
   justify-content: center;
   cursor: pointer;
 }
-.reset:disabled { opacity: 0.45; cursor: not-allowed; }
+.reset:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 @media (max-width: 560px) {
-  .board { grid-template-columns: 1fr; }
-  .stats.triple { grid-template-columns: 1fr 1fr 1fr; }
+  .board {
+    grid-template-columns: 1fr;
+  }
+  .stats.triple {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
 }
 </style>

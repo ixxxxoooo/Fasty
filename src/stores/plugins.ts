@@ -1,16 +1,16 @@
+import type { PluginInfo } from '@/types';
 // @author ixxxxoooo
 // 插件状态管理 Store
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import {
-  getPlugins,
-  enablePlugin,
   disablePlugin,
-  uninstallPlugin,
-  reinstallPlugin,
+  enablePlugin,
+  getPlugins,
   installThirdPartyPlugin,
+  reinstallPlugin,
+  uninstallPlugin,
 } from '@/services/tauri';
-import type { PluginInfo } from '@/types';
 import { logger } from '@/utils/logger';
 
 export const usePluginsStore = defineStore('plugins', () => {
@@ -21,17 +21,20 @@ export const usePluginsStore = defineStore('plugins', () => {
 
   /** 加载插件列表 */
   async function loadPlugins(force = false) {
-    if (isLoaded.value && !force) return;
+    if (isLoaded.value && !force)
+      return;
     isLoading.value = true;
     error.value = null;
     try {
       plugins.value = await getPlugins();
       isLoaded.value = true;
       logger.info('plugins', `加载插件列表: ${plugins.value.length} 个`);
-    } catch (e) {
+    }
+    catch (e) {
       logger.error('plugins', '加载插件列表失败', e);
       error.value = '加载插件列表失败';
-    } finally {
+    }
+    finally {
       isLoading.value = false;
     }
   }
@@ -46,7 +49,8 @@ export const usePluginsStore = defineStore('plugins', () => {
     logger.info('plugins', `${enabled ? '启用' : '禁用'}插件: ${id}`);
     if (enabled) {
       await enablePlugin(id);
-    } else {
+    }
+    else {
       await disablePlugin(id);
     }
     await loadPlugins(true);

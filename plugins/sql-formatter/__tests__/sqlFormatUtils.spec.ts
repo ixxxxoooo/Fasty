@@ -1,38 +1,38 @@
 // @author ixxxxoooo
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
+  collapseSqlWhitespace,
   formatSql,
   minifySql,
-  collapseSqlWhitespace,
-  toFormatterLanguage,
-  toCodeMirrorDialect,
   normalizeDialect,
+  toCodeMirrorDialect,
+  toFormatterLanguage,
 } from '../sqlFormatUtils';
 
 describe('toFormatterLanguage', () => {
-  it('StarRocks 应映射为 mysql', () => {
+  it('starRocks 应映射为 mysql', () => {
     expect(toFormatterLanguage('starrocks')).toBe('mysql');
   });
 
-  it('Presto 应映射为 trino', () => {
+  it('presto 应映射为 trino', () => {
     expect(toFormatterLanguage('presto')).toBe('trino');
   });
 
-  it('TiDB / Spark 应保留原方言', () => {
+  it('tiDB / Spark 应保留原方言', () => {
     expect(toFormatterLanguage('tidb')).toBe('tidb');
     expect(toFormatterLanguage('spark')).toBe('spark');
   });
 });
 
 describe('toCodeMirrorDialect', () => {
-  it('MySQL 系应使用 mysql 高亮', () => {
+  it('mySQL 系应使用 mysql 高亮', () => {
     expect(toCodeMirrorDialect('mysql')).toBe('mysql');
     expect(toCodeMirrorDialect('tidb')).toBe('mysql');
     expect(toCodeMirrorDialect('starrocks')).toBe('mysql');
     expect(toCodeMirrorDialect('spark')).toBe('mysql');
   });
 
-  it('Presto/Trino 应使用 standard 高亮', () => {
+  it('presto/Trino 应使用 standard 高亮', () => {
     expect(toCodeMirrorDialect('presto')).toBe('standard');
     expect(toCodeMirrorDialect('trino')).toBe('standard');
   });
@@ -62,7 +62,7 @@ describe('formatSql', () => {
   it('缩进 4 空格应生效', () => {
     const out = formatSql('select a from t', 'mysql', 4);
     const lines = out.split('\n');
-    const indented = lines.find((l) => l.startsWith('    '));
+    const indented = lines.find(l => l.startsWith('    '));
     expect(indented).toBeTruthy();
   });
 });
@@ -73,7 +73,7 @@ describe('minifySql / collapseSqlWhitespace', () => {
       FROM users
       WHERE name = 'hello   world'`;
     const min = minifySql(sql, 'mysql');
-    expect(min).toContain("'hello   world'");
+    expect(min).toContain('\'hello   world\'');
     expect(min).not.toMatch(/\n/);
     expect(min.toUpperCase()).toContain('SELECT');
   });

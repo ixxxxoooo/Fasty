@@ -57,7 +57,7 @@ const { t } = useI18n();
         </div>
 
         <div class="preset-section">
-          <span class="preset-label">热门推荐</span>
+          <span class="preset-label">{{ $t('weather.popularCities') }}</span>
           <div class="preset-chips">
             <button v-for="p in POPULAR_CITIES" :key="p.id" class="preset-chip" @click="emit('addFavoriteCity', p)">
               {{ p.name }}

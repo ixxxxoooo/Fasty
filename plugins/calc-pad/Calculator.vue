@@ -250,7 +250,7 @@ onUnmounted(() => {
       <div class="result-panel">
         <div
           v-for="{ line, index, result, error } in alignedLines"
-          :key="index"
+          :key="`line-${index}-${line}`"
           class="result-line"
           :class="{ empty: !line.trim() }"
         >

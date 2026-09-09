@@ -1,22 +1,22 @@
 <!-- @author ixxxxoooo -->
 <!-- 通用下拉选择器 — 遵循 Fasty design tokens，替代原生 select；Teleport 浮层避免被父容器裁剪 -->
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted, nextTick } from 'vue';
-import { ChevronDown, Check } from 'lucide-vue-next';
+import { Check, ChevronDown } from 'lucide-vue-next';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
 export interface AppSelectOption {
-  value: string | number;
-  label: string;
-  disabled?: boolean;
+  value: string | number
+  label: string
+  disabled?: boolean
 }
 
 const props = withDefaults(
   defineProps<{
-    modelValue: string | number | null;
-    options: AppSelectOption[];
-    placeholder?: string;
-    disabled?: boolean;
-    size?: 'sm' | 'md';
+    modelValue: string | number | null
+    options: AppSelectOption[]
+    placeholder?: string
+    disabled?: boolean
+    size?: 'sm' | 'md'
   }>(),
   {
     placeholder: '',
@@ -26,8 +26,8 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: string | number): void;
-  (e: 'change', value: string | number): void;
+  (e: 'update:modelValue', value: string | number): void
+  (e: 'change', value: string | number): void
 }>();
 
 /** 唯一实例 ID（避免多个 AppSelect 共用同一 id） */
@@ -43,9 +43,7 @@ const open = ref(false);
 const activeIndex = ref(-1);
 
 /** 当前选中项（按字符串比较兼容数字/字符串值） */
-const selected = computed(() =>
-  props.options.find((o) => String(o.value) === String(props.modelValue)),
-);
+const selected = computed(() => props.options.find(o => String(o.value) === String(props.modelValue)));
 /** 显示文本 */
 const display = computed(() => selected.value?.label || props.placeholder || '');
 
@@ -71,7 +69,8 @@ let posHandler: (() => void) | null = null;
 /** 计算浮层定位（固定定位相对视口；底部放不下则向上弹出；宽度随内容扩展） */
 function positionMenu() {
   const el = triggerRef.value;
-  if (!el) return;
+  if (!el)
+    return;
   const rect = el.getBoundingClientRect();
   const estHeight = Math.min(props.options.length * 30 + 10, 240);
 
@@ -96,11 +95,12 @@ function positionMenu() {
 
 /** 打开/关闭菜单 */
 async function toggleMenu() {
-  if (props.disabled) return;
+  if (props.disabled)
+    return;
   open.value = !open.value;
   if (open.value) {
     positionMenu();
-    const idx = props.options.findIndex((o) => String(o.value) === String(props.modelValue));
+    const idx = props.options.findIndex(o => String(o.value) === String(props.modelValue));
     activeIndex.value = idx >= 0 ? idx : 0;
     await nextTick();
   }
@@ -108,7 +108,8 @@ async function toggleMenu() {
 
 /** 选择某项 */
 function selectOption(option: AppSelectOption) {
-  if (option.disabled) return;
+  if (option.disabled)
+    return;
   emit('update:modelValue', option.value);
   emit('change', option.value);
   open.value = false;
@@ -116,22 +117,28 @@ function selectOption(option: AppSelectOption) {
 
 /** 键盘导航 */
 function handleKeydown(event: KeyboardEvent) {
-  if (props.disabled) return;
+  if (props.disabled)
+    return;
   if (open.value) {
     if (event.key === 'Escape') {
       open.value = false;
-    } else if (event.key === 'ArrowDown') {
+    }
+    else if (event.key === 'ArrowDown') {
       event.preventDefault();
       moveActive(1);
-    } else if (event.key === 'ArrowUp') {
+    }
+    else if (event.key === 'ArrowUp') {
       event.preventDefault();
       moveActive(-1);
-    } else if (event.key === 'Enter' || event.key === ' ') {
+    }
+    else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       const opt = props.options[activeIndex.value];
-      if (opt) selectOption(opt);
+      if (opt)
+        selectOption(opt);
     }
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === ' ' || event.key === 'Enter') {
+  }
+  else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === ' ' || event.key === 'Enter') {
     event.preventDefault();
     void toggleMenu();
   }
@@ -140,7 +147,8 @@ function handleKeydown(event: KeyboardEvent) {
 /** 在可选项中移动高亮 */
 function moveActive(delta: number) {
   const len = props.options.length;
-  if (len === 0) return;
+  if (len === 0)
+    return;
   let i = activeIndex.value;
   for (let step = 0; step < len; step += 1) {
     i = (i + delta + len) % len;
@@ -170,17 +178,23 @@ function cleanupListeners() {
 }
 
 /** 选项变化时重新定位浮层 */
-watch(() => props.options, () => {
-  if (open.value) positionMenu();
-});
+watch(
+  () => props.options,
+  () => {
+    if (open.value)
+      positionMenu();
+  },
+);
 
 /** 展开状态联动全局事件（点击外部关闭、滚动/缩放重定位） */
 watch(open, (val) => {
   if (val) {
     outsideHandler = (e: PointerEvent) => {
       const target = e.target as Node;
-      if (triggerRef.value?.contains(target)) return;
-      if (menuRef.value?.contains(target)) return;
+      if (triggerRef.value?.contains(target))
+        return;
+      if (menuRef.value?.contains(target))
+        return;
       open.value = false;
     };
     posHandler = () => {
@@ -190,7 +204,8 @@ watch(open, (val) => {
     window.addEventListener('resize', posHandler);
     document.addEventListener('scroll', posHandler, true);
     positionMenu();
-  } else {
+  }
+  else {
     cleanupListeners();
   }
 });
@@ -207,7 +222,7 @@ defineExpose({});
       :class="{ 'app-select__trigger--empty': !selected }"
       :disabled="disabled"
       :aria-expanded="open"
-      :aria-haspopup="'listbox'"
+      aria-haspopup="listbox"
       @click="toggleMenu"
       @keydown="handleKeydown"
     >
@@ -217,14 +232,7 @@ defineExpose({});
 
     <!-- Teleport 浮层：使用 ref 而非 getElementById，样式使用全局（非 scoped） -->
     <Teleport to="body">
-      <div
-        v-if="open"
-        ref="menuRef"
-        :id="uid"
-        class="app-select-dropdown"
-        role="listbox"
-        :style="menuStyle"
-      >
+      <div v-if="open" :id="uid" ref="menuRef" class="app-select-dropdown" role="listbox" :style="menuStyle">
         <button
           v-for="(option, index) in options"
           :key="String(option.value)"
@@ -248,7 +256,9 @@ defineExpose({});
           />
         </button>
         <div v-if="options.length === 0" class="app-select-dropdown__empty">
-          <slot name="empty">{{ placeholder }}</slot>
+          <slot name="empty">
+            {{ placeholder }}
+          </slot>
         </div>
       </div>
     </Teleport>
@@ -340,8 +350,14 @@ defineExpose({});
 }
 
 @keyframes app-select-fade-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .app-select-dropdown__option {

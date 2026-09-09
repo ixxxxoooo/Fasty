@@ -1,4 +1,5 @@
 // @author ixxxxoooo
+/* eslint-disable ts/no-explicit-any -- 测试 setup 文件中 mock 数据允许使用 any */
 /**
  * Vitest 全局 setup —— 修复 Node.js 22+ 与 jsdom 的 localStorage 兼容问题。
  *

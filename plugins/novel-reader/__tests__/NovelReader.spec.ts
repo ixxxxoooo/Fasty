@@ -1,7 +1,9 @@
 import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
+import { STORAGE_SAVE_DEBOUNCE_MS } from '@/utils/constants';
 import { mountWithI18n } from '@/utils/testUtils';
 import NovelReader from '../NovelReader.vue';
 
@@ -164,6 +166,7 @@ describe('novelReader.vue 核心交互测试', () => {
   });
 
   it('支持书籍置顶与移出书架', async () => {
+    vi.useFakeTimers();
     const { wrapper, pluginData } = mountNovelReader({
       books: [
         {
@@ -205,11 +208,17 @@ describe('novelReader.vue 核心交互测试', () => {
     const targetBook = pluginData.books?.find((b: any) => b.id === 'b1');
     expect(targetBook?.isPinned).toBe(true);
 
-    // 删除图书
+    // 删除图书（books 数组替换经 debounce 同步至 pluginData）
     const deleteBtn = wrapper.find('.hover-icon-btn.danger');
     await deleteBtn.trigger('click');
+    await vi.advanceTimersByTimeAsync(STORAGE_SAVE_DEBOUNCE_MS);
     await flushPromises();
 
     expect(pluginData.books?.length).toBe(1);
+    vi.useRealTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 });

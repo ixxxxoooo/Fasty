@@ -1,7 +1,8 @@
-// @author ixxxxoooo
-// OCR 文字识别插件组件测试
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+// @author ixxxxoooo
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
+// OCR 文字识别插件组件测试
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
 import OcrPlugin from '../OcrPlugin.vue';
 
@@ -41,7 +42,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-describe('OcrPlugin', () => {
+describe('ocrPlugin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRouteQuery = {};

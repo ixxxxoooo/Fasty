@@ -6,8 +6,9 @@
 -->
 <script setup lang="ts">
 import type { Book, ReaderSettings } from './types';
-import { inject, onMounted, ref, watch } from 'vue';
+import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { STORAGE_SAVE_DEBOUNCE_MS } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import BookshelfView from './components/BookshelfView.vue';
 import OnlineSearchView from './components/OnlineSearchView.vue';
@@ -60,31 +61,44 @@ onMounted(() => {
 });
 
 /** 数据自动同步到 pluginData (由 Fast SQLite 桥接持久化) */
+let booksSaveTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
   books,
   (newBooks) => {
-    // 过滤掉大文本内容，元数据轻量存储
-    pluginData.books = newBooks.map(b => ({
-      ...b,
-      chapters: b.chapters.map(c => ({
-        id: c.id,
-        title: c.title,
-        wordCount: c.wordCount,
-        cached: c.cached,
-        url: c.url,
-      })),
-    }));
+    clearTimeout(booksSaveTimer);
+    booksSaveTimer = setTimeout(() => {
+      // 过滤掉大文本内容，元数据轻量存储
+      pluginData.books = newBooks.map(b => ({
+        ...b,
+        chapters: b.chapters.map(c => ({
+          id: c.id,
+          title: c.title,
+          wordCount: c.wordCount,
+          cached: c.cached,
+          url: c.url,
+        })),
+      }));
+    }, STORAGE_SAVE_DEBOUNCE_MS);
   },
   { deep: true },
 );
 
+let settingsSaveTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
   settings,
   (newSettings) => {
-    pluginData.settings = JSON.parse(JSON.stringify(newSettings));
+    clearTimeout(settingsSaveTimer);
+    settingsSaveTimer = setTimeout(() => {
+      pluginData.settings = JSON.parse(JSON.stringify(newSettings));
+    }, STORAGE_SAVE_DEBOUNCE_MS);
   },
   { deep: true },
 );
+
+onUnmounted(() => {
+  clearTimeout(booksSaveTimer);
+  clearTimeout(settingsSaveTimer);
+});
 
 /** 打开书籍阅读 */
 function handleOpenBook(book: Book) {

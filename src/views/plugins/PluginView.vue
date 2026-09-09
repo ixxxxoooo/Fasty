@@ -103,7 +103,7 @@ const { menuBtnRef, menuVisible, aboutVisible, menuItems, toggleMenu, onMenuSele
 });
 
 /**
- * 标题栏扩展区域内容 —— 插件通过 inject('headerExtra') 注入自定义内容
+ * 标题栏扩展区域内容 —— 插件通过 inject('headerExtraRef') 注入自定义内容
  * 用于把搜索框等组件放到标题栏中，节省空间
  */
 const headerExtraRef = ref<HTMLElement | null>(null);

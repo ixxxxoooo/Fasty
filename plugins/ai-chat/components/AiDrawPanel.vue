@@ -29,6 +29,9 @@ const drawError = ref('');
 const selectedSize = ref('1024x1024');
 const copiedPromptId = ref<string | null>(null);
 
+/** 尺寸下拉选项（预计算，避免模板内 .map()） */
+const drawSizeOptions = computed(() => DRAW_SIZES.map(s => ({ value: s, label: s })));
+
 const drawRecords = computed<AiDrawRecord[]>(() => props.data.drawRecords);
 
 const selectedImage = computed<AiDrawRecord | null>(() => {
@@ -140,12 +143,7 @@ async function openInFolder(record: AiDrawRecord) {
       </div>
       <div class="header-actions">
         <div class="size-picker">
-          <AppSelect
-            v-model="selectedSize"
-            :options="DRAW_SIZES.map((s) => ({ value: s, label: s }))"
-            size="sm"
-            :title="$t('aiChat.draw.sizeLabel')"
-          />
+          <AppSelect v-model="selectedSize" :options="drawSizeOptions" size="sm" :title="$t('aiChat.draw.sizeLabel')" />
         </div>
       </div>
     </header>

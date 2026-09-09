@@ -1,10 +1,9 @@
-import type { Ref } from 'vue';
 // @author ixxxxoooo
+// AI 助手 — 消息列表滚动跟随逻辑
+
+import type { Ref } from 'vue';
 import { nextTick, ref } from 'vue';
 
-/**
- * 消息列表滚动跟随逻辑
- */
 export function useAiChatScroll(isStreaming: Ref<boolean>) {
   const chatContainer = ref<HTMLDivElement | null>(null);
   const streamingReasoningEl = ref<HTMLDivElement | null>(null);

@@ -10,7 +10,7 @@ import { useLunarCalendarHoliday } from './composables/useLunarCalendarHoliday';
 import { useLunarCalendarSettings } from './composables/useLunarCalendarSettings';
 import { buildMonthGrid, findNextHoliday } from './lunarUtils';
 
-const { tm } = useI18n();
+const { tm, t } = useI18n();
 
 /**
  * 插件数据共享容器 — PluginView 提供 reactive 对象
@@ -123,7 +123,11 @@ function backToday(): void {
 const monthTitle = computed(() => {
   const d = SolarDay.fromYmd(viewYear.value, viewMonth.value, 1);
   const lunarMonth = d.getLunarDay().getLunarMonth();
-  return `${viewYear.value}年${viewMonth.value}月 · ${lunarMonth.getName()}`;
+  return t('calendar.monthTitle', {
+    year: viewYear.value,
+    month: viewMonth.value,
+    lunar: lunarMonth.getName(),
+  });
 });
 
 onMounted(() => {
@@ -173,7 +177,8 @@ onMounted(() => {
         <span class="cal-setting-label">{{ $t('calendar.weekStart') }}</span>
         <div class="cal-seg">
           <button
-            class="cal-seg-btn" :class="[{ active: weekStart === 0 }]"
+            class="cal-seg-btn"
+            :class="[{ active: weekStart === 0 }]"
             @click="
               weekStart = 0;
               saveSettings();
@@ -182,7 +187,8 @@ onMounted(() => {
             {{ $t('calendar.sunday') }}
           </button>
           <button
-            class="cal-seg-btn" :class="[{ active: weekStart === 1 }]"
+            class="cal-seg-btn"
+            :class="[{ active: weekStart === 1 }]"
             @click="
               weekStart = 1;
               saveSettings();
@@ -283,7 +289,7 @@ onMounted(() => {
     <div class="cal-week">
       <div
         v-for="(wd, i) in weekHead"
-        :key="i"
+        :key="wd"
         class="cal-week-cell"
         :class="{ 'cal-weekend': weekendShade && (i === 0 || i === 6) }"
       >
@@ -312,7 +318,7 @@ onMounted(() => {
         <span v-else-if="showFestival && cell.festival && !cell.isWorkday" class="cal-cell-tag festival">{{
           cell.festival
         }}</span>
-        <span v-else-if="cell.isWorkday" class="cal-cell-tag workday">班</span>
+        <span v-else-if="cell.isWorkday" class="cal-cell-tag workday">{{ $t('calendar.workdayShort') }}</span>
         <span v-else-if="showTerm && cell.term" class="cal-cell-tag term">{{ cell.term }}</span>
         <span v-else-if="showLunar" class="cal-cell-lunar">{{ cell.isLeap ? $t('calendar.leapMonth') : '' }}{{ cell.lunarDay }}</span>
       </button>
@@ -322,7 +328,13 @@ onMounted(() => {
     <div v-if="selectedCell" class="cal-detail">
       <div class="cal-detail-head">
         <div class="cal-detail-date">
-          {{ selectedCell.year }}年{{ selectedCell.month }}月{{ selectedCell.day }}日
+          {{
+            $t('calendar.dateFull', {
+              year: selectedCell.year,
+              month: selectedCell.month,
+              day: selectedCell.day,
+            })
+          }}
           <span class="cal-detail-lunar"> {{ selectedCell.ganzhi }}年 · {{ selectedCell.zodiac }} </span>
         </div>
         <div class="cal-detail-badges">

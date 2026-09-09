@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- DNS 切换 — macOS 网络服务 DNS 一键切换 -->
 <script setup lang="ts">
-import type { Ref } from 'vue';
 import { Check, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -30,7 +29,7 @@ const builtinProfiles = computed<DnsProfile[]>(() => [
 ]);
 
 // eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
-const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+const pluginData = inject<Record<string, any>>('pluginData', {});
 const services = ref<string[]>([]);
 const selectedService = ref('');
 const currentDns = ref<string[]>([]);
@@ -45,6 +44,9 @@ const newServers = ref('');
 /** 全部方案（内置 + 自定义） */
 const allProfiles = computed(() => [...builtinProfiles.value, ...customProfiles.value]);
 
+/** 网络服务下拉选项（预计算，避免模板内 .map()） */
+const serviceOptions = computed(() => services.value.map(s => ({ value: s, label: s })));
+
 /** 当前 DNS 显示文本 */
 const currentDnsText = computed(() => {
   if (!currentDns.value.length)
@@ -54,20 +56,18 @@ const currentDnsText = computed(() => {
 
 /** 加载持久化数据 */
 function loadData() {
-  if (pluginData?.value?.profiles) {
-    customProfiles.value = pluginData.value.profiles;
+  if (pluginData?.profiles) {
+    customProfiles.value = pluginData.profiles;
   }
-  if (pluginData?.value?.selectedService) {
-    selectedService.value = pluginData.value.selectedService;
+  if (pluginData?.selectedService) {
+    selectedService.value = pluginData.selectedService;
   }
 }
 
 /** 保存到 pluginData */
 function saveData() {
-  if (pluginData?.value) {
-    pluginData.value.profiles = customProfiles.value;
-    pluginData.value.selectedService = selectedService.value;
-  }
+  pluginData.profiles = customProfiles.value;
+  pluginData.selectedService = selectedService.value;
 }
 
 /**
@@ -237,12 +237,7 @@ onMounted(async () => {
     <div class="top-bar">
       <div class="service-row">
         <label class="label">{{ $t('dns.networkService') }}</label>
-        <AppSelect
-          v-model="selectedService"
-          :options="services.map((s) => ({ value: s, label: s }))"
-          size="sm"
-          @change="onServiceChange"
-        />
+        <AppSelect v-model="selectedService" :options="serviceOptions" size="sm" @change="onServiceChange" />
         <button class="refresh-btn" :title="$t('common.refresh')" :disabled="loading || switching" @click="refresh">
           <Loader2 v-if="loading" :size="13" class="spin" />
           <RefreshCw v-else :size="13" />
@@ -259,7 +254,8 @@ onMounted(async () => {
       <button
         v-for="profile in allProfiles"
         :key="profile.id"
-        class="profile-card" :class="[{ active: isActive(profile) }]"
+        class="profile-card"
+        :class="[{ active: isActive(profile) }]"
         :disabled="switching"
         @click="applyProfile(profile)"
       >

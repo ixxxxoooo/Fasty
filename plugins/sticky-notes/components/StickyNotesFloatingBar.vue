@@ -102,7 +102,12 @@ const emit = defineEmits<{
         />
       </div>
 
-      <button v-if="isStandalone" class="floating-btn close-btn" title="关闭 (⌘W)" @click="emit('closeWindow')">
+      <button
+        v-if="isStandalone"
+        class="floating-btn close-btn"
+        :title="$t('common.closeShortcut')"
+        @click="emit('closeWindow')"
+      >
         <X :size="12" />
       </button>
     </div>

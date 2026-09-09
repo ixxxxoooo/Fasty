@@ -1,6 +1,7 @@
 import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { createPinia, setActivePinia } from 'pinia';
 // @author ixxxxoooo
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePluginsStore } from '@/stores/plugins';
 import { openPluginPage } from '../openPlugin';

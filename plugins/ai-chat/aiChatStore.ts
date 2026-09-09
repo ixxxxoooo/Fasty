@@ -8,39 +8,39 @@
 
 /** AI 聊天消息 */
 export interface AiChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
+  role: 'user' | 'assistant'
+  content: string
   /** 思维链（思考过程） */
-  reasoning_content?: string;
-  timestamp: number;
+  reasoning_content?: string
+  timestamp: number
 }
 
 /** 对话会话 */
 export interface AiChatSession {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt: number;
-  messages: AiChatMessage[];
+  id: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  messages: AiChatMessage[]
 }
 
 /** AI 绘画记录 */
 export interface AiDrawRecord {
-  id: string;
+  id: string
   /** 生成提示词 */
-  prompt: string;
+  prompt: string
   /** 图片本地路径 */
-  path: string;
+  path: string
   /** 图片尺寸，如 1024x1024 */
-  size: string;
-  createdAt: number;
+  size: string
+  createdAt: number
 }
 
 /** 插件持久化数据结构 */
 export interface AiChatData {
-  sessions: AiChatSession[];
-  activeSessionId: string | null;
-  drawRecords: AiDrawRecord[];
+  sessions: AiChatSession[]
+  activeSessionId: string | null
+  drawRecords: AiDrawRecord[]
 }
 
 /** 单个会话保留的最大消息数 */
@@ -64,7 +64,7 @@ export function createEmptyData(): AiChatData {
 
 /** 从消息中推导会话标题 */
 export function buildTitle(messages: AiChatMessage[]): string {
-  const firstUser = messages.find((m) => m.role === 'user');
+  const firstUser = messages.find(m => m.role === 'user');
   const raw = (firstUser?.content ?? 'New Chat').trim().replace(/\s+/g, ' ');
   return raw.length > MAX_TITLE_LENGTH ? `${raw.slice(0, MAX_TITLE_LENGTH)}…` : raw;
 }
@@ -77,8 +77,9 @@ export function createSession(title = 'New Chat'): AiChatSession {
 
 /** 获取指定会话 */
 export function getSession(data: AiChatData, sessionId: string | null): AiChatSession | null {
-  if (!sessionId) return null;
-  return data.sessions.find((s) => s.id === sessionId) ?? null;
+  if (!sessionId)
+    return null;
+  return data.sessions.find(s => s.id === sessionId) ?? null;
 }
 
 /** 获取当前活跃会话 */
@@ -101,25 +102,25 @@ export function newSession(data: AiChatData, title = 'New Chat'): AiChatSession 
 
 /** 切换活跃会话 */
 export function switchSession(data: AiChatData, sessionId: string): void {
-  if (data.sessions.some((s) => s.id === sessionId)) {
+  if (data.sessions.some(s => s.id === sessionId)) {
     data.activeSessionId = sessionId;
   }
 }
 
 /** 删除会话（若删除的是活跃会话则切到最近会话） */
 export function deleteSession(data: AiChatData, sessionId: string): void {
-  data.sessions = data.sessions.filter((s) => s.id !== sessionId);
+  data.sessions = data.sessions.filter(s => s.id !== sessionId);
   if (data.activeSessionId === sessionId) {
-    data.activeSessionId = data.sessions.length > 0
-      ? [...data.sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0].id
-      : null;
+    data.activeSessionId
+      = data.sessions.length > 0 ? [...data.sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0].id : null;
   }
 }
 
 /** 追加一条消息到会话（自动截断 + 刷新活跃时间） */
 export function appendMessage(data: AiChatData, sessionId: string, message: AiChatMessage): void {
   const session = getSession(data, sessionId);
-  if (!session) return;
+  if (!session)
+    return;
   session.messages.push(message);
   if (session.messages.length > MAX_MESSAGES_PER_SESSION) {
     session.messages = session.messages.slice(-MAX_MESSAGES_PER_SESSION);
@@ -134,7 +135,8 @@ export function appendMessage(data: AiChatData, sessionId: string, message: AiCh
 /** 移除会话中最后一条 assistant 消息（用于重新生成） */
 export function popLastAssistant(data: AiChatData, sessionId: string): AiChatMessage | null {
   const session = getSession(data, sessionId);
-  if (!session) return null;
+  if (!session)
+    return null;
   if (session.messages.length > 0 && session.messages[session.messages.length - 1].role === 'assistant') {
     return session.messages.pop() ?? null;
   }
@@ -148,8 +150,9 @@ export function addDrawRecord(data: AiChatData, record: AiDrawRecord): void {
 
 /** 删除绘画记录 */
 export function removeDrawRecord(data: AiChatData, id: string): AiDrawRecord | null {
-  const idx = data.drawRecords.findIndex((r) => r.id === id);
-  if (idx === -1) return null;
+  const idx = data.drawRecords.findIndex(r => r.id === id);
+  if (idx === -1)
+    return null;
   const [removed] = data.drawRecords.splice(idx, 1);
   return removed ?? null;
 }
@@ -166,10 +169,14 @@ export function formatRelativeTime(ts: number): string {
   const minute = 60 * 1000;
   const hour = 60 * minute;
   const day = 24 * hour;
-  if (diff < minute) return '刚刚';
-  if (diff < hour) return `${Math.floor(diff / minute)} 分钟前`;
-  if (diff < day) return `${Math.floor(diff / hour)} 小时前`;
-  if (diff < 30 * day) return `${Math.floor(diff / day)} 天前`;
+  if (diff < minute)
+    return '刚刚';
+  if (diff < hour)
+    return `${Math.floor(diff / minute)} 分钟前`;
+  if (diff < day)
+    return `${Math.floor(diff / hour)} 小时前`;
+  if (diff < 30 * day)
+    return `${Math.floor(diff / day)} 天前`;
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

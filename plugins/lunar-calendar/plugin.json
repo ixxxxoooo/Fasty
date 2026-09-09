@@ -7,9 +7,7 @@
   "author": "ixxxxoooo",
   "description": "公历与农历日历，支持节气、法定节假日与调休、宜忌详情与假期提醒，可自定义周起始与显示项",
   "category": "utility",
-  "permissions": [
-    "network"
-  ],
+  "permissions": ["network"],
   "pluginSetting": {
     "height": 560
   },
@@ -18,16 +16,7 @@
       "code": "calendar",
       "explain": "查看公历/农历、节气与节假日，支持假期提醒",
       "icon": "calendar-days",
-      "cmds": [
-        "日历",
-        "农历",
-        "节气",
-        "节假日",
-        "假期",
-        "calendar",
-        "lunar",
-        "holiday"
-      ]
+      "cmds": ["日历", "农历", "节气", "节假日", "假期", "calendar", "lunar", "holiday"]
     }
   ]
 }

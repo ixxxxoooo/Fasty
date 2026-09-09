@@ -1,7 +1,7 @@
+import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
 // 计算稿纸组件测试
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { flushPromises } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
 import Calculator from '../Calculator.vue';
 
@@ -20,7 +20,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
-describe('Calculator (CalcPad)', () => {
+describe('calculator (CalcPad)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();

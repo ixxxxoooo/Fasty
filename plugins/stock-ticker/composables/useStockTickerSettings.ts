@@ -3,7 +3,8 @@
 
 import type { Ref } from 'vue';
 import type { StockItem } from '../types';
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
+import { DEFAULT_DEBOUNCE_MS } from '@/utils/constants';
 
 export interface UseStockTickerSettingsReturn {
   refreshInterval: Ref<number>
@@ -56,16 +57,25 @@ export function useStockTickerSettings(pluginData: Record<string, unknown>): Use
     pluginData.miniWindow = miniWindow.value;
   }
 
+  let syncTimer: ReturnType<typeof setTimeout> | undefined;
+
   /** 注册 stocks 与设置的自动同步 */
   function setupPersistence(stocks: Ref<StockItem[]>): void {
     watch(
       [stocks, refreshInterval, opacity, miniWindow],
       () => {
-        syncToPluginData(stocks);
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+          syncToPluginData(stocks);
+        }, DEFAULT_DEBOUNCE_MS);
       },
       { deep: true },
     );
   }
+
+  onUnmounted(() => {
+    clearTimeout(syncTimer);
+  });
 
   return {
     refreshInterval,

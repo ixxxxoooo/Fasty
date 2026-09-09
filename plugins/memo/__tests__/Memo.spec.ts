@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { mountWithI18n } from '@/utils/testUtils';

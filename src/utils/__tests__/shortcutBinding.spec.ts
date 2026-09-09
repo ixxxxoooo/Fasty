@@ -1,11 +1,7 @@
+import type { SearchableCommand } from '../shortcutBinding';
 // @author ixxxxoooo
-import { describe, it, expect } from 'vitest';
-import {
-  filterCommandsByKeyword,
-  resolveBestCommandMatch,
-  fuzzyScore,
-  type SearchableCommand,
-} from '../shortcutBinding';
+import { describe, expect, it } from 'vitest';
+import { filterCommandsByKeyword, fuzzyScore, resolveBestCommandMatch } from '../shortcutBinding';
 
 const commands: SearchableCommand[] = [
   {
@@ -59,15 +55,15 @@ describe('filterCommandsByKeyword', () => {
 
   it('应按标题/关键字模糊过滤并按相关度排序', () => {
     const hits = filterCommandsByKeyword('json', commands);
-    expect(hits.map((c) => c.commandName)).toContain('format');
-    expect(hits.map((c) => c.commandName)).toContain('minify');
+    expect(hits.map(c => c.commandName)).toContain('format');
+    expect(hits.map(c => c.commandName)).toContain('minify');
     // format 有精确关键字 json，应排在前面
     expect(hits[0].commandName).toBe('format');
   });
 
   it('输入「剪切」应匹配剪贴板相关命令', () => {
     const hits = filterCommandsByKeyword('剪切', commands);
-    expect(hits.some((c) => c.commandName === 'history')).toBe(true);
+    expect(hits.some(c => c.commandName === 'history')).toBe(true);
   });
 });
 

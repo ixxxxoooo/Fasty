@@ -11,11 +11,14 @@ export type TimestampInputType = 'timestamp' | 'date' | 'empty';
  */
 export function detectInputType(raw: string): TimestampInputType {
   const trimmed = raw.trim();
-  if (!trimmed) return 'empty';
+  if (!trimmed)
+    return 'empty';
   // 纯数字（含可选负号）视为时间戳
-  if (/^-?\d+$/.test(trimmed)) return 'timestamp';
+  if (/^-?\d+$/.test(trimmed))
+    return 'timestamp';
   // 常见日期格式（含分隔符 / 空格 / 冒号 / T / Z）视为日期
-  if (/[-/:TZ\s]/.test(trimmed)) return 'date';
+  if (/[-/:TZ\s]/.test(trimmed))
+    return 'date';
   return 'empty';
 }
 
@@ -44,11 +47,13 @@ export function timestampToMillis(value: number): number {
  */
 export function parseTimestampInput(raw: string): Date | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed)
+    return null;
 
   if (detectInputType(trimmed) === 'timestamp') {
     const value = Number(trimmed);
-    if (!Number.isFinite(value)) return null;
+    if (!Number.isFinite(value))
+      return null;
     const ms = timestampToMillis(value);
     const d = new Date(ms);
     return Number.isNaN(d.getTime()) ? null : d;

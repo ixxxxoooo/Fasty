@@ -1,9 +1,10 @@
-// @author ixxxxoooo
-//! 插件上下文菜单与级联子菜单测试
-import { describe, it, expect, vi } from 'vitest';
+import type { MenuItem } from '../PluginContextMenu.vue';
 import { mount } from '@vue/test-utils';
-import PluginContextMenu, { type MenuItem } from '../PluginContextMenu.vue';
+// @author ixxxxoooo
+// ! 插件上下文菜单与级联子菜单测试
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+import PluginContextMenu from '../PluginContextMenu.vue';
 
 const mockItems: MenuItem[] = [
   { id: 'item-1', label: '菜单项 1' },
@@ -17,7 +18,7 @@ const mockItems: MenuItem[] = [
   },
 ];
 
-describe('PluginContextMenu', () => {
+describe('pluginContextMenu', () => {
   it('当 visible 为 false 时不应渲染浮层内容', () => {
     const wrapper = mount(PluginContextMenu, {
       props: {
@@ -116,7 +117,9 @@ describe('PluginContextMenu', () => {
     expect(subMenu?.textContent).toContain('子项 2');
 
     // 验证类名包含了方向指示
-    expect(subMenu?.classList.contains('plugin-ctx-menu--left') || subMenu?.classList.contains('plugin-ctx-menu--right')).toBe(true);
+    expect(
+      subMenu?.classList.contains('plugin-ctx-menu--left') || subMenu?.classList.contains('plugin-ctx-menu--right'),
+    ).toBe(true);
 
     wrapper.unmount();
     anchor.remove();

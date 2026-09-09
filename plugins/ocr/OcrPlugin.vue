@@ -109,7 +109,7 @@ useOcrLifecycle({
           <!-- 文字块叠加层 -->
           <div
             v-for="(block, idx) in blocks"
-            :key="idx"
+            :key="`${block.x}-${block.y}-${block.width}-${block.height}`"
             class="ocr-block-overlay"
             :class="[
               {

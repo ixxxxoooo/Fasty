@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { emitTo, listen } from '@tauri-apps/api/event';
 import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
 // 超级面板携带规则回归测试：
 // 规则 = 「有选中文本时，常用工具宫格 / 最近使用进入插件必须携带 text + initialContent；无选中文本则不携带」
 import { beforeEach, describe, expect, it, vi } from 'vitest';

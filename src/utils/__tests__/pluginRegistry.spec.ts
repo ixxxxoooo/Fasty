@@ -1,7 +1,7 @@
 // @author ixxxxoooo
-//! 插件组件注册表冒烟测试
-import { describe, it, expect } from 'vitest';
-import { getPluginComponent, hasPluginComponent, getRegisteredPluginIds } from '../pluginRegistry';
+// ! 插件组件注册表冒烟测试
+import { describe, expect, it } from 'vitest';
+import { getPluginComponent, getRegisteredPluginIds, hasPluginComponent } from '../pluginRegistry';
 
 describe('pluginRegistry', () => {
   it('应能解析常见插件 ID', () => {

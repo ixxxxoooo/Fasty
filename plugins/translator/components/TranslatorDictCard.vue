@@ -31,10 +31,10 @@ const emit = defineEmits<{
     </div>
 
     <div class="dict-meanings">
-      <div v-for="(m, idx) in dictEntry.meanings" :key="idx" class="meaning-item">
+      <div v-for="m in dictEntry.meanings" :key="m.partOfSpeech" class="meaning-item">
         <span class="pos-badge">{{ m.partOfSpeech }}</span>
         <div class="defs-list">
-          <div v-for="(def, dIdx) in m.definitions" :key="dIdx" class="def-entry">
+          <div v-for="def in m.definitions" :key="`${def.definition}-${def.example ?? ''}`" class="def-entry">
             <p class="def-desc">
               {{ def.definition }}
             </p>

@@ -16,22 +16,22 @@ export function detectLanguage(text: string): string {
   }
 
   // 优先匹配日文平假名/片假名（避免含有汉字的日文被误判为纯中文）
-  if (/[\u3040-\u30ff]/.test(text)) {
+  if (/[\u3040-\u30FF]/.test(text)) {
     return 'ja';
   }
 
   // 韩文谚文音节与字母
-  if (/[\uac00-\ud7af]/.test(text)) {
+  if (/[\uAC00-\uD7AF]/.test(text)) {
     return 'ko';
   }
 
   // 俄语/斯拉夫语西里尔字母
-  if (/[\u0400-\u04ff]/.test(text)) {
+  if (/[\u0400-\u04FF]/.test(text)) {
     return 'ru';
   }
 
   // 中文 CJK 统一表意文字
-  if (/[\u4e00-\u9fff]/.test(text)) {
+  if (/[\u4E00-\u9FFF]/.test(text)) {
     return 'zh-CN';
   }
 
@@ -44,7 +44,7 @@ export function detectLanguage(text: string): string {
  * @param text 输入文本
  */
 export function hasChinese(text: string): boolean {
-  return /[\u4e00-\u9fff]/.test(text);
+  return /[\u4E00-\u9FFF]/.test(text);
 }
 
 /**
@@ -59,7 +59,7 @@ export function resolveEffectiveLanguages(
   sourceLang: string,
   targetLang: string,
   text: string,
-): { source: string; target: string } {
+): { source: string, target: string } {
   if (sourceLang !== 'auto') {
     return {
       source: sourceLang,
@@ -99,7 +99,7 @@ export function swapLanguages(
   targetLang: string,
   effectiveSource: string,
   effectiveTarget: string,
-): { newSource: string; newTarget: string } {
+): { newSource: string, newTarget: string } {
   if (sourceLang !== 'auto') {
     return {
       newSource: targetLang,

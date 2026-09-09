@@ -1,12 +1,25 @@
+import type { AiChatData, AiChatSession } from '../aiChatStore';
 // @author ixxxxoooo
 // AI 助手插件 — 纯逻辑模块测试（会话管理 / 绘画记录 / 标题 / 时间）
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  type AiChatData, type AiChatSession,
-  createEmptyData, generateId, buildTitle, createSession, getActiveSession,
-  getSession, newSession, switchSession, deleteSession, appendMessage,
-  popLastAssistant, addDrawRecord, removeDrawRecord, sortedSessions,
-  truncateText, MAX_MESSAGES_PER_SESSION, MAX_TITLE_LENGTH,
+  addDrawRecord,
+  appendMessage,
+  buildTitle,
+  createEmptyData,
+  createSession,
+  deleteSession,
+  generateId,
+  getActiveSession,
+  getSession,
+  MAX_MESSAGES_PER_SESSION,
+  MAX_TITLE_LENGTH,
+  newSession,
+  popLastAssistant,
+  removeDrawRecord,
+  sortedSessions,
+  switchSession,
+  truncateText,
 } from '../aiChatStore';
 
 /** 构造测试数据 */
@@ -38,7 +51,9 @@ describe('aiChatStore — 会话管理', () => {
   });
 
   it('buildTitle 取首条用户消息并截断', () => {
-    const title = buildTitle([{ role: 'user', content: '你好世界，这是很长的一段对话内容用于测试标题截断功能是否正常', timestamp: 1 }]);
+    const title = buildTitle([
+      { role: 'user', content: '你好世界，这是很长的一段对话内容用于测试标题截断功能是否正常', timestamp: 1 },
+    ]);
     expect(title.length).toBeLessThanOrEqual(MAX_TITLE_LENGTH + 1);
     expect(title.endsWith('…')).toBe(true);
     expect(buildTitle([{ role: 'user', content: 'hi', timestamp: 1 }])).toBe('hi');

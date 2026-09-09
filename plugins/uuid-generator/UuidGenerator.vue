@@ -83,7 +83,7 @@ onMounted(() => {
     </div>
 
     <div class="uuid-list">
-      <div v-for="(uuid, i) in uuids" :key="i" class="uuid-row" @click="copyText(uuid, `${i}`)">
+      <div v-for="(uuid, i) in uuids" :key="uuid" class="uuid-row" @click="copyText(uuid, `${i}`)">
         <span class="uuid-index">{{ i + 1 }}</span>
         <span class="uuid-value">{{ uuid }}</span>
         <Check v-if="copiedField === `${i}`" :size="12" class="copied" />

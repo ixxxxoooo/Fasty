@@ -60,7 +60,7 @@ const {
       <div v-if="ocrBlocks.length && showOcrPanel" class="pin-ocr-overlay" :class="{ dimmed: isOcrBusy }">
         <div
           v-for="(block, i) in ocrBlocks"
-          :key="i"
+          :key="`${block.x}-${block.y}-${block.width}-${block.height}`"
           class="pin-ocr-block"
           :class="{ active: ocrSelected.includes(i) }"
           :style="{
@@ -117,7 +117,7 @@ const {
     <!-- 文本 / 文件模式 -->
     <template v-else>
       <div class="pin-bar" data-tauri-drag-region>
-        <div style="flex: 1" data-tauri-drag-region />
+        <div class="pin-bar-spacer" data-tauri-drag-region />
         <button class="bar-btn" :title="t('pinView.closeHint')" @click.stop="closePin">
           <X :size="12" />
         </button>

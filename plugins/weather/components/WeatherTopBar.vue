@@ -71,7 +71,11 @@ const { t } = useI18n();
     </div>
 
     <div class="top-actions">
-      <button class="action-capsule-btn" :title="`切换为 ${isFahrenheit ? '°C' : '°F'}`" @click="emit('toggleUnit')">
+      <button
+        class="action-capsule-btn"
+        :title="t('weather.toggleUnitTitle', { unit: isFahrenheit ? '°C' : '°F' })"
+        @click="emit('toggleUnit')"
+      >
         <span :class="{ active: !isFahrenheit }">°C</span>
         <span class="sep">/</span>
         <span :class="{ active: isFahrenheit }">°F</span>

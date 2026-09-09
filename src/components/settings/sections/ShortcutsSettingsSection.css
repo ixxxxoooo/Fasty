@@ -11,6 +11,11 @@
   border-radius: var(--radius-md);
 }
 
+.shortcut-error-icon {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
 .hk-table {
   display: flex;
   flex-direction: column;

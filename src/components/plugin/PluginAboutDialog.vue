@@ -1,42 +1,43 @@
 <!-- @author ixxxxoooo -->
 <!-- 插件信息「关于」弹窗 — 展示插件图标、名称、版本、作者、描述、类型、权限 -->
 <script setup lang="ts">
+import type { PluginInfo } from '@/types';
+import { Package, Shield, X } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { X, Shield, Package } from 'lucide-vue-next';
-import type { PluginInfo } from '@/types';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 const props = defineProps<{
   /** 是否显示 */
-  visible: boolean;
+  visible: boolean
   /** 插件信息 */
-  plugin: PluginInfo | null;
+  plugin: PluginInfo | null
 }>();
 
 const emit = defineEmits<{
-  (e: 'close'): void;
+  (e: 'close'): void
 }>();
 
 const { t } = useI18n();
 
 /** 插件图标组件 */
 const iconComponent = computed(() => {
-  if (!props.plugin?.icon) return null;
+  if (!props.plugin?.icon)
+    return null;
   return getPluginIconComponent(props.plugin.icon);
 });
 
 /** 插件类型文本 */
 const pluginType = computed(() => {
-  if (!props.plugin) return '';
-  return props.plugin.builtin
-    ? t('pluginAbout.builtin')
-    : t('pluginAbout.thirdParty');
+  if (!props.plugin)
+    return '';
+  return props.plugin.builtin ? t('pluginAbout.builtin') : t('pluginAbout.thirdParty');
 });
 
 /** 权限列表 */
 const permissionList = computed(() => {
-  if (!props.plugin?.permissions?.length) return [];
+  if (!props.plugin?.permissions?.length)
+    return [];
   return props.plugin.permissions;
 });
 
@@ -63,7 +64,9 @@ function onOverlayClick(e: MouseEvent) {
             <component :is="iconComponent" v-if="iconComponent" :size="32" />
             <Package v-else :size="32" />
           </div>
-          <h2 class="plugin-about-name">{{ plugin.name }}</h2>
+          <h2 class="plugin-about-name">
+            {{ plugin.name }}
+          </h2>
         </div>
 
         <!-- 元信息表 -->
@@ -83,7 +86,9 @@ function onOverlayClick(e: MouseEvent) {
         </div>
 
         <!-- 描述 -->
-        <p v-if="plugin.description" class="plugin-about-desc">{{ plugin.description }}</p>
+        <p v-if="plugin.description" class="plugin-about-desc">
+          {{ plugin.description }}
+        </p>
 
         <!-- 权限 -->
         <div v-if="permissionList.length" class="plugin-about-permissions">
@@ -117,8 +122,12 @@ function onOverlayClick(e: MouseEvent) {
 }
 
 @keyframes plugin-about-fade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .plugin-about-dialog {
@@ -134,8 +143,14 @@ function onOverlayClick(e: MouseEvent) {
 }
 
 @keyframes plugin-about-dialog-in {
-  from { opacity: 0; transform: scale(0.95) translateY(8px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .plugin-about-close {

@@ -5,43 +5,20 @@
 import { format } from 'sql-formatter';
 
 /** 插件支持的 SQL 方言 ID */
-export type SqlDialectId =
-  | 'mysql'
-  | 'tidb'
-  | 'starrocks'
-  | 'spark'
-  | 'presto'
-  | 'trino'
-  | 'hive'
-  | 'postgresql'
-  | 'mariadb'
-  | 'sql';
+export type SqlDialectId
+  = 'mysql' | 'tidb' | 'starrocks' | 'spark' | 'presto' | 'trino' | 'hive' | 'postgresql' | 'mariadb' | 'sql';
 
 /** sql-formatter 实际 language 参数 */
-export type SqlFormatterLanguage =
-  | 'mysql'
-  | 'tidb'
-  | 'spark'
-  | 'trino'
-  | 'hive'
-  | 'postgresql'
-  | 'mariadb'
-  | 'sql';
+export type SqlFormatterLanguage = 'mysql' | 'tidb' | 'spark' | 'trino' | 'hive' | 'postgresql' | 'mariadb' | 'sql';
 
 /** CodeMirror @codemirror/lang-sql 方言键 */
-export type CodeMirrorSqlDialectKey =
-  | 'mysql'
-  | 'mariadb'
-  | 'postgresql'
-  | 'sqlite'
-  | 'mssql'
-  | 'standard';
+export type CodeMirrorSqlDialectKey = 'mysql' | 'mariadb' | 'postgresql' | 'sqlite' | 'mssql' | 'standard';
 
 /** 方言选项（供 UI 下拉） */
 export interface SqlDialectOption {
-  id: SqlDialectId;
+  id: SqlDialectId
   /** i18n 键后缀，如 dialects.mysql */
-  labelKey: string;
+  labelKey: string
 }
 
 /** 全部可选方言（展示顺序） */
@@ -112,13 +89,10 @@ export function toCodeMirrorDialect(dialect: SqlDialectId): CodeMirrorSqlDialect
  * @param dialect 方言
  * @param tabWidth 缩进空格数
  */
-export function formatSql(
-  sql: string,
-  dialect: SqlDialectId = 'mysql',
-  tabWidth = 2,
-): string {
+export function formatSql(sql: string, dialect: SqlDialectId = 'mysql', tabWidth = 2): string {
   const trimmed = sql.trim();
-  if (!trimmed) return '';
+  if (!trimmed)
+    return '';
 
   return format(trimmed, {
     language: toFormatterLanguage(dialect),
@@ -145,7 +119,7 @@ export function collapseSqlWhitespace(sql: string): string {
     const ch = sql[i];
 
     // 单引号 / 双引号字符串
-    if (ch === "'" || ch === '"') {
+    if (ch === '\'' || ch === '"') {
       const quote = ch;
       result += quote;
       i += 1;
@@ -215,7 +189,8 @@ export function collapseSqlWhitespace(sql: string): string {
  */
 export function minifySql(sql: string, dialect: SqlDialectId = 'mysql'): string {
   const trimmed = sql.trim();
-  if (!trimmed) return '';
+  if (!trimmed)
+    return '';
 
   // 先用格式化器规范化语法边界，再折叠空白
   const normalized = format(trimmed, {
@@ -233,7 +208,7 @@ export function minifySql(sql: string, dialect: SqlDialectId = 'mysql'): string 
  * @param value 任意输入
  */
 export function normalizeDialect(value: unknown): SqlDialectId {
-  if (typeof value === 'string' && SQL_DIALECT_OPTIONS.some((d) => d.id === value)) {
+  if (typeof value === 'string' && SQL_DIALECT_OPTIONS.some(d => d.id === value)) {
     return value as SqlDialectId;
   }
   return 'mysql';

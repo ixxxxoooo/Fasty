@@ -1,8 +1,10 @@
+// @author ixxxxoooo
+// AI 助手 — 流式发送 / 停止 / 重新生成
+
 import type { Ref } from 'vue';
 import type { ComposerTranslation } from 'vue-i18n';
 import type { AiChatData } from '../aiChatStore';
 import type { AiStreamChunk } from '@/services/fasty-api';
-// @author ixxxxoooo
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';

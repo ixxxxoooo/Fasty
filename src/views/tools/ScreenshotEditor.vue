@@ -152,7 +152,7 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
         <div v-if="ocrBlocks.length && ocrPanelOpen" class="ocr-overlay" :class="{ dimmed: isOcrBusy }">
           <div
             v-for="(block, i) in ocrBlocks"
-            :key="i"
+            :key="`${block.x}-${block.y}-${block.width}-${block.height}`"
             class="ocr-block"
             :class="{ active: ocrSelected.includes(i) }"
             :style="{

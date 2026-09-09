@@ -1,9 +1,11 @@
-// @author ixxxxoooo
-//! 翻页时钟插件单元测试
-import { describe, it, expect, vi } from 'vitest';
-import { ref, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
-import { formatTimeDigits, formatDisplayDate } from '../timeUtils';
+// @author ixxxxoooo
+// ! 翻页时钟插件单元测试
+import { describe, expect, it, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
+import FlipClock from '../FlipClock.vue';
+
+import { formatDisplayDate, formatTimeDigits } from '../timeUtils';
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: ref('zh-CN') }),
@@ -32,8 +34,6 @@ vi.mock('@tauri-apps/api/dpi', () => ({
     }
   },
 }));
-
-import FlipClock from '../FlipClock.vue';
 
 describe('flip-clock timeUtils', () => {
   it('24小时制时间格式化应补零', () => {
@@ -82,7 +82,7 @@ describe('flip-clock timeUtils', () => {
   });
 });
 
-describe('FlipClock Component', () => {
+describe('flipClock Component', () => {
   it('应能正确挂载并渲染时钟卡片与HUD元素', async () => {
     const wrapper = mount(FlipClock, {
       global: {

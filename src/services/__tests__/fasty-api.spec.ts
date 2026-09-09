@@ -1,12 +1,7 @@
 // @author ixxxxoooo
-//! fasty-api 权限相关单元测试（前端层）
-import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  PermissionDeniedError,
-  setCurrentPluginId,
-  getCurrentPluginId,
-  clearPermissionCache,
-} from '../fasty-api';
+// ! fasty-api 权限相关单元测试（前端层）
+import { beforeEach, describe, expect, it } from 'vitest';
+import { clearPermissionCache, getCurrentPluginId, PermissionDeniedError, setCurrentPluginId } from '../fasty-api';
 
 describe('fasty-api 权限上下文', () => {
   beforeEach(() => {
@@ -25,7 +20,7 @@ describe('fasty-api 权限上下文', () => {
     expect(getCurrentPluginId()).toBeNull();
   });
 
-  it('PermissionDeniedError 包含插件与权限信息', () => {
+  it('permissionDeniedError 包含插件与权限信息', () => {
     const err = new PermissionDeniedError('hosts-switch', 'shell.execute');
     expect(err.name).toBe('PermissionDeniedError');
     expect(err.pluginId).toBe('hosts-switch');

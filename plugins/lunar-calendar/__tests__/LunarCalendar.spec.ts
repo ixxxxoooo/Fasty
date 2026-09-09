@@ -1,10 +1,11 @@
-// @author ixxxxoooo
-import { describe, it, expect, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+// @author ixxxxoooo
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
+import { describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import LunarCalendar from '../LunarCalendar.vue';
 import { fasty } from '@/services/fasty-api';
 import { mountWithI18n } from '@/utils/testUtils';
+import LunarCalendar from '../LunarCalendar.vue';
 
 /** Mock 插件 API */
 vi.mock('@/services/fasty-api', () => ({
@@ -23,7 +24,7 @@ function mountWith(initial?: Record<string, any>) {
   return { wrapper, pluginData };
 }
 
-describe('LunarCalendar', () => {
+describe('lunarCalendar', () => {
   /** 渲染月份标题与 42 格 */
   it('应渲染日期网格与星期表头', () => {
     const { wrapper } = mountWith();

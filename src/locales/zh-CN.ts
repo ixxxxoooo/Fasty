@@ -31,6 +31,7 @@ export default {
     unfavorite: '取消收藏',
     refresh: '刷新',
     clear: '清空',
+    closeShortcut: '关闭 (⌘W)',
     export: '导出',
     import: '导入',
     file: '文件',
@@ -1559,6 +1560,9 @@ console.log(greeting);
     showLunar: '显示农历',
     showTerm: '显示节气',
     showFestival: '显示节日',
+    workdayShort: '班',
+    monthTitle: '{year}年{month}月 · {lunar}',
+    dateFull: '{year}年{month}月{day}日',
   },
   dictionary: {
     title: '简明词典',
@@ -1587,6 +1591,9 @@ console.log(greeting);
     aiExplainTooltip: 'AI 深度解析',
     examples: '权威例句',
     systemDictBadge: '系统权威词典',
+    featureFuzzy: '毫秒级离线英文模糊匹配',
+    featureReverse: '支持中文反向查询（汉英互查）',
+    featurePronunciation: '纯原生即时真人质感发音',
   },
   novelReader: {
     title: '小说阅读',
@@ -1753,6 +1760,11 @@ console.log(greeting);
     loading: '获取天气数据中...',
     loadError: '获取天气失败，请检查网络或稍后重试',
     retry: '重试',
+    popularCities: '热门推荐',
+    dewPoint: '露点 {temp}°',
+    sunriseAndSunset: '{sunrise}与{sunset}',
+    standardPressure: '标准常压 1013 hPa',
+    toggleUnitTitle: '切换为 {unit}',
   },
 
   // ─── 字数统计 ───

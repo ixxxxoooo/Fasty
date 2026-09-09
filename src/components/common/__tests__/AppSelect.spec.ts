@@ -1,7 +1,8 @@
-// @author ixxxxoooo
-import { describe, it, expect, afterEach } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import type { VueWrapper } from '@vue/test-utils';
 import type { Component } from 'vue';
+import { mount } from '@vue/test-utils';
+// @author ixxxxoooo
+import { afterEach, describe, expect, it } from 'vitest';
 import AppSelect from '../AppSelect.vue';
 
 /** 测试选项 */
@@ -16,13 +17,13 @@ const wrappers: VueWrapper[] = [];
 
 /** 清理上一个用例遗留的挂载组件与 Teleport 浮层 */
 afterEach(() => {
-  wrappers.forEach((w) => w.unmount());
+  wrappers.forEach(w => w.unmount());
   wrappers.length = 0;
   // 清理所有残留的浮层（唯一 ID 前缀匹配）
-  document.querySelectorAll('.app-select-dropdown').forEach((el) => el.remove());
+  document.querySelectorAll('.app-select-dropdown').forEach(el => el.remove());
 });
 
-describe('AppSelect', () => {
+describe('appSelect', () => {
   /** 挂载并登记以自动清理 */
   function mountSelect(props: Record<string, unknown>) {
     const w = mount(AppSelect as unknown as Component, { props });

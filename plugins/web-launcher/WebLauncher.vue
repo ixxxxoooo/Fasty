@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- 网页快开 — 搜索引擎模板 + 直达链接；支持快捷键读剪贴板关键字搜索 -->
 <script setup lang="ts">
-import type { Ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { ExternalLink, Link2, Plus, Save, Search, Trash2, X, Zap } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref } from 'vue';
@@ -24,7 +23,7 @@ interface WebQuickFeature {
 
 const route = useRoute();
 // eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
-const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+const pluginData = inject<Record<string, any>>('pluginData', {});
 
 /** 旧版书签数据结构（迁移兼容） */
 interface LegacyBookmark {
@@ -86,9 +85,7 @@ const filtered = computed(() => {
 
 /** 持久化并同步搜索索引 */
 async function persist() {
-  if (pluginData?.value) {
-    pluginData.value.features = features.value;
-  }
+  pluginData.features = features.value;
   try {
     await invoke('sync_web_quick_features');
   }
@@ -98,12 +95,12 @@ async function persist() {
 }
 
 function loadData() {
-  if (Array.isArray(pluginData?.value?.features) && pluginData.value.features.length > 0) {
-    features.value = pluginData.value.features;
+  if (Array.isArray(pluginData?.features) && pluginData.features.length > 0) {
+    features.value = pluginData.features;
   }
-  else if (Array.isArray(pluginData?.value?.bookmarks) && pluginData.value.bookmarks.length > 0) {
+  else if (Array.isArray(pluginData?.bookmarks) && pluginData.bookmarks.length > 0) {
     // 兼容旧书签数据
-    features.value = (pluginData.value.bookmarks as LegacyBookmark[]).map((b, i) => ({
+    features.value = (pluginData.bookmarks as LegacyBookmark[]).map((b, i) => ({
       id: b.id || `legacy-${i}`,
       name: b.name || t('webLauncher.untitled'),
       keyword: (b.name || 'web').slice(0, 2).toLowerCase(),

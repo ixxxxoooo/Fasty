@@ -1,16 +1,7 @@
-import { invoke } from '@tauri-apps/api/core';
 // @author ixxxxoooo
-/**
- * 插件数据持久化 composable
- *
- * 提供 pluginData 的自动持久化能力：
- * - mount 时从 SQLite plugin_data 表加载数据
- * - 数据变化时自动防抖保存到 DB
- * - 使用 plugin_id + 'data' 作为 key
- *
- * @param pluginId 插件 ID
- * @param pluginData reactive 对象（PluginView 提供）
- */
+// 插件数据持久化 — mount 加载、防抖写入 SQLite plugin_data 表
+
+import { invoke } from '@tauri-apps/api/core';
 import { onUnmounted, watch } from 'vue';
 import { logger } from '@/utils/logger';
 

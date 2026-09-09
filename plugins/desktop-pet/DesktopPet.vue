@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- 桌面宠物 — 可爱猫耳萌宠女孩，透明异形，全区域可拖动 -->
 <script setup lang="ts">
-import type { Ref } from 'vue';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Pin, PinOff, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
@@ -10,7 +9,7 @@ import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
 // eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
-const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+const pluginData = inject<Record<string, any>>('pluginData', {});
 
 type Mood = 'idle' | 'happy' | 'sleep' | 'wave';
 
@@ -37,17 +36,15 @@ const moodLabel = computed(() => {
 });
 
 function loadData() {
-  if (pluginData?.value?.petName)
-    petName.value = pluginData.value.petName;
-  if (typeof pluginData?.value?.love === 'number')
-    love.value = pluginData.value.love;
+  if (pluginData?.petName)
+    petName.value = pluginData.petName;
+  if (typeof pluginData?.love === 'number')
+    love.value = pluginData.love;
 }
 
 function saveData() {
-  if (!pluginData?.value)
-    return;
-  pluginData.value.petName = petName.value;
-  pluginData.value.love = love.value;
+  pluginData.petName = petName.value;
+  pluginData.love = love.value;
 }
 
 function setMood(next: Mood, ms = 1800) {

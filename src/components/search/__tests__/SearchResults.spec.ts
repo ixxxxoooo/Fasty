@@ -1,10 +1,10 @@
+import type { FileResult, SearchItem } from '@/types';
 // @author ixxxxoooo
 // 搜索结果组件测试
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import FileIcon from '@/components/common/FileIcon.vue';
 import { mountWithI18n } from '@/utils/testUtils';
 import SearchResults from '../SearchResults.vue';
-import FileIcon from '@/components/common/FileIcon.vue';
-import type { FileResult, SearchItem } from '@/types';
 
 /** Mock Tauri 接口 */
 vi.mock('@/services/tauri', () => ({
@@ -63,7 +63,7 @@ const mockFileResults: FileResult[] = [
   },
 ];
 
-describe('SearchResults', () => {
+describe('searchResults', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

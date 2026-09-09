@@ -223,6 +223,11 @@
   padding-top: 6px;
 }
 
+.sp-add-tool-select {
+  flex: 1;
+  min-width: 0;
+}
+
 .sp-tool-select {
   flex: 1;
   padding: 7px 12px;

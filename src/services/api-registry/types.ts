@@ -12,6 +12,7 @@ export interface ApiDefinition {
   /** 是否自动注入 pluginId 参数（数据隔离或 Rust 侧审计用） */
   injectPluginId?: boolean
   /** 参数映射：将 SDK 传入的 args 数组转换为 invoke/emit 的参数对象 */
+  // eslint-disable-next-line ts/no-explicit-any -- 动态 API 生成器需接受任意参数签名
   mapArgs: (...args: any[]) => Record<string, unknown>
   /** emit 模式的事件名（invoke 为 null 时使用） */
   emitEvent?: string

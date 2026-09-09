@@ -4,21 +4,27 @@
  */
 
 export interface TimeDigits {
-  hours: string;
-  minutes: string;
-  seconds: string;
-  ampm: string;
+  hours: string
+  minutes: string
+  seconds: string
+  ampm: string
 }
 
 export interface DateDisplay {
-  year: string;
-  month: string;
-  day: string;
-  dayOfWeekKey: 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
+  year: string
+  month: string
+  day: string
+  dayOfWeekKey: 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
 }
 
 const DAY_KEYS: Array<'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'> = [
-  'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat',
+  'sun',
+  'mon',
+  'tue',
+  'wed',
+  'thu',
+  'fri',
+  'sat',
 ];
 
 /**
@@ -33,7 +39,8 @@ export function formatTimeDigits(date: Date, hour12 = false): TimeDigits {
   if (hour12) {
     ampm = h >= 12 ? 'PM' : 'AM';
     h = h % 12;
-    if (h === 0) h = 12;
+    if (h === 0)
+      h = 12;
   }
 
   const hours = String(h).padStart(2, '0');

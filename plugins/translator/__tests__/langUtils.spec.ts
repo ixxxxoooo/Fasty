@@ -1,8 +1,8 @@
 /**
  * @author ixxxxoooo
  */
-import { describe, it, expect } from 'vitest';
-import { detectLanguage, resolveEffectiveLanguages, swapLanguages, hasChinese } from '../langUtils';
+import { describe, expect, it } from 'vitest';
+import { detectLanguage, hasChinese, resolveEffectiveLanguages, swapLanguages } from '../langUtils';
 
 describe('langUtils', () => {
   describe('hasChinese', () => {

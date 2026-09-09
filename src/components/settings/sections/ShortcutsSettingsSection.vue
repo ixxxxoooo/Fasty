@@ -39,7 +39,7 @@ const {
     </div>
 
     <p v-if="shortcutError" class="shortcut-error">
-      <AlertTriangle :size="14" style="vertical-align: middle; margin-right: 4px" />
+      <AlertTriangle :size="14" class="shortcut-error-icon" />
       {{ shortcutError }}
     </p>
 

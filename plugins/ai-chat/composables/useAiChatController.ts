@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { STORAGE_SAVE_DEBOUNCE_MS } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import {
   createEmptyData,
@@ -273,16 +274,21 @@ export function useAiChatController() {
     }
   });
 
+  let dataSaveTimer: ReturnType<typeof setTimeout> | undefined;
   watch(
     data,
     (v) => {
-      if (pluginData)
-        pluginData.data = v;
+      clearTimeout(dataSaveTimer);
+      dataSaveTimer = setTimeout(() => {
+        if (pluginData)
+          pluginData.data = v;
+      }, STORAGE_SAVE_DEBOUNCE_MS);
     },
     { deep: true },
   );
 
   onUnmounted(() => {
+    clearTimeout(dataSaveTimer);
     unlisteners.forEach(fn => fn());
     cleanupStream();
   });

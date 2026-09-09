@@ -1,41 +1,42 @@
 <!-- @author ixxxxoooo -->
 <!-- 插件上下文菜单 — 支持主菜单 + 子菜单（hover 展开）、勾选、分隔线、快捷键提示 -->
 <script setup lang="ts">
-import { ref, watch, onUnmounted, nextTick, type Component } from 'vue';
-import { Check, ChevronRight, ChevronLeft } from 'lucide-vue-next';
+import type { Component } from 'vue';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { nextTick, onUnmounted, ref, watch } from 'vue';
 
 /** 菜单项定义 */
 export interface MenuItem {
   /** 唯一标识 */
-  id: string;
+  id: string
   /** 显示文本 */
-  label: string;
+  label: string
   /** 右侧快捷键提示（如 '⌘D'） */
-  shortcut?: string;
+  shortcut?: string
   /** 图标组件 */
-  icon?: Component;
+  icon?: Component
   /** 是否禁用 */
-  disabled?: boolean;
+  disabled?: boolean
   /** 是否为分隔线（其他字段可忽略） */
-  separator?: boolean;
+  separator?: boolean
   /** 勾选状态（子菜单用） */
-  checked?: boolean;
+  checked?: boolean
   /** 子菜单项 */
-  children?: MenuItem[];
+  children?: MenuItem[]
 }
 
 const props = defineProps<{
   /** 是否显示 */
-  visible: boolean;
+  visible: boolean
   /** 菜单项列表 */
-  items: MenuItem[];
+  items: MenuItem[]
   /** 锚定元素（用于定位） */
-  anchorEl: HTMLElement | null;
+  anchorEl: HTMLElement | null
 }>();
 
 const emit = defineEmits<{
-  (e: 'close'): void;
-  (e: 'select', id: string): void;
+  (e: 'close'): void
+  (e: 'select', id: string): void
 }>();
 
 /** 主菜单浮层引用 */
@@ -61,7 +62,8 @@ let outsideHandler: ((e: PointerEvent) => void) | null = null;
 /** 计算主菜单位置（锚定元素下方，溢出屏幕时向上/向左调整） */
 function positionMenu() {
   const el = props.anchorEl;
-  if (!el) return;
+  if (!el)
+    return;
   const rect = el.getBoundingClientRect();
   const menuEl = menuRef.value;
   const menuWidth = menuEl?.offsetWidth || 210;
@@ -92,7 +94,8 @@ function positionMenu() {
 
 /** 计算子菜单位置（优先右侧展开，不足时向左展开，两菜单微重叠消除缝隙） */
 function positionSubmenu(parentEl: HTMLElement) {
-  if (!menuRef.value) return;
+  if (!menuRef.value)
+    return;
   const parentRect = parentEl.getBoundingClientRect();
   const menuRect = menuRef.value.getBoundingClientRect();
   const subEl = subMenuRef.value;
@@ -110,16 +113,19 @@ function positionSubmenu(parentEl: HTMLElement) {
     // 右侧放得下：向右展开，微重叠 2px 保证 0 间隙
     left = menuRect.right - 2;
     submenuPlacement.value = 'right';
-  } else if (spaceOnLeft >= subWidth) {
+  }
+  else if (spaceOnLeft >= subWidth) {
     // 右侧放不下但左侧放得下：向左展开，紧密相贴并重叠 2px，彻底消灭空白悬崖！
     left = menuRect.left - subWidth + 2;
     submenuPlacement.value = 'left';
-  } else {
+  }
+  else {
     // 空间极度受限时，贴靠空间更大的一侧
     if (spaceOnRight >= spaceOnLeft) {
       left = Math.max(8, window.innerWidth - subWidth - 8);
       submenuPlacement.value = 'right';
-    } else {
+    }
+    else {
       left = 8;
       submenuPlacement.value = 'left';
     }
@@ -139,7 +145,8 @@ function positionSubmenu(parentEl: HTMLElement) {
 
 /** 鼠标进入有子菜单的项 */
 function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
-  if (submenuTimer) clearTimeout(submenuTimer);
+  if (submenuTimer)
+    clearTimeout(submenuTimer);
   if (!item.children?.length) {
     // 延迟收起子菜单，避免鼠标经过时闪烁
     submenuTimer = setTimeout(() => {
@@ -163,7 +170,8 @@ function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
 
 /** 鼠标进入子菜单浮层（保持子菜单打开） */
 function onSubMenuPanelEnter() {
-  if (submenuTimer) clearTimeout(submenuTimer);
+  if (submenuTimer)
+    clearTimeout(submenuTimer);
 }
 
 /** 鼠标离开子菜单浮层 */
@@ -175,14 +183,16 @@ function onSubMenuPanelLeave() {
 
 /** 点击菜单项 */
 function onItemClick(item: MenuItem) {
-  if (item.disabled || item.separator || item.children?.length) return;
+  if (item.disabled || item.separator || item.children?.length)
+    return;
   emit('select', item.id);
   emit('close');
 }
 
 /** 点击子菜单项 */
 function onSubItemClick(item: MenuItem) {
-  if (item.disabled) return;
+  if (item.disabled)
+    return;
   emit('select', item.id);
   // 子菜单选项切换后不关闭菜单，方便连续操作
 }
@@ -196,34 +206,42 @@ function cleanupListeners() {
 }
 
 /** 监听显示状态 */
-watch(() => props.visible, async (val) => {
-  if (val) {
-    await nextTick();
-    positionMenu();
-    // 注册点击外部关闭
-    outsideHandler = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (menuRef.value?.contains(target)) return;
-      if (subMenuRef.value?.contains(target)) return;
-      // 不拦截锚定元素的点击（让按钮自己的 toggle 生效）
-      if (props.anchorEl?.contains(target)) return;
-      emit('close');
-    };
-    // 延迟注册避免本次点击立即触发关闭
-    requestAnimationFrame(() => {
-      if (outsideHandler) {
-        document.addEventListener('pointerdown', outsideHandler, true);
-      }
-    });
-  } else {
-    cleanupListeners();
-    activeSubmenu.value = null;
-  }
-});
+watch(
+  () => props.visible,
+  async (val) => {
+    if (val) {
+      await nextTick();
+      positionMenu();
+      // 注册点击外部关闭
+      outsideHandler = (e: PointerEvent) => {
+        const target = e.target as Node;
+        if (menuRef.value?.contains(target))
+          return;
+        if (subMenuRef.value?.contains(target))
+          return;
+        // 不拦截锚定元素的点击（让按钮自己的 toggle 生效）
+        if (props.anchorEl?.contains(target))
+          return;
+        emit('close');
+      };
+      // 延迟注册避免本次点击立即触发关闭
+      requestAnimationFrame(() => {
+        if (outsideHandler) {
+          document.addEventListener('pointerdown', outsideHandler, true);
+        }
+      });
+    }
+    else {
+      cleanupListeners();
+      activeSubmenu.value = null;
+    }
+  },
+);
 
 onUnmounted(() => {
   cleanupListeners();
-  if (submenuTimer) clearTimeout(submenuTimer);
+  if (submenuTimer)
+    clearTimeout(submenuTimer);
 });
 </script>
 
@@ -270,7 +288,8 @@ onUnmounted(() => {
     <div
       v-if="visible && activeSubmenu"
       ref="subMenuRef"
-      :class="['plugin-ctx-menu', 'plugin-ctx-menu--sub', `plugin-ctx-menu--${submenuPlacement}`]"
+      class="plugin-ctx-menu plugin-ctx-menu--sub"
+      :class="[`plugin-ctx-menu--${submenuPlacement}`]"
       :style="{ top: `${subMenuPos.top}px`, left: `${subMenuPos.left}px` }"
       @mouseenter="onSubMenuPanelEnter"
       @mouseleave="onSubMenuPanelLeave"
@@ -311,7 +330,9 @@ onUnmounted(() => {
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg, 8px);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.08);
   animation: plugin-ctx-menu-in 0.12s ease;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -330,8 +351,14 @@ onUnmounted(() => {
 }
 
 @keyframes plugin-ctx-menu-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to   { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* 分隔线 */
@@ -383,7 +410,10 @@ onUnmounted(() => {
   flex-shrink: 0;
   font-size: 11px;
   color: var(--color-text-tertiary);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
 /* 子菜单箭头 */

@@ -77,7 +77,7 @@ const { t } = useI18n();
         {{ weatherData.current.humidity }}%
       </div>
       <div class="metric-footer">
-        <span>露点 {{ formatTemp(weatherData.current.apparentTemperature) }}°</span>
+        <span>{{ t('weather.dewPoint', { temp: formatTemp(weatherData.current.apparentTemperature) }) }}</span>
       </div>
     </div>
 
@@ -98,7 +98,7 @@ const { t } = useI18n();
         </div>
       </div>
       <div class="metric-footer">
-        <span>{{ t('weather.sunrise') }}与{{ t('weather.sunset') }}</span>
+        <span>{{ t('weather.sunriseAndSunset', { sunrise: t('weather.sunrise'), sunset: t('weather.sunset') }) }}</span>
       </div>
     </div>
 
@@ -113,7 +113,7 @@ const { t } = useI18n();
         <span class="metric-unit">hPa</span>
       </div>
       <div class="metric-footer">
-        <span>标准常压 1013 hPa</span>
+        <span>{{ t('weather.standardPressure') }}</span>
       </div>
     </div>
   </section>

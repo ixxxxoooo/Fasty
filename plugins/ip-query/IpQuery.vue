@@ -44,6 +44,14 @@ watch(queryInput, (v) => {
 /** 展示的结果 */
 const displayResult = computed(() => queryResult.value || publicIp.value);
 
+/** 地理位置展示文本（预计算，避免模板内 .filter()） */
+const locationText = computed(() => {
+  const result = displayResult.value;
+  if (!result)
+    return '—';
+  return [result.country, result.region, result.city].filter(Boolean).join(' · ') || '—';
+});
+
 /** 获取本机 IP */
 async function loadLocalIps() {
   try {
@@ -186,9 +194,7 @@ onUnmounted(() => {
         <div class="detail-item">
           <MapPin :size="13" class="detail-icon" />
           <span class="detail-label">{{ $t('ipQuery.location') }}</span>
-          <span class="detail-value">{{
-            [displayResult!.country, displayResult!.region, displayResult!.city].filter(Boolean).join(' · ')
-          }}</span>
+          <span class="detail-value">{{ locationText }}</span>
         </div>
         <div class="detail-item">
           <Building2 :size="13" class="detail-icon" />

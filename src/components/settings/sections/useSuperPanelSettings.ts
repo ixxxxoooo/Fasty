@@ -32,6 +32,7 @@ export interface UseSuperPanelSettingsReturn {
   resetQuickToolsSuccess: Ref<boolean>
   activeQuickTools: ComputedRef<Array<{ id: string, name: string, icon: string }>>
   availableToolsToAdd: ComputedRef<ReturnType<typeof usePluginsStore>['plugins']>
+  availableToolSelectOptions: ComputedRef<Array<{ value: string, label: string }>>
   toggleSuperPanelMouse: (enabled: boolean) => Promise<void>
   toggleSuperPanelMiddleClick: (enabled: boolean) => Promise<void>
   updateMouseThreshold: (value: number) => Promise<void>
@@ -201,6 +202,11 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
     return pluginsStore.plugins.filter(p => !currentSet.has(p.id));
   });
 
+  /** AppSelect 选项（预计算，避免模板内 .map()） */
+  const availableToolSelectOptions = computed(() =>
+    availableToolsToAdd.value.map(p => ({ value: p.id, label: `${p.name} (${p.id})` })),
+  );
+
   /** 上移常用工具 */
   async function moveQuickToolUp(index: number): Promise<void> {
     if (index <= 0)
@@ -288,6 +294,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
     resetQuickToolsSuccess,
     activeQuickTools,
     availableToolsToAdd,
+    availableToolSelectOptions,
     toggleSuperPanelMouse,
     toggleSuperPanelMiddleClick,
     updateMouseThreshold,

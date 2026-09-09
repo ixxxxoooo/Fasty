@@ -1,10 +1,6 @@
 // @author ixxxxoooo
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  inspectContextMenu,
-  isMenuVisible,
-  closeContextMenu,
-} from '../useAppContextMenu';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeContextMenu, inspectContextMenu, isMenuVisible } from '../useAppContextMenu';
 
 describe('useAppContextMenu', () => {
   beforeEach(() => {
@@ -45,7 +41,7 @@ describe('useAppContextMenu', () => {
 
     const items = inspectContextMenu(event);
     expect(items).not.toBeNull();
-    const ids = items!.map((item) => item.id).filter(Boolean);
+    const ids = items!.map(item => item.id).filter(Boolean);
     expect(ids).toContain('cut');
     expect(ids).toContain('copy');
     expect(ids).toContain('paste');
@@ -66,7 +62,7 @@ describe('useAppContextMenu', () => {
 
     const items = inspectContextMenu(event);
     expect(items).not.toBeNull();
-    const ids = items!.map((item) => item.id).filter(Boolean);
+    const ids = items!.map(item => item.id).filter(Boolean);
     expect(ids).not.toContain('cut');
     expect(ids).not.toContain('copy');
     expect(ids).toContain('paste');
@@ -84,7 +80,7 @@ describe('useAppContextMenu', () => {
 
     const items = inspectContextMenu(event);
     expect(items).not.toBeNull();
-    const ids = items!.map((item) => item.id).filter(Boolean);
+    const ids = items!.map(item => item.id).filter(Boolean);
     expect(ids).toContain('openLink');
     expect(ids).toContain('copyLink');
   });
@@ -101,7 +97,7 @@ describe('useAppContextMenu', () => {
 
     const items = inspectContextMenu(event);
     expect(items).not.toBeNull();
-    const ids = items!.map((item) => item.id).filter(Boolean);
+    const ids = items!.map(item => item.id).filter(Boolean);
     expect(ids).toContain('copy');
     expect(ids).toContain('selectAll');
   });

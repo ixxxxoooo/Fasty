@@ -1,5 +1,6 @@
+import type { ClassValue } from 'clsx';
 // @author ixxxxoooo
-import { type ClassValue, clsx } from 'clsx';
+import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 /**

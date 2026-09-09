@@ -33,15 +33,19 @@ function formatMessage(level: LogLevel, module: string, message: string): string
 
 export const logger = {
   debug(module: string, message: string, ...args: unknown[]) {
-    if (shouldLog('debug')) console.debug(formatMessage('debug', module, message), ...args);
+    if (shouldLog('debug'))
+      console.debug(formatMessage('debug', module, message), ...args);
   },
   info(module: string, message: string, ...args: unknown[]) {
-    if (shouldLog('info')) console.info(formatMessage('info', module, message), ...args);
+    if (shouldLog('info'))
+      console.info(formatMessage('info', module, message), ...args);
   },
   warn(module: string, message: string, ...args: unknown[]) {
-    if (shouldLog('warn')) console.warn(formatMessage('warn', module, message), ...args);
+    if (shouldLog('warn'))
+      console.warn(formatMessage('warn', module, message), ...args);
   },
   error(module: string, message: string, ...args: unknown[]) {
-    if (shouldLog('error')) console.error(formatMessage('error', module, message), ...args);
+    if (shouldLog('error'))
+      console.error(formatMessage('error', module, message), ...args);
   },
 };

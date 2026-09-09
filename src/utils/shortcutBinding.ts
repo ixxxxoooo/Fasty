@@ -5,11 +5,11 @@
 
 /** 可搜索/可绑定的命令条目 */
 export interface SearchableCommand {
-  pluginId: string;
-  commandName: string;
-  title: string;
-  pluginName: string;
-  keywords: string[];
+  pluginId: string
+  commandName: string
+  title: string
+  pluginName: string
+  keywords: string[]
 }
 
 /**
@@ -28,17 +28,23 @@ export interface SearchableCommand {
 export function fuzzyScore(query: string, text: string): number {
   const q = query.trim().toLowerCase();
   const t = text.trim().toLowerCase();
-  if (!q || !t) return 0;
+  if (!q || !t)
+    return 0;
 
-  if (t === q) return 100;
-  if (t.startsWith(q)) return 90 + Math.min(9, q.length);
-  if (t.includes(q)) return 80 + Math.min(9, q.length);
+  if (t === q)
+    return 100;
+  if (t.startsWith(q))
+    return 90 + Math.min(9, q.length);
+  if (t.includes(q))
+    return 80 + Math.min(9, q.length);
 
   // 有序子序列：query 中每个字符按顺序出现在 text 中
   let qi = 0;
   for (const ch of t) {
-    if (ch === q[qi]) qi += 1;
-    if (qi >= q.length) return 60 + Math.min(9, q.length);
+    if (ch === q[qi])
+      qi += 1;
+    if (qi >= q.length)
+      return 60 + Math.min(9, q.length);
   }
 
   // 首字相同 + 字符覆盖率（容忍「剪切」↔「剪贴板」这类近义/笔误）
@@ -46,7 +52,8 @@ export function fuzzyScore(query: string, text: string): number {
     const unique = [...new Set(q.split(''))];
     let hit = 0;
     for (const ch of unique) {
-      if (t.includes(ch)) hit += 1;
+      if (t.includes(ch))
+        hit += 1;
     }
     const ratio = hit / unique.length;
     if (ratio >= 0.5) {
@@ -64,20 +71,24 @@ export function fuzzyScore(query: string, text: string): number {
  */
 export function commandMatchScore(query: string, cmd: SearchableCommand): number {
   const q = query.trim().toLowerCase();
-  if (!q) return 0;
+  if (!q)
+    return 0;
 
   // 关键字权重最高：精确命中应压过「插件名碰巧等于查询词」（如 JSON）
   let best = 0;
   for (const k of cmd.keywords) {
     const s = fuzzyScore(q, k);
-    if (s > 0) best = Math.max(best, s);
+    if (s > 0)
+      best = Math.max(best, s);
   }
   // 标题略降权，避免与关键字同分时乱序
   const titleScore = fuzzyScore(q, cmd.title);
-  if (titleScore > 0) best = Math.max(best, titleScore * 0.95);
+  if (titleScore > 0)
+    best = Math.max(best, titleScore * 0.95);
   // 插件名再降权（仅作辅助召回）
   const pluginScore = fuzzyScore(q, cmd.pluginName);
-  if (pluginScore > 0) best = Math.max(best, pluginScore * 0.55);
+  if (pluginScore > 0)
+    best = Math.max(best, pluginScore * 0.55);
 
   return best;
 }
@@ -87,18 +98,16 @@ export function commandMatchScore(query: string, cmd: SearchableCommand): number
  * @param keyword 用户输入
  * @param commands 全部可绑定命令
  */
-export function filterCommandsByKeyword(
-  keyword: string,
-  commands: SearchableCommand[],
-): SearchableCommand[] {
+export function filterCommandsByKeyword(keyword: string, commands: SearchableCommand[]): SearchableCommand[] {
   const q = keyword.trim();
-  if (!q) return [];
+  if (!q)
+    return [];
 
   return commands
-    .map((cmd) => ({ cmd, score: commandMatchScore(q, cmd) }))
-    .filter((x) => x.score > 0)
+    .map(cmd => ({ cmd, score: commandMatchScore(q, cmd) }))
+    .filter(x => x.score > 0)
     .sort((a, b) => b.score - a.score || a.cmd.title.localeCompare(b.cmd.title))
-    .map((x) => x.cmd);
+    .map(x => x.cmd);
 }
 
 /**
@@ -113,30 +122,28 @@ export function filterCommandsByKeyword(
  * @param keyword 用户输入
  * @param commands 全部可绑定命令
  */
-export function resolveBestCommandMatch(
-  keyword: string,
-  commands: SearchableCommand[],
-): SearchableCommand | null {
+export function resolveBestCommandMatch(keyword: string, commands: SearchableCommand[]): SearchableCommand | null {
   const q = keyword.trim().toLowerCase();
-  if (!q) return null;
+  if (!q)
+    return null;
 
   const matches = filterCommandsByKeyword(keyword, commands);
-  if (matches.length === 0) return null;
-  if (matches.length === 1) return matches[0];
+  if (matches.length === 0)
+    return null;
+  if (matches.length === 1)
+    return matches[0];
 
   // 精确命中标题或关键字时优先生效（即使还有其它模糊项）
   const exact = matches.filter(
-    (cmd) =>
-      cmd.title.toLowerCase() === q ||
-      cmd.keywords.some((k) => k.toLowerCase() === q),
+    cmd => cmd.title.toLowerCase() === q || cmd.keywords.some(k => k.toLowerCase() === q),
   );
-  if (exact.length === 1) return exact[0];
+  if (exact.length === 1)
+    return exact[0];
 
   // 多个精确命中：优先 cmds 关键字精确匹配唯一者
-  const exactKeyword = exact.filter((cmd) =>
-    cmd.keywords.some((k) => k.toLowerCase() === q),
-  );
-  if (exactKeyword.length === 1) return exactKeyword[0];
+  const exactKeyword = exact.filter(cmd => cmd.keywords.some(k => k.toLowerCase() === q));
+  if (exactKeyword.length === 1)
+    return exactKeyword[0];
 
   return null;
 }

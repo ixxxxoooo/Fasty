@@ -18,15 +18,15 @@ import { BookOpen, Languages, Sparkles, Volume2 } from 'lucide-vue-next';
     <div class="welcome-features-grid">
       <div class="feature-item">
         <Sparkles :size="14" class="text-success" />
-        <span>毫秒级离线英文模糊匹配</span>
+        <span>{{ $t('dictionary.featureFuzzy') }}</span>
       </div>
       <div class="feature-item">
         <Languages :size="14" class="text-purple" />
-        <span>支持中文反向查询（汉英互查）</span>
+        <span>{{ $t('dictionary.featureReverse') }}</span>
       </div>
       <div class="feature-item">
         <Volume2 :size="14" class="text-accent" />
-        <span>纯原生即时真人质感发音</span>
+        <span>{{ $t('dictionary.featurePronunciation') }}</span>
       </div>
     </div>
   </div>

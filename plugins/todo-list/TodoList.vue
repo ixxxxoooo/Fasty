@@ -118,7 +118,7 @@ const priorityTooltips = PRIORITY_TOOLTIPS;
         {{ $t('todoList.completed') }} ({{ counts.done }})
       </button>
       <span v-if="overdueCount > 0" class="overdue-badge">{{ $t('todoList.overdue') }} {{ overdueCount }}</span>
-      <div style="flex: 1" />
+      <div class="filter-spacer" />
       <button v-if="counts.done > 0" class="clear-btn" @click="clearDone">
         {{ $t('todoList.clearCompleted') }}
       </button>

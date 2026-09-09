@@ -1,7 +1,8 @@
+import type { CustomAiProvider } from '../settings';
+import { createPinia, setActivePinia } from 'pinia';
 // @author ixxxxoooo
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setActivePinia, createPinia } from 'pinia';
-import { useSettingsStore, type CustomAiProvider } from '../settings';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSettingsStore } from '../settings';
 
 vi.mock('@/services/tauri', () => ({
   getAllSettings: vi.fn().mockResolvedValue([]),

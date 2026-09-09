@@ -1,6 +1,6 @@
-// @author ixxxxoooo
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+// @author ixxxxoooo
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountWithI18n } from '@/utils/testUtils';
 import ShortcutRecorder from '../ShortcutRecorder.vue';
@@ -15,7 +15,7 @@ function pressKey(eventInit: KeyboardEventInit) {
   window.dispatchEvent(new KeyboardEvent('keydown', eventInit));
 }
 
-describe('ShortcutRecorder', () => {
+describe('shortcutRecorder', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -55,7 +55,10 @@ describe('ShortcutRecorder', () => {
     const { invoke } = await import('@tauri-apps/api/core');
     let resolveSuspend: (() => void) | undefined;
     vi.mocked(invoke).mockImplementationOnce(
-      () => new Promise<void>((resolve) => { resolveSuspend = resolve; }),
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSuspend = resolve;
+        }),
     );
 
     const wrapper = mountWithI18n(ShortcutRecorder, {

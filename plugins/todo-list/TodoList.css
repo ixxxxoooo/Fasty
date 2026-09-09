@@ -90,6 +90,10 @@
   gap: 4px;
   align-items: center;
 }
+
+.filter-spacer {
+  flex: 1;
+}
 .ftab {
   padding: 3px 8px;
   border: none;

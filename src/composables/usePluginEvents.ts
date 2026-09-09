@@ -1,9 +1,9 @@
 // @author ixxxxoooo
-//! 插件事件监听 composable — 方便插件组件订阅生命周期事件
+// ! 插件事件监听 composable — 方便插件组件订阅生命周期事件
 
+import type { ClipboardEntry } from '@/types';
 import { onMounted, onUnmounted } from 'vue';
 import { fasty } from '@/services/fasty-api';
-import type { ClipboardEntry } from '@/types';
 import { logger } from '@/utils/logger';
 
 type UnlistenFn = () => void;
@@ -27,17 +27,17 @@ type UnlistenFn = () => void;
  */
 export function usePluginEvents(handlers: {
   /** 插件被激活进入 */
-  onEnter?: (payload: { pluginId: string; code: string }) => void;
+  onEnter?: (payload: { pluginId: string, code: string }) => void
   /** 插件退出/隐藏 */
-  onOut?: (payload: { pluginId: string }) => void;
+  onOut?: (payload: { pluginId: string }) => void
   /** 插件分离为独立窗口 */
-  onDetach?: (payload: { pluginId: string; windowLabel: string }) => void;
+  onDetach?: (payload: { pluginId: string, windowLabel: string }) => void
   /** 主题切换 */
-  onThemeChanged?: (theme: 'dark' | 'light') => void;
+  onThemeChanged?: (theme: 'dark' | 'light') => void
   /** 剪贴板内容变化 */
-  onClipboardChange?: (entry: ClipboardEntry) => void;
+  onClipboardChange?: (entry: ClipboardEntry) => void
   /** 插件间跳转 */
-  onRedirect?: (payload: { pluginId: string; payload?: unknown }) => void;
+  onRedirect?: (payload: { pluginId: string, payload?: unknown }) => void
 }) {
   const unlisteners: UnlistenFn[] = [];
 
@@ -72,7 +72,7 @@ export function usePluginEvents(handlers: {
 
   onUnmounted(() => {
     logger.debug('usePluginEvents', `取消 ${unlisteners.length} 个事件监听`);
-    unlisteners.forEach((fn) => fn());
+    unlisteners.forEach(fn => fn());
     unlisteners.length = 0;
   });
 }

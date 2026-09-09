@@ -1,10 +1,6 @@
 // @author ixxxxoooo
-import { describe, it, expect } from 'vitest';
-import {
-  detectInputType,
-  timestampToMillis,
-  parseTimestampInput,
-} from '../time';
+import { describe, expect, it } from 'vitest';
+import { detectInputType, parseTimestampInput, timestampToMillis } from '../time';
 
 describe('detectInputType', () => {
   it('空输入返回 empty', () => {

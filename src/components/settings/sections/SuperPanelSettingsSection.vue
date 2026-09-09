@@ -32,6 +32,7 @@ const {
   resetQuickToolsSuccess,
   activeQuickTools,
   availableToolsToAdd,
+  availableToolSelectOptions,
   toggleSuperPanelMouse,
   toggleSuperPanelMiddleClick,
   updateMouseThreshold,
@@ -370,12 +371,13 @@ const {
 
       <!-- 添加新工具行 -->
       <div v-if="availableToolsToAdd.length > 0" class="sp-add-tool-row">
-        <AppSelect
-          v-model="selectedToolToAdd"
-          :options="availableToolsToAdd.map((p) => ({ value: p.id, label: `${p.name} (${p.id})` }))"
-          :placeholder="$t('settings.superPanel.selectToolToAdd')"
-          style="flex: 1; min-width: 0"
-        />
+        <div class="sp-add-tool-select">
+          <AppSelect
+            v-model="selectedToolToAdd"
+            :options="availableToolSelectOptions"
+            :placeholder="$t('settings.superPanel.selectToolToAdd')"
+          />
+        </div>
         <button class="sp-add-tool-btn" :disabled="!selectedToolToAdd" @click="addQuickTool">
           <Plus :size="13" />
           <span>{{ $t('settings.superPanel.addTool') }}</span>

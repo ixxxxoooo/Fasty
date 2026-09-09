@@ -24,9 +24,9 @@ export function isForbiddenDesktopKey(e: KeyboardEvent): boolean {
   // macOS: Cmd + Option + I / J / C
   // Windows/Linux: Ctrl + Shift + I / J / C 或 F12
   if (
-    (mod && e.altKey && ['i', 'j', 'c'].includes(key)) ||
-    (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
-    e.key === 'F12'
+    (mod && e.altKey && ['i', 'j', 'c'].includes(key))
+    || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(key))
+    || e.key === 'F12'
   ) {
     return true;
   }
@@ -39,23 +39,16 @@ export function isForbiddenDesktopKey(e: KeyboardEvent): boolean {
   // 4. 非输入框中的 Backspace 返回上一页
   if (e.key === 'Backspace') {
     const target = e.target as HTMLElement | null;
-    const inInput = target?.closest(
-      'input, textarea, [contenteditable="true"], .cm-editor',
-    );
+    const inInput = target?.closest('input, textarea, [contenteditable="true"], .cm-editor');
     if (!inInput) {
       return true;
     }
   }
 
   // 5. 浏览器页面历史前进/后退快捷键: Cmd+[ / Cmd+] / Alt+Left / Alt+Right
-  if (
-    (mod && (e.key === '[' || e.key === ']')) ||
-    (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
-  ) {
+  if ((mod && (e.key === '[' || e.key === ']')) || (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) {
     const target = e.target as HTMLElement | null;
-    const inInput = target?.closest(
-      'input, textarea, [contenteditable="true"], .cm-editor',
-    );
+    const inInput = target?.closest('input, textarea, [contenteditable="true"], .cm-editor');
     if (!inInput) {
       return true;
     }

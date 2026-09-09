@@ -13,7 +13,7 @@ defineProps<{
 <template>
   <div class="dict-definitions-scroll">
     <div class="dict-definitions-list">
-      <div v-for="(item, idx) in definitions" :key="idx" class="dict-def-row">
+      <div v-for="item in definitions" :key="`${item.pos ?? ''}-${item.meaning}`" class="dict-def-row">
         <span v-if="item.pos" class="dict-pos-tag">{{ item.pos }}</span>
         <span class="dict-meaning-text selectable-text">{{ item.meaning }}</span>
       </div>
@@ -25,7 +25,7 @@ defineProps<{
         <span>{{ $t('dictionary.examples') }}</span>
       </div>
       <div class="examples-list">
-        <div v-for="(ex, eIdx) in examples" :key="eIdx" class="example-row">
+        <div v-for="(ex, eIdx) in examples" :key="`${eIdx}-${ex}`" class="example-row">
           <span class="example-bullet">{{ eIdx + 1 }}.</span>
           <p class="example-content selectable-text">
             {{ ex }}

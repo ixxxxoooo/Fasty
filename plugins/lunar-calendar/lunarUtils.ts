@@ -8,12 +8,23 @@
  * - 法定节假日（含调休）：由插件调用公共 API（timor.tech）按年拉取并传入
  */
 
-import { SolarDay, type LunarDay } from 'tyme4ts';
+import type { LunarDay } from 'tyme4ts';
+import { SolarDay } from 'tyme4ts';
 
 /** 生肖映射（地支 → 生肖） */
 const ZODIAC_MAP: Record<string, string> = {
-  子: '鼠', 丑: '牛', 寅: '虎', 卯: '兔', 辰: '龙', 巳: '蛇',
-  午: '马', 未: '羊', 申: '猴', 酉: '鸡', 戌: '狗', 亥: '猪',
+  子: '鼠',
+  丑: '牛',
+  寅: '虎',
+  卯: '兔',
+  辰: '龙',
+  巳: '蛇',
+  午: '马',
+  未: '羊',
+  申: '猴',
+  酉: '鸡',
+  戌: '狗',
+  亥: '猪',
 };
 
 /** 周起始日：0=周日（与中国日历习惯一致） */
@@ -62,39 +73,39 @@ const SOLAR_FESTIVAL_RULES: Record<string, string> = {
 /** 单个日期格的数据 */
 export interface DayCellData {
   /** 公历年 */
-  year: number;
+  year: number
   /** 公历月（1-12） */
-  month: number;
+  month: number
   /** 公历日 */
-  day: number;
+  day: number
   /** 是否属于当月 */
-  inMonth: boolean;
+  inMonth: boolean
   /** 是否今天 */
-  isToday: boolean;
+  isToday: boolean
   /** 是否周末（周六/周日） */
-  isWeekend: boolean;
+  isWeekend: boolean
   /** 农历日（初一/初二…廿九/三十） */
-  lunarDay: string;
+  lunarDay: string
   /** 农历月（如 正月/二月/闰四月） */
-  lunarMonth: string;
+  lunarMonth: string
   /** 是否闰月 */
-  isLeap: boolean;
+  isLeap: boolean
   /** 节气名（当天为节气时返回，否则空串） */
-  term: string;
+  term: string
   /** 传统节日（公历/农历节日），无则空串 */
-  festival: string;
+  festival: string
   /** 法定节假日名（如 国庆节），无则空串 */
-  holiday: string;
+  holiday: string
   /** 是否调休补班日 */
-  isWorkday: boolean;
+  isWorkday: boolean
   /** 生肖（如 马） */
-  zodiac: string;
+  zodiac: string
   /** 干支年（如 丙午） */
-  ganzhi: string;
+  ganzhi: string
   /** 宜 */
-  recommends: string[];
+  recommends: string[]
   /** 忌 */
-  avoids: string[];
+  avoids: string[]
 }
 
 /**
@@ -102,11 +113,11 @@ export interface DayCellData {
  * holiday=true 表示放假，false 表示调休补班
  */
 export interface ApiHolidayItem {
-  holiday: boolean;
-  name?: string;
-  date: string;
-  after?: boolean;
-  target?: string;
+  holiday: boolean
+  name?: string
+  date: string
+  after?: boolean
+  target?: string
 }
 
 /** 法定节假日数据源（按公历日期 "YYYY-MM-DD" → 条目） */
@@ -131,7 +142,8 @@ export function getLunarFestival(lunar: LunarDay): string {
   const month = lunar.getLunarMonth();
   const monthNum = month.getMonthWithLeap();
   const dayNum = lunar.getDay();
-  if (isEveDay(lunar)) return '除夕';
+  if (isEveDay(lunar))
+    return '除夕';
   return LUNAR_FESTIVAL_RULES[`${monthNum}-${dayNum}`] ?? '';
 }
 
@@ -152,11 +164,7 @@ export function getSolarFestival(month: number, day: number): string {
  * @param holidayData 可选：公共 API 拉取的法定节假日数据（按日期索引）
  * @returns DayCellData
  */
-export function buildDayCell(
-  solar: SolarDay,
-  today: Date,
-  holidayData: HolidayDataMap = {},
-): DayCellData {
+export function buildDayCell(solar: SolarDay, today: Date, holidayData: HolidayDataMap = {}): DayCellData {
   const y = solar.getYear();
   const m = solar.getMonth();
   const d = solar.getDay();
@@ -178,7 +186,8 @@ export function buildDayCell(
   if (apiHoliday) {
     holidayName = apiHoliday.name ?? '';
     isWorkday = !apiHoliday.holiday;
-  } else {
+  }
+  else {
     const legal = solar.getLegalHoliday();
     holidayName = legal?.getName() ?? '';
     isWorkday = legal?.isWork() ?? false;
@@ -187,19 +196,14 @@ export function buildDayCell(
   // 传统节日（公历节日优先，其次农历节日；节假日当日优先显示假期名）
   const solarFestival = getSolarFestival(m, d);
   const lunarFestival = getLunarFestival(lunar);
-  const festivalName = holidayName
-    ? ''
-    : (solarFestival || lunarFestival);
+  const festivalName = holidayName ? '' : solarFestival || lunarFestival;
 
   // 生肖取年地支
   const branchName = lunar.getYearSixtyCycle().getEarthBranch().getName();
   const zodiac = ZODIAC_MAP[branchName] ?? '';
   const ganzhi = lunar.getYearSixtyCycle().getName();
 
-  const isToday =
-    y === today.getFullYear() &&
-    m === today.getMonth() + 1 &&
-    d === today.getDate();
+  const isToday = y === today.getFullYear() && m === today.getMonth() + 1 && d === today.getDate();
 
   const weekIndex = solar.getWeek().getIndex();
 
@@ -219,8 +223,8 @@ export function buildDayCell(
     isWorkday,
     zodiac,
     ganzhi,
-    recommends: lunar.getRecommends().map((r) => r.getName()),
-    avoids: lunar.getAvoids().map((r) => r.getName()),
+    recommends: lunar.getRecommends().map(r => r.getName()),
+    avoids: lunar.getAvoids().map(r => r.getName()),
   };
 }
 
@@ -267,12 +271,12 @@ export function findNextHoliday(
   today: Date,
   holidayData: HolidayDataMap = {},
 ): {
-  name: string;
-  startDay: number;
-  startMonth: number;
-  startYear: number;
-  remainingDays: number;
-  totalDays: number;
+  name: string
+  startDay: number
+  startMonth: number
+  startYear: number
+  remainingDays: number
+  totalDays: number
 } | null {
   let cursor = SolarDay.fromYmd(today.getFullYear(), today.getMonth() + 1, today.getDate());
   // 最多搜索 400 天，防止数据缺失时死循环
@@ -283,7 +287,8 @@ export function findNextHoliday(
       let total = 0;
       let probe = cursor;
       for (let step = 0; step < 30; step += 1) {
-        if (!isOffDay(probe, holidayData)) break;
+        if (!isOffDay(probe, holidayData))
+          break;
         total += 1;
         probe = probe.next(1);
       }
@@ -332,7 +337,8 @@ export function getHolidayName(solar: SolarDay, holidayData: HolidayDataMap = {}
   const d = solar.getDay();
   const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const apiHoliday = holidayData[key];
-  if (apiHoliday?.name) return apiHoliday.name;
+  if (apiHoliday?.name)
+    return apiHoliday.name;
   return solar.getLegalHoliday()?.getName() ?? '';
 }
 

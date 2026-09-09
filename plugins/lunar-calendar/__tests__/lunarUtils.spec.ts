@@ -1,16 +1,16 @@
-// @author ixxxxoooo
-import { describe, it, expect } from 'vitest';
+import type { HolidayDataMap } from '../lunarUtils';
 import { SolarDay } from 'tyme4ts';
+// @author ixxxxoooo
+import { describe, expect, it } from 'vitest';
 import {
-  buildMonthGrid,
   buildDayCell,
+  buildMonthGrid,
   findNextHoliday,
+  getHolidayName,
   getLunarFestival,
   getSolarFestival,
-  isOffDay,
-  getHolidayName,
   isLeapYear,
-  type HolidayDataMap,
+  isOffDay,
 } from '../lunarUtils';
 
 /** 模拟 timor.tech API 返回的 2027 春节/中秋数据 */
@@ -35,7 +35,7 @@ describe('lunarUtils', () => {
   /** 标记今天 */
   it('buildMonthGrid 应标记今天', () => {
     const grid = buildMonthGrid(2026, 9, new Date(2026, 8, 7));
-    const today = grid.find((c) => c.isToday);
+    const today = grid.find(c => c.isToday);
     expect(today?.day).toBe(7);
     expect(today?.lunarDay).toBe('廿六');
   });

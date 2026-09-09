@@ -1,8 +1,9 @@
+// @author ixxxxoooo
+// 全局应用右键上下文菜单状态管理与智能上下文识别器
+
 import type { Component } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { CheckSquare, ClipboardPaste, Copy, ExternalLink, Link, Scissors } from 'lucide-vue-next';
-// @author ixxxxoooo
-// 全局应用右键上下文菜单状态管理与智能上下文识别器
 import { markRaw, ref } from 'vue';
 import i18n from '@/locales';
 import { logger } from '@/utils/logger';

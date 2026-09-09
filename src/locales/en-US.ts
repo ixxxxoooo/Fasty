@@ -31,6 +31,7 @@ export default {
     unfavorite: 'Unfavorite',
     refresh: 'Refresh',
     clear: 'Clear',
+    closeShortcut: 'Close (⌘W)',
     export: 'Export',
     import: 'Import',
     file: 'File',
@@ -1544,6 +1545,9 @@ export default {
     showLunar: 'Show lunar',
     showTerm: 'Show terms',
     showFestival: 'Show festivals',
+    workdayShort: 'Work',
+    monthTitle: '{year}/{month} · {lunar}',
+    dateFull: '{year}/{month}/{day}',
   },
   dictionary: {
     title: 'Dictionary',
@@ -1572,6 +1576,9 @@ export default {
     aiExplainTooltip: 'AI Deep Explain',
     examples: 'Examples',
     systemDictBadge: 'System Dictionary',
+    featureFuzzy: 'Millisecond offline English fuzzy matching',
+    featureReverse: 'Chinese reverse lookup (CN ↔ EN)',
+    featurePronunciation: 'Native instant natural pronunciation',
   },
   novelReader: {
     title: 'Novel Reader',
@@ -1737,6 +1744,11 @@ export default {
     loading: 'Loading weather data...',
     loadError: 'Failed to fetch weather, please check connection',
     retry: 'Retry',
+    popularCities: 'Popular Cities',
+    dewPoint: 'Dew point {temp}°',
+    sunriseAndSunset: '{sunrise} & {sunset}',
+    standardPressure: 'Standard pressure 1013 hPa',
+    toggleUnitTitle: 'Switch to {unit}',
   },
 
   // ─── Word Counter ───

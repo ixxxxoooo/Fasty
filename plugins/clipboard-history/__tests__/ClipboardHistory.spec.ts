@@ -1,3 +1,4 @@
+/* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -5,238 +5,238 @@
 // @ts-expect-error — @iconify/types 是 @iconify-icons/* 的嵌套依赖，类型解析可能需要路径映射
 import type { IconifyIcon } from '@iconify/types';
 
-// ── 语言与代码图标 ──
-import phpIcon from '@iconify-icons/vscode-icons/file-type-php';
-import jsIcon from '@iconify-icons/vscode-icons/file-type-js-official';
-import tsIcon from '@iconify-icons/vscode-icons/file-type-typescript-official';
-import reactIcon from '@iconify-icons/vscode-icons/file-type-reactjs';
-import vueIcon from '@iconify-icons/vscode-icons/file-type-vue';
-import pythonIcon from '@iconify-icons/vscode-icons/file-type-python';
-import rustIcon from '@iconify-icons/vscode-icons/file-type-rust';
-import goIcon from '@iconify-icons/vscode-icons/file-type-go';
-import javaIcon from '@iconify-icons/vscode-icons/file-type-java';
+import defaultFileIcon from '@iconify-icons/vscode-icons/default-file';
+import defaultFolderIcon from '@iconify-icons/vscode-icons/default-folder';
+import audioIcon from '@iconify-icons/vscode-icons/file-type-audio';
+import binaryIcon from '@iconify-icons/vscode-icons/file-type-binary';
 import cIcon from '@iconify-icons/vscode-icons/file-type-c';
 import cppIcon from '@iconify-icons/vscode-icons/file-type-cpp';
 import csharpIcon from '@iconify-icons/vscode-icons/file-type-csharp';
-import rubyIcon from '@iconify-icons/vscode-icons/file-type-ruby';
-import swiftIcon from '@iconify-icons/vscode-icons/file-type-swift';
-import kotlinIcon from '@iconify-icons/vscode-icons/file-type-kotlin';
+import cssIcon from '@iconify-icons/vscode-icons/file-type-css';
 import dartIcon from '@iconify-icons/vscode-icons/file-type-dartlang';
-import shellIcon from '@iconify-icons/vscode-icons/file-type-shell';
-
+// ── 工具与系统 ──
+import dockerIcon from '@iconify-icons/vscode-icons/file-type-docker';
+import excelIcon from '@iconify-icons/vscode-icons/file-type-excel';
+import gitIcon from '@iconify-icons/vscode-icons/file-type-git';
+import goIcon from '@iconify-icons/vscode-icons/file-type-go';
 // ── 网页与样式 ──
 import htmlIcon from '@iconify-icons/vscode-icons/file-type-html';
-import cssIcon from '@iconify-icons/vscode-icons/file-type-css';
-import sassIcon from '@iconify-icons/vscode-icons/file-type-sass';
-import lessIcon from '@iconify-icons/vscode-icons/file-type-less';
+// ── 多媒体与压缩包 ──
+import imageIcon from '@iconify-icons/vscode-icons/file-type-image';
+import javaIcon from '@iconify-icons/vscode-icons/file-type-java';
+import jsIcon from '@iconify-icons/vscode-icons/file-type-js-official';
 
 // ── 数据与配置 ──
 import jsonIcon from '@iconify-icons/vscode-icons/file-type-json-official';
-import yamlIcon from '@iconify-icons/vscode-icons/file-type-yaml-official';
-import xmlIcon from '@iconify-icons/vscode-icons/file-type-xml';
-import tomlIcon from '@iconify-icons/vscode-icons/file-type-toml';
-import sqlIcon from '@iconify-icons/vscode-icons/file-type-sql';
-import sqliteIcon from '@iconify-icons/vscode-icons/file-type-sqlite';
-
+import kotlinIcon from '@iconify-icons/vscode-icons/file-type-kotlin';
+import lessIcon from '@iconify-icons/vscode-icons/file-type-less';
 // ── 文本与文档 ──
 import markdownIcon from '@iconify-icons/vscode-icons/file-type-markdown';
-import textIcon from '@iconify-icons/vscode-icons/file-type-text';
+
 import pdfIcon from '@iconify-icons/vscode-icons/file-type-pdf2';
-import wordIcon from '@iconify-icons/vscode-icons/file-type-word';
-import excelIcon from '@iconify-icons/vscode-icons/file-type-excel';
+// ── 语言与代码图标 ──
+import phpIcon from '@iconify-icons/vscode-icons/file-type-php';
 import powerpointIcon from '@iconify-icons/vscode-icons/file-type-powerpoint';
+import pythonIcon from '@iconify-icons/vscode-icons/file-type-python';
+import reactIcon from '@iconify-icons/vscode-icons/file-type-reactjs';
+import rubyIcon from '@iconify-icons/vscode-icons/file-type-ruby';
 
-// ── 多媒体与压缩包 ──
-import imageIcon from '@iconify-icons/vscode-icons/file-type-image';
+import rustIcon from '@iconify-icons/vscode-icons/file-type-rust';
+import sassIcon from '@iconify-icons/vscode-icons/file-type-sass';
+import shellIcon from '@iconify-icons/vscode-icons/file-type-shell';
+import sqlIcon from '@iconify-icons/vscode-icons/file-type-sql';
+import sqliteIcon from '@iconify-icons/vscode-icons/file-type-sqlite';
 import svgIcon from '@iconify-icons/vscode-icons/file-type-svg';
-import audioIcon from '@iconify-icons/vscode-icons/file-type-audio';
-import videoIcon from '@iconify-icons/vscode-icons/file-type-video';
-import zipIcon from '@iconify-icons/vscode-icons/file-type-zip';
-import binaryIcon from '@iconify-icons/vscode-icons/file-type-binary';
 
-// ── 工具与系统 ──
-import dockerIcon from '@iconify-icons/vscode-icons/file-type-docker';
-import gitIcon from '@iconify-icons/vscode-icons/file-type-git';
-import defaultFolderIcon from '@iconify-icons/vscode-icons/default-folder';
-import defaultFileIcon from '@iconify-icons/vscode-icons/default-file';
+import swiftIcon from '@iconify-icons/vscode-icons/file-type-swift';
+import textIcon from '@iconify-icons/vscode-icons/file-type-text';
+import tomlIcon from '@iconify-icons/vscode-icons/file-type-toml';
+import tsIcon from '@iconify-icons/vscode-icons/file-type-typescript-official';
+import videoIcon from '@iconify-icons/vscode-icons/file-type-video';
+import vueIcon from '@iconify-icons/vscode-icons/file-type-vue';
+
+import wordIcon from '@iconify-icons/vscode-icons/file-type-word';
+import xmlIcon from '@iconify-icons/vscode-icons/file-type-xml';
+import yamlIcon from '@iconify-icons/vscode-icons/file-type-yaml-official';
+import zipIcon from '@iconify-icons/vscode-icons/file-type-zip';
 
 /** 扩展名到 VSCode 图标映射表 (O(1) 极速查询) */
 const EXTENSION_MAP: Record<string, IconifyIcon> = {
   // PHP
-  php: phpIcon,
-  phtml: phpIcon,
-  php3: phpIcon,
-  php4: phpIcon,
-  php5: phpIcon,
-  phps: phpIcon,
+  'php': phpIcon,
+  'phtml': phpIcon,
+  'php3': phpIcon,
+  'php4': phpIcon,
+  'php5': phpIcon,
+  'phps': phpIcon,
 
   // JavaScript
-  js: jsIcon,
-  mjs: jsIcon,
-  cjs: jsIcon,
+  'js': jsIcon,
+  'mjs': jsIcon,
+  'cjs': jsIcon,
 
   // TypeScript
-  ts: tsIcon,
-  mts: tsIcon,
-  cts: tsIcon,
+  'ts': tsIcon,
+  'mts': tsIcon,
+  'cts': tsIcon,
 
   // React / JSX
-  jsx: reactIcon,
-  tsx: reactIcon,
+  'jsx': reactIcon,
+  'tsx': reactIcon,
 
   // Vue
-  vue: vueIcon,
+  'vue': vueIcon,
 
   // Python
-  py: pythonIcon,
-  pyw: pythonIcon,
-  pyc: pythonIcon,
+  'py': pythonIcon,
+  'pyw': pythonIcon,
+  'pyc': pythonIcon,
 
   // Rust
-  rs: rustIcon,
+  'rs': rustIcon,
 
   // Go
-  go: goIcon,
+  'go': goIcon,
 
   // Java
-  java: javaIcon,
-  jar: javaIcon,
-  class: javaIcon,
+  'java': javaIcon,
+  'jar': javaIcon,
+  'class': javaIcon,
 
   // C / C++
-  c: cIcon,
-  h: cIcon,
-  cpp: cppIcon,
-  cc: cppIcon,
-  cxx: cppIcon,
-  hpp: cppIcon,
-  hxx: cppIcon,
+  'c': cIcon,
+  'h': cIcon,
+  'cpp': cppIcon,
+  'cc': cppIcon,
+  'cxx': cppIcon,
+  'hpp': cppIcon,
+  'hxx': cppIcon,
 
   // C#
-  cs: csharpIcon,
-  csx: csharpIcon,
+  'cs': csharpIcon,
+  'csx': csharpIcon,
 
   // Ruby
-  rb: rubyIcon,
-  erb: rubyIcon,
+  'rb': rubyIcon,
+  'erb': rubyIcon,
 
   // Swift & Kotlin & Dart
-  swift: swiftIcon,
-  kt: kotlinIcon,
-  kts: kotlinIcon,
-  dart: dartIcon,
+  'swift': swiftIcon,
+  'kt': kotlinIcon,
+  'kts': kotlinIcon,
+  'dart': dartIcon,
 
   // Shell / 脚本
-  sh: shellIcon,
-  bash: shellIcon,
-  zsh: shellIcon,
-  fish: shellIcon,
-  bat: shellIcon,
-  cmd: shellIcon,
-  ps1: shellIcon,
+  'sh': shellIcon,
+  'bash': shellIcon,
+  'zsh': shellIcon,
+  'fish': shellIcon,
+  'bat': shellIcon,
+  'cmd': shellIcon,
+  'ps1': shellIcon,
 
   // 网页 & 样式
-  html: htmlIcon,
-  htm: htmlIcon,
-  xhtml: htmlIcon,
-  css: cssIcon,
-  scss: sassIcon,
-  sass: sassIcon,
-  less: lessIcon,
+  'html': htmlIcon,
+  'htm': htmlIcon,
+  'xhtml': htmlIcon,
+  'css': cssIcon,
+  'scss': sassIcon,
+  'sass': sassIcon,
+  'less': lessIcon,
 
   // 数据 & 配置
-  json: jsonIcon,
-  json5: jsonIcon,
-  jsonc: jsonIcon,
-  yaml: yamlIcon,
-  yml: yamlIcon,
-  xml: xmlIcon,
-  xsd: xmlIcon,
-  xsl: xmlIcon,
-  toml: tomlIcon,
-  sql: sqlIcon,
-  sqlite: sqliteIcon,
-  sqlite3: sqliteIcon,
-  db: sqliteIcon,
+  'json': jsonIcon,
+  'json5': jsonIcon,
+  'jsonc': jsonIcon,
+  'yaml': yamlIcon,
+  'yml': yamlIcon,
+  'xml': xmlIcon,
+  'xsd': xmlIcon,
+  'xsl': xmlIcon,
+  'toml': tomlIcon,
+  'sql': sqlIcon,
+  'sqlite': sqliteIcon,
+  'sqlite3': sqliteIcon,
+  'db': sqliteIcon,
 
   // 文档
-  md: markdownIcon,
-  markdown: markdownIcon,
-  mdown: markdownIcon,
-  txt: textIcon,
-  log: textIcon,
-  rtf: textIcon,
-  pdf: pdfIcon,
-  doc: wordIcon,
-  docx: wordIcon,
-  pages: wordIcon,
-  odt: wordIcon,
-  xls: excelIcon,
-  xlsx: excelIcon,
-  csv: excelIcon,
-  tsv: excelIcon,
-  numbers: excelIcon,
-  ppt: powerpointIcon,
-  pptx: powerpointIcon,
-  key: powerpointIcon,
+  'md': markdownIcon,
+  'markdown': markdownIcon,
+  'mdown': markdownIcon,
+  'txt': textIcon,
+  'log': textIcon,
+  'rtf': textIcon,
+  'pdf': pdfIcon,
+  'doc': wordIcon,
+  'docx': wordIcon,
+  'pages': wordIcon,
+  'odt': wordIcon,
+  'xls': excelIcon,
+  'xlsx': excelIcon,
+  'csv': excelIcon,
+  'tsv': excelIcon,
+  'numbers': excelIcon,
+  'ppt': powerpointIcon,
+  'pptx': powerpointIcon,
+  'key': powerpointIcon,
 
   // 图片
-  png: imageIcon,
-  jpg: imageIcon,
-  jpeg: imageIcon,
-  gif: imageIcon,
-  webp: imageIcon,
-  ico: imageIcon,
-  bmp: imageIcon,
-  tiff: imageIcon,
-  tif: imageIcon,
-  heic: imageIcon,
-  psd: imageIcon,
-  ai: imageIcon,
-  svg: svgIcon,
+  'png': imageIcon,
+  'jpg': imageIcon,
+  'jpeg': imageIcon,
+  'gif': imageIcon,
+  'webp': imageIcon,
+  'ico': imageIcon,
+  'bmp': imageIcon,
+  'tiff': imageIcon,
+  'tif': imageIcon,
+  'heic': imageIcon,
+  'psd': imageIcon,
+  'ai': imageIcon,
+  'svg': svgIcon,
 
   // 音频
-  mp3: audioIcon,
-  wav: audioIcon,
-  flac: audioIcon,
-  aac: audioIcon,
-  ogg: audioIcon,
-  m4a: audioIcon,
-  wma: audioIcon,
+  'mp3': audioIcon,
+  'wav': audioIcon,
+  'flac': audioIcon,
+  'aac': audioIcon,
+  'ogg': audioIcon,
+  'm4a': audioIcon,
+  'wma': audioIcon,
 
   // 视频
-  mp4: videoIcon,
-  mkv: videoIcon,
-  avi: videoIcon,
-  mov: videoIcon,
-  wmv: videoIcon,
-  flv: videoIcon,
-  webm: videoIcon,
+  'mp4': videoIcon,
+  'mkv': videoIcon,
+  'avi': videoIcon,
+  'mov': videoIcon,
+  'wmv': videoIcon,
+  'flv': videoIcon,
+  'webm': videoIcon,
 
   // 压缩包
-  zip: zipIcon,
-  rar: zipIcon,
+  'zip': zipIcon,
+  'rar': zipIcon,
   '7z': zipIcon,
-  tar: zipIcon,
-  gz: zipIcon,
-  bz2: zipIcon,
-  xz: zipIcon,
-  dmg: zipIcon,
-  iso: zipIcon,
-  pkg: zipIcon,
+  'tar': zipIcon,
+  'gz': zipIcon,
+  'bz2': zipIcon,
+  'xz': zipIcon,
+  'dmg': zipIcon,
+  'iso': zipIcon,
+  'pkg': zipIcon,
 
   // 二进制
-  exe: binaryIcon,
-  bin: binaryIcon,
-  dll: binaryIcon,
-  dylib: binaryIcon,
-  so: binaryIcon,
-  wasm: binaryIcon,
+  'exe': binaryIcon,
+  'bin': binaryIcon,
+  'dll': binaryIcon,
+  'dylib': binaryIcon,
+  'so': binaryIcon,
+  'wasm': binaryIcon,
 };
 
 /** 特殊文件名映射（如 Dockerfile, .gitignore 等） */
 const SPECIAL_FILE_MAP: Record<string, IconifyIcon> = {
-  dockerfile: dockerIcon,
+  'dockerfile': dockerIcon,
   '.dockerignore': dockerIcon,
   '.gitignore': gitIcon,
   '.gitattributes': gitIcon,
@@ -249,12 +249,14 @@ const SPECIAL_FILE_MAP: Record<string, IconifyIcon> = {
  * @returns 小写扩展名（不带点），若无扩展名返回空字符串
  */
 export function getFileExtension(filenameOrPath: string): string {
-  if (!filenameOrPath) return '';
+  if (!filenameOrPath)
+    return '';
   const trimmed = filenameOrPath.trim();
   const lastSlash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
   const basename = lastSlash >= 0 ? trimmed.slice(lastSlash + 1) : trimmed;
   const lastDot = basename.lastIndexOf('.');
-  if (lastDot <= 0 || lastDot === basename.length - 1) return '';
+  if (lastDot <= 0 || lastDot === basename.length - 1)
+    return '';
   return basename.slice(lastDot + 1).toLowerCase();
 }
 
@@ -262,7 +264,8 @@ export function getFileExtension(filenameOrPath: string): string {
  * 获取文件 basename
  */
 function getBasename(filenameOrPath: string): string {
-  if (!filenameOrPath) return '';
+  if (!filenameOrPath)
+    return '';
   const trimmed = filenameOrPath.trim();
   const lastSlash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
   return (lastSlash >= 0 ? trimmed.slice(lastSlash + 1) : trimmed).toLowerCase();
@@ -293,4 +296,4 @@ export function getFileIcon(filenameOrPath: string, fileType?: string): IconifyI
   return defaultFileIcon;
 }
 
-export { defaultFolderIcon, defaultFileIcon };
+export { defaultFileIcon, defaultFolderIcon };

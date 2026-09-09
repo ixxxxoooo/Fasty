@@ -166,7 +166,8 @@ onUnmounted(() => {
       <button
         v-for="tab in tabs"
         :key="tab.key"
-        class="tab-btn" :class="[{ active: activeTab === tab.key }]"
+        class="tab-btn"
+        :class="[{ active: activeTab === tab.key }]"
         @click="activeTab = tab.key"
       >
         <component :is="tab.icon" :size="13" />
@@ -305,7 +306,7 @@ onUnmounted(() => {
               · {{ sysInfo.cpu.frequency }} MHz</span>
           </div>
           <div class="core-grid">
-            <div v-for="(usage, i) in sysInfo.cpu.per_core_usage" :key="i" class="core-item">
+            <div v-for="(usage, i) in sysInfo.cpu.per_core_usage" :key="`core-${i}`" class="core-item">
               <span class="core-label">{{ $t('systemInfo.coreLabel', { n: i }) }}</span>
               <div class="core-bar-wrap">
                 <div class="core-bar" :style="{ width: `${usage}%`, background: usageColor(usage) }" />

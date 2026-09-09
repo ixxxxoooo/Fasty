@@ -4,6 +4,7 @@
 import type { StickyNoteItem, StickyNoteSettings } from '../constants';
 import { computed, inject, onUnmounted, ref, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
+import { STORAGE_SAVE_DEBOUNCE_MS } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { DEFAULT_SETTINGS, getNextRandomColor } from '../constants';
 
@@ -249,10 +250,14 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
     unlistenSync = null;
   }
 
+  let settingsSaveTimer: ReturnType<typeof setTimeout> | undefined;
   watch(
     settings,
     () => {
-      void saveAllData();
+      clearTimeout(settingsSaveTimer);
+      settingsSaveTimer = setTimeout(() => {
+        void saveAllData();
+      }, STORAGE_SAVE_DEBOUNCE_MS);
     },
     { deep: true },
   );
@@ -268,6 +273,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
   );
 
   onUnmounted(() => {
+    clearTimeout(settingsSaveTimer);
     cleanupSyncListener();
     void saveAllData(false);
   });

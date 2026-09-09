@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- Hosts 切换 — 管理多套 hosts 方案，一键切换 -->
 <script setup lang="ts">
-import type { Ref } from 'vue';
 import { ChevronDown, ChevronRight, Play, Plus, Save, Trash2 } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -19,7 +18,7 @@ interface HostsScheme {
 }
 
 // eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
-const pluginData = inject<Ref<Record<string, any>>>('pluginData');
+const pluginData = inject<Record<string, any>>('pluginData', {});
 const schemes = ref<HostsScheme[]>([]);
 const currentHosts = ref('');
 const selectedId = ref<string | null>(null);
@@ -33,16 +32,14 @@ const defaultContent = computed(() => t('hosts.defaultContent'));
 
 /** 加载插件数据 */
 function loadData() {
-  if (pluginData?.value?.schemes) {
-    schemes.value = pluginData.value.schemes;
+  if (pluginData?.schemes) {
+    schemes.value = pluginData.schemes;
   }
 }
 
 /** 持久化方案列表 */
 function saveData() {
-  if (pluginData?.value) {
-    pluginData.value.schemes = schemes.value;
-  }
+  pluginData.schemes = schemes.value;
 }
 
 /** 统计方案有效记录数（非空、非注释行） */
