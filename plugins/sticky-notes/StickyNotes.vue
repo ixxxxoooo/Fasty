@@ -737,11 +737,15 @@ onMounted(async () => {
     // 忽略非 Tauri 环境
   }
 
-  window.addEventListener('keydown', onKeydown);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeydown);
+  }
 });
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown);
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', onKeydown);
+  }
   unlistenSync?.();
   if (hideBarTimer) {
     clearTimeout(hideBarTimer);

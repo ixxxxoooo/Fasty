@@ -296,7 +296,9 @@ function speakWord(word: string) {
 .sp-phonetic-tag {
   font-size: 11px;
   color: #86868b;
-  font-style: italic;
+  font-style: normal;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Arial Unicode MS', sans-serif;
+  letter-spacing: 0.2px;
 }
 
 .sp-voice-btn {

@@ -310,21 +310,6 @@ function playPronunciation(text?: string, lang: 'en-US' | 'en-GB' = 'en-US') {
   }
 }
 
-/** 一键唤起 AI 助手深度解析与场景造句 */
-function openAiDeepExplain() {
-  if (!currentResult.value?.word)
-    return;
-  const word = currentResult.value.word;
-  const prompt = `请帮我深入解析英文单词 "${word}"：\n1. 词根词缀与核心释义；\n2. 3个地道常用的经典例句及中文翻译；\n3. 常用短语搭配；\n4. 常见近义词辨析。`;
-  router.push({
-    path: '/plugin/ai-chat',
-    query: {
-      initialPrompt: prompt,
-      autoSubmit: 'true',
-    },
-  });
-}
-
 /** 快捷复制 */
 async function handleCopy(type: 'word' | 'definition', text: string) {
   if (!text)
@@ -554,11 +539,6 @@ onMounted(() => {
             </div>
 
             <div class="dict-action-btns">
-              <!-- AI 解析按钮 -->
-              <button class="dict-pill-btn ai-btn" :title="t('dictionary.aiExplainTooltip')" @click="openAiDeepExplain">
-                <Sparkles :size="13" class="text-purple" />
-                <span>{{ t('dictionary.aiExplain') }}</span>
-              </button>
               <button
                 class="dict-pill-btn"
                 :title="t('dictionary.copyWordTooltip')"
@@ -830,8 +810,9 @@ onMounted(() => {
 .candidate-phonetic {
   font-size: 11px;
   color: #86868b;
-  font-style: italic;
-  font-family: 'SF Pro Text', serif;
+  font-style: normal;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Arial Unicode MS', sans-serif;
+  letter-spacing: 0.2px;
 }
 
 .dict-candidate-item.is-selected .candidate-phonetic {
@@ -1013,11 +994,15 @@ onMounted(() => {
 }
 
 .dict-phonetic-badge {
+  display: inline-flex;
+  align-items: center;
   font-size: 13px;
-  color: #6e6e73;
-  font-style: italic;
-  font-family: 'SF Pro Text', serif;
-  background: rgba(0, 0, 0, 0.04);
+  font-weight: 500;
+  color: #48484a;
+  font-style: normal;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Arial Unicode MS', sans-serif;
+  letter-spacing: 0.3px;
+  background: rgba(0, 0, 0, 0.05);
   padding: 2px 8px;
   border-radius: 6px;
   white-space: nowrap;
@@ -1168,8 +1153,10 @@ onMounted(() => {
 }
 
 .chip-text {
-  font-style: italic;
-  font-family: 'SF Pro Text', serif;
+  font-style: normal;
+  font-weight: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Arial Unicode MS', sans-serif;
+  letter-spacing: 0.3px;
 }
 
 .chip-voice-btn {
