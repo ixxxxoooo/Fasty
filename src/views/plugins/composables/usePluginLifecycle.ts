@@ -182,7 +182,6 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
           if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main')) {
             await mainWin.hide();
           }
-          // 切回首页但不 clearSearch，避免主窗未藏住时列表被掏空
           router.push('/');
           return;
         }

@@ -32,7 +32,6 @@ interface UseLauncherLifecycleOptions {
   handleFileDrop: (paths: string[]) => void
   cleanupDragListeners: () => void
   cleanupFileSearch: () => void
-  scrollToTop?: () => void
 }
 
 export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
@@ -51,7 +50,6 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     handleFileDrop,
     cleanupDragListeners,
     cleanupFileSearch,
-    scrollToTop,
   } = options;
 
   const searchStore = useSearchStore();
@@ -72,7 +70,6 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     showActionPanel.value = false;
     resetMatchPanel();
     resetVisibleCount();
-    scrollToTop?.();
   }
 
   /** Launcher 挂载时加载默认列表与设置 */
@@ -81,7 +78,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     registerGlobalListeners();
     hideRouteCover();
 
-    // 事件监听并行注册，不阻塞 notify_launcher_ui_ready
+    // 事件监听并行注册，不阻塞 notify_launcher_ui_ready（窗口 show 不受 IPC 排队拖累）
     const registerListeners = async () => {
       try {
         const unlistenIndex = await listen('plugin-index-ready', () => {
@@ -91,21 +88,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
           }
         });
         const unlistenShown = await listen('fasty:window-shown', () => {
-          logger.warn(
-            'launcher',
-            `[window-shown] route=${route.path}, plugins=${pluginsStore.plugins.length}, recent=${recentStore.topRecent.length}`,
-          );
           if (route.path === '/') {
-            clearLauncherState();
             focusSearchInput(true);
-            // 后台刷新默认列表（IPC 返回前 displayResults 仍有 pluginsStore 兜底）
-            void loadDefaultPluginItems();
-            try {
-              void invoke('set_expend_height', { height: STANDARD_HEIGHT });
-            }
-            catch (e: unknown) {
-              logger.debug('launcher', '恢复窗口高度失败（非 Tauri 环境可忽略）', e);
-            }
           }
         });
         const unlistenTauriFocus = await listen('tauri://focus', () => {
@@ -131,7 +115,8 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     void loadDefaultPluginItems();
     clearLauncherState();
 
-    // 等浏览器完成首帧合成（2 个 rAF）后再放行
+    // 窗口 show 信号与数据加载解耦：等浏览器完成首帧合成（2 个 rAF）后再放行，
+    // 避免 Rust show 时 WebView 尚未绘制首帧导致白屏闪烁
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -193,7 +178,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     focusSearchInput(false);
   });
 
-  /** KeepAlive 进入后台时卸载监听 */
+  /** KeepAlive 进入后台时卸载监听，彻底释放全局按键与焦点控制权 */
   onDeactivated(() => {
     unregisterGlobalListeners();
   });

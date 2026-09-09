@@ -30,7 +30,6 @@ const searchStore = useSearchStore();
 const recentStore = useRecentStore();
 
 const showActionPanel = ref(false);
-const searchResultsRef = ref<InstanceType<typeof SearchResults> | null>(null);
 
 // ── 焦点管理 ──
 const { searchInputRef, focusSearchInput, handleContainerClick, onWindowFocus } = useLauncherFocus(route);
@@ -126,7 +125,6 @@ const { clearLauncherState } = useLauncherLifecycle({
   handleFileDrop,
   cleanupDragListeners,
   cleanupFileSearch,
-  scrollToTop: () => searchResultsRef.value?.scrollToTop(),
 });
 
 clearLauncherStateRef = clearLauncherState;
@@ -174,7 +172,6 @@ const actions = computed<ActionItem[]>(() => [
     />
     <!-- 搜索结果 / 最近使用列表 — 始终渲染 -->
     <SearchResults
-      ref="searchResultsRef"
       :results="displayResults"
       :file-results="hasQuery && !pastedImage ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
@@ -234,8 +231,6 @@ const actions = computed<ActionItem[]>(() => [
 .launcher {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
   height: 100%;
   position: relative;
   background: var(--color-bg-primary);
