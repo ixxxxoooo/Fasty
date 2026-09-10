@@ -50,9 +50,9 @@ pub async fn get_plugins_lite() -> Vec<PluginListItem> {
 #[tauri::command]
 pub async fn get_default_plugin_items() -> Vec<SearchItem> {
     tokio::task::spawn_blocking(|| {
-        // 前端已有 bootCache 缓存 + 骨架占位兜底：未就绪时先返回空，
-        // 由 plugin-index-ready 事件驱动前端异步刷新，避免首帧 IPC 挂起 5s
-        wait_plugin_manager_ready(120);
+        // 与 get_plugins 对齐：等插件管理器就绪后再取列表。
+        // 原先仅等 120ms，冷启动/分离窗竞态下常返回空，前端只剩「最近使用」+ 大片空白。
+        wait_plugin_manager_ready(5000);
         let pm = get_plugin_manager();
         let pm = pm.lock().expect("插件管理器锁被污染");
         let mut items = Vec::new();

@@ -84,18 +84,37 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
     return displayResults.value[searchStore.selectedIndex] ?? null;
   });
 
-  /** 加载默认插件列表（先展示缓存，再后台刷新） */
+  /** 加载默认插件列表（空结果时短暂重试，并用 pluginsStore 兜底写入） */
   async function loadDefaultPluginItems() {
     try {
       if (defaultPluginItems.value.length === 0 && !hasQuery.value) {
         isListLoading.value = true;
       }
-      const items = await getDefaultPluginItems();
+
+      let items: SearchItem[] = [];
+      for (let attempt = 0; attempt < 3; attempt++) {
+        items = await getDefaultPluginItems();
+        if (items.length > 0)
+          break;
+        if (attempt < 2) {
+          await new Promise<void>(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+        }
+      }
+
+      // IPC 仍空时，用已加载的 pluginsStore 兜底写入，保证列表可渲染
+      if (items.length === 0) {
+        const fromStore = buildDefaultItemsFromPlugins(pluginsStore.plugins);
+        if (fromStore.length > 0) {
+          items = fromStore;
+          logger.info('launcher', `默认列表 IPC 为空，已用 pluginsStore 兜底 ${items.length} 条`);
+        }
+      }
+
       isListLoading.value = false;
       if (items.length === 0) {
-        if (defaultPluginItems.value.length === 0) {
-          logger.warn('launcher', '默认插件列表为空（可能仍在初始化）');
-        }
+        logger.warn('launcher', '默认插件列表为空（IPC 与 store 均无数据）', {
+          storePlugins: pluginsStore.plugins.length,
+        });
         return;
       }
       defaultPluginItems.value = items;
@@ -105,6 +124,14 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
       isListLoading.value = false;
       logger.error('launcher', '加载默认插件列表失败', e);
     }
+  }
+
+  /** 确保插件 store 与默认列表都就绪（呼出/激活时调用） */
+  async function ensureDefaultListReady() {
+    if (pluginsStore.plugins.length === 0) {
+      await pluginsStore.loadPlugins(true);
+    }
+    await loadDefaultPluginItems();
   }
 
   /** 插件启用/禁用状态变化后，重新拉取后端过滤结果 */
@@ -146,6 +173,7 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
     defaultPluginItems,
     isListLoading,
     loadDefaultPluginItems,
+    ensureDefaultListReady,
     handleLoadMore,
     resetVisibleCount,
   };

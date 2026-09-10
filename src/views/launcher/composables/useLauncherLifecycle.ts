@@ -24,7 +24,8 @@ interface UseLauncherLifecycleOptions {
   focusSearchInput: (selectAll?: boolean) => void
   registerGlobalListeners: () => void
   unregisterGlobalListeners: () => void
-  loadDefaultPluginItems: () => Promise<void>
+  /** 确保 pluginsStore + 默认列表就绪 */
+  ensureDefaultListReady: () => Promise<void>
   resetFileSearch: () => void
   resetPastedImage: () => void
   resetMatchPanel: () => void
@@ -42,7 +43,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     focusSearchInput,
     registerGlobalListeners,
     unregisterGlobalListeners,
-    loadDefaultPluginItems,
+    ensureDefaultListReady,
     resetFileSearch,
     resetPastedImage,
     resetMatchPanel,
@@ -90,20 +91,25 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     const registerListeners = async () => {
       try {
         const unlistenIndex = await listen('plugin-index-ready', () => {
-          void loadDefaultPluginItems();
-          if (pluginsStore.plugins.length === 0) {
-            void pluginsStore.loadPlugins(true);
-          }
+          void ensureDefaultListReady();
         });
         const unlistenTauriFocus = await listen('tauri://focus', () => {
           if (route.path === '/') {
             focusSearchInput();
           }
         });
-        // 窗口重显：补拉默认列表，避免 autoOpen 分离窗后只剩「最近使用」+ 大片空白
+        // 窗口重显：恢复标准高度 + 补齐默认列表，避免只剩「最近使用」+ 大片空白
         const unlistenShown = await listen('fasty:window-shown', () => {
           if (route.path === '/') {
-            void loadDefaultPluginItems();
+            void ensureDefaultListReady();
+            void (async () => {
+              try {
+                await invoke('set_expend_height', { height: STANDARD_HEIGHT });
+              }
+              catch (e: unknown) {
+                logger.debug('launcher', '恢复窗口高度失败（可忽略）', e);
+              }
+            })();
           }
         });
         eventUnlisteners.push(unlistenIndex, unlistenTauriFocus, unlistenShown);
@@ -122,7 +128,7 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     if (pluginsStore.plugins.length === 0 && !pluginsStore.isLoading) {
       void pluginsStore.loadPlugins();
     }
-    void loadDefaultPluginItems();
+    void ensureDefaultListReady();
     clearLauncherState();
 
     // 窗口 show 信号与数据加载解耦：等浏览器完成首帧合成（2 个 rAF）后再放行，
@@ -181,13 +187,13 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     cleanupDragListeners();
   });
 
-  /** KeepAlive 从插件返回时揭开遮罩、清空状态、补拉默认列表并重新聚焦 */
+  /** KeepAlive 从插件返回时揭开遮罩、清空状态、补齐默认列表并重新聚焦 */
   onActivated(() => {
     hideRouteCover();
     clearLauncherState();
     registerGlobalListeners();
     focusSearchInput(false);
-    void loadDefaultPluginItems();
+    void ensureDefaultListReady();
   });
 
   /** KeepAlive 进入后台时卸载监听，彻底释放全局按键与焦点控制权 */

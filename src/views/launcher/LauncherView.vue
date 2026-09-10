@@ -58,7 +58,7 @@ const {
   hasQuery,
   selectedItem,
   isListLoading,
-  loadDefaultPluginItems,
+  ensureDefaultListReady,
   handleLoadMore,
   resetVisibleCount,
 } = useLauncherDisplay({ pastedImage, imageActionItems });
@@ -116,7 +116,7 @@ const { clearLauncherState } = useLauncherLifecycle({
   focusSearchInput,
   registerGlobalListeners,
   unregisterGlobalListeners,
-  loadDefaultPluginItems,
+  ensureDefaultListReady,
   resetFileSearch,
   resetPastedImage,
   resetMatchPanel,
