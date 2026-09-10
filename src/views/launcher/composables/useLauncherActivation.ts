@@ -7,6 +7,7 @@ import { hideWindow, openApp } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
 import { useSearchStore } from '@/stores/search';
+import { looksLikeJsonPayload } from '@/utils/jsonPayload';
 import { logger } from '@/utils/logger';
 import { openPluginPage } from '@/utils/openPlugin';
 
@@ -135,6 +136,14 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
         const query: Record<string, string> = {};
         if (commandName)
           query.command = commandName;
+
+        // JSON 格式化：搜索框里若是 JSON 内容，一并带入插件（对齐粘贴匹配体验）
+        const rawQuery = searchStore.query.trim();
+        if (item.plugin_id === 'json-formatter' && looksLikeJsonPayload(rawQuery)) {
+          query.initialContent = rawQuery;
+          query.text = rawQuery;
+        }
+
         await openPluginPage(router, item.plugin_id, query);
         clearLauncherState();
       }

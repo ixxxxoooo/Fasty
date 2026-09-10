@@ -282,12 +282,12 @@ const actions = computed<ActionItem[]>(() => [
 }
 
 .match-panel {
-  width: 340px;
+  width: 360px;
   max-height: 400px;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-lg, 12px);
   border: 1px solid var(--color-border-light);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--color-text-primary) 12%, transparent);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -297,7 +297,7 @@ const actions = computed<ActionItem[]>(() => [
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 10px 12px 10px 14px;
   border-bottom: 1px solid var(--color-border-light);
 }
 
@@ -308,33 +308,41 @@ const actions = computed<ActionItem[]>(() => [
 }
 
 .match-panel-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
   border: none;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 18px;
+  font-size: 16px;
   cursor: pointer;
-  padding: 0 4px;
   line-height: 1;
+  transition: all 0.1s;
 }
 
 .match-panel-close:hover {
+  background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
 }
 
 .match-panel-list {
   overflow-y: auto;
-  padding: 4px;
+  padding: 6px;
 }
 
 .match-panel-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-md, 6px);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: left;
   transition: background 0.1s;
@@ -348,6 +356,10 @@ const actions = computed<ActionItem[]>(() => [
   font-size: 13px;
   color: var(--color-text-primary);
   font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .match-item-plugin {

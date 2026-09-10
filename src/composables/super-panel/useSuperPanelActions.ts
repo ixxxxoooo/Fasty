@@ -5,6 +5,7 @@ import type { SmartPreview } from '@/services/tauri';
 import type { ContentMatchResult } from '@/types';
 import { invoke } from '@tauri-apps/api/core';
 import {
+  Braces,
   Calculator,
   Clock,
   Copy,
@@ -166,6 +167,32 @@ export function useSuperPanelActions(options: UseSuperPanelActionsOptions) {
                   isLoading: false,
                 };
               },
+            });
+          }
+          break;
+
+        case 'Json':
+          if (p.formatted) {
+            actions.push({
+              id: 'preview-json',
+              label: t('superPanel.action.previewJson'),
+              icon: Braces,
+              typeBadge: p.line_count ? `${p.line_count} ${t('superPanel.preview.lines')}` : 'JSON',
+              action: () => {
+                inlineAction.value = {
+                  type: 'transform',
+                  title: t('superPanel.preview.json'),
+                  content: p.formatted!,
+                  isLoading: false,
+                };
+              },
+            });
+            actions.push({
+              id: 'copy-formatted-json',
+              label: t('superPanel.action.copyFormattedJson'),
+              icon: Copy,
+              typeBadge: 'JSON',
+              action: () => copyToClipboard(p.formatted!),
             });
           }
           break;

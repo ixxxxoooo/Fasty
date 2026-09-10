@@ -4,6 +4,7 @@
 import type { SmartPreview } from '@/services/tauri';
 import {
   BookOpen,
+  Braces,
   Calculator,
   Copy,
   ExternalLink,
@@ -200,6 +201,31 @@ function speakWord(word: string) {
       </button>
     </div>
 
+    <!-- JSON 格式化预览 -->
+    <div v-else-if="primaryPreview.type === 'Json'" class="sp-card-json">
+      <div class="sp-card-icon json">
+        <Braces :size="18" />
+      </div>
+      <div class="sp-card-info">
+        <div class="sp-card-title-row">
+          <span class="sp-card-title">{{ t('superPanel.preview.json') }}</span>
+          <span v-if="primaryPreview.line_count" class="sp-lang-tag json">
+            {{ primaryPreview.line_count }} {{ t('superPanel.preview.lines') }}
+          </span>
+        </div>
+        <pre class="sp-card-json-preview" :title="primaryPreview.formatted">{{ primaryPreview.formatted }}</pre>
+      </div>
+      <div class="sp-card-actions">
+        <button
+          class="sp-pill-btn"
+          :title="t('superPanel.action.copyFormattedJson')"
+          @click="emit('copy', primaryPreview.formatted || '')"
+        >
+          <Copy :size="12" />
+        </button>
+      </div>
+    </div>
+
     <!-- JWT Token -->
     <div v-else-if="primaryPreview.type === 'Jwt'" class="sp-card-jwt">
       <div class="sp-card-icon">
@@ -218,9 +244,12 @@ function speakWord(word: string) {
       </span>
     </div>
 
-    <!-- 默认 URL / 邮箱 / 时间戳 -->
+    <!-- 默认 URL / 邮箱 / 时间戳（排除 Json，避免把格式化 JSON 整段塞进标题） -->
     <div
-      v-else-if="primaryPreview.url || primaryPreview.formatted || primaryPreview.email || primaryPreview.ip"
+      v-else-if="
+        primaryPreview.type !== 'Json'
+          && (primaryPreview.url || primaryPreview.formatted || primaryPreview.email || primaryPreview.ip)
+      "
       class="sp-card-generic"
     >
       <div class="sp-card-icon">
