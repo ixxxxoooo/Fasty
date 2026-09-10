@@ -71,15 +71,15 @@ const { t } = useI18n();
   background: rgba(0, 0, 0, 0.04);
 }
 .sp-action.active {
-  background: #007aff;
+  background: var(--color-accent);
 }
 .sp-action.active .sp-action-label,
 .sp-action.active .sp-action-key {
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 .sp-action.active .sp-action-icon-wrap {
   background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 .sp-action.active .sp-action-badge {
   background: rgba(255, 255, 255, 0.2);
@@ -97,7 +97,7 @@ const { t } = useI18n();
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6e6e73;
+  color: var(--color-text-secondary);
   flex-shrink: 0;
 }
 .sp-action-body {
@@ -110,7 +110,7 @@ const { t } = useI18n();
 .sp-action-label {
   font-size: 13px;
   font-weight: 500;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -120,18 +120,18 @@ const { t } = useI18n();
   padding: 1px 5px;
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.05);
-  color: #86868b;
+  color: var(--color-text-muted);
   flex-shrink: 0;
 }
 .sp-action-source {
   font-size: 11px;
-  color: #86868b;
+  color: var(--color-text-muted);
   flex-shrink: 0;
 }
 .sp-action-key {
   font-size: 10px;
   font-weight: 600;
-  color: #86868b;
+  color: var(--color-text-muted);
   width: 16px;
   text-align: right;
   flex-shrink: 0;
@@ -144,7 +144,7 @@ const { t } = useI18n();
   justify-content: center;
   gap: 4px;
   padding: 24px 16px;
-  color: #86868b;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 .sp-empty-icon {
@@ -153,24 +153,13 @@ const { t } = useI18n();
 </style>
 
 <style>
-:root.dark .sp-action-label {
-  color: #f5f5f7;
-}
-:root.dark .sp-action-source {
-  color: #98989d;
-}
 :root.dark .sp-action-icon-wrap {
   background: rgba(255, 255, 255, 0.08);
-  color: #98989d;
 }
 :root.dark .sp-action:hover {
   background: rgba(255, 255, 255, 0.06);
 }
-:root.dark .sp-action.active {
-  background: #0a84ff;
-}
 :root.dark .sp-action-badge {
   background: rgba(255, 255, 255, 0.08);
-  color: #98989d;
 }
 </style>

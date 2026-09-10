@@ -152,7 +152,7 @@
   cursor: not-allowed;
 }
 .ocr-p-btn .ok {
-  color: #34c759;
+  color: var(--color-success);
 }
 .ocr-p-status {
   padding: 8px 10px;

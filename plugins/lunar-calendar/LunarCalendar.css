@@ -360,7 +360,7 @@
   font-weight: 600;
 }
 .cal-yjh-label.good {
-  color: #34c759;
+  color: var(--color-success);
 }
 .cal-yjh-label.bad {
   color: var(--color-error);

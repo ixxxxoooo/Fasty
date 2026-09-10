@@ -1,26 +1,13 @@
-:root.dark .sp-context-snippet,
-:root.dark .sp-card-sub,
-:root.dark .sp-math-expr {
-  color: #98989d;
-}
-:root.dark .sp-card-title {
-  color: #f5f5f7;
-}
 :root.dark .sp-spotlight-card {
   background: rgba(44, 44, 46, 0.6);
   border-color: rgba(255, 255, 255, 0.08);
 }
 :root.dark .sp-pill-btn {
-  background: #2c2c2e;
+  background: var(--color-bg-secondary);
   border-color: rgba(255, 255, 255, 0.15);
-  color: #f5f5f7;
 }
 :root.dark .sp-pill-btn:hover {
-  background: #3a3a3c;
-}
-:root.dark .sp-pill-btn.primary {
-  background: #0a84ff;
-  color: #fff;
+  background: var(--color-bg-tertiary);
 }
 :root.dark .sp-card-icon.translation {
   background: rgba(94, 92, 230, 0.2);
@@ -30,16 +17,11 @@
   background: rgba(16, 185, 129, 0.2);
   color: #34d399;
 }
-:root.dark .sp-phonetic-tag {
-  color: #98989d;
-}
 :root.dark .sp-voice-btn {
   background: rgba(255, 255, 255, 0.1);
-  color: #a1a1a6;
 }
 :root.dark .sp-voice-btn:hover {
   background: rgba(10, 132, 255, 0.25);
-  color: #0a84ff;
 }
 :root.dark .sp-lang-tag {
   background: rgba(94, 92, 230, 0.25);

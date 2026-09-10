@@ -155,13 +155,13 @@ const {
 }
 
 .diff-badge.added {
-  background: color-mix(in srgb, #34c759 12%, transparent);
-  color: #34c759;
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  color: var(--color-success);
 }
 
 .diff-badge.removed {
-  background: color-mix(in srgb, #ff3b30 12%, transparent);
-  color: #ff3b30;
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
 }
 
 .editors-container {

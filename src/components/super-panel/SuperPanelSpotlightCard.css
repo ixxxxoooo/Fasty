@@ -6,14 +6,14 @@
 }
 
 .sp-snippet-icon {
-  color: #86868b;
+  color: var(--color-text-muted);
   flex-shrink: 0;
 }
 
 .sp-context-snippet {
   flex: 1;
   font-size: 12px;
-  color: #6e6e73;
+  color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -54,7 +54,7 @@
 
 .sp-phonetic-tag {
   font-size: 11px;
-  color: #86868b;
+  color: var(--color-text-muted);
   font-style: normal;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Arial Unicode MS', sans-serif;
   letter-spacing: 0.2px;
@@ -69,7 +69,7 @@
   border-radius: 4px;
   border: none;
   background: rgba(0, 0, 0, 0.05);
-  color: #6e6e73;
+  color: var(--color-text-secondary);
   cursor: pointer;
   padding: 0;
   transition: all 0.12s;
@@ -77,7 +77,7 @@
 
 .sp-voice-btn:hover {
   background: rgba(0, 122, 255, 0.15);
-  color: #007aff;
+  color: var(--color-accent);
 }
 
 .sp-card-title-row {
@@ -115,7 +115,7 @@
   height: 28px;
   border-radius: 6px;
   background: rgba(0, 122, 255, 0.08);
-  color: #007aff;
+  color: var(--color-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -132,7 +132,7 @@
 .sp-card-title {
   font-size: 13px;
   font-weight: 600;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -140,7 +140,7 @@
 
 .sp-card-sub {
   font-size: 11px;
-  color: #86868b;
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -148,13 +148,13 @@
 
 .sp-math-expr {
   font-size: 11px;
-  color: #86868b;
+  color: var(--color-text-muted);
 }
 
 .sp-math-result {
   font-size: 16px;
   font-weight: 700;
-  color: #007aff;
+  color: var(--color-accent);
   font-family:
     'SF Pro Display',
     -apple-system,
@@ -168,31 +168,31 @@
   gap: 4px;
   padding: 4px 8px;
   border: 0.5px solid rgba(0, 0, 0, 0.1);
-  background: #ffffff;
+  background: var(--color-bg-primary);
   border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   cursor: pointer;
   transition: all 0.12s;
   flex-shrink: 0;
 }
 .sp-pill-btn:hover {
-  background: #f5f5f7;
+  background: var(--color-bg-secondary);
   border-color: rgba(0, 122, 255, 0.3);
-  color: #007aff;
+  color: var(--color-accent);
 }
 .sp-pill-btn.primary {
-  background: #007aff;
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   border: none;
 }
 .sp-pill-btn.primary:hover {
-  background: #0062cc;
+  background: var(--color-accent-hover);
 }
 .sp-pill-btn.ai {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  color: #fff;
+  color: var(--color-on-accent);
   border: none;
 }
 .sp-pill-btn.ai:hover {
@@ -201,7 +201,7 @@
 }
 :root.dark .sp-pill-btn.ai {
   background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .sp-status-tag {
@@ -213,9 +213,9 @@
 }
 .sp-status-tag.success {
   background: rgba(52, 199, 89, 0.12);
-  color: #28cd41;
+  color: var(--color-success);
 }
 .sp-status-tag.warn {
   background: rgba(255, 149, 0, 0.12);
-  color: #ff9500;
+  color: var(--color-warning);
 }

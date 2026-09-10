@@ -99,7 +99,7 @@ const { t } = useI18n();
   gap: 4px;
   padding: 2px 7px;
   background: rgba(0, 122, 255, 0.1);
-  color: #007aff;
+  color: var(--color-accent);
   font-size: 11px;
   font-weight: 600;
   border-radius: 12px;
@@ -126,18 +126,18 @@ const { t } = useI18n();
   border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
-  color: #86868b;
+  color: var(--color-text-muted);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .sp-tab-btn:hover {
-  color: #1d1d1f;
+  color: var(--color-text-primary);
 }
 
 .sp-tab-btn.active {
-  background: #ffffff;
-  color: #1d1d1f;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   font-weight: 600;
 }
@@ -146,7 +146,7 @@ const { t } = useI18n();
   font-size: 10px;
   padding: 2px 6px;
   background: rgba(0, 122, 255, 0.1);
-  color: #007aff;
+  color: var(--color-accent);
   border-radius: 6px;
   font-weight: 600;
   margin-left: 4px;
@@ -160,7 +160,7 @@ const { t } = useI18n();
   height: 20px;
   border: none;
   background: transparent;
-  color: #86868b;
+  color: var(--color-text-muted);
   border-radius: 50%;
   cursor: pointer;
   transition:
@@ -169,7 +169,7 @@ const { t } = useI18n();
 }
 .sp-close-btn:hover {
   background: rgba(0, 0, 0, 0.06);
-  color: #1d1d1f;
+  color: var(--color-text-primary);
 }
 
 .sp-dock-header {
@@ -185,12 +185,12 @@ const { t } = useI18n();
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
 }
 .sp-icon-btn {
   border: none;
   background: transparent;
-  color: #86868b;
+  color: var(--color-text-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
@@ -203,11 +203,11 @@ const { t } = useI18n();
 }
 .sp-icon-btn:hover {
   background: rgba(0, 0, 0, 0.06);
-  color: #1d1d1f;
+  color: var(--color-text-primary);
 }
 
 .sp-accent-color {
-  color: #007aff;
+  color: var(--color-accent);
 }
 </style>
 
@@ -218,23 +218,12 @@ const { t } = useI18n();
 }
 :root.dark .sp-source-badge {
   background: rgba(10, 132, 255, 0.15);
-  color: #0a84ff;
-}
-:root.dark .sp-dock-title {
-  color: #f5f5f7;
 }
 :root.dark .sp-tab-segment {
   background: rgba(255, 255, 255, 0.08);
 }
-:root.dark .sp-tab-btn {
-  color: #98989d;
-}
-:root.dark .sp-tab-btn:hover {
-  color: #f5f5f7;
-}
 :root.dark .sp-tab-btn.active {
   background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 </style>

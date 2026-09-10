@@ -136,7 +136,7 @@ const { t } = useI18n();
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  color: #007aff;
+  color: var(--color-accent);
   letter-spacing: 0.3px;
   white-space: nowrap;
 }
@@ -170,16 +170,16 @@ const { t } = useI18n();
 }
 .sp-mini-btn:hover {
   background: rgba(0, 0, 0, 0.08);
-  color: #1d1d1f;
+  color: var(--color-text-primary);
 }
 .sp-mini-btn.highlight {
   background: rgba(0, 122, 255, 0.1);
-  color: #007aff;
+  color: var(--color-accent);
   font-weight: 600;
 }
 .sp-mini-btn.highlight:hover {
-  background: #007aff;
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 .sp-mini-btn.ai-switch {
   background: rgba(139, 92, 246, 0.12);
@@ -188,20 +188,20 @@ const { t } = useI18n();
 }
 .sp-mini-btn.ai-switch:hover {
   background: #8b5cf6;
-  color: #fff;
+  color: var(--color-on-accent);
 }
 .sp-inline-loading {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #86868b;
+  color: var(--color-text-muted);
   padding: 4px 0;
 }
 .sp-inline-body {
   font-size: 12.5px;
   line-height: 1.45;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   word-break: break-word;
   user-select: text;
   max-height: 120px;
@@ -219,26 +219,26 @@ const { t } = useI18n();
   gap: 4px;
   padding: 4px 8px;
   border: 0.5px solid rgba(0, 0, 0, 0.1);
-  background: #ffffff;
+  background: var(--color-bg-primary);
   border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   cursor: pointer;
   transition: all 0.12s;
   flex-shrink: 0;
 }
 .sp-pill-btn.primary {
-  background: #007aff;
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   border: none;
 }
 .sp-pill-btn.primary:hover {
-  background: #0062cc;
+  background: var(--color-accent-hover);
 }
 
 .sp-accent-color {
-  color: #007aff;
+  color: var(--color-accent);
 }
 .sp-ai-color {
   color: #8b5cf6;
@@ -258,12 +258,9 @@ const { t } = useI18n();
   background: rgba(44, 44, 46, 0.6);
   border-color: rgba(255, 255, 255, 0.08);
 }
-:root.dark .sp-inline-body {
-  color: #f5f5f7;
-}
 :root.dark .sp-mini-btn {
   background: rgba(255, 255, 255, 0.08);
-  color: #98989d;
+  color: var(--color-text-secondary);
 }
 :root.dark .sp-mini-btn.ai-switch {
   background: rgba(167, 139, 250, 0.18);
@@ -271,15 +268,10 @@ const { t } = useI18n();
 }
 :root.dark .sp-mini-btn.ai-switch:hover {
   background: #8b5cf6;
-  color: #fff;
+  color: var(--color-on-accent);
 }
 :root.dark .sp-pill-btn {
-  background: #2c2c2e;
+  background: var(--color-bg-secondary);
   border-color: rgba(255, 255, 255, 0.15);
-  color: #f5f5f7;
-}
-:root.dark .sp-pill-btn.primary {
-  background: #0a84ff;
-  color: #fff;
 }
 </style>

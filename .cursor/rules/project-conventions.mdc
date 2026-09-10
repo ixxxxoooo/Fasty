@@ -208,19 +208,23 @@ Fasty 采用**双轨制插件架构**（内置核心原生插件 + 外部第三�
 
 ### 11. CSS 与设计系统规范
 
-**核心原则：Token 驱动、主题安全、零硬编码色值**
+**核心原则：Token 驱动、主题安全、零硬编码视觉参数**
 
-1. **禁止硬编码色值**：所有颜色必须引用 `--color-*` CSS 变量（Design Token），禁止直接使用 `#1c1c1e`、`#007aff` 等 hex/rgb 值。
+> 完整 UI / 视觉 / 交互规范见 **docs/ui-guidelines.md**；Design Token 定义源为 `src/assets/main.css`。本节为摘要，冲突时以完整规范为准。
+
+1. **零硬编码**：颜色、圆角、阴影、字号、字重、行高、间距、时长、模糊一律引用 `--color-*` / `--text-*` / `--space-*` / `--radius-*` / `--shadow-*` / `--duration-*` / `--blur-*` 等 Token，禁止写死 hex/rgb/px。
    - 唯一豁免：Canvas 绘图 API 中需要运行时计算的色值（需注释说明 `// Canvas 绘图需要，非主题色`）。
-2. **动态样式使用 Token**：`:style` 绑定中的颜色也必须引用 CSS 变量（通过 `getComputedStyle` 或 `var()` 读取）。
-3. **静态内联 style 改 class**：`style="flex: 1"` 等固定布局属性改为 Tailwind utility class 或 scoped CSS class，禁止静态内联样式。
-4. **Style 块外提阈值**：`<style scoped>` 超过 200 行时，提取为同目录 `{ComponentName}.css` 并在组件中 `@import`。
-5. **主题变量去重**：`:root`、`:root.light`、`:root.dark` 三套 token 定义利用 CSS 层叠继承精简，避免大段重复赋值。
-6. **组件间禁止样式穿透**：禁止使用 `:deep()` 穿透修改子组件样式（封装第三方库如 CodeMirror/TipTap 除外，需注释说明）。
-7. **Tailwind 与 scoped CSS 共存规则**：
+2. **深浅色双模式**：新增 Token 必须同时补齐浅色与深色值；新组件必须在两种模式下自测。
+3. **动态样式使用 Token**：`:style` 绑定中的颜色也必须引用 CSS 变量（通过 `getComputedStyle` 或 `var()` 读取）。
+4. **静态内联 style 改 class**：`style="flex: 1"` 等固定布局属性改为 Tailwind utility class 或 scoped CSS class，禁止静态内联样式。
+5. **Style 块外提阈值**：`<style scoped>` 超过 200 行时，提取为同目录 `{ComponentName}.css` 并在组件中 `@import`。
+6. **主题变量去重**：`:root`、`:root.light`、`:root.dark` 三套 token 定义利用 CSS 层叠继承精简，避免大段重复赋值。
+7. **组件间禁止样式穿透**：禁止使用 `:deep()` 穿透修改子组件样式（封装第三方库如 CodeMirror/TipTap 除外，需注释说明）。
+8. **Tailwind 与 scoped CSS 共存规则**：
    - 布局、间距、flex/grid → 优先用 Tailwind utility
    - 复杂动画、伪元素、token 引用 → 用 scoped CSS
    - 禁止同一属性在 Tailwind class 和 scoped CSS 中重复定义
+9. **滚动条统一**：禁止组件内自定义 `::-webkit-scrollbar`，统一使用 `main.css` 全局细胶囊样式。
 
 ---
 

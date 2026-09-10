@@ -117,7 +117,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 .sp-section-heading {
   font-size: 11px;
   font-weight: 600;
-  color: #86868b;
+  color: var(--color-text-muted);
   margin-bottom: 6px;
   letter-spacing: 0.2px;
 }
@@ -144,7 +144,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   transition: all 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .sp-tool-card:hover {
-  background: #ffffff;
+  background: var(--color-bg-primary);
   border-color: rgba(0, 122, 255, 0.3);
   transform: translateY(-2px);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
@@ -154,7 +154,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   height: 32px;
   border-radius: 8px;
   background: rgba(0, 122, 255, 0.08);
-  color: #007aff;
+  color: var(--color-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -162,7 +162,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 .sp-tool-name {
   font-size: 11px;
   font-weight: 500;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   white-space: nowrap;
 }
 
@@ -190,17 +190,17 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   background: rgba(0, 0, 0, 0.04);
 }
 .sp-recent-icon {
-  color: #86868b;
+  color: var(--color-text-muted);
 }
 .sp-recent-name {
   font-size: 12px;
-  color: #1d1d1f;
+  color: var(--color-text-primary);
   font-weight: 500;
   flex: 1;
 }
 .sp-recent-sub {
   font-size: 11px;
-  color: #86868b;
+  color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -236,7 +236,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   gap: 4px;
   font-size: 10px;
   font-weight: 600;
-  color: #86868b;
+  color: var(--color-text-muted);
 }
 .sp-clip-copy-btn {
   display: inline-flex;
@@ -244,7 +244,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   gap: 3px;
   border: none;
   background: rgba(0, 0, 0, 0.05);
-  color: #007aff;
+  color: var(--color-accent);
   font-size: 10px;
   font-weight: 500;
   padding: 2px 6px;
@@ -265,13 +265,6 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 </style>
 
 <style>
-:root.dark .sp-tool-name,
-:root.dark .sp-recent-name {
-  color: #f5f5f7;
-}
-:root.dark .sp-recent-sub {
-  color: #98989d;
-}
 :root.dark .sp-tool-card {
   background: rgba(44, 44, 46, 0.6);
   border-color: rgba(255, 255, 255, 0.08);
@@ -287,7 +280,6 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 }
 :root.dark .sp-clip-copy-btn {
   background: rgba(255, 255, 255, 0.08);
-  color: #0a84ff;
 }
 :root.dark .sp-clip-copy-btn:hover {
   background: rgba(10, 132, 255, 0.2);

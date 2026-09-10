@@ -443,6 +443,7 @@ pnpm test
 ## 文档索引
 
 - [开发进度.md](./开发进度.md) — 以代码为准的进度真相源（含 26 个内置插件清单）
+- [docs/ui-guidelines.md](./docs/ui-guidelines.md) — **UI / 视觉 / 交互唯一权威规范（Design Tokens、组件、反模式、Checklist）**
 - [20260905_Fasty开发设计规范.md](./.specstory/history/docs/20260905_Fasty开发设计规范.md) — 产品/设计/UI/数据/测试全量规范
 - [20260905_Fasty插件开发指南.md](./.specstory/history/docs/20260905_Fasty插件开发指南.md) — 插件 plugin.json 规范 + 系统 API + 示例
 - [20260905_核心数据表.sql](./.specstory/history/sql/20260905_核心数据表.sql) — 核心表 DDL
