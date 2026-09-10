@@ -84,6 +84,7 @@ const host = useScreenshotEditorHost({
   showCopied,
 });
 
+const { loadFailed } = host;
 const f = route.query.file;
 host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
 </script>
@@ -131,6 +132,9 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       @ocr="runOcr"
     />
 
+    <p v-if="loadFailed" class="image-load-error" role="alert">
+      {{ $t('common.imageLoadFailed') }}
+    </p>
     <div class="editor-body">
       <div ref="wrapRef" class="canvas-wrap" :class="{ panning: spaceDown || isPanning }" @wheel="canvas.onCanvasWheel">
         <div
@@ -145,10 +149,12 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
             ref="canvasRef"
             class="canvas"
             :class="{ crosshair: currentTool !== 'select' && !spaceDown }"
-            @mousedown="canvas.onMouseDown"
-            @mousemove="canvas.onMouseMove"
-            @mouseup="canvas.onMouseUp"
-            @mouseleave="canvas.onMouseUp"
+            :data-tauri-drag-region="currentTool === 'select' && !spaceDown ? '' : undefined"
+            @pointerdown="canvas.onMouseDown"
+            @pointermove="canvas.onMouseMove"
+            @pointerup="canvas.onMouseUp"
+            @pointercancel="canvas.onMouseUp"
+            @lostpointercapture="canvas.onMouseUp"
           />
           <div v-if="ocrBlocks.length && ocrPanelOpen" class="ocr-overlay" :class="{ dimmed: isOcrBusy }">
             <div

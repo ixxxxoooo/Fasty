@@ -13,6 +13,7 @@ import { matchImage } from '@/services/tauri';
 import { useSearchStore } from '@/stores/search';
 import { logger } from '@/utils/logger';
 import { openPluginPage } from '@/utils/openPlugin';
+import { createPreparedWindow } from '@/utils/windowPresentation';
 
 interface UseLauncherImagePasteOptions {
   router: Router
@@ -200,12 +201,11 @@ export function useLauncherImagePaste(options: UseLauncherImagePasteOptions) {
     else if (item.id === 'img-action:pin') {
       // 钉在桌面（贴图）
       try {
-        const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
         const encoded = encodeURIComponent(currentImg.dataUrl);
         const w = Math.max(100, Math.min(600, currentImg.width || 360));
         const h = Math.max(80, Math.min(500, currentImg.height || 240));
         const pinId = `pin-${Date.now()}`;
-        new WebviewWindow(pinId, {
+        await createPreparedWindow(pinId, {
           url: `/#/pin?type=image&content=${encoded}&w=${w}&h=${h}`,
           title: 'Pin',
           width: w,

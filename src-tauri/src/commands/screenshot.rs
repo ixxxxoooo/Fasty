@@ -307,7 +307,7 @@ pub fn open_screenshot_editor(
     path: String,
     width: Option<u32>,
     height: Option<u32>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     open_editor_window(&app, &path, width.unwrap_or(0), height.unwrap_or(0))
 }
 
@@ -317,7 +317,7 @@ pub fn open_editor_window(
     path: &str,
     width: u32,
     height: u32,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let label = format!(
         "screenshot-editor-{}",
         std::time::SystemTime::now()
@@ -355,8 +355,8 @@ pub fn open_editor_window(
             base_h *= scale;
         }
     }
-    let min_w = 820.0;
-    let min_h = 360.0;
+    let min_w = 820.0_f64.min(mon_w * 0.88);
+    let min_h = 360.0_f64.min(mon_h * 0.88);
     let chrome_w = 24.0;
     let chrome_h = 88.0;
     let max_w = mon_w * 0.88;
@@ -373,18 +373,15 @@ pub fn open_editor_window(
         .transparent(true)
         .resizable(true)
         .shadow(true)
-        .visible(true)
+        .visible(false)
+        .focused(false)
         .always_on_top(true)
         .skip_taskbar(false)
         .build()
     {
-        Ok(win) => {
-            log::info!("弹出截图编辑器窗口: {label} ({target_w}x{target_h})");
-            // 确保窗口可见并置顶，避免被 launcher 遮挡或创建后未显示
-            let _ = win.show();
-            let _ = win.set_focus();
-            let _ = win.set_always_on_top(true);
-            Ok(())
+        Ok(_) => {
+            log::info!("截图编辑器已创建，等待首帧: {label} ({target_w}x{target_h})");
+            Ok(label)
         }
         Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
     }

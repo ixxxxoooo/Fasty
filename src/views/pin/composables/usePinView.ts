@@ -6,11 +6,14 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { usePreparedWindow } from '@/composables/usePreparedWindow';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { waitForPreparedWindow } from '@/utils/windowPresentation';
 
 export function usePinView() {
   const route = useRoute();
+  const presentation = usePreparedWindow();
 
   const content = ref('');
   const contentType = ref('text');
@@ -84,10 +87,18 @@ export function usePinView() {
   }
 
   /** 读取图片原始像素尺寸（供 OCR 高亮百分比定位） */
-  function readImageSize(): void {
+  async function readImageSize(): Promise<void> {
     const el = pinImgRef.value;
-    if (el)
-      imgNatural.value = { w: el.naturalWidth || 1, h: el.naturalHeight || 1 };
+    if (!el)
+      return;
+    try {
+      await el.decode();
+      imgNatural.value = { w: el.naturalWidth, h: el.naturalHeight };
+      await presentation.present();
+    }
+    catch (error: unknown) {
+      await presentation.fail(error);
+    }
   }
 
   /**
@@ -109,11 +120,15 @@ export function usePinView() {
       else {
         filePath = c;
       }
-      await invoke('open_screenshot_editor', {
-        path: filePath,
-        width: imgNatural.value.w,
-        height: imgNatural.value.h,
-      });
+      await waitForPreparedWindow(
+        () =>
+          invoke<string>('open_screenshot_editor', {
+            path: filePath,
+            width: imgNatural.value.w,
+            height: imgNatural.value.h,
+          }),
+        presentation.signal,
+      );
       // 打开编辑器后关闭当前钉住浮窗（进入编辑态，原图不再悬停）
       await closePin();
     }
@@ -249,7 +264,7 @@ export function usePinView() {
       }
     }
     else if (typeof rawContent === 'string' && rawContent) {
-      content.value = decodeURIComponent(rawContent);
+      content.value = rawContent;
       contentType.value = typeof rawType === 'string' ? rawType : 'text';
     }
   }
@@ -280,10 +295,18 @@ export function usePinView() {
     }
   };
 
+  // 在首轮 render 前确定类型，避免图片先出现文本卡片背景。
+  initContentFromRoute();
   onMounted(async () => {
-    initContentFromRoute();
-    await initBaseSize();
     document.addEventListener('keydown', handlePinKeydown);
+    try {
+      await initBaseSize();
+      if (!isImage.value)
+        await presentation.present();
+    }
+    catch (error: unknown) {
+      await presentation.fail(error);
+    }
   });
 
   onUnmounted(() => {
@@ -293,6 +316,8 @@ export function usePinView() {
   });
 
   return {
+    loadFailed: presentation.loadFailed,
+    onImageError: () => presentation.fail(new Error('Image decoding failed')),
     content,
     hovered,
     pinImgRef,

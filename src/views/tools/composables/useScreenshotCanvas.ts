@@ -3,7 +3,7 @@
 
 import type { Ref } from 'vue';
 import type { DrawShape, Tool } from '../types';
-import { computed, nextTick, reactive, ref } from 'vue';
+import { computed, nextTick, onUnmounted, reactive, ref } from 'vue';
 
 export interface ShapesApi {
   currentTool: Ref<Tool>
@@ -98,8 +98,27 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     fitScale.value = Math.max(0.01, scale);
   }
 
-  /** 重绘 canvas：底图 + 全部标注 */
-  function redrawCanvas() {
+  let pendingPaint = 0;
+  /** 合并同一帧中的鼠标、缩放及 ResizeObserver 更新。 */
+  function redrawCanvas(): void {
+    if (pendingPaint)
+      return;
+    pendingPaint = requestAnimationFrame(() => {
+      pendingPaint = 0;
+      paintCanvas();
+    });
+  }
+
+  function flushCanvas(): void {
+    cancelAnimationFrame(pendingPaint);
+    pendingPaint = 0;
+    paintCanvas();
+  }
+
+  onUnmounted(() => cancelAnimationFrame(pendingPaint));
+
+  /** 尺寸不变时复用像素缓冲，避免每次鼠标移动重建整张画布。 */
+  function paintCanvas(): void {
     const canvas = canvasRef.value;
     if (!canvas || !editImage.value || displayW.value <= 0 || displayH.value <= 0)
       return;
@@ -108,8 +127,12 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     const h = displayH.value;
     const ratio = dpr.value;
 
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
+    const pixelW = Math.round(w * ratio);
+    const pixelH = Math.round(h * ratio);
+    if (canvas.width !== pixelW)
+      canvas.width = pixelW;
+    if (canvas.height !== pixelH)
+      canvas.height = pixelH;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
 
@@ -117,7 +140,7 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     if (!ctx)
       return;
 
-    ctx.scale(ratio, ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, w, h);
@@ -158,7 +181,13 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     nextTick(() => redrawCanvas());
   }
 
-  function onMouseDown(e: MouseEvent) {
+  function onMouseDown(e: PointerEvent) {
+    if (e.button !== 0 && e.button !== 1)
+      return;
+    if (spaceDown.value || e.button === 1 || currentTool.value !== 'select') {
+      canvasRef.value?.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    }
     if (spaceDown.value || e.button === 1) {
       isPanning.value = true;
       panStartX = e.clientX;
@@ -293,6 +322,7 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     textInputValue,
     initFitScale,
     redrawCanvas,
+    flushCanvas,
     setZoom,
     resetZoom,
     onCanvasWheel,

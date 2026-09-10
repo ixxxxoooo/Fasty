@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { createPreparedWindow, waitForPreparedWindow } from '@/utils/windowPresentation';
 
 export interface UseScreenshotCaptureOptions {
   loadHistory: () => Promise<void>
@@ -53,26 +54,30 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
   /** 打开编辑器窗口 — 统一走 Rust 权威路径 */
   async function openEditorWindow(filePath: string, imgWidth?: number, imgHeight?: number): Promise<void> {
     try {
-      await invoke('open_screenshot_editor', {
-        path: filePath,
-        width: imgWidth ?? 0,
-        height: imgHeight ?? 0,
-      });
+      await waitForPreparedWindow(() =>
+        invoke<string>('open_screenshot_editor', {
+          path: filePath,
+          width: imgWidth ?? 0,
+          height: imgHeight ?? 0,
+        }),
+      );
     }
     catch (e) {
       logger.error('screenshot', '创建编辑器窗口失败', e);
+      throw e;
     }
   }
 
   function openInEditor(record: ScreenshotRecord): void {
-    void openEditorWindow(record.path, record.width, record.height);
+    void openEditorWindow(record.path, record.width, record.height).catch(error =>
+      logger.warn('screenshot', '打开历史截图失败', error),
+    );
   }
 
   /** 钉住历史中的截图到桌面 */
   async function pinRecord(record: ScreenshotRecord): Promise<void> {
     try {
       const dataUrl = await invoke<string>('read_image_as_base64', { path: record.path });
-      const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const dpr = window.devicePixelRatio || 2;
       const sw = window.screen.availWidth || window.screen.width;
       const sh = window.screen.availHeight || window.screen.height;
@@ -86,7 +91,7 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
 
       const pinId = `pin-${Date.now()}`;
       const encoded = encodeURIComponent(dataUrl);
-      new WebviewWindow(pinId, {
+      await createPreparedWindow(pinId, {
         url: `/#/pin?type=image&content=${encoded}&w=${finalW}&h=${finalH}`,
         width: finalW,
         height: finalH,

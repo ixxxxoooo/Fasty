@@ -249,3 +249,11 @@ html.is-bare-shell #app {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(140, 140, 140, 0.7);
 }
+
+/* 图片裸壳窗口加载失败时提供可读反馈。 */
+.image-load-error {
+  padding: 16px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  user-select: text;
+}

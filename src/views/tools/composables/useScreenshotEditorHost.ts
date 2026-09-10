@@ -5,10 +5,12 @@ import type { Ref } from 'vue';
 import type { useScreenshotCanvas } from './useScreenshotCanvas';
 import type { useScreenshotShapes } from './useScreenshotShapes';
 import { invoke } from '@tauri-apps/api/core';
-import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { nextTick, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { usePreparedWindow } from '@/composables/usePreparedWindow';
 import { logger } from '@/utils/logger';
+import { createPreparedWindow } from '@/utils/windowPresentation';
 
 type CanvasApi = ReturnType<typeof useScreenshotCanvas>;
 type ShapesApi = ReturnType<typeof useScreenshotShapes>;
@@ -37,6 +39,8 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     = options;
 
   const { t } = useI18n();
+  const presentation = usePreparedWindow();
+  let isPinning = false;
   let resizeObserver: ResizeObserver | null = null;
 
   async function closeEditor() {
@@ -50,99 +54,72 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
   }
 
   async function pinInPlace() {
+    if (isPinning || !canvasRef.value || !editImage.value)
+      return;
+    isPinning = true;
     try {
-      if (!canvasRef.value)
-        return;
-
       const dataUrl = shapes.getCanvasDataUrl();
       const canvasRect = canvasRef.value.getBoundingClientRect();
       const win = getCurrentWebviewWindow();
       const sf = await win.scaleFactor();
-      const outerPos = await win.outerPosition();
+      const outerPos = await win.innerPosition();
       const winLogicalX = outerPos.x / sf;
       const winLogicalY = outerPos.y / sf;
 
       const pinId = `pin-${Date.now()}`;
-      new WebviewWindow(pinId, {
-        url: `/#/pin?type=image&content=${encodeURIComponent(dataUrl)}&w=${Math.round(canvasRect.width)}&h=${Math.round(canvasRect.height)}`,
-        width: Math.round(canvasRect.width),
-        height: Math.round(canvasRect.height),
-        x: Math.round(winLogicalX + canvasRect.left),
-        y: Math.round(winLogicalY + canvasRect.top),
-        decorations: false,
-        transparent: true,
-        alwaysOnTop: true,
-        shadow: true,
-        resizable: true,
-        skipTaskbar: true,
-      });
+      await createPreparedWindow(
+        pinId,
+        {
+          url: `/#/pin?type=image&content=${encodeURIComponent(dataUrl)}&w=${Math.round(canvasRect.width)}&h=${Math.round(canvasRect.height)}`,
+          width: Math.round(canvasRect.width),
+          height: Math.round(canvasRect.height),
+          x: Math.round(winLogicalX + canvasRect.left),
+          y: Math.round(winLogicalY + canvasRect.top),
+          decorations: false,
+          transparent: true,
+          alwaysOnTop: true,
+          shadow: true,
+          resizable: true,
+          skipTaskbar: true,
+        },
+        presentation.signal,
+      );
 
-      await new Promise(r => setTimeout(r, 200));
       await closeEditor();
     }
     catch (e) {
       logger.error('screenshot-editor', '钉住失败', e);
     }
-  }
-
-  async function adjustWindowSize() {
-    try {
-      const { LogicalSize } = await import('@tauri-apps/api/dpi');
-      const win = getCurrentWebviewWindow();
-      const sf = await win.scaleFactor();
-      dpr.value = sf || window.devicePixelRatio || 2;
-
-      const bW = imgW.value / dpr.value;
-      const bH = imgH.value / dpr.value;
-      const MIN_W = 720;
-      const MIN_H = 360;
-      const CHROME_W = 24;
-      const CHROME_H = 88;
-      const sw = window.screen.availWidth || window.screen.width;
-      const sh = window.screen.availHeight || window.screen.height;
-      const targetW = Math.round(Math.min(sw * 0.92, Math.max(MIN_W, bW + CHROME_W)));
-      const targetH = Math.round(Math.min(sh * 0.9, Math.max(MIN_H, bH + CHROME_H)));
-
-      await win.setMinSize(new LogicalSize(MIN_W, MIN_H));
-      const curSize = await win.innerSize();
-      const curLogicalW = Math.round(curSize.width / sf);
-      const curLogicalH = Math.round(curSize.height / sf);
-
-      if (Math.abs(curLogicalW - targetW) > 10 || Math.abs(curLogicalH - targetH) > 10) {
-        await win.setSize(new LogicalSize(targetW, targetH));
-        await win.center();
-      }
-    }
-    catch (e) {
-      logger.warn('screenshot-editor', '设置窗口尺寸失败', e);
+    finally {
+      isPinning = false;
     }
   }
 
-  async function openEditor(filePath: string) {
+  async function openEditor(filePath: string): Promise<void> {
     editFilePath.value = filePath;
     try {
       const dataUrl = await invoke<string>('read_image_as_base64', { path: filePath });
-      dpr.value = window.devicePixelRatio || 2;
-
       const img = new Image();
-      img.onload = async () => {
-        editImage.value = img;
-        imgW.value = img.naturalWidth || img.width;
-        imgH.value = img.naturalHeight || img.height;
-        await adjustWindowSize();
-        canvas.initFitScale();
-        canvas.view.scale = 1;
-        canvas.view.offsetX = 0;
-        canvas.view.offsetY = 0;
-        shapes.resetShapes();
-        showCopied('copy');
-        nextTick(() => canvas.redrawCanvas());
-      };
-      img.onerror = () => logger.error('screenshot-editor', '图片解码失败', filePath);
       img.src = dataUrl;
+      await img.decode();
+      presentation.signal.throwIfAborted();
+      dpr.value = await getCurrentWebviewWindow().scaleFactor();
+      editImage.value = img;
+      imgW.value = img.naturalWidth;
+      imgH.value = img.naturalHeight;
+      // 尺寸与居中统一由 Rust 在隐藏状态下决定，前端不再二次改窗。
+      await nextTick();
+      canvas.initFitScale();
+      canvas.view.scale = 1;
+      canvas.view.offsetX = 0;
+      canvas.view.offsetY = 0;
+      shapes.resetShapes();
+      await nextTick();
+      canvas.flushCanvas();
+      await presentation.present();
     }
-    catch (e) {
-      logger.error('screenshot-editor', '加载截图失败', e);
+    catch (e: unknown) {
+      await presentation.fail(e);
     }
   }
 
@@ -229,30 +206,28 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     onMounted(async () => {
       document.addEventListener('keydown', onKeyDown);
       document.addEventListener('keyup', onKeyUp);
-      window.addEventListener('resize', canvas.onWindowResize);
 
       if (wrapRef.value) {
         resizeObserver = new ResizeObserver(() => {
-          canvas.initFitScale();
-          nextTick(() => canvas.redrawCanvas());
+          canvas.onWindowResize();
         });
         resizeObserver.observe(wrapRef.value);
       }
 
       if (openFromRoute)
-        await openEditor(decodeURIComponent(openFromRoute));
+        await openEditor(openFromRoute);
     });
 
     onUnmounted(() => {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('resize', canvas.onWindowResize);
       if (resizeObserver)
         resizeObserver.disconnect();
     });
   }
 
   return {
+    loadFailed: presentation.loadFailed,
     closeEditor,
     pinInPlace,
     openEditor,

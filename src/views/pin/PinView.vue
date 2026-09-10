@@ -8,6 +8,8 @@ import { usePinView } from './composables/usePinView';
 const { t } = useI18n();
 
 const {
+  loadFailed,
+  onImageError,
   content,
   hovered,
   pinImgRef,
@@ -46,8 +48,11 @@ const {
     @mouseleave="hovered = false"
     @wheel.prevent="onWheel"
   >
+    <p v-if="loadFailed" class="image-load-error" role="alert">
+      {{ t('common.imageLoadFailed') }}
+    </p>
     <!-- 图片模式 -->
-    <template v-if="isImage">
+    <template v-else-if="isImage">
       <img
         ref="pinImgRef"
         :src="imageSrc"
@@ -55,6 +60,7 @@ const {
         draggable="false"
         data-tauri-drag-region
         @load="readImageSize"
+        @error="onImageError"
       >
       <!-- OCR 文字块高亮：点击复制该块/选中块文本（Shift/Cmd 多选） -->
       <div v-if="ocrBlocks.length && showOcrPanel" class="pin-ocr-overlay" :class="{ dimmed: isOcrBusy }">

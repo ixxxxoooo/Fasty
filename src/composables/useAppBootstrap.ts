@@ -243,7 +243,7 @@ export function useAppBootstrap() {
 
     try {
       const win = getCurrentWebviewWindow();
-      if (win.label !== 'launcher') {
+      if (win.label !== 'launcher' && !isPin.value && !isScreenshotEditor.value) {
         await win.setFocus();
       }
     }

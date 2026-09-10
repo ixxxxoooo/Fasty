@@ -3,6 +3,7 @@
 export default {
   // ─── Common ───
   common: {
+    imageLoadFailed: 'Unable to load this image. Close this window and try again.',
     search: 'Search',
     settings: 'Settings',
     cancel: 'Cancel',

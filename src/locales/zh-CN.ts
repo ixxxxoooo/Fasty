@@ -3,6 +3,7 @@
 export default {
   // ─── 通用 ───
   common: {
+    imageLoadFailed: '图片加载失败，请关闭窗口后重试。',
     search: '搜索',
     settings: '设置',
     cancel: '取消',

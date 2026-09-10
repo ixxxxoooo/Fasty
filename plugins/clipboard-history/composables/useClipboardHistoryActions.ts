@@ -3,8 +3,6 @@
 
 import type { ClipboardHistoryData } from './useClipboardHistoryData';
 import type { ClipboardEntry } from '@/types';
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { Effect, EffectState } from '@tauri-apps/api/window';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -17,6 +15,7 @@ import {
   writeToClipboard,
 } from '@/services/tauri';
 import { logger } from '@/utils/logger';
+import { createPreparedWindow } from '@/utils/windowPresentation';
 import { isImageContent, isImageFileEntry } from '../clipboardHistoryUtils';
 
 /** 单击等待双击的间隔（ms），略高于系统默认双击阈值 */
@@ -177,7 +176,7 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
       );
       const pinUrl = `/#/pin?data=${dataParam}`;
 
-      const win = new WebviewWindow(label, {
+      await createPreparedWindow(label, {
         url: pinUrl,
         title: t('clipboard.pinWindowTitle'),
         width: winWidth,
@@ -187,16 +186,6 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
         alwaysOnTop: true,
         shadow: true,
         resizable: true,
-        visible: true,
-        windowEffects: {
-          effects: [Effect.HudWindow],
-          radius: 12,
-          state: EffectState.Active,
-        },
-      });
-
-      win.once('tauri://error', (err) => {
-        logger.error('clipboard', '钉住窗口创建失败', err);
       });
 
       logger.info('clipboard', `已钉到桌面: ${label}`);
