@@ -33,7 +33,6 @@
 .sp-card-file,
 .sp-card-finder,
 .sp-card-code,
-.sp-card-json,
 .sp-card-jwt,
 .sp-card-translation,
 .sp-card-dictionary,
@@ -51,33 +50,6 @@
 .sp-card-icon.dictionary {
   background: rgba(16, 185, 129, 0.1);
   color: #10b981;
-}
-
-.sp-card-icon.json {
-  background: color-mix(in srgb, var(--color-accent, #007aff) 12%, transparent);
-  color: var(--color-accent, #007aff);
-}
-
-.sp-lang-tag.json {
-  background: color-mix(in srgb, var(--color-accent, #007aff) 12%, transparent);
-  color: var(--color-accent, #007aff);
-}
-
-.sp-card-json {
-  align-items: flex-start;
-}
-
-.sp-card-json-preview {
-  margin: 4px 0 0;
-  max-height: 72px;
-  overflow: hidden;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--color-text-secondary, #6e6e73);
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: text;
 }
 
 .sp-phonetic-tag {

@@ -135,46 +135,4 @@ describe('superPanelSpotlightCard', () => {
     await actionBtns[1].trigger('click');
     expect(wrapper.emitted('aiTranslate')).toBeTruthy();
   });
-
-  const mockJsonPreview = {
-    type: 'Json' as const,
-    formatted: '{\n  "name": "Fasty"\n}',
-    line_count: 3,
-  };
-
-  it('jSON 卡片应展示标题、行数标签与格式化预览，复制为纯图标', async () => {
-    const wrapper = mountWithI18n(SuperPanelSpotlightCard, {
-      props: {
-        primaryPreview: mockJsonPreview,
-        selectedText: '{"name":"Fasty"}',
-        displaySnippet: '{"name":"Fasty"}',
-        targetLangLabel: '中文',
-      },
-    });
-
-    expect(wrapper.find('.sp-card-json').exists()).toBe(true);
-    expect(wrapper.find('.sp-card-title').text()).toContain('JSON');
-    expect(wrapper.find('.sp-lang-tag.json').text()).toContain('3');
-    expect(wrapper.find('.sp-card-json-preview').text()).toContain('"name"');
-
-    const copyBtn = wrapper.find('.sp-card-json .sp-pill-btn');
-    expect(copyBtn.exists()).toBe(true);
-    expect(copyBtn.text()).toBe('');
-    await copyBtn.trigger('click');
-    expect(wrapper.emitted('copy')![0]).toEqual(['{\n  "name": "Fasty"\n}']);
-  });
-
-  it('json 类型不应落入 generic 卡片（避免整段 JSON 当标题）', () => {
-    const wrapper = mountWithI18n(SuperPanelSpotlightCard, {
-      props: {
-        primaryPreview: mockJsonPreview,
-        selectedText: '{"name":"Fasty"}',
-        displaySnippet: '{"name":"Fasty"}',
-        targetLangLabel: '中文',
-      },
-    });
-
-    expect(wrapper.find('.sp-card-generic').exists()).toBe(false);
-    expect(wrapper.find('.sp-card-json').exists()).toBe(true);
-  });
 });
