@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
+use crate::point_in_monitor;
 use crate::services::permission_guard::require_permission;
 use tauri::{Manager, Emitter};
 use base64::Engine;
@@ -302,6 +303,34 @@ pub async fn open_screenshot_editor(
         .await.map_err(|e| e.to_string())?
 }
 
+/// 定位光标所在的显示器（物理坐标判断，与 launcher 定位一致）
+///
+/// 注意：tauri 的 `monitor_from_point` 在 macOS 上接收的是逻辑点（CGDisplayBounds），
+/// 而 `cursor_position` 返回物理像素，直接传入会因缩放系数导致命不中，
+/// 编辑器窗口会错误地落在主屏。这里改用物理坐标遍历显示器矩形判断。
+fn monitor_under_cursor(app: &tauri::AppHandle) -> Option<tauri::Monitor> {
+    let monitors = app.available_monitors().ok()?;
+    if monitors.is_empty() {
+        return app.primary_monitor().ok().flatten();
+    }
+    let cursor = app.cursor_position().ok()?;
+    for mon in monitors {
+        let pos = mon.position();
+        let size = mon.size();
+        if point_in_monitor(
+            cursor.x.round() as i32,
+            cursor.y.round() as i32,
+            pos.x,
+            pos.y,
+            size.width,
+            size.height,
+        ) {
+            return Some(mon);
+        }
+    }
+    app.primary_monitor().ok().flatten()
+}
+
 /// 内部：创建截图编辑器 WebviewWindow
 pub fn open_editor_window(
     app: &tauri::AppHandle,
@@ -320,7 +349,7 @@ pub fn open_editor_window(
     let encoded = urlencoding::encode(path);
     let url = format!("/#/screenshot-editor?file={encoded}");
 
-    let (mon_w, mon_h, sf, mon_x, mon_y) = if let Some(mon) = app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten()).or_else(|| app.primary_monitor().ok().flatten()) {
+    let (mon_w, mon_h, sf, mon_x, mon_y) = if let Some(mon) = monitor_under_cursor(app) {
         let sf = mon.scale_factor();
         let size = mon.size().to_logical::<f64>(sf);
         (size.width, size.height, sf, mon.position().x, mon.position().y)

@@ -101,7 +101,7 @@ pub(crate) fn show_window(app: &tauri::AppHandle) {
 }
 
 /// 判断物理坐标点是否落在显示器矩形内（半开区间 [x, x+w) × [y, y+h)）
-fn point_in_monitor(px: i32, py: i32, mon_x: i32, mon_y: i32, mon_w: u32, mon_h: u32) -> bool {
+pub(crate) fn point_in_monitor(px: i32, py: i32, mon_x: i32, mon_y: i32, mon_w: u32, mon_h: u32) -> bool {
     px >= mon_x
         && py >= mon_y
         && px < mon_x.saturating_add(mon_w as i32)
