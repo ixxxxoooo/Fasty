@@ -39,6 +39,7 @@ import {
   MonitorOff,
   Moon,
   Network,
+  Palette,
   PawPrint,
   Pin,
   Power,
@@ -145,6 +146,7 @@ export const pluginIconMap: Record<string, Component> = {
   'trending-up': TrendingUp,
   'sticky-note': StickyNote,
   'paw-print': PawPrint,
+  'palette': Palette,
   'gauge': Gauge,
   // AI 相关图标
   'sparkles': Sparkles,

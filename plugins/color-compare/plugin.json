@@ -1,0 +1,34 @@
+{
+  "id": "color-compare",
+  "name": "颜色对比",
+  "main": "ColorCompare.vue",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "识别颜色代码，支持多个颜色的亮度排序与对比度对比",
+  "category": "development",
+  "permissions": ["clipboard.write"],
+  "pluginSetting": {
+    "height": 640
+  },
+  "features": [
+    {
+      "code": "compare",
+      "explain": "识别颜色并对比多个颜色",
+      "icon": "palette",
+      "cmds": [
+        "颜色对比",
+        "颜色识别",
+        "颜色",
+        "色值",
+        "对比度",
+        "color",
+        {
+          "type": "regex",
+          "label": "识别颜色代码",
+          "match": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "minLength": 4
+        }
+      ]
+    }
+  ]
+}

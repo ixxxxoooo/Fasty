@@ -675,7 +675,7 @@ export default {
   jsonFormatter: {
     title: 'JSON Formatter',
     inputPlaceholder: 'Paste or type JSON...',
-    editorPlaceholder: 'Paste JSON, e.g. {"name": "Fasty"}',
+    editorPlaceholder: 'Paste or enter JSON...',
     format: 'Format',
     minify: 'Minify',
     copy: 'Copy',
@@ -807,6 +807,23 @@ export default {
     batchGenerate: 'Batch Generate',
     count: 'Count',
     emptyHint: 'Click Generate to create UUIDs',
+  },
+
+  // ─── Color Compare ───
+  colorCompare: {
+    title: 'Color Compare',
+    inputPlaceholder: 'Enter colors separated by space/comma/newline, e.g. #38bdf8 rgb(56, 189, 248) red',
+    recognized: '{count} colors recognized',
+    invalid: '{count} unrecognized',
+    copyAll: 'Copy All',
+    copyAllHint: 'Copy all colors (⌘↵)',
+    copyColor: 'Copy color',
+    emptyTitle: 'No colors recognized',
+    emptyHint: 'Type or paste color codes like #38bdf8, rgb(56, 189, 248) or red',
+    luminanceOrder: 'Luminance Order (dark → light)',
+    contrastMatrix: 'WCAG Contrast Matrix',
+    fgOnBg: 'fg / bg',
+    matrixNote: 'AAA ≥ 7 · AA ≥ 4.5 · AA L (large text) ≥ 3. Rows = background, columns = foreground.',
   },
 
   // ─── URL Codec ───

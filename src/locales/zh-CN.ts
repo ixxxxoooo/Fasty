@@ -805,6 +805,23 @@ export default {
     emptyHint: '点击生成按钮创建 UUID',
   },
 
+  // ─── 颜色对比 ───
+  colorCompare: {
+    title: '颜色对比',
+    inputPlaceholder: '输入颜色，用空格/逗号/换行分隔，如 #38bdf8、rgb(56, 189, 248)、red',
+    recognized: '识别到 {count} 个颜色',
+    invalid: '{count} 个无法识别',
+    copyAll: '全部复制',
+    copyAllHint: '复制全部颜色 (⌘↵)',
+    copyColor: '复制颜色',
+    emptyTitle: '未识别到颜色',
+    emptyHint: '输入或粘贴颜色代码，如 #38bdf8、rgb(56, 189, 248)、red',
+    luminanceOrder: '亮度排序（深 → 浅）',
+    contrastMatrix: 'WCAG 对比度矩阵',
+    fgOnBg: '前景 / 背景',
+    matrixNote: 'AAA ≥ 7 · AA ≥ 4.5 · AA L（大号文字）≥ 3。行为背景色，列为前景色。',
+  },
+
   // ─── URL 编解码 ───
   urlCodec: {
     title: 'URL 编解码',
