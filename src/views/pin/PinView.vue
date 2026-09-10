@@ -82,13 +82,13 @@ const {
       <transition name="fade">
         <div v-show="hovered" class="hover-actions">
           <button v-if="canReEdit" class="ha-btn edit-ha" :title="t('pinView.reEditImage')" @click.stop="reEditImage">
-            <Edit3 :size="12" />
+            <Edit3 :size="14" />
           </button>
           <button class="ha-btn ocr-ha" :title="t('pinView.ocrRecognize')" @click.stop="runOcr">
-            <ScanText :size="12" />
+            <ScanText :size="14" />
           </button>
           <button class="ha-btn close-ha" :title="t('pinView.closeHint')" @click.stop="closePin">
-            <X :size="12" />
+            <X :size="14" />
           </button>
         </div>
       </transition>

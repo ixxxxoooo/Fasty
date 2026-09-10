@@ -9,7 +9,7 @@
     _hoverTracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect owner:self userInfo:nil];
     [self addTrackingArea:_hoverTracking]; [super updateTrackingAreas];
 }
-- (void)mouseEntered:(NSEvent *)event { self.owner.toolbar.hidden = NO; }
+- (void)mouseEntered:(NSEvent *)event { self.owner.toolbar.hidden = NO; [self.owner refreshToolbarAppearance]; }
 - (void)mouseExited:(NSEvent *)event { self.owner.toolbar.hidden = YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
 - (NSRect)rectForBlock:(NSDictionary *)block {

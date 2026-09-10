@@ -233,11 +233,11 @@
   align-items: center;
   justify-content: center;
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.08);
-  border-radius: 2px;
+  border-radius: var(--radius-md, 8px);
   will-change: transform;
 }
 .canvas {
-  border-radius: 2px;
+  border-radius: var(--radius-md, 8px);
   display: block;
 }
 .canvas.crosshair {

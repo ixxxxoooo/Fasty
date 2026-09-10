@@ -20,6 +20,7 @@ typedef void (*FastyPinCallback)(const char *identifier, const char *action);
 - (void)performAction:(NSControl *)sender;
 - (void)updateResult:(NSDictionary *)result;
 - (void)copySelected;
+- (void)refreshToolbarAppearance;
 - (NSMenu *)contextMenu;
 @end
 @interface FastyPinImageView : NSImageView
