@@ -32,6 +32,4 @@ const miniWindow = defineModel<boolean>('miniWindow', { required: true });
   </div>
 </template>
 
-<style>
-@import '../StockTicker.css';
-</style>
+<style scoped src="../StockTicker.css"></style>

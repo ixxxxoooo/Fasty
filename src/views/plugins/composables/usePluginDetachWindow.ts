@@ -11,6 +11,7 @@ import { formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import { findExistingPluginWindow, isPluginSingleton } from '@/utils/windowSingleton';
+import { resolveDetachWindowChrome } from './detachWindowChrome';
 
 type PluginsStore = ReturnType<typeof usePluginsStore>;
 
@@ -128,13 +129,9 @@ export function usePluginDetachWindow(options: UsePluginDetachWindowOptions) {
       const winMinW = cfg?.minWidth ?? 480;
       const winMinH = cfg?.minHeight ?? 360;
       const winOnTop = cfg?.alwaysOnTop ?? false;
-      const chrome = cfg?.chrome ?? 'default';
-      // 异形挂件（如纯透明桌宠）：chrome 为 none 且未显式指定 resizable/shadow
-      // 若声明了 resizable/shadow（如便签自绘矩形窗），则保留系统窗口阴影与调整大小
-      const isShapeWindow = chrome === 'none' && cfg?.resizable !== true;
-      const canResize = cfg?.resizable ?? !isShapeWindow;
-      const hasShadow = cfg?.shadow ?? !isShapeWindow;
-      const radius = chrome === 'compact' ? 10 : 12;
+      // 异形挂件（桌宠）关阴影；便签等显式 shadow/resizable 保留系统投影
+      // 注意：shadow/resizable 须经 Rust DetachConfig 回传，否则首窗会被误判为异形窗
+      const { isShapeWindow, canResize, hasShadow, radius } = resolveDetachWindowChrome(cfg);
 
       const win = new WebviewWindow(label, {
         url: pluginUrl,

@@ -145,6 +145,18 @@ pub struct DetachConfig {
     /// 从 Launcher 进入时是否自动分离为悬浮窗
     #[serde(rename = "autoOpen", default)]
     pub auto_open: Option<bool>,
+    /// 是否单例窗口（已有独立窗则激活而非新建）
+    #[serde(default)]
+    pub singleton: Option<bool>,
+    /// 是否单例窗口（singleton 别名）
+    #[serde(default)]
+    pub single: Option<bool>,
+    /// 窗口是否可自由缩放（chrome=none 时默认 false，显式声明可覆盖）
+    #[serde(default)]
+    pub resizable: Option<bool>,
+    /// 窗口是否有系统阴影（chrome=none 时默认 false，显式声明可覆盖）
+    #[serde(default)]
+    pub shadow: Option<bool>,
 }
 
 /// 布尔默认值 true（用于 serde 反序列化）
@@ -399,4 +411,34 @@ pub struct ColorPickResult {
     pub r: u8,
     pub g: u8,
     pub b: u8,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 便签等自绘矩形窗依赖 detach.shadow/resizable 经 get_plugins 回传前端；
+    /// 字段丢失会导致首窗被当成异形挂件关掉系统阴影。
+    #[test]
+    fn detach_config_preserves_shadow_and_resizable() {
+        let json = r#"{
+            "width": 320,
+            "height": 340,
+            "chrome": "none",
+            "autoOpen": true,
+            "resizable": true,
+            "shadow": true,
+            "singleton": false
+        }"#;
+        let cfg: DetachConfig = serde_json::from_str(json).expect("deserialize");
+        assert_eq!(cfg.resizable, Some(true));
+        assert_eq!(cfg.shadow, Some(true));
+        assert_eq!(cfg.singleton, Some(false));
+        assert_eq!(cfg.chrome.as_deref(), Some("none"));
+
+        let roundtrip = serde_json::to_value(&cfg).expect("serialize");
+        assert_eq!(roundtrip["resizable"], true);
+        assert_eq!(roundtrip["shadow"], true);
+        assert_eq!(roundtrip["singleton"], false);
+    }
 }

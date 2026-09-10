@@ -39,6 +39,4 @@ const emit = defineEmits<{
   </div>
 </template>
 
-<style>
-@import '../StockTicker.css';
-</style>
+<style scoped src="../StockTicker.css"></style>

@@ -117,9 +117,9 @@ const emit = defineEmits<{
   </div>
 </template>
 
-<style>
-@import '../StockTicker.css';
+<style scoped src="../StockTicker.css"></style>
 
+<style scoped>
 .empty-icon {
   color: var(--color-text-tertiary);
 }

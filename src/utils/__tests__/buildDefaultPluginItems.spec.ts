@@ -7,6 +7,7 @@ function makePlugin(partial: Partial<PluginInfo> & Pick<PluginInfo, 'id' | 'name
   return {
     main: `${partial.id}.vue`,
     version: '1.0.0',
+    author: 'ixxxxoooo',
     description: '',
     icon: 'puzzle',
     permissions: [],
