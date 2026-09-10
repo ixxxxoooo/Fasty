@@ -29,17 +29,51 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 - (void)windowDidResize:(NSNotification *)notification { [self layoutOverlays]; }
 - (void)layoutOverlays {
     NSSize size = self.window.contentView.bounds.size;
+    CGFloat imageWidth = self.panelOpen ? MAX(64, size.width - self.panelWidth) : size.width;
+    CGFloat panelW = self.panelOpen ? size.width - imageWidth : 0;
+    self.imageView.frame = NSMakeRect(0, 0, imageWidth, size.height);
+    if (self.panelOpen) self.ocrPanel.frame = NSMakeRect(imageWidth, 0, panelW, size.height);
     const CGFloat buttonSize = 24, gap = 5, margin = 8;
     NSUInteger count = self.toolbar.arrangedSubviews.count;
     CGFloat toolbarWidth = count ? count * buttonSize + (count - 1) * gap : 0;
-    self.toolbar.frame = NSMakeRect(MAX(0, size.width - toolbarWidth - margin), MAX(0, size.height - buttonSize - margin), toolbarWidth, buttonSize);
-    CGFloat h = MIN(160, size.height * 0.5);
-    self.textScroll.frame = NSMakeRect(0, 0, size.width, h);
-    self.textView.minSize = NSMakeSize(size.width, h);
-    self.textView.frame = NSMakeRect(0, 0, size.width, MAX(h, self.textView.frame.size.height));
-    self.dismissTextButton.frame = NSMakeRect(MAX(0, size.width - 22), h, 22, 22);
-    self.dismissTextButton.hidden = self.textScroll.hidden;
+    self.toolbar.frame = NSMakeRect(MAX(0, imageWidth - toolbarWidth - margin), MAX(0, size.height - buttonSize - margin), toolbarWidth, buttonSize);
+    if (self.panelOpen) {
+        const CGFloat headerH = 30;
+        self.panelTitle.frame = NSMakeRect(12, size.height - headerH + 7, MAX(0, panelW - 76), 16);
+        self.dismissTextButton.frame = NSMakeRect(MAX(0, panelW - 30), size.height - headerH + 4, 22, 22);
+        self.textCopyButton.frame = NSMakeRect(MAX(0, panelW - 58), size.height - headerH + 4, 22, 22);
+        CGFloat textH = MAX(0, size.height - headerH);
+        self.textScroll.frame = NSMakeRect(0, 0, panelW, textH);
+        self.textView.minSize = NSMakeSize(panelW, textH);
+        self.textView.frame = NSMakeRect(0, 0, panelW, MAX(textH, self.textView.frame.size.height));
+    }
     [self refreshToolbarAppearance];
+}
+// 打开/关闭右侧 OCR 面板：窗口向右加宽，图片保持原尺寸不被遮挡。
+- (void)setOcrPanelOpen:(BOOL)open {
+    if (self.panelOpen == open) return;
+    self.panelOpen = open;
+    self.ocrPanel.hidden = !open;
+    NSWindow *window = self.window;
+    NSRect frame = window.frame;
+    if (open) {
+        self.panelWidth = 280;
+        window.contentAspectRatio = NSZeroSize;
+        NSRect next = frame;
+        next.size.width = frame.size.width + self.panelWidth;
+        NSScreen *screen = window.screen;
+        if (screen && NSMaxX(next) > NSMaxX(screen.visibleFrame))
+            next.origin.x = MAX(NSMinX(screen.visibleFrame), NSMaxX(screen.visibleFrame) - next.size.width);
+        window.contentMinSize = NSMakeSize(64 + self.panelWidth, 64);
+        [window setFrame:next display:YES];
+    } else {
+        NSRect next = frame;
+        next.size.width = MAX(64, frame.size.width - self.panelWidth);
+        [window setFrame:next display:YES];
+        window.contentAspectRatio = self.imageAspectSize;
+        window.contentMinSize = NSMakeSize(64, 64 * self.imageAspectSize.height / MAX(1, self.imageAspectSize.width));
+    }
+    [self layoutOverlays];
 }
 // 采样工具栏区域背后的图片亮度，驱动按钮自适应配色。
 - (CGFloat)luminanceBehindToolbar {
@@ -84,17 +118,22 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 - (void)performAction:(NSControl *)sender {
     NSString *action = sender.identifier;
     if ([action isEqualToString:@"close"]) { [self.window close]; return; }
-    if ([action isEqualToString:@"dismiss"]) { self.textScroll.hidden = YES; self.dismissTextButton.hidden = YES; self.imageView.needsDisplay = YES; return; }
+    if ([action isEqualToString:@"dismiss"]) { [self setOcrPanelOpen:NO]; return; }
     if ([action isEqualToString:@"copy"]) {
         NSPasteboard *board = NSPasteboard.generalPasteboard;
         [board clearContents]; [board writeObjects:@[self.imageView.image]]; return;
     }
+    if ([action isEqualToString:@"copyText"]) {
+        [NSPasteboard.generalPasteboard clearContents];
+        [NSPasteboard.generalPasteboard setString:self.textView.string ?: @"" forType:NSPasteboardTypeString]; return;
+    }
     if ([action isEqualToString:@"ocr"]) {
         if (self.recognizing) return;
         self.recognizing = YES; self.ocrButton.enabled = NO;
-        self.textScroll.hidden = NO; self.blocks = @[]; [self.selected removeAllIndexes];
-        self.textView.string = self.labels[@"busy"] ?: @""; [self layoutOverlays];
-        self.imageView.needsDisplay = YES;
+        [self setOcrPanelOpen:YES];
+        self.blocks = @[]; [self.selected removeAllIndexes];
+        self.textView.string = self.labels[@"busy"] ?: @"";
+        [self layoutOverlays]; self.imageView.needsDisplay = YES;
     }
     if ([action isEqualToString:@"edit"]) {
         if (self.editing) return;
@@ -115,10 +154,12 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 }
 - (void)updateResult:(NSDictionary *)result {
     if (result[@"editError"]) {
-        self.editing = NO; self.editButton.enabled = YES; self.textScroll.hidden = NO;
+        self.editing = NO; self.editButton.enabled = YES;
+        [self setOcrPanelOpen:YES];
         self.textView.string = self.labels[@"editError"] ?: @"";
     } else {
         self.recognizing = NO; self.ocrButton.enabled = YES;
+        [self setOcrPanelOpen:YES];
         NSString *text = result[@"text"];
         self.textView.string = result[@"error"] ? self.labels[@"error"] : (text.length ? text : self.labels[@"empty"]);
         self.blocks = result[@"blocks"] ?: @[];
@@ -279,10 +320,17 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             panel.level = NSFloatingWindowLevel; panel.hidesOnDeactivate = NO;
             panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
             panel.contentAspectRatio = frame.size; panel.contentMinSize = NSMakeSize(64, 64 * frame.size.height / frame.size.width);
-            FastyPinImageView *view = [[FastyPinImageView alloc] initWithFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height)];
-            view.owner = owner; view.image = nsImage; view.imageScaling = NSImageScaleAxesIndependently;
-            view.wantsLayer = YES; view.layer.cornerRadius = 10.0; view.layer.masksToBounds = YES;
-            view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; panel.contentView = view; owner.imageView = view;
+            owner.imageAspectSize = frame.size;
+
+            NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height)];
+            container.wantsLayer = YES; container.layer.cornerRadius = 10.0; container.layer.masksToBounds = YES;
+            panel.contentView = container; owner.container = container;
+
+            FastyPinImageView *view = [[FastyPinImageView alloc] initWithFrame:container.bounds];
+            view.owner = owner; view.image = nsImage; view.imageScaling = NSImageScaleProportionallyUpOrDown;
+            view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            [container addSubview:view]; owner.imageView = view;
+
             owner.toolbar = [NSStackView new]; owner.toolbar.hidden = YES; owner.toolbar.orientation = NSUserInterfaceLayoutOrientationHorizontal; owner.toolbar.spacing = 5;
             for (NSArray *item in @[@[@"copy", @"doc.on.doc"], @[@"edit", @"pencil"], @[@"ocr", @"text.viewfinder"], @[@"close", @"xmark"]]) {
                 NSButton *button = makeButton(owner, item[0], item[1]); [owner.toolbar addArrangedSubview:button];
@@ -292,20 +340,39 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
                 if ([item[0] isEqualToString:@"edit"]) owner.editButton = button;
             }
             [view addSubview:owner.toolbar];
-            owner.textScroll = [NSScrollView new]; owner.textScroll.hasVerticalScroller = YES; owner.textScroll.drawsBackground = YES;
-            owner.textScroll.backgroundColor = NSColor.textBackgroundColor; owner.textScroll.hidden = YES;
+
+            // 右侧 OCR 面板：磨砂侧栏，点 OCR 时窗口向右加宽出现，不遮挡图片。
+            NSVisualEffectView *ocrPanel = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(frame.size.width, 0, 280, frame.size.height)];
+            ocrPanel.material = NSVisualEffectMaterialPopover;
+            ocrPanel.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+            ocrPanel.state = NSVisualEffectStateActive;
+            ocrPanel.hidden = YES; [container addSubview:ocrPanel]; owner.ocrPanel = ocrPanel;
+
+            NSTextField *title = [NSTextField labelWithString:owner.labels[@"ocr"] ?: @""];
+            title.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
+            title.textColor = NSColor.secondaryLabelColor;
+            title.translatesAutoresizingMaskIntoConstraints = YES;
+            [ocrPanel addSubview:title]; owner.panelTitle = title;
+
+            owner.textScroll = [NSScrollView new]; owner.textScroll.hasVerticalScroller = YES; owner.textScroll.drawsBackground = NO;
             owner.textView = [NSTextView new]; owner.textView.editable = NO; owner.textView.selectable = YES;
             owner.textView.font = [NSFont systemFontOfSize:13]; owner.textView.textColor = NSColor.textColor;
-            owner.textView.backgroundColor = NSColor.textBackgroundColor;
+            owner.textView.backgroundColor = NSColor.clearColor;
             owner.textView.verticallyResizable = YES; owner.textView.horizontallyResizable = NO;
             owner.textView.autoresizingMask = NSViewWidthSizable; owner.textView.textContainer.widthTracksTextView = YES;
-            owner.textScroll.documentView = owner.textView; [view addSubview:owner.textScroll];
+            owner.textScroll.documentView = owner.textView; [ocrPanel addSubview:owner.textScroll];
+
             owner.dismissTextButton = makeButton(owner, @"dismiss", @"xmark"); owner.dismissTextButton.translatesAutoresizingMaskIntoConstraints = YES;
-            [(FastyPinButton *)owner.dismissTextButton applyBackgroundLuminance:1.0]; [view addSubview:owner.dismissTextButton];
+            [(FastyPinButton *)owner.dismissTextButton applyBackgroundLuminance:1.0]; [ocrPanel addSubview:owner.dismissTextButton];
+
+            owner.textCopyButton = makeButton(owner, @"copyText", @"doc.on.doc"); owner.textCopyButton.translatesAutoresizingMaskIntoConstraints = YES;
+            owner.textCopyButton.toolTip = owner.labels[@"copy"];
+            [(FastyPinButton *)owner.textCopyButton applyBackgroundLuminance:1.0]; [ocrPanel addSubview:owner.textCopyButton];
+
             [owner layoutOverlays];
             if (!FastyPins) FastyPins = [NSMutableDictionary new];
             FastyPins[owner.identifier] = owner;
-            [panel orderFrontRegardless]; [view displayIfNeeded]; [CATransaction flush];
+            [panel orderFrontRegardless]; [container displayIfNeeded]; [CATransaction flush];
             return 0;
         } @catch (NSException *exception) {
             if (image) CGImageRelease(image);
