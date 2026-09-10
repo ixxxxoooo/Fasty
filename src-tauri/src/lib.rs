@@ -276,6 +276,18 @@ fn save_window_geometry(window: &tauri::WebviewWindow) {
 
 // ───────────────────────────── 系统托盘 ──────────────────────────────
 
+/// 托盘图标固定 ID（退出时按此 ID 移除，避免进程已死图标残留）
+const TRAY_ID: &str = "fasty_tray";
+
+/// 移除系统托盘图标（退出 / 重启前调用）
+fn remove_tray(app: &tauri::AppHandle) {
+    if let Some(tray) = app.remove_tray_by_id(TRAY_ID) {
+        // 显式 drop，尽快从 macOS 状态栏摘掉
+        drop(tray);
+        log::info!("系统托盘已移除");
+    }
+}
+
 /// 初始化系统托盘（含重启、退出菜单）
 fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -292,7 +304,8 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         &[&show_item, &settings_item, &separator, &restart_item, &quit_item],
     )?;
 
-    let _tray = TrayIconBuilder::with_id("fasty_tray")
+    // with_id 注册到 App 管理器；退出时必须 remove_tray_by_id，否则 macOS 上易残留幽灵图标
+    let _tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().unwrap().clone())
         .icon_as_template(true)
         .tooltip("Fasty")
@@ -305,9 +318,11 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 let _ = app.emit_to("launcher", "navigate", "settings");
             }
             "restart" => {
+                remove_tray(app);
                 app.restart();
             }
             "quit" => {
+                remove_tray(app);
                 app.exit(0);
             }
             _ => {}
@@ -764,8 +779,14 @@ pub fn run() {
             commands::ai::ai_abort,
             commands::ai::ai_image_generate,
         ])
-        .run(tauri::generate_context!())
-        .expect("启动 Tauri 应用失败");
+        .build(tauri::generate_context!())
+        .expect("构建 Tauri 应用失败")
+        .run(|app, event| {
+            // macOS 上 Cmd+Q / Dock 退出有时不走 ExitRequested，统一在 Exit 里摘托盘
+            if let tauri::RunEvent::Exit = event {
+                remove_tray(app);
+            }
+        });
 }
 
 #[cfg(test)]
