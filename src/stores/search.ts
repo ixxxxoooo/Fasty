@@ -1,16 +1,16 @@
-import type { SearchItem } from '@/types';
 // @author ixxxxoooo
+import type { SearchItem } from '@/types';
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { getPluginRtSetting } from '@/composables/usePluginRuntimeSettings';
-import { calculate, dictLookup, searchItems } from '@/services/tauri';
+import { calculate, dictLookup, matchContentAll, searchItems } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 
 /**
  * 搜索防抖时间（毫秒）
  * 内存索引搜索用较短防抖；文件搜索在 Launcher 侧单独 450ms
  */
-const SEARCH_DEBOUNCE_MS = 50;
+const SEARCH_DEBOUNCE_MS = 150;
 
 /** 判断输入是否可能是数学表达式 */
 function looksLikeMathExpr(q: string): boolean {
@@ -31,6 +31,53 @@ export const useSearchStore = defineStore('search', () => {
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** 请求序号，用于丢弃过期响应，避免竞态 */
   let requestSeq = 0;
+  let keywordResults: SearchItem[] = [];
+  let contentResults: SearchItem[] = [];
+
+  /** 两条查询独立完成；精确内容识别优先，同一功能只展示一次。 */
+  function publishResults(seq: number): void {
+    if (seq !== requestSeq)
+      return;
+    const matchedPlugins = new Set(contentResults.map(item => item.plugin_id));
+    const seen = new Set<string>();
+    results.value = [...contentResults, ...keywordResults.filter(item => !matchedPlugins.has(item.id))].filter(
+      (item) => {
+        if (seen.has(item.id))
+          return false;
+        seen.add(item.id);
+        return true;
+      },
+    );
+    selectedIndex.value = 0;
+  }
+
+  /** 复用插件声明和后台匹配器；泛文本推荐仍由显式粘贴入口处理。 */
+  async function runContentSearch(text: string, seq: number): Promise<void> {
+    if (!text.trim())
+      return;
+    try {
+      const matches = await matchContentAll(text);
+      if (seq !== requestSeq)
+        return;
+      contentResults = matches
+        .filter(match => match.match_type === 'regex')
+        .map(match => ({
+          id: `${match.plugin_id}:${match.feature_code}`,
+          title: match.label || match.plugin_name,
+          subtitle: match.plugin_name,
+          icon: match.plugin_icon,
+          item_type: 'plugin',
+          keywords: [],
+          score: 500,
+          plugin_id: match.plugin_id,
+          content_match: { text, feature_code: match.feature_code, match_type: match.match_type },
+        }));
+      publishResults(seq);
+    }
+    catch (error: unknown) {
+      logger.warn('search', '内容识别失败，保留关键词搜索结果', error);
+    }
+  }
 
   /**
    * 执行 mainPush 匹配 — 计算器即时计算结果推送与词典单词即时查询推送
@@ -147,18 +194,25 @@ export const useSearchStore = defineStore('search', () => {
    * @param q 搜索关键词
    */
   async function runSearch(q: string, seq = ++requestSeq) {
+    if (seq !== requestSeq)
+      return;
+    keywordResults = [];
+    contentResults = [];
     // 仅首次加载（无旧结果）时才显示 loading，避免输入过程中结果区域闪烁
     if (results.value.length === 0) {
       isLoading.value = true;
     }
-    logger.debug('search', `开始搜索: "${q}" (seq=${seq})`);
+    logger.debug('search', `开始搜索: ${q.length} 字符 (seq=${seq})`);
+    const contentRequest = runContentSearch(q, seq);
     try {
       void runMainPush(q, seq).catch((error: unknown) => logger.warn('search', '即时推送失败', error));
-      const items = await searchItems(q);
+      // JSON 类结构交给后台内容匹配，避免对大段原文执行应用名称模糊搜索。
+      const trimmed = q.trimStart();
+      const items = trimmed.startsWith('{') || trimmed.startsWith('[') ? [] : await searchItems(q);
       // 仅当本次请求仍是最新时才应用结果
       if (seq === requestSeq) {
-        results.value = items;
-        selectedIndex.value = 0;
+        keywordResults = items;
+        publishResults(seq);
         logger.debug('search', `搜索完成: ${items.length} 条结果 (seq=${seq})`);
       }
     }
@@ -168,6 +222,7 @@ export const useSearchStore = defineStore('search', () => {
       }
     }
     finally {
+      await contentRequest;
       if (seq === requestSeq) {
         isLoading.value = false;
       }
@@ -178,9 +233,13 @@ export const useSearchStore = defineStore('search', () => {
     query,
     (newQuery) => {
       const seq = ++requestSeq;
+      contentResults = [];
       if (searchTimer)
         clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
+        // 防抖窗口内保留旧结果（含内容匹配项），避免快速输入时结果区反复闪动；
+        // 仅在真正执行新搜索前撤销过期内容快照，防止按 Enter 激活旧功能。
+        results.value = results.value.filter(item => !item.content_match);
         void runSearch(newQuery, seq);
       }, SEARCH_DEBOUNCE_MS);
     },
@@ -212,6 +271,8 @@ export const useSearchStore = defineStore('search', () => {
     }
     query.value = '';
     results.value = [];
+    keywordResults = [];
+    contentResults = [];
     pushResults.value = [];
     selectedIndex.value = 0;
     if (immediate) {

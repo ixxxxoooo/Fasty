@@ -1,6 +1,8 @@
 // @author ixxxxoooo
-import { flushPromises } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createI18n } from 'vue-i18n';
+import enUS from '@/locales/en-US';
 import { mountWithI18n } from '@/utils/testUtils';
 import JsonFormatter from '../JsonFormatter.vue';
 
@@ -57,6 +59,14 @@ describe('jsonFormatter.vue', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('英文模式也能渲染编辑器，不把 JSON 示例大括号当成翻译参数', () => {
+    const i18n = createI18n({ legacy: false, locale: 'en-US', messages: { 'en-US': enUS } });
+    const wrapper = mount(JsonFormatter, { global: { plugins: [i18n], provide: { pluginData: {} } } });
+    expect(wrapper.find('.mock-editor').exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'CodeEditor' }).props('placeholder')).toBe('Paste or enter JSON...');
+    wrapper.unmount();
   });
 
   it('组件能正常渲染，工具栏为纯图标并保留快捷键提示', async () => {

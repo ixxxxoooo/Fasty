@@ -6,6 +6,7 @@ import { useSearchStore } from '../search';
 /** Mock Tauri search 接口 */
 vi.mock('@/services/tauri', () => ({
   searchItems: vi.fn(),
+  matchContentAll: vi.fn().mockResolvedValue([]),
   calculate: vi.fn().mockResolvedValue({ success: false }),
   dictLookup: vi.fn().mockResolvedValue(null),
 }));
@@ -97,6 +98,42 @@ describe('useSearchStore', () => {
 
     expect(mock).toHaveBeenCalledTimes(2);
     expect(store.results[0].id).toBe('latest');
+  });
+
+  /** 测试防抖窗口内保留旧内容结果，避免输入过快闪动 */
+  it('防抖窗口内保留旧内容结果，仅在重新搜索前撤销过期快照', async () => {
+    const { searchItems, matchContentAll } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    let callCount = 0;
+    (matchContentAll as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      callCount++;
+      return callCount === 1
+        ? [
+            {
+              plugin_id: 'color-compare',
+              feature_code: 'compare',
+              plugin_name: '颜色对比',
+              label: '识别颜色代码',
+              plugin_icon: 'palette',
+              match_type: 'regex',
+            },
+          ]
+        : [];
+    });
+    const store = useSearchStore();
+
+    store.query = '#38b';
+    await vi.advanceTimersByTimeAsync(200);
+    expect(store.results.some(item => item.content_match)).toBe(true);
+
+    // 快速继续输入：防抖窗口内旧内容结果应保留，不闪动
+    store.query = '#38bd';
+    await vi.advanceTimersByTimeAsync(50);
+    expect(store.results.some(item => item.content_match)).toBe(true);
+
+    // 防抖到期执行新搜索：过期内容快照被撤销，旧结果被新结果替换
+    await vi.advanceTimersByTimeAsync(200);
+    expect(store.results.some(item => item.content_match)).toBe(false);
   });
 
   /** 测试 initSearch 加载默认列表 */

@@ -19,6 +19,12 @@ export interface SearchItem {
   keywords: string[]
   score: number
   plugin_id: string | null
+  /** 内容识别的输入快照，仅用于本次激活，不写入最近使用记录 */
+  content_match?: {
+    text: string
+    feature_code: string
+    match_type: string
+  }
 }
 
 /** 活动窗口信息 — macOS 通过 Accessibility API 获取 @author ixxxxoooo */

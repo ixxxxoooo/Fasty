@@ -51,6 +51,7 @@ vi.mock('@/services/tauri', () => ({
   searchClipboard: vi.fn(),
   getClipboardFavorites: vi.fn(),
   searchItems: mock.search,
+  matchContentAll: vi.fn().mockResolvedValue([]),
   dictLookup: mock.lookup,
   calculate: vi.fn(),
 }));
@@ -238,7 +239,7 @@ describe('reliability regressions', () => {
     mock.search.mockResolvedValue([{ id: 'app-result' }]);
     const store = useSearchStore();
     store.query = 'chrome';
-    await vi.advanceTimersByTimeAsync(121);
+    await vi.advanceTimersByTimeAsync(200);
     expect(mock.search).toHaveBeenCalledWith('chrome');
     expect(store.results).toHaveLength(1);
     dict.resolve(null);

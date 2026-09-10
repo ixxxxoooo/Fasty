@@ -26,6 +26,7 @@ vi.mock('@/services/tauri', () => ({
   matchFiles: vi.fn().mockResolvedValue([]),
   matchImage: vi.fn().mockResolvedValue([]),
   matchContentAll: vi.fn().mockResolvedValue([]),
+  getClipboardHistory: vi.fn().mockResolvedValue([]),
   openApp: vi.fn().mockResolvedValue(undefined),
   searchFiles: vi.fn().mockResolvedValue([]),
   getDefaultPluginItems: vi.fn().mockResolvedValue([]),
@@ -60,6 +61,54 @@ describe('launcherView.vue', () => {
     expect(wrapper.find('input').exists()).toBe(true);
     expect(wrapper.find('.search-results').exists()).toBe(true);
     wrapper.unmount();
+  });
+
+  it('复制 JSON 后重显窗口，自动填入原文并在列表显示格式化入口', async () => {
+    const { listen } = await import('@tauri-apps/api/event');
+    const { getClipboardHistory, matchContentAll } = await import('@/services/tauri');
+    const { useSettingsStore } = await import('@/stores/settings');
+    const { useSearchStore } = await import('@/stores/search');
+    useSettingsStore().autoPasteSearch = '5000';
+    const text = '{\n  "name": "Fasty"\n}';
+    vi.mocked(getClipboardHistory).mockResolvedValueOnce([
+      {
+        id: 1,
+        content: text,
+        content_type: 'text',
+        source_app: null,
+        is_pinned: false,
+        is_favorited: false,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    vi.mocked(matchContentAll).mockResolvedValueOnce([
+      {
+        plugin_id: 'json-formatter',
+        feature_code: 'format',
+        match_type: 'regex',
+        label: '格式化 JSON',
+        plugin_name: 'JSON 格式化',
+        plugin_icon: 'braces',
+      },
+    ]);
+    const wrapper = mountWithI18n(LauncherView);
+    await flushPromises();
+    vi.useFakeTimers();
+    try {
+      for (const [name, callback] of vi.mocked(listen).mock.calls) {
+        if (name === 'fasty:window-shown')
+          callback({ event: name, id: 1, payload: null });
+      }
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(useSearchStore().query).toBe(text);
+      expect(wrapper.find('.search-results').text()).toContain('格式化 JSON');
+      expect(useSearchStore().results[0].content_match?.text).toBe(text);
+    }
+    finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it('当焦点在空白或列表处时，按键盘字符应自动聚焦并将字符录入搜索框（Type-to-Search）', async () => {

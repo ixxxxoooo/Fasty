@@ -44,6 +44,26 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
     }
 
     logger.info('launcher', `激活项: ${item.title} (${item.item_type})`);
+    if (item.plugin_id && item.content_match) {
+      const { text, feature_code, match_type } = item.content_match;
+      const plugin = pluginsStore.plugins.find(p => p.id === item.plugin_id);
+      // 最近使用保持原有单功能插件 ID；record 只保存元数据，不保存原文快照。
+      void recentStore.record({ ...item, id: plugin?.features.length === 1 ? item.plugin_id : item.id });
+      try {
+        await openPluginPage(router, item.plugin_id, {
+          command: feature_code,
+          matchType: match_type,
+          text,
+          initialContent: text,
+        });
+        clearLauncherState();
+      }
+      catch (error: unknown) {
+        logger.error('launcher', '打开内容识别结果失败', error);
+      }
+      return;
+    }
+
     void recentStore.record(item);
 
     // mainPush 推送结果 — 复制到剪贴板
