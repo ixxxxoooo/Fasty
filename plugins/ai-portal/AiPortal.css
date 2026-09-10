@@ -192,18 +192,22 @@
   height: 28px;
   border-radius: 8px;
   border: none;
-  background: var(--provider-accent, var(--color-accent));
-  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--provider-accent, var(--color-accent)) 12%, transparent);
+  color: var(--provider-accent, var(--color-accent));
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   cursor: pointer;
   transition:
-    filter 0.12s ease,
+    background 0.12s ease,
     opacity 0.12s ease;
 }
 
 .action-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: color-mix(in srgb, var(--provider-accent, var(--color-accent)) 20%, transparent);
 }
 
 .action-primary:disabled {
@@ -212,17 +216,18 @@
 }
 
 .action-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm, 6px);
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: all 0.1s ease;
+  flex-shrink: 0;
 }
 
 .action-icon:hover:not(:disabled) {
@@ -236,9 +241,8 @@
 }
 
 .action-icon.danger:hover:not(:disabled) {
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.08);
+  color: var(--color-error, #ef4444);
+  background: color-mix(in srgb, var(--color-error, #ef4444) 12%, transparent);
 }
 
 .action-icon.spinning :deep(svg) {

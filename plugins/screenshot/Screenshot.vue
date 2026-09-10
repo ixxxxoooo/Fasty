@@ -5,6 +5,7 @@ import type { Ref } from 'vue';
 import {
   AppWindow,
   Camera,
+  Check,
   ImageIcon,
   Loader2,
   Monitor,
@@ -14,6 +15,7 @@ import {
   ScanText,
   Settings,
   Trash2,
+  X,
 } from 'lucide-vue-next';
 import { inject } from 'vue';
 import { useScreenshotCapture } from './composables/useScreenshotCapture';
@@ -39,7 +41,16 @@ const {
 
 const { isCapturing, doCapture, openInEditor, pinRecord, convertScreenshot } = useScreenshotCapture({ loadHistory });
 
-const { ocrResult, isOcrLoading, showOcrPanel, ocrFromPreview, copyOcrResult } = useScreenshotOcr();
+const {
+  ocrResult,
+  isOcrLoading,
+  showOcrPanel,
+  ocrCopied,
+  ocrPanelWidth,
+  ocrFromPreview,
+  copyOcrResult,
+  onOcrResizeStart,
+} = useScreenshotOcr();
 
 const { showSettings, historyDays, saveHistoryDays, clearHistory, loadSettings } = useScreenshotSettings({
   history,
@@ -173,22 +184,33 @@ useScreenshotLifecycle({
               </button>
             </div>
           </div>
-          <!-- OCR 结果面板 -->
-          <div v-if="showOcrPanel" class="ocr-panel">
+          <!-- OCR 结果：右侧弹出，可拖拽调宽 -->
+          <aside v-if="showOcrPanel" class="ocr-panel" :style="{ width: `${ocrPanelWidth}px` }">
+            <div class="ocr-resizer" :title="$t('screenshot.ocrResizeHint')" @mousedown="onOcrResizeStart" />
             <div class="ocr-header">
-              <span class="ocr-title">{{ $t('screenshot.ocrResult') }}</span>
-              <button class="ocr-copy" :disabled="!ocrResult || isOcrLoading" @click="copyOcrResult">
-                {{ $t('common.copy') }}
+              <span class="ocr-title">
+                <ScanText :size="11" />
+                {{ $t('screenshot.ocrResult') }}
+              </span>
+              <button
+                class="ocr-copy"
+                :disabled="!ocrResult || isOcrLoading"
+                :title="$t('common.copy')"
+                @click="copyOcrResult"
+              >
+                <Check v-if="ocrCopied" :size="11" class="copied-icon" />
+                <span>{{ ocrCopied ? $t('common.copied') : $t('common.copy') }}</span>
               </button>
-              <button class="ocr-close" @click="showOcrPanel = false">
-                ✕
+              <button class="ocr-close" :title="$t('common.close')" @click="showOcrPanel = false">
+                <X :size="12" />
               </button>
             </div>
             <div v-if="isOcrLoading" class="ocr-loading">
+              <Loader2 :size="13" class="spin" />
               {{ $t('screenshot.ocrRecognizing') }}
             </div>
-            <textarea v-else class="ocr-text" readonly :value="ocrResult" />
-          </div>
+            <textarea v-else class="ocr-text" readonly :value="ocrResult" :placeholder="$t('screenshot.ocrNoText')" />
+          </aside>
         </template>
         <div v-else class="preview-empty">
           <Camera :size="28" />

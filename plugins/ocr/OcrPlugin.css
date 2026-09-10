@@ -18,29 +18,33 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
+  padding: 5px 12px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: all 0.1s;
   white-space: nowrap;
 }
 .tool-btn:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary));
-  color: var(--color-accent);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
 }
 .tool-btn.primary {
-  border-color: var(--color-accent);
   color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   font-weight: 600;
 }
+.tool-btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  color: var(--color-accent);
+}
 .tool-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .toolbar-spacer {
@@ -50,14 +54,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.12s;
+  transition: all 0.1s;
+  flex-shrink: 0;
 }
 .tool-btn-icon:hover {
   background: var(--color-bg-tertiary);
@@ -195,17 +200,18 @@
   align-items: center;
   gap: 3px;
   padding: 3px 8px;
-  border: 1px solid var(--color-border);
+  height: 24px;
+  border: none;
   border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
+  background: transparent;
+  color: var(--color-text-tertiary);
   font-size: 10px;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: all 0.1s;
 }
 .action-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
 }
 .copied-icon {
   color: var(--color-success);

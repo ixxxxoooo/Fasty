@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMarkdown } from '@/composables/useMarkdown';
 import { mountWithI18n } from '@/utils/testUtils';
+import { normalizeQueryParam, resolveStickyNotesQuery } from '../composables/useStickyNotesData';
 import { DEFAULT_SETTINGS, getColorTheme, getNextRandomColor, NOTE_COLORS } from '../constants';
 import StickyNotes from '../StickyNotes.vue';
 
@@ -45,6 +46,33 @@ describe('stickyNotes 便签核心逻辑与组件测试', () => {
         expect(NOTE_COLORS.map(c => c.id)).toContain(nextColor);
       }
     }
+  });
+
+  it('normalizeQueryParam 应兼容 string / string[] / 空值', () => {
+    expect(normalizeQueryParam('green')).toBe('green');
+    expect(normalizeQueryParam(['rose', 'blue'])).toBe('rose');
+    expect(normalizeQueryParam('')).toBeUndefined();
+    expect(normalizeQueryParam(null)).toBeUndefined();
+    expect(normalizeQueryParam(undefined)).toBeUndefined();
+    expect(normalizeQueryParam([null, 'purple'])).toBe('purple');
+  });
+
+  it('resolveStickyNotesQuery 在 route 缺失时应从 location.hash 兜底解析 color/blank', () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/plugin/sticky-notes?noteId=note-abc&color=green&blank=1&manage=1';
+
+    const resolved = resolveStickyNotesQuery(null);
+    expect(resolved.noteId).toBe('note-abc');
+    expect(resolved.color).toBe('green');
+    expect(resolved.blank).toBe('1');
+
+    const fromRoute = resolveStickyNotesQuery({
+      query: { noteId: 'note-from-route', color: 'blue', blank: '1' },
+    });
+    expect(fromRoute.noteId).toBe('note-from-route');
+    expect(fromRoute.color).toBe('blue');
+
+    window.location.hash = originalHash;
   });
 
   it('getColorTheme 应能正确返回对应的颜色主题或回退到经典黄', () => {

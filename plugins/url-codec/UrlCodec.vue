@@ -177,19 +177,27 @@ onUnmounted(() => {
   align-items: center;
   flex-shrink: 0;
 }
+/* 无边框 Tab，对齐剪贴板分类标签 */
 .mode-btn {
-  padding: 5px 14px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
+  padding: 4px 12px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
   font-size: 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.1s;
+}
+.mode-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-tertiary);
 }
 .mode-btn.active {
-  background: var(--color-accent);
-  color: #fff;
-  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-weight: 600;
 }
 .mode-spacer {
   flex: 1;
@@ -198,13 +206,15 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: all 0.1s;
+  flex-shrink: 0;
 }
 .tool-btn:hover {
   background: var(--color-bg-tertiary);

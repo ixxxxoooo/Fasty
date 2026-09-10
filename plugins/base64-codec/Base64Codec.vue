@@ -227,71 +227,85 @@ onUnmounted(() => {
 
 .mode-switch {
   display: flex;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  gap: 2px;
   margin-right: 4px;
 }
 
+/* 无边框 Tab 切换，对齐剪贴板分类标签风格 */
 .mode-btn {
-  padding: 5px 10px;
+  padding: 4px 10px;
+  height: 26px;
   border: none;
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
+  background: transparent;
+  color: var(--color-text-tertiary);
   font-size: 12px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s ease;
+  white-space: nowrap;
+  transition: all 0.1s;
+}
+
+.mode-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-tertiary);
 }
 
 .mode-btn.active {
-  background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-weight: 600;
 }
 
+/* 纯图标幽灵按钮（26×26，无描边） */
 .tool-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 5px 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  border-radius: var(--radius-md);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition: all 0.1s;
+  flex-shrink: 0;
 }
 
 .tool-btn:hover:not(:disabled) {
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
 }
 
 .tool-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
+/* 主转换按钮保留文字 + 半透明强调色 */
 .tool-btn.primary {
-  background: var(--color-accent);
-  color: #ffffff;
-  border-color: var(--color-accent);
+  width: auto;
+  padding: 0 10px;
+  gap: 4px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.tool-btn.primary:hover {
-  background: var(--color-accent-hover);
+.tool-btn.primary:hover:not(:disabled) {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 
 .btn-label {
   line-height: 1;
+  white-space: nowrap;
 }
 
 .copied-icon {
   color: var(--color-success);
-}
-
-.tool-btn.primary .copied-icon {
-  color: #ffffff;
 }
 
 .editor-area {

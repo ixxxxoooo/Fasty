@@ -100,28 +100,39 @@
   color: var(--color-text-primary, #333);
 }
 .t-btn.active {
-  background: var(--color-accent, #007aff);
-  color: #fff;
+  background: color-mix(in srgb, var(--color-accent, #007aff) 14%, transparent);
+  color: var(--color-accent, #007aff);
 }
 .t-btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
 }
+/* 右侧动作：纯图标幽灵按钮 */
 .t-btn.act {
   width: 26px;
   height: 26px;
-  border: 1px solid var(--color-border-light, #e0e0e0);
-  border-radius: 5px;
-  background: var(--color-bg-primary, #fff);
+  border: none;
+  border-radius: var(--radius-sm, 5px);
+  background: transparent;
+  color: var(--color-text-tertiary, #999);
   margin-left: 2px;
 }
 .t-btn.act:hover:not(:disabled) {
-  border-color: var(--color-accent, #007aff);
+  background: var(--color-bg-tertiary, #eee);
+  color: var(--color-text-primary, #333);
+}
+/* 主动作（复制）：微透明强调色 */
+.t-btn.act.primary {
+  color: var(--color-accent, #007aff);
+  background: color-mix(in srgb, var(--color-accent, #007aff) 10%, transparent);
+}
+.t-btn.act.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent, #007aff) 18%, transparent);
   color: var(--color-accent, #007aff);
 }
 .t-btn.act.busy {
-  border-color: var(--color-accent, #007aff);
   color: var(--color-accent, #007aff);
+  background: color-mix(in srgb, var(--color-accent, #007aff) 10%, transparent);
   animation: ocr-pulse 1.2s ease-in-out infinite;
 }
 @keyframes ocr-pulse {
@@ -139,6 +150,17 @@
   background: var(--color-border-light, #e0e0e0);
   margin: 0 3px;
   flex-shrink: 0;
+}
+/* 线宽选择器：紧凑固定宽，避免 3px 被截成省略号 */
+.line-width-select {
+  flex-shrink: 0;
+  width: 52px;
+}
+.line-width-select :deep(.app-select__trigger) {
+  min-width: 0 !important;
+  width: 52px;
+  max-width: 52px;
+  padding: 4px 6px;
 }
 .color-row {
   display: flex;
@@ -177,6 +199,15 @@
   color: var(--color-success, #34c759);
 }
 
+/* ─── 画布 + OCR 主体 ─── */
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  overflow: hidden;
+}
+
 /* ─── 画布区域 ─── */
 .canvas-wrap {
   flex: 1;
@@ -187,6 +218,7 @@
   background: var(--color-bg-tertiary, #f0f0f0);
   position: relative;
   min-height: 0;
+  min-width: 0;
 }
 .canvas-wrap.panning {
   cursor: grab;
@@ -253,7 +285,7 @@
   box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.8);
 }
 
-/* ─── OCR 结果面板（右侧弹出，可拖拽调宽） ─── */
+/* ─── OCR 结果面板（画布右侧弹出，可拖拽调宽） ─── */
 .ocr-panel {
   position: absolute;
   top: 0;
@@ -302,17 +334,18 @@
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  border: 1px solid var(--color-border, #ddd);
-  border-radius: 4px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-sm, 4px);
   font-size: 10px;
   cursor: pointer;
-  background: var(--color-bg-primary, #fff);
-  color: var(--color-text-secondary, #666);
+  background: transparent;
+  color: var(--color-text-tertiary, #999);
+  transition: all 0.1s;
 }
 .ocr-copy:hover:not(:disabled) {
-  background: var(--color-accent, #007aff);
-  color: #fff;
-  border-color: var(--color-accent, #007aff);
+  background: var(--color-bg-tertiary, #eee);
+  color: var(--color-text-primary, #333);
 }
 .ocr-copy:disabled {
   opacity: 0.4;

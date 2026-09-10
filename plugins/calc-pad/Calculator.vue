@@ -314,22 +314,24 @@ onUnmounted(() => {
   color: var(--color-text-secondary);
 }
 
+/* 纯图标幽灵清空按钮，对齐剪贴板 */
 .clear-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--color-border);
+  width: 26px;
+  height: 26px;
+  border: none;
   background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  border-radius: var(--radius-md);
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: all 0.1s;
+  flex-shrink: 0;
 }
 
 .clear-btn:hover {
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-tertiary);
   color: var(--color-error);
 }
 

@@ -110,27 +110,30 @@ const {
   font-size: 12px;
 }
 
+/* 纯图标幽灵按钮，对齐剪贴板 action-btn */
 .tool-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 5px 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  border-radius: var(--radius-md);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition: all 0.1s;
+  flex-shrink: 0;
 }
 
 .tool-btn:hover:not(:disabled) {
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
 }
 
 .tool-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 

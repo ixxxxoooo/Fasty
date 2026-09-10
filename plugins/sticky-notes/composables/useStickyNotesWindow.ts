@@ -14,7 +14,7 @@ export interface UseStickyNotesWindowOptions {
   currentNote: ComputedRef<StickyNoteItem | undefined>
   settings: Ref<StickyNoteSettings>
   showHistory: Ref<boolean>
-  saveAllData: (shouldBroadcast?: boolean) => Promise<void>
+  saveAllData: (shouldBroadcast?: boolean, lastActiveIdOverride?: string) => Promise<void>
   applyNoteToEditor: (note?: StickyNoteItem) => void
 }
 
@@ -80,7 +80,8 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
     };
 
     allNotes.value[newId] = newNote;
-    await saveAllData();
+    // lastActiveId 写入新便签，供新窗在 query 丢失时仍能落到正确条目与随机色
+    await saveAllData(true, newId);
     showHistory.value = false;
 
     try {

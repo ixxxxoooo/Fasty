@@ -1,17 +1,25 @@
 // @author ixxxxoooo
-// 截图预览 OCR 文字识别
+// 截图预览 OCR 文字识别 — 右侧面板 + 拖拽调宽
 
 import type { ScreenshotRecord } from '../types';
-import { ref } from 'vue';
+import { onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { clampOcrPanelWidth, OCR_PANEL_DEFAULT_W } from '../screenshotOcrUtils';
 
 export function useScreenshotOcr() {
   const { t } = useI18n();
   const ocrResult = ref('');
   const isOcrLoading = ref(false);
   const showOcrPanel = ref(false);
+  const ocrCopied = ref(false);
+  const ocrPanelWidth = ref(OCR_PANEL_DEFAULT_W);
+
+  let ocrResizing = false;
+  let ocrResizeStartX = 0;
+  let ocrResizeStartW = 0;
+  let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** 对当前预览截图执行 OCR 文字识别 */
   async function ocrFromPreview(record: ScreenshotRecord): Promise<void> {
@@ -20,10 +28,10 @@ export function useScreenshotOcr() {
     ocrResult.value = '';
     try {
       const result = await fasty.ocr.recognize(record.path, ['zh-Hans', 'en']);
-      ocrResult.value = result?.text || t('screenshot.ocrNoText') || '未识别到文字';
+      ocrResult.value = result?.text || t('screenshot.ocrNoText');
     }
-    catch (e) {
-      ocrResult.value = String(e);
+    catch (e: unknown) {
+      ocrResult.value = e instanceof Error ? e.message : String(e);
       logger.error('screenshot', 'OCR 识别失败', e);
     }
     finally {
@@ -37,17 +45,59 @@ export function useScreenshotOcr() {
       return;
     try {
       await fasty.clipboard.write(ocrResult.value);
+      ocrCopied.value = true;
+      if (copyTimer)
+        clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        ocrCopied.value = false;
+        copyTimer = null;
+      }, 1500);
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.error('screenshot', '复制 OCR 结果失败', e);
     }
   }
+
+  function onOcrResizeMove(e: MouseEvent) {
+    if (!ocrResizing)
+      return;
+    // 从右侧弹出：鼠标左移加宽，右移收窄
+    ocrPanelWidth.value = clampOcrPanelWidth(ocrResizeStartW + (ocrResizeStartX - e.clientX));
+  }
+
+  function onOcrResizeEnd() {
+    if (!ocrResizing)
+      return;
+    ocrResizing = false;
+    document.removeEventListener('mousemove', onOcrResizeMove);
+    document.removeEventListener('mouseup', onOcrResizeEnd);
+  }
+
+  function onOcrResizeStart(e: MouseEvent) {
+    ocrResizing = true;
+    ocrResizeStartX = e.clientX;
+    ocrResizeStartW = ocrPanelWidth.value;
+    document.addEventListener('mousemove', onOcrResizeMove);
+    document.addEventListener('mouseup', onOcrResizeEnd);
+    e.preventDefault();
+  }
+
+  onUnmounted(() => {
+    onOcrResizeEnd();
+    if (copyTimer) {
+      clearTimeout(copyTimer);
+      copyTimer = null;
+    }
+  });
 
   return {
     ocrResult,
     isOcrLoading,
     showOcrPanel,
+    ocrCopied,
+    ocrPanelWidth,
     ocrFromPreview,
     copyOcrResult,
+    onOcrResizeStart,
   };
 }

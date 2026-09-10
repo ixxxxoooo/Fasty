@@ -17,11 +17,14 @@ const props = withDefaults(
     placeholder?: string
     disabled?: boolean
     size?: 'sm' | 'md'
+    /** 可选：固定浮层宽度（px）；不传则按触发器与内容自适应 */
+    menuWidth?: number
   }>(),
   {
     placeholder: '',
     disabled: false,
     size: 'md',
+    menuWidth: undefined,
   },
 );
 
@@ -77,10 +80,10 @@ function positionMenu() {
   // 按最长选项估算内容宽度（中文按全角近似），并与触发器取较大值
   const longest = props.options.reduce((max, o) => Math.max(max, String(o.label).length), 0);
   const contentWidth = Math.ceil(longest * (isSm.value ? 7.5 : 8.5) + 48);
-  const width = Math.min(
-    Math.max(rect.width, contentWidth, isSm.value ? 96 : 120),
-    Math.max(120, window.innerWidth - 16),
-  );
+  const minAdaptive = isSm.value ? 64 : 120;
+  const width = props.menuWidth
+    ? props.menuWidth
+    : Math.min(Math.max(rect.width, contentWidth, minAdaptive), Math.max(120, window.innerWidth - 16));
 
   let top = rect.bottom + 4;
   if (top + estHeight > window.innerHeight - 8 && rect.top > estHeight + 8) {
@@ -307,7 +310,7 @@ defineExpose({});
 
 .app-select--sm .app-select__trigger {
   padding: 4px 8px;
-  min-width: 96px;
+  min-width: 0;
   font-size: 12px;
 }
 

@@ -620,6 +620,7 @@ export default {
     ocrResult: 'OCR Result',
     ocrRecognizing: 'Recognizing…',
     ocrNoText: 'No text found',
+    ocrResizeHint: 'Drag to resize',
     convertJpg: 'Convert to JPG',
   },
 

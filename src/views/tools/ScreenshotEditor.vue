@@ -131,70 +131,72 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       @ocr="runOcr"
     />
 
-    <div ref="wrapRef" class="canvas-wrap" :class="{ panning: spaceDown || isPanning }" @wheel="canvas.onCanvasWheel">
-      <div
-        class="canvas-stage"
-        :style="{
-          width: `${displayW}px`,
-          height: `${displayH}px`,
-          transform: `translate(${view.offsetX}px, ${view.offsetY}px)`,
-        }"
-      >
-        <canvas
-          ref="canvasRef"
-          class="canvas"
-          :class="{ crosshair: currentTool !== 'select' && !spaceDown }"
-          @mousedown="canvas.onMouseDown"
-          @mousemove="canvas.onMouseMove"
-          @mouseup="canvas.onMouseUp"
-          @mouseleave="canvas.onMouseUp"
-        />
-        <div v-if="ocrBlocks.length && ocrPanelOpen" class="ocr-overlay" :class="{ dimmed: isOcrBusy }">
-          <div
-            v-for="(block, i) in ocrBlocks"
-            :key="`${block.x}-${block.y}-${block.width}-${block.height}`"
-            class="ocr-block"
-            :class="{ active: ocrSelected.includes(i) }"
-            :style="{
-              left: `${(block.x / imgW) * 100}%`,
-              top: `${(block.y / imgH) * 100}%`,
-              width: `${(block.width / imgW) * 100}%`,
-              height: `${(block.height / imgH) * 100}%`,
-            }"
-            :title="block.text"
-            @mousedown.stop
-            @click="toggleOcrSelect(i, $event)"
-          />
-        </div>
-        <input
-          v-if="textInputVisible"
-          ref="textInputRef"
-          v-model="textInputValue"
-          class="text-overlay"
+    <div class="editor-body">
+      <div ref="wrapRef" class="canvas-wrap" :class="{ panning: spaceDown || isPanning }" @wheel="canvas.onCanvasWheel">
+        <div
+          class="canvas-stage"
           :style="{
-            left: `${textInputX}px`,
-            top: `${textInputY - 10}px`,
-            color: currentColor,
-            fontSize: `${currentFontSize}px`,
+            width: `${displayW}px`,
+            height: `${displayH}px`,
+            transform: `translate(${view.offsetX}px, ${view.offsetY}px)`,
           }"
-          :placeholder="$t('screenshotEditor.textPlaceholder')"
-          @keydown.enter="canvas.confirmText"
-          @keydown.escape="textInputVisible = false"
-          @blur="canvas.confirmText"
         >
+          <canvas
+            ref="canvasRef"
+            class="canvas"
+            :class="{ crosshair: currentTool !== 'select' && !spaceDown }"
+            @mousedown="canvas.onMouseDown"
+            @mousemove="canvas.onMouseMove"
+            @mouseup="canvas.onMouseUp"
+            @mouseleave="canvas.onMouseUp"
+          />
+          <div v-if="ocrBlocks.length && ocrPanelOpen" class="ocr-overlay" :class="{ dimmed: isOcrBusy }">
+            <div
+              v-for="(block, i) in ocrBlocks"
+              :key="`${block.x}-${block.y}-${block.width}-${block.height}`"
+              class="ocr-block"
+              :class="{ active: ocrSelected.includes(i) }"
+              :style="{
+                left: `${(block.x / imgW) * 100}%`,
+                top: `${(block.y / imgH) * 100}%`,
+                width: `${(block.width / imgW) * 100}%`,
+                height: `${(block.height / imgH) * 100}%`,
+              }"
+              :title="block.text"
+              @mousedown.stop
+              @click="toggleOcrSelect(i, $event)"
+            />
+          </div>
+          <input
+            v-if="textInputVisible"
+            ref="textInputRef"
+            v-model="textInputValue"
+            class="text-overlay"
+            :style="{
+              left: `${textInputX}px`,
+              top: `${textInputY - 10}px`,
+              color: currentColor,
+              fontSize: `${currentFontSize}px`,
+            }"
+            :placeholder="$t('screenshotEditor.textPlaceholder')"
+            @keydown.enter="canvas.confirmText"
+            @keydown.escape="textInputVisible = false"
+            @blur="canvas.confirmText"
+          >
+        </div>
       </div>
-    </div>
 
-    <OcrPanel
-      v-model:open="ocrPanelOpen"
-      :panel-width="ocrPanelWidth"
-      :ocr-text="ocrText"
-      :is-ocr-busy="isOcrBusy"
-      :has-blocks="ocrBlocks.length > 0"
-      :copied-field="copiedField"
-      @resize-start="onOcrResizeStart"
-      @copy-all="copyOcrText(ocrText)"
-    />
+      <OcrPanel
+        v-model:open="ocrPanelOpen"
+        :panel-width="ocrPanelWidth"
+        :ocr-text="ocrText"
+        :is-ocr-busy="isOcrBusy"
+        :has-blocks="ocrBlocks.length > 0"
+        :copied-field="copiedField"
+        @resize-start="onOcrResizeStart"
+        @copy-all="copyOcrText(ocrText)"
+      />
+    </div>
   </div>
 </template>
 

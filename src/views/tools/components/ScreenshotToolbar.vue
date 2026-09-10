@@ -107,8 +107,10 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
 
     <AppSelect
       v-model="currentLineWidth"
+      class="line-width-select"
       :options="lineWidthOptions"
       size="sm"
+      :menu-width="60"
       :title="$t('screenshotEditor.lineWidth')"
     />
 
@@ -124,7 +126,7 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
 
     <div class="toolbar-spacer" />
 
-    <button class="t-btn act" :title="$t('screenshotEditor.copyHint')" @click="emit('copy')">
+    <button class="t-btn act primary" :title="$t('screenshotEditor.copyHint')" @click="emit('copy')">
       <Check v-if="copiedField === 'copy'" :size="13" class="ok" /><Copy v-else :size="13" />
     </button>
     <button class="t-btn act" :disabled="isSaving" :title="$t('screenshotEditor.saveHint')" @click="emit('save')">

@@ -355,7 +355,7 @@ pub fn open_editor_window(
             base_h *= scale;
         }
     }
-    let min_w = 740.0;
+    let min_w = 820.0;
     let min_h = 360.0;
     let chrome_w = 24.0;
     let chrome_h = 88.0;

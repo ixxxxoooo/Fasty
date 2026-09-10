@@ -257,21 +257,17 @@ watch(indent, () => {
     <div class="toolbar">
       <div class="toolbar-left">
         <button class="tool-btn primary" :title="$t('jsonFormatter.formatShortcut')" @click="handleFormat">
-          <AlignLeft :size="13" />
-          <span>{{ $t('jsonFormatter.format') }}</span>
+          <AlignLeft :size="14" />
         </button>
         <button class="tool-btn" :title="$t('jsonFormatter.minifyShortcut')" @click="handleMinify">
-          <Minimize2 :size="13" />
-          <span>{{ $t('jsonFormatter.minify') }}</span>
+          <Minimize2 :size="14" />
         </button>
         <button class="tool-btn" :disabled="!content" :title="$t('jsonFormatter.copy')" @click="handleCopy">
-          <Check v-if="copied" :size="13" class="copied-icon" />
-          <Copy v-else :size="13" />
-          <span>{{ copied ? $t('common.copied') : $t('jsonFormatter.copy') }}</span>
+          <Check v-if="copied" :size="14" class="copied-icon" />
+          <Copy v-else :size="14" />
         </button>
         <button class="tool-btn" :title="$t('jsonFormatter.clear')" @click="handleClear">
-          <Trash2 :size="13" />
-          <span>{{ $t('jsonFormatter.clear') }}</span>
+          <Trash2 :size="14" />
         </button>
       </div>
       <div class="toolbar-right">
@@ -339,15 +335,16 @@ watch(indent, () => {
 .tool-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.1s;
 }
 
@@ -359,7 +356,6 @@ watch(indent, () => {
 .tool-btn.primary {
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  font-weight: 600;
 }
 
 .tool-btn.primary:hover:not(:disabled) {

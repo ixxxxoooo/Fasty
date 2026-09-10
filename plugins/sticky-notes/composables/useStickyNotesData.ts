@@ -18,8 +18,51 @@ export interface StickyNotesRouteQuery {
 }
 
 export interface UseStickyNotesDataOptions {
-  route: { query?: StickyNotesRouteQuery } | null
+  route: { query?: Record<string, unknown> } | null
   applyNoteToEditor: (note?: StickyNoteItem) => void
+}
+
+/** 将 vue-router query 值规范为单一字符串 */
+export function normalizeQueryParam(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.length > 0)
+    return value;
+  if (Array.isArray(value)) {
+    const first = value.find((v): v is string => typeof v === 'string' && v.length > 0);
+    return first;
+  }
+  return undefined;
+}
+
+/**
+ * 解析新建便签窗口携带的 query。
+ * 优先读 vue-router；若独立窗口偶发 route/query 未就绪，则从 location.hash 兜底，
+ * 确保 blank/color/noteId 不丢失（否则会回退到上一张便签，看起来「没有随机色」）。
+ */
+export function resolveStickyNotesQuery(
+  route: { query?: Record<string, unknown> } | null | undefined,
+): StickyNotesRouteQuery {
+  const fromRoute: StickyNotesRouteQuery = {
+    blank: normalizeQueryParam(route?.query?.blank),
+    noteId: normalizeQueryParam(route?.query?.noteId),
+    color: normalizeQueryParam(route?.query?.color),
+  };
+  if (fromRoute.noteId || fromRoute.blank === '1' || fromRoute.color)
+    return fromRoute;
+
+  if (typeof window === 'undefined')
+    return fromRoute;
+
+  const hash = window.location.hash || '';
+  const qIndex = hash.indexOf('?');
+  if (qIndex < 0)
+    return fromRoute;
+
+  const params = new URLSearchParams(hash.slice(qIndex + 1));
+  return {
+    blank: params.get('blank') || undefined,
+    noteId: params.get('noteId') || undefined,
+    color: params.get('color') || undefined,
+  };
 }
 
 export function useStickyNotesData(options: UseStickyNotesDataOptions) {
@@ -47,10 +90,10 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
     }
   }
 
-  async function saveAllData(shouldBroadcast = true) {
+  async function saveAllData(shouldBroadcast = true, lastActiveIdOverride?: string) {
     const payload = {
       notes: allNotes.value,
-      lastActiveId: currentNoteId.value,
+      lastActiveId: lastActiveIdOverride ?? currentNoteId.value,
     };
     pluginData.stickyNotes = payload;
     try {
@@ -134,19 +177,21 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
 
     allNotes.value = loadedNotes;
 
-    // 3. 确定当前窗口展示哪张便签
-    const isBlank = route?.query?.blank === '1';
-    const queryNoteId = route?.query?.noteId;
-    const queryColor = route?.query?.color;
+    // 3. 确定当前窗口展示哪张便签（含 hash query 兜底）
+    const { blank, noteId: queryNoteId, color: queryColor } = resolveStickyNotesQuery(route);
+    const isBlank = blank === '1';
 
     if (isBlank && queryNoteId) {
-      const freshColor = queryColor || getNextRandomColor();
+      // 优先 URL color → 父窗口已写入的色 → 再随机，避免丢色后回落经典黄
+      const existingColor = allNotes.value[queryNoteId]?.colorId;
+      const freshColor = queryColor || existingColor || getNextRandomColor(existingColor);
+      const now = Date.now();
       const freshNote: StickyNoteItem = {
         id: queryNoteId,
         content: '',
         colorId: freshColor,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
+        createdAt: allNotes.value[queryNoteId]?.createdAt ?? now,
+        updatedAt: now,
       };
       allNotes.value[queryNoteId] = freshNote;
       currentNoteId.value = queryNoteId;
@@ -159,7 +204,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
       const fallbackNote: StickyNoteItem = {
         id: queryNoteId,
         content: '',
-        colorId: queryColor || 'yellow',
+        colorId: queryColor || getNextRandomColor(),
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
@@ -183,7 +228,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
           const initialNote: StickyNoteItem = {
             id: initialId,
             content: `# 欢迎使用便签 📝\n\n- 所见即所得 Markdown 极简输入\n- 打字时打 **粗体** 或 # 标题 即可自动排版\n- 按 **⌘N** 新建一个独立的便签小窗\n- 标题栏悬浮于上层，不挤占内容区高度\n- 默认桌面置顶与半透明自适应`,
-            colorId: 'yellow',
+            colorId: getNextRandomColor(),
             createdAt: now,
             updatedAt: now,
           };
@@ -263,9 +308,9 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
   );
 
   watch(
-    () => route?.query?.noteId,
+    () => normalizeQueryParam(route?.query?.noteId),
     (newId) => {
-      if (newId && typeof newId === 'string' && allNotes.value[newId]) {
+      if (newId && allNotes.value[newId]) {
         currentNoteId.value = newId;
         applyNoteToEditor(allNotes.value[newId]);
       }

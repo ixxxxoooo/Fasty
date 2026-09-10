@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import type { AiPortalSettings, AiProviderId } from './types';
-import { Check, ExternalLink, Pin, PinOff, RefreshCw, Settings, Sparkles, Trash2 } from 'lucide-vue-next';
+import { AppWindow, Check, ExternalLink, Pin, PinOff, RefreshCw, Settings, Sparkles, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -270,7 +270,8 @@ onUnmounted(() => {
             :disabled="settings.enabledProviders[provider.id] === false"
             @click="handleOpenProvider(provider.id)"
           >
-            {{ activeMap[provider.id] ? $t('aiPortal.focusWindow') : $t('aiPortal.openWindow') }}
+            <AppWindow :size="13" />
+            <span>{{ activeMap[provider.id] ? $t('aiPortal.focusWindow') : $t('aiPortal.openWindow') }}</span>
           </button>
           <button
             class="action-icon"

@@ -616,6 +616,7 @@ export default {
     ocrResult: 'OCR 识别结果',
     ocrRecognizing: '正在识别…',
     ocrNoText: '未识别到文字',
+    ocrResizeHint: '拖拽调整宽度',
     convertJpg: '转为 JPG',
   },
 
