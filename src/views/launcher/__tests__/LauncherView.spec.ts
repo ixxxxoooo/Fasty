@@ -10,6 +10,12 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/' }),
 }));
 
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: vi.fn(async () => vi.fn()),
+  emit: vi.fn(),
+  emitTo: vi.fn(),
+}));
+
 vi.mock('@/composables/useKeyboard', () => ({
   useKeyboard: vi.fn(),
   formatShortcut: (s: string) => s,
@@ -149,6 +155,31 @@ describe('launcherView.vue', () => {
     // 搜索框及 store 状态应已清空
     expect(searchStore.query).toBe('');
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('');
+
+    wrapper.unmount();
+  });
+
+  it('窗口重显（fasty:window-shown）时在 Launcher 根路径应重新拉取默认插件列表', async () => {
+    const { listen } = await import('@tauri-apps/api/event');
+    const { getDefaultPluginItems } = await import('@/services/tauri');
+    const { useSearchStore } = await import('@/stores/search');
+    const searchStore = useSearchStore();
+
+    const wrapper = mountWithI18n(LauncherView);
+    await flushPromises();
+
+    const shownCall = (listen as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c: unknown[]) => c[0] === 'fasty:window-shown',
+    );
+    expect(shownCall).toBeTruthy();
+    const shownCallback = shownCall![1] as () => void;
+
+    // 无搜索词（默认列表态）时重显，应触发一次重新拉取
+    searchStore.query = '';
+    const callsBefore = vi.mocked(getDefaultPluginItems).mock.calls.length;
+    shownCallback();
+    await flushPromises();
+    expect(vi.mocked(getDefaultPluginItems).mock.calls.length).toBeGreaterThan(callsBefore);
 
     wrapper.unmount();
   });

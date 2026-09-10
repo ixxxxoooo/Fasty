@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { logger } from '@/utils/logger';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
 import { hideRouteCover } from '@/utils/routeCover';
+import { useLauncherAutoPasteClear } from './useLauncherAutoPasteClear';
 
 /** 主窗标准高度 */
 const STANDARD_HEIGHT = 560;
@@ -72,13 +73,20 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
     resetVisibleCount();
   }
 
+  const { registerListeners: registerAutoPasteClearListeners, cancelAutoClear } = useLauncherAutoPasteClear({
+    route,
+    focusSearchInput,
+    clearLauncherState,
+    eventUnlisteners,
+  });
+
   /** Launcher 挂载时加载默认列表与设置 */
   onMounted(async () => {
     focusSearchInput();
     registerGlobalListeners();
     hideRouteCover();
 
-    // 事件监听并行注册，不阻塞 notify_launcher_ui_ready（窗口 show 不受 IPC 排队拖累）
+    // 先挂上事件监听，再放行窗口 show，避免错过 plugin-index-ready / window-shown
     const registerListeners = async () => {
       try {
         const unlistenIndex = await listen('plugin-index-ready', () => {
@@ -87,23 +95,25 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
             void pluginsStore.loadPlugins(true);
           }
         });
-        const unlistenShown = await listen('fasty:window-shown', () => {
-          if (route.path === '/') {
-            focusSearchInput(true);
-          }
-        });
         const unlistenTauriFocus = await listen('tauri://focus', () => {
           if (route.path === '/') {
             focusSearchInput();
           }
         });
-        eventUnlisteners.push(unlistenIndex, unlistenShown, unlistenTauriFocus);
+        // 窗口重显：补拉默认列表，避免 autoOpen 分离窗后只剩「最近使用」+ 大片空白
+        const unlistenShown = await listen('fasty:window-shown', () => {
+          if (route.path === '/') {
+            void loadDefaultPluginItems();
+          }
+        });
+        eventUnlisteners.push(unlistenIndex, unlistenTauriFocus, unlistenShown);
       }
       catch (e: unknown) {
         logger.debug('launcher', '注册窗口事件监听失败（非 Tauri 环境可忽略）', e);
       }
+      await registerAutoPasteClearListeners();
     };
-    void registerListeners();
+    await registerListeners();
 
     if (!settingsStore.isLoaded) {
       void settingsStore.loadSettings();
@@ -164,18 +174,20 @@ export function useLauncherLifecycle(options: UseLauncherLifecycleOptions) {
   });
 
   onUnmounted(() => {
+    cancelAutoClear();
     cleanupFileSearch();
     unregisterGlobalListeners();
     eventUnlisteners.forEach(fn => fn());
     cleanupDragListeners();
   });
 
-  /** KeepAlive 从插件返回时揭开遮罩、清空状态并重新聚焦与绑定监听 */
+  /** KeepAlive 从插件返回时揭开遮罩、清空状态、补拉默认列表并重新聚焦 */
   onActivated(() => {
     hideRouteCover();
     clearLauncherState();
     registerGlobalListeners();
     focusSearchInput(false);
+    void loadDefaultPluginItems();
   });
 
   /** KeepAlive 进入后台时卸载监听，彻底释放全局按键与焦点控制权 */

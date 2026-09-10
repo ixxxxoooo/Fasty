@@ -275,6 +275,21 @@ export default {
       desc: 'Search scope and behavior',
       fileSearch: 'File Search',
       fileSearchDesc: 'Include local files in results (macOS Spotlight)',
+      autoPaste: 'Auto-paste into Search Bar',
+      autoPasteTip:
+        'When opening the search bar, recently copied text within the set time will be pasted into the input',
+      autoClear: 'Auto-clear Search Bar',
+      autoClearTip: 'When the search bar is hidden, clear it automatically after the set time',
+      optionOff: 'Off',
+      optionImmediately: 'Immediately',
+      autoPasteWithin5s: 'Within 5 seconds',
+      autoPasteWithin10s: 'Within 10 seconds',
+      autoPasteWithin30s: 'Within 30 seconds',
+      autoPasteWithin1m: 'Within 1 minute',
+      autoClearAfter1m: '1 minute',
+      autoClearAfter3m: '3 minutes',
+      autoClearAfter5m: '5 minutes',
+      autoClearAfter10m: '10 minutes',
     },
 
     // Shortcuts

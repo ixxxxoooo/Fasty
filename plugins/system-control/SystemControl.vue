@@ -4,11 +4,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { ExternalLink, Play } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { logger } from '@/utils/logger';
 import { SYSTEM_CONTROL_COMMANDS } from './constants';
-
-const { t } = useI18n();
 
 // eslint-disable-next-line ts/no-explicit-any -- pluginData 为宿主注入的动态存储容器
 const pluginData = inject<Record<string, any>>('pluginData', {});

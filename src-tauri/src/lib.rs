@@ -65,11 +65,18 @@ use tauri::{Emitter, Manager};
 
 // ───────────────────────────── 窗口管理 ──────────────────────────────
 
+/// 隐藏 launcher 并通知前端（用于自动清空搜索框等）
+fn hide_launcher_window(window: &tauri::WebviewWindow) {
+    save_window_geometry(window);
+    let _ = window.hide();
+    let _ = window.emit("fasty:window-hidden", ());
+}
+
 /// 切换 launcher 窗口显示/隐藏
 pub(crate) fn toggle_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
         if window.is_visible().unwrap_or(false) {
-            let _ = window.hide();
+            hide_launcher_window(&window);
         } else {
             show_window(app);
         }
@@ -347,7 +354,10 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 /// 隐藏当前窗口（前端 ESC 调用），同时保存窗口位置/尺寸
 #[tauri::command]
 fn hide_window(window: tauri::WebviewWindow) {
-    save_window_geometry(&window);
+    if window.label() == "launcher" {
+        hide_launcher_window(&window);
+        return;
+    }
     let _ = window.hide();
 }
 
@@ -498,13 +508,11 @@ pub fn run() {
                         // 关闭请求 → 隐藏（不退出进程）
                         tauri::WindowEvent::CloseRequested { api, .. } => {
                             api.prevent_close();
-                            save_window_geometry(&w);
-                            let _ = w.hide();
+                            hide_launcher_window(&w);
                         }
                         // 失焦 → 自动隐藏（Spotlight/Raycast 风格）
                         tauri::WindowEvent::Focused(false) => {
-                            save_window_geometry(&w);
-                            let _ = w.hide();
+                            hide_launcher_window(&w);
                         }
                         // 主题变化 → 通知所有前端
                         tauri::WindowEvent::ThemeChanged(theme) => {

@@ -30,6 +30,10 @@ export const useSettingsStore = defineStore('settings', () => {
   const fileSearchEnabled = ref(false);
   /** 空搜索时是否显示「最近使用」前 5 条 */
   const showRecentUsage = ref(false);
+  /** 自动粘贴搜索框：off | 毫秒数字符串（复制后多久内呼出则粘贴） */
+  const autoPasteSearch = ref('5000');
+  /** 自动清空搜索框：off | 0（立即）| 毫秒数字符串（隐藏后多久清空） */
+  const autoClearSearch = ref('180000');
   const globalShortcut = ref('Option+Space');
   // ── 超级面板 ──
   const superPanelShortcut = ref('Option+C');
@@ -114,6 +118,16 @@ export const useSettingsStore = defineStore('settings', () => {
         break;
       case 'show_recent_usage':
         showRecentUsage.value = value === 'true';
+        break;
+      case 'auto_paste_search':
+        if (value === 'off' || (/^\d+$/.test(value) && Number.parseInt(value, 10) > 0)) {
+          autoPasteSearch.value = value;
+        }
+        break;
+      case 'auto_clear_search':
+        if (value === 'off' || (/^\d+$/.test(value) && Number.parseInt(value, 10) >= 0)) {
+          autoClearSearch.value = value;
+        }
         break;
       case 'shortcut':
         if (value) {
@@ -274,6 +288,8 @@ export const useSettingsStore = defineStore('settings', () => {
     clipboardRetention,
     fileSearchEnabled,
     showRecentUsage,
+    autoPasteSearch,
+    autoClearSearch,
     globalShortcut,
     // 超级面板
     superPanelShortcut,

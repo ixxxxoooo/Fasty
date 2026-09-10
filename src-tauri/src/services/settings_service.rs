@@ -16,6 +16,9 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("clipboard_retention", "count"),
     ("file_search_enabled", "false"),
     ("show_recent_usage", "false"),
+    // ── 搜索框行为 ──
+    ("auto_paste_search", "5000"),
+    ("auto_clear_search", "180000"),
     // ── 超级面板 ──
     ("super_panel_mouse_enabled", "false"),
     ("super_panel_mouse_threshold", "450"),
