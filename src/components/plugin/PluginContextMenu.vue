@@ -8,35 +8,35 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
 /** 菜单项定义 */
 export interface MenuItem {
   /** 唯一标识 */
-  id: string;
+  id: string
   /** 显示文本 */
-  label: string;
+  label: string
   /** 右侧快捷键提示（如 '⌘D'） */
-  shortcut?: string;
+  shortcut?: string
   /** 图标组件 */
-  icon?: Component;
+  icon?: Component
   /** 是否禁用 */
-  disabled?: boolean;
+  disabled?: boolean
   /** 是否为分隔线（其他字段可忽略） */
-  separator?: boolean;
+  separator?: boolean
   /** 勾选状态（子菜单用） */
-  checked?: boolean;
+  checked?: boolean
   /** 子菜单项 */
-  children?: MenuItem[];
+  children?: MenuItem[]
 }
 
 const props = defineProps<{
   /** 是否显示 */
-  visible: boolean;
+  visible: boolean
   /** 菜单项列表 */
-  items: MenuItem[];
+  items: MenuItem[]
   /** 锚定元素（用于定位） */
-  anchorEl: HTMLElement | null;
+  anchorEl: HTMLElement | null
 }>();
 
 const emit = defineEmits<{
-  (e: 'close'): void;
-  (e: 'select', id: string): void;
+  (e: 'close'): void
+  (e: 'select', id: string): void
 }>();
 
 /** 主菜单浮层引用 */
@@ -62,7 +62,8 @@ let outsideHandler: ((e: PointerEvent) => void) | null = null;
 /** 计算主菜单位置（锚定元素下方，溢出屏幕时向上/向左调整） */
 function positionMenu() {
   const el = props.anchorEl;
-  if (!el) return;
+  if (!el)
+    return;
   const rect = el.getBoundingClientRect();
   const menuEl = menuRef.value;
   const menuWidth = menuEl?.offsetWidth || 210;
@@ -93,7 +94,8 @@ function positionMenu() {
 
 /** 计算子菜单位置（优先右侧展开，不足时向左展开，两菜单留极小空隙避免完全紧贴） */
 function positionSubmenu(parentEl: HTMLElement) {
-  if (!menuRef.value) return;
+  if (!menuRef.value)
+    return;
   const parentRect = parentEl.getBoundingClientRect();
   const menuRect = menuRef.value.getBoundingClientRect();
   const subEl = subMenuRef.value;
@@ -114,16 +116,19 @@ function positionSubmenu(parentEl: HTMLElement) {
     // 右侧放得下：向右展开，留 2px 极小空隙
     left = menuRect.right + submenuGap;
     submenuPlacement.value = 'right';
-  } else if (spaceOnLeft >= subWidth) {
+  }
+  else if (spaceOnLeft >= subWidth) {
     // 右侧放不下但左侧放得下：向左展开，留 2px 极小空隙
     left = menuRect.left - subWidth - submenuGap;
     submenuPlacement.value = 'left';
-  } else {
+  }
+  else {
     // 空间极度受限时，贴靠空间更大的一侧
     if (spaceOnRight >= spaceOnLeft) {
       left = Math.max(8, window.innerWidth - subWidth - 8);
       submenuPlacement.value = 'right';
-    } else {
+    }
+    else {
       left = 8;
       submenuPlacement.value = 'left';
     }
@@ -143,7 +148,8 @@ function positionSubmenu(parentEl: HTMLElement) {
 
 /** 鼠标进入有子菜单的项 */
 function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
-  if (submenuTimer) clearTimeout(submenuTimer);
+  if (submenuTimer)
+    clearTimeout(submenuTimer);
   if (!item.children?.length) {
     // 延迟收起子菜单，避免鼠标经过时闪烁
     submenuTimer = setTimeout(() => {
@@ -167,7 +173,8 @@ function onSubmenuEnter(item: MenuItem, event: MouseEvent) {
 
 /** 鼠标进入子菜单浮层（保持子菜单打开） */
 function onSubMenuPanelEnter() {
-  if (submenuTimer) clearTimeout(submenuTimer);
+  if (submenuTimer)
+    clearTimeout(submenuTimer);
 }
 
 /** 鼠标离开子菜单浮层 */
@@ -179,14 +186,16 @@ function onSubMenuPanelLeave() {
 
 /** 点击菜单项 */
 function onItemClick(item: MenuItem) {
-  if (item.disabled || item.separator || item.children?.length) return;
+  if (item.disabled || item.separator || item.children?.length)
+    return;
   emit('select', item.id);
   emit('close');
 }
 
 /** 点击子菜单项 */
 function onSubItemClick(item: MenuItem) {
-  if (item.disabled) return;
+  if (item.disabled)
+    return;
   emit('select', item.id);
   // 子菜单选项切换后不关闭菜单，方便连续操作
 }
@@ -209,10 +218,13 @@ watch(
       // 注册点击外部关闭
       outsideHandler = (e: PointerEvent) => {
         const target = e.target as Node;
-        if (menuRef.value?.contains(target)) return;
-        if (subMenuRef.value?.contains(target)) return;
+        if (menuRef.value?.contains(target))
+          return;
+        if (subMenuRef.value?.contains(target))
+          return;
         // 不拦截锚定元素的点击（让按钮自己的 toggle 生效）
-        if (props.anchorEl?.contains(target)) return;
+        if (props.anchorEl?.contains(target))
+          return;
         emit('close');
       };
       // 延迟注册避免本次点击立即触发关闭
@@ -221,7 +233,8 @@ watch(
           document.addEventListener('pointerdown', outsideHandler, true);
         }
       });
-    } else {
+    }
+    else {
       cleanupListeners();
       activeSubmenu.value = null;
     }
@@ -230,7 +243,8 @@ watch(
 
 onUnmounted(() => {
   cleanupListeners();
-  if (submenuTimer) clearTimeout(submenuTimer);
+  if (submenuTimer)
+    clearTimeout(submenuTimer);
 });
 </script>
 

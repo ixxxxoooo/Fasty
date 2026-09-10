@@ -1,0 +1,24 @@
+{
+  "date": "2026-09-10",
+  "baseline_commit": "e6592add8122fa8737df575a7882bcc4f6503dfa",
+  "environment": {
+    "os": "macOS 26.6.2",
+    "arch": "arm64"
+  },
+  "ocr": {
+    "architecture": "In-process Objective-C Vision bridge with a bounded Rust worker queue",
+    "fixture_pixels": [2000, 480],
+    "languages": ["zh-Hans", "en"],
+    "warmup_ms": 445.6,
+    "post_warmup_runs_ms": [243.1, 113.6, 117.3, 151.8, 128.6],
+    "limitations": "Native-engine microbenchmark after real warmup. System caches not cleared. Excludes capture, Rust queue/IPC, and UI paint. Not a clean-install Release p95."
+  },
+  "checks": {
+    "frontend_suites": 86,
+    "frontend_tests": 445,
+    "rust_tests": 190,
+    "build": "passed",
+    "lint_errors": 0,
+    "lint_warnings": 105
+  }
+}

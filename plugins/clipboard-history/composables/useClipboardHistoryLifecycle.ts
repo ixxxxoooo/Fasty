@@ -7,6 +7,7 @@ import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { createResourceScope } from '@/utils/resourceScope';
 
 interface UseClipboardHistoryLifecycleOptions {
   pluginData: Record<string, string>
@@ -33,68 +34,78 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
 
   const { t } = useI18n();
 
-  let subInputUnlisten: (() => void) | null = null;
+  const scope = createResourceScope();
   let refreshTimer: ReturnType<typeof setInterval> | null = null;
-  let clipboardChangeUnlisten: (() => void) | null = null;
-  let windowShownUnlisten: (() => void) | null = null;
 
   onMounted(async () => {
-    if (pluginData && 'content' in pluginData) {
-      delete pluginData.content;
-    }
-    searchQuery.value = '';
-
-    subInputUnlisten = await fasty.setSubInput(
-      ({ text }) => {
-        searchQuery.value = text;
-        handleSearchInput();
-      },
-      t('clipboard.searchPlaceholder'),
-      true,
-    );
-
-    void fasty.setSubInputValue('');
-
-    if (initialCommand?.value === 'favorites') {
-      activeCategory.value = 'favorites';
-      searchQuery.value = '';
-      void fasty.setSubInputValue('');
-    }
-
-    await loadEntries();
-
-    clipboardChangeUnlisten = await fasty.clipboard.onClipboardChange(() => {
-      if (!searchQuery.value.trim())
-        void loadEntries();
-    });
-
-    refreshTimer = setInterval(() => {
-      if (!searchQuery.value.trim())
-        void loadEntries();
-    }, 3000);
-
     try {
-      const { listen } = await import('@tauri-apps/api/event');
-      windowShownUnlisten = await listen('fasty:window-shown', () => {
-        if (searchQuery.value) {
-          searchQuery.value = '';
-          void fasty.setSubInputValue('');
-        }
-        void loadEntries();
-      });
+      if (pluginData && 'content' in pluginData) {
+        delete pluginData.content;
+      }
+      searchQuery.value = '';
+
+      scope.add(
+        await fasty.setSubInput(
+          ({ text }) => {
+            searchQuery.value = text;
+            handleSearchInput();
+          },
+          t('clipboard.searchPlaceholder'),
+          true,
+        ),
+      );
+      if (scope.disposed)
+        return;
+
+      void fasty.setSubInputValue('');
+
+      if (initialCommand?.value === 'favorites') {
+        activeCategory.value = 'favorites';
+        searchQuery.value = '';
+        void fasty.setSubInputValue('');
+      }
+
+      await loadEntries();
+      if (scope.disposed)
+        return;
+
+      scope.add(
+        await fasty.clipboard.onClipboardChange(() => {
+          if (!searchQuery.value.trim())
+            void loadEntries();
+        }),
+      );
+      if (scope.disposed)
+        return;
+
+      refreshTimer = setInterval(() => {
+        if (document.visibilityState !== 'hidden' && !searchQuery.value.trim())
+          void loadEntries();
+      }, 3000);
+
+      try {
+        const { listen } = await import('@tauri-apps/api/event');
+        scope.add(
+          await listen('fasty:window-shown', () => {
+            if (searchQuery.value) {
+              searchQuery.value = '';
+              void fasty.setSubInputValue('');
+            }
+            void loadEntries();
+          }),
+        );
+      }
+      catch (e: unknown) {
+        logger.debug('clipboard', '监听剪贴板事件失败（非 Tauri 环境可忽略）', e);
+      }
     }
-    catch (e: unknown) {
-      logger.debug('clipboard', '监听剪贴板事件失败（非 Tauri 环境可忽略）', e);
+    catch (error: unknown) {
+      logger.error('clipboard', '剪贴板初始化失败', error);
     }
   });
 
   onUnmounted(() => {
-    if (subInputUnlisten)
-      subInputUnlisten();
-    if (clipboardChangeUnlisten)
-      clipboardChangeUnlisten();
-    if (windowShownUnlisten)
-      windowShownUnlisten();
+    scope.dispose();
     void fasty.removeSubInput();
     cleanupSearchTimer();
     cleanupActionTimers();

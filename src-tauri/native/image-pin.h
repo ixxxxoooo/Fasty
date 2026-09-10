@@ -1,0 +1,29 @@
+// @author ixxxxoooo
+#import <AppKit/AppKit.h>
+typedef void (*FastyPinCallback)(const char *identifier, const char *action);
+@interface FastyPinController : NSWindowController <NSWindowDelegate>
+@property NSString *identifier;
+@property NSDictionary *labels;
+@property FastyPinCallback callback;
+@property NSImageView *imageView;
+@property NSStackView *toolbar;
+@property NSScrollView *textScroll;
+@property NSTextView *textView;
+@property NSButton *ocrButton;
+@property NSButton *editButton;
+@property NSButton *dismissTextButton;
+@property NSArray<NSDictionary *> *blocks;
+@property NSMutableIndexSet *selected;
+@property BOOL recognizing;
+@property BOOL editing;
+@property CGFloat baseWidth;
+- (void)performAction:(NSControl *)sender;
+- (void)updateResult:(NSDictionary *)result;
+- (void)copySelected;
+- (NSMenu *)contextMenu;
+@end
+@interface FastyPinImageView : NSImageView
+@property(weak) FastyPinController *owner;
+- (NSRect)rectForBlock:(NSDictionary *)block;
+@end
+extern NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;

@@ -49,6 +49,8 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
   } = options;
   const currentStreamContent = ref('');
   const currentReasoningContent = ref('');
+  let streamSeq = 0;
+  let activeStreamSession: string | null = null;
   let currentAbort: (() => void) | null = null;
 
   /** 根据深度思考开关解析实际发送模型 */
@@ -141,6 +143,8 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
       session = newSession(data.value);
     }
     const sessionId = session.id;
+    activeStreamSession = sessionId;
+    const seq = ++streamSeq;
 
     appendMessage(data.value, sessionId, { role: 'user', content: text, timestamp: Date.now() });
     inputText.value = '';
@@ -159,6 +163,8 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
       }));
 
       const abortable = fasty.ai.chatStream({ messages: chatMessages, model: modelToSend }, (chunk: AiStreamChunk) => {
+        if (seq !== streamSeq || !isStreaming.value)
+          return;
         if (chunk.type === 'delta') {
           if (chunk.content)
             currentStreamContent.value += chunk.content;
@@ -188,12 +194,17 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
         }
       });
       currentAbort = abortable.abort.bind(abortable);
+      await abortable;
+      if (seq === streamSeq && isStreaming.value)
+        finalizeStreamMessage(sessionId);
     }
     catch (e: unknown) {
+      if (seq !== streamSeq || !isStreaming.value)
+        return;
       logger.error('ai-chat', 'AI 流式对话失败', e);
       appendMessage(data.value, sessionId, {
         role: 'assistant',
-        content: `⚠️ ${e instanceof Error ? e.message : String(e)}`,
+        content: `⚠️ ${t('aiChat.streamError')}`,
         timestamp: Date.now(),
       });
       isStreaming.value = false;
@@ -204,10 +215,13 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
 
   /** 停止生成 */
   function stopGeneration() {
-    if (currentAbort) {
-      currentAbort();
-      currentAbort = null;
-    }
+    streamSeq++;
+    const abort = currentAbort;
+    if (activeStreamSession && isStreaming.value && (currentStreamContent.value || currentReasoningContent.value))
+      finalizeStreamMessage(activeStreamSession);
+    isStreaming.value = false;
+    currentAbort = null;
+    abort?.();
   }
 
   /** 重新生成最后一条回复 */
@@ -226,10 +240,7 @@ export function useAiChatStream(options: UseAiChatStreamOptions) {
 
   /** 组件卸载时中止流 */
   function cleanup() {
-    if (currentAbort) {
-      currentAbort();
-      currentAbort = null;
-    }
+    stopGeneration();
   }
 
   return {

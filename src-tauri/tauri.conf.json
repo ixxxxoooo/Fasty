@@ -38,6 +38,7 @@
           "allow": [
             "$HOME/.fasty/clipboard/**",
             "$HOME/.fasty/screenshots/**",
+            "$HOME/.fasty/image-assets/**",
             "$HOME/.fasty/plugins/**",
             "$HOME/.fasty/ai-images/**",
             "**/plugins/**"

@@ -57,11 +57,13 @@ export const streamApi: Record<string, ApiDefinition> = {
   },
   'speedTest.download': {
     invoke: 'speed_test_download',
+    injectPluginId: true,
     permission: 'network',
     mapArgs: (url: string, durationMs?: number) => ({ url, durationMs }),
   },
   'speedTest.upload': {
     invoke: 'speed_test_upload',
+    injectPluginId: true,
     permission: 'network',
     mapArgs: (url: string, durationMs?: number) => ({ url, durationMs }),
   },

@@ -17,6 +17,8 @@ export const mediaApi: Record<string, ApiDefinition> = {
   },
   'ocr.recognize': {
     invoke: 'ocr_recognize',
+    permission: 'media.ocr',
+    injectPluginId: true,
     mapArgs: (imagePath: string, languages?: string[]) => ({ imagePath, languages }),
   },
 };

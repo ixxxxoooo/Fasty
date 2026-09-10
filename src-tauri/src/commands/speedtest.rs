@@ -26,6 +26,8 @@ pub struct SpeedTestResult {
 /// 测速进度事件（实时推送，供前端速度表实时刷新）
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct SpeedTestProgress {
+    #[serde(rename = "pluginId")]
+    pub plugin_id: Option<String>,
     /// 阶段：download / upload
     pub phase: String,
     /// 实时带宽 Mbps
@@ -49,10 +51,11 @@ fn to_mbps(bytes: u64, secs: f64) -> f64 {
 }
 
 /// 推送一次实时进度事件
-fn report_progress(app: &tauri::AppHandle, phase: &str, bytes: u64, secs: f64) {
+fn report_progress(app: &tauri::AppHandle, plugin_id: Option<&str>, phase: &str, bytes: u64, secs: f64) {
     let _ = app.emit(
         "speed-test-progress",
         SpeedTestProgress {
+            plugin_id: plugin_id.map(str::to_owned),
             phase: phase.into(),
             mbps: to_mbps(bytes, secs),
             bytes,
@@ -106,14 +109,14 @@ pub async fn speed_test_download(
                 break;
             }
             if last_report.elapsed().as_millis() as u64 >= REPORT_INTERVAL_MS {
-                report_progress(&app, "download", total, elapsed.as_secs_f64());
+                report_progress(&app, plugin_id.as_deref(), "download", total, elapsed.as_secs_f64());
                 last_report = Instant::now();
             }
         }
     }
 
     let secs = start.elapsed().as_secs_f64();
-    report_progress(&app, "download", total, secs);
+    report_progress(&app, plugin_id.as_deref(), "download", total, secs);
 
     Ok(SpeedTestResult {
         mbps: to_mbps(total, secs),
@@ -163,13 +166,13 @@ pub async fn speed_test_upload(
         total += chunk_size as u64;
         let elapsed = start.elapsed();
         if last_report.elapsed().as_millis() as u64 >= REPORT_INTERVAL_MS {
-            report_progress(&app, "upload", total, elapsed.as_secs_f64());
+            report_progress(&app, plugin_id.as_deref(), "upload", total, elapsed.as_secs_f64());
             last_report = Instant::now();
         }
     }
 
     let secs = start.elapsed().as_secs_f64();
-    report_progress(&app, "upload", total, secs);
+    report_progress(&app, plugin_id.as_deref(), "upload", total, secs);
 
     Ok(SpeedTestResult {
         mbps: to_mbps(total, secs),

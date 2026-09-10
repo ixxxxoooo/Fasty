@@ -1,0 +1,95 @@
+{
+  "commit": "e6592add8122fa8737df575a7882bcc4f6503dfa",
+  "date": "2026-09-10",
+  "environment": {
+    "os": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "24.11.1"
+  },
+  "checks": {
+    "frontend_suites": 79,
+    "frontend_tests": 422,
+    "behavior_probes": 8,
+    "build": "passed",
+    "cargo_check": "passed",
+    "lint_errors": 170,
+    "lint_warnings": 112
+  },
+  "plugins": {
+    "manifests": 40,
+    "valid_vue_entries": 40,
+    "with_specs": 40,
+    "cross_plugin_imports_found": 0
+  },
+  "ocr": {
+    "compile_seconds": 1.642,
+    "fixture_pixels": [2000, 480],
+    "languages": ["zh-Hans", "en"],
+    "runs": [
+      {
+        "run": 1,
+        "seconds": 0.989,
+        "exit": 0,
+        "result": "{\"text\":\"Fasty OCR performance test 1234567890\\n首次文字识别性能测试 Hello World\",\"blocks\":[{\"text\":\"Fasty OCR performance test 1234567890\",\"height\":0.17291666666666672,\"x\":0.025000014874906981,\"y\":0.56875000317757629,\"width\":0.65833331298828124,\"confidence\":0.5},{\"height\":0.17291666666666661,\"confidence\":0.5,\"x\":0.025000005728081705,\"width\":0.53333331298828135,\"text\":\"首次文字识别性能测试 Hello World\",\"y\":0.25833333027890981}]}",
+        "stderr": ""
+      },
+      {
+        "run": 2,
+        "seconds": 0.219,
+        "exit": 0,
+        "result": "{\"blocks\":[{\"confidence\":0.5,\"text\":\"Fasty OCR performance test 1234567890\",\"y\":0.56875000317757629,\"x\":0.025000014874906981,\"width\":0.65833331298828124,\"height\":0.17291666666666672},{\"y\":0.25833333027890981,\"width\":0.53333331298828135,\"text\":\"首次文字识别性能测试 Hello World\",\"confidence\":0.5,\"height\":0.17291666666666661,\"x\":0.025000005728081705}],\"text\":\"Fasty OCR performance test 1234567890\\n首次文字识别性能测试 Hello World\"}",
+        "stderr": ""
+      },
+      {
+        "run": 3,
+        "seconds": 0.238,
+        "exit": 0,
+        "result": "{\"blocks\":[{\"y\":0.56875000317757629,\"text\":\"Fasty OCR performance test 1234567890\",\"x\":0.025000014874906981,\"confidence\":0.5,\"height\":0.17291666666666672,\"width\":0.65833331298828124},{\"confidence\":0.5,\"x\":0.025000005728081705,\"width\":0.53333331298828135,\"y\":0.25833333027890981,\"height\":0.17291666666666661,\"text\":\"首次文字识别性能测试 Hello World\"}],\"text\":\"Fasty OCR performance test 1234567890\\n首次文字识别性能测试 Hello World\"}",
+        "stderr": ""
+      },
+      {
+        "run": 4,
+        "seconds": 0.22,
+        "exit": 0,
+        "result": "{\"text\":\"Fasty OCR performance test 1234567890\\n首次文字识别性能测试 Hello World\",\"blocks\":[{\"width\":0.65833331298828124,\"text\":\"Fasty OCR performance test 1234567890\",\"confidence\":0.5,\"x\":0.025000014874906981,\"y\":0.56875000317757629,\"height\":0.17291666666666672},{\"text\":\"首次文字识别性能测试 Hello World\",\"x\":0.025000005728081705,\"width\":0.53333331298828135,\"confidence\":0.5,\"y\":0.25833333027890981,\"height\":0.17291666666666661}]}",
+        "stderr": ""
+      },
+      {
+        "run": 5,
+        "seconds": 0.232,
+        "exit": 0,
+        "result": "{\"text\":\"Fasty OCR performance test 1234567890\\n首次文字识别性能测试 Hello World\",\"blocks\":[{\"confidence\":0.5,\"width\":0.65833331298828124,\"x\":0.025000014874906981,\"text\":\"Fasty OCR performance test 1234567890\",\"y\":0.56875000317757629,\"height\":0.17291666666666672},{\"x\":0.025000005728081705,\"y\":0.25833333027890981,\"width\":0.53333331298828135,\"height\":0.17291666666666661,\"text\":\"首次文字识别性能测试 Hello World\",\"confidence\":0.5}]}",
+        "stderr": ""
+      }
+    ],
+    "limitations": "New helper compiled from current OCR_SWIFT_SOURCE; system caches not cleared. Tool-process timings only, excluding capture, IPC and UI. No pristine OS cold-start claim."
+  },
+  "sql_format": [
+    {
+      "statements": 100,
+      "bytes": 7589,
+      "ms": 15
+    },
+    {
+      "statements": 1000,
+      "bytes": 76889,
+      "ms": 97
+    },
+    {
+      "statements": 5000,
+      "bytes": 388889,
+      "ms": 460
+    }
+  ],
+  "sql_limitations": "Single Node.js run per size of actual formatSql function transpiled from TypeScript; not a WebKit frame-time measurement.",
+  "sql_minify": {
+    "input": "select 1; -- first query\nselect 2;",
+    "output": "SELECT 1; -- first query SELECT 2;"
+  },
+  "locale_keys": {
+    "en": 1627,
+    "zh": 1628,
+    "missing_en": ["novelReader.noContent"],
+    "missing_zh": []
+  }
+}

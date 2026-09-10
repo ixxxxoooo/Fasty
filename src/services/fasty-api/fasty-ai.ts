@@ -88,6 +88,7 @@ function collectToolCalls(event: AiStreamChunk, pendingToolCalls: PendingToolCal
  * @returns 本轮收集到的 tool calls
  */
 async function createStreamChannel(
+  pluginId: string | null,
   chatMessages: AiMessage[],
   options: AiChatOptions,
   onChunk: (chunk: AiStreamChunk) => void,
@@ -117,7 +118,7 @@ async function createStreamChannel(
     };
 
     invoke<string>('ai_chat_stream', {
-      pluginId: callerPluginId(),
+      pluginId,
       messages: chatMessages,
       model: options.model,
       tools: options.tools,
@@ -187,17 +188,18 @@ async function executeToolCallRound(
  * AI 流式对话主循环 — 支持 Function Calling 自动多轮
  */
 async function runAiChatWithToolLoop(
+  pluginId: string | null,
   options: AiChatOptions,
   onChunk: (chunk: AiStreamChunk) => void,
   isAborted: () => boolean,
   onRequestId: (id: string) => void,
 ): Promise<void> {
-  await requirePermission('ai');
+  await requirePermission('ai', pluginId);
 
   const chatMessages: AiMessage[] = [...options.messages];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS && !isAborted(); round++) {
-    const pendingToolCalls = await createStreamChannel(chatMessages, options, onChunk, onRequestId);
+    const pendingToolCalls = await createStreamChannel(pluginId, chatMessages, options, onChunk, onRequestId);
 
     if (pendingToolCalls.length > 0 && options.toolHandlers && !isAborted()) {
       await executeToolCallRound(pendingToolCalls, options, chatMessages);
@@ -224,20 +226,38 @@ export function aiChatStream(options: AiChatOptions, onChunk: (chunk: AiStreamCh
   let requestId: string | null = null;
   let aborted = false;
 
-  const promise = runAiChatWithToolLoop(
+  const pluginId = callerPluginId();
+  let finishAbort!: () => void;
+  const cancelled = new Promise<void>((resolve) => {
+    finishAbort = resolve;
+  });
+  const abortRequest = (id: string): void => {
+    void invoke('ai_abort', { pluginId, requestId: id }).catch((error: unknown) =>
+      logger.warn('fasty-ai', '中止 AI 请求失败', error),
+    );
+  };
+  const running = runAiChatWithToolLoop(
+    pluginId,
     options,
-    onChunk,
+    (chunk) => {
+      if (!aborted)
+        onChunk(chunk);
+    },
     () => aborted,
     (id) => {
       requestId = id;
+      if (aborted)
+        abortRequest(id);
     },
-  ) as AiAbortable;
-
+  );
+  const promise = Promise.race([running, cancelled]) as AiAbortable;
   promise.abort = () => {
+    if (aborted)
+      return;
     aborted = true;
-    if (requestId) {
-      void invoke('ai_abort', { pluginId: callerPluginId(), requestId });
-    }
+    finishAbort();
+    if (requestId)
+      abortRequest(requestId);
   };
 
   return promise;

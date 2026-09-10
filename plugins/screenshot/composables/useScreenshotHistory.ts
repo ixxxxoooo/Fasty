@@ -3,12 +3,20 @@
 
 import type { Ref } from 'vue';
 import type { ScreenshotRecord } from '../types';
-import { invoke } from '@tauri-apps/api/core';
-import { nextTick, ref } from 'vue';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { nextTick, onUnmounted, ref, shallowRef } from 'vue';
 import { logger } from '@/utils/logger';
 
 export function useScreenshotHistory() {
-  const history = ref<ScreenshotRecord[]>([]);
+  const history = shallowRef<ScreenshotRecord[]>([]);
+  let previewSequence = 0;
+  let historySequence = 0;
+  let disposed = false;
+  onUnmounted(() => {
+    disposed = true;
+    previewSequence++;
+    historySequence++;
+  });
   const previewRecord = ref<ScreenshotRecord | null>(null);
   const previewDataUrl = ref('');
   const isLoadingPreview = ref(false);
@@ -17,8 +25,11 @@ export function useScreenshotHistory() {
   const historyListRef = ref<HTMLDivElement | null>(null);
 
   async function loadHistory(): Promise<void> {
+    const request = ++historySequence;
     try {
-      history.value = await invoke<ScreenshotRecord[]>('get_screenshot_history', { limit: 50 });
+      const records = await invoke<ScreenshotRecord[]>('get_screenshot_history', { limit: 50 });
+      if (!disposed && request === historySequence)
+        history.value = records;
     }
     catch (e) {
       logger.error('screenshot', '加载历史记录失败', e);
@@ -31,6 +42,7 @@ export function useScreenshotHistory() {
       await invoke('delete_screenshot', { id });
       history.value = history.value.filter(r => r.id !== id);
       if (previewRecord.value?.id === id) {
+        previewSequence++;
         previewRecord.value = null;
         previewDataUrl.value = '';
       }
@@ -43,17 +55,25 @@ export function useScreenshotHistory() {
   }
 
   async function showPreview(record: ScreenshotRecord): Promise<void> {
+    const request = ++previewSequence;
     previewRecord.value = record;
     isLoadingPreview.value = true;
     try {
-      previewDataUrl.value = await invoke<string>('read_image_as_base64', { path: record.path });
+      const url = convertFileSrc(record.path);
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (!disposed && request === previewSequence)
+        previewDataUrl.value = url;
     }
     catch (e: unknown) {
       logger.debug('screenshot', '读取原图失败，降级缩略图预览', e);
-      previewDataUrl.value = `data:image/png;base64,${record.thumbnail}`;
+      if (!disposed && request === previewSequence)
+        previewDataUrl.value = `data:image/png;base64,${record.thumbnail}`;
     }
     finally {
-      isLoadingPreview.value = false;
+      if (!disposed && request === previewSequence)
+        isLoadingPreview.value = false;
     }
   }
 
@@ -73,7 +93,7 @@ export function useScreenshotHistory() {
       if (!list)
         return;
       const item = list.children[selectedIdx.value] as HTMLElement | undefined;
-      item?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      item?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
     });
   }
 

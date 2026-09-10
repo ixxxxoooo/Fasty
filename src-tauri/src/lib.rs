@@ -470,8 +470,9 @@ pub fn run() {
             // 启动插件热插拔 Watcher（监听 ~/.fasty/plugins/ 目录变化）
             services::plugin_watcher::start_plugin_watcher(app.handle().clone());
 
-            // 预热 OCR 工具（后台预编译 Swift 二进制，避免首次点击时等待编译）
-            commands::media::warmup_ocr_binary();
+            // 后台执行真实 Vision 预热，避免首次识别加载模型
+            commands::media::warmup_ocr_engine();
+            std::thread::spawn(commands::image_assets::cleanup_old_assets);
 
             // 预热超级面板独立窗口（后台静默就绪，彻底解决首次呼出白屏与唤醒延迟）
             shortcut_service::prewarm_super_panel_window(app.handle());
@@ -713,6 +714,11 @@ pub fn run() {
             commands::sysmon::get_local_ips,
             commands::sysmon::query_public_ip,
             commands::sysmon::query_ip,
+            commands::image_pin::open_image_pin,
+            commands::image_pin::close_image_pin,
+            commands::image_assets::store_image_asset,
+            commands::image_assets::copy_image_file,
+            commands::image_assets::save_image_file,
             // ═══ 截图 (9) ═══
             commands::screenshot::capture_area,
             commands::screenshot::capture_fullscreen,

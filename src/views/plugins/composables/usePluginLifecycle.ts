@@ -10,7 +10,7 @@ import { emit } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { loadPluginData } from '@/composables/usePluginStorage';
-import { clearPermissionCache, setCurrentPluginId } from '@/services/fasty-api';
+import { clearPermissionCache, getCurrentPluginId, setCurrentPluginId } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
 import { hideRouteCover } from '@/utils/routeCover';
@@ -48,7 +48,7 @@ interface UsePluginLifecycleOptions {
 }
 
 /** 通知后端：当前路由 UI 已绘制就绪，可以安全 show 窗口（避免白闪） */
-async function signalUiReady(routePath: string, reason: string) {
+async function signalUiReady(routePath: string, reason: string, isCurrent: () => boolean = () => true) {
   await nextTick();
   // 双 rAF：确保浏览器已完成至少一帧绘制
   await new Promise<void>((resolve) => {
@@ -56,6 +56,8 @@ async function signalUiReady(routePath: string, reason: string) {
       requestAnimationFrame(() => resolve());
     });
   });
+  if (!isCurrent())
+    return;
   try {
     await invoke('notify_launcher_ui_ready');
     await emit('launcher-ui-ready', { reason, path: routePath });
@@ -91,8 +93,22 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
     rtSettings,
   } = options;
 
+  let disposed = false;
+  let generation = 0;
+  const mountedPluginId = pluginId.value;
+  async function loadCurrentData(id: string, request: number): Promise<boolean> {
+    const loaded: Record<string, unknown> = {};
+    await loadPluginData(id, loaded);
+    if (disposed || request !== generation)
+      return false;
+    Object.assign(pluginData, loaded);
+    return true;
+  }
+
   /** 检测当前是否为独立窗口，并恢复携带的数据 */
   onMounted(async () => {
+    const request = ++generation;
+    const isCurrent = () => !disposed && request === generation;
     // 设置权限上下文 —— 让 fasty-api 知道当前活跃的插件 ID
     setCurrentPluginId(pluginId.value);
 
@@ -100,7 +116,7 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
     void preloadPluginComponent(pluginId.value);
 
     // 壳层已有实色底：立刻放行 show，不要等监听注册 / DB 加载（剪贴板快捷键体感延迟主因）
-    void signalUiReady(route.path, `plugin-boot:${pluginId.value}`);
+    void signalUiReady(route.path, `plugin-boot:${pluginId.value}`, isCurrent);
 
     try {
       const win = getCurrentWebviewWindow();
@@ -134,8 +150,11 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
     }
     else {
       // 非分离窗口：监听与 DB 加载并行
-      await Promise.all([listenersPromise, loadPluginData(pluginId.value, pluginData)]);
+      await Promise.all([listenersPromise, loadCurrentData(mountedPluginId, request)]);
     }
+
+    if (!isCurrent())
+      return;
 
     // DB 历史数据已并入 pluginData，需以本次进入文本（若有）回写 content，防止覆盖新选区文本
     applyEnterTextToPluginData();
@@ -155,6 +174,9 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
       await loadExternalPlugin();
     }
 
+    if (!isCurrent())
+      return;
+
     // 发送插件进入生命周期事件（含划词文本，供 Vue 插件 onPluginEnter 使用）
     void emit('plugin-enter', buildPluginEnterPayload());
 
@@ -171,6 +193,8 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
     if (!isStandalone.value && detachAutoOpen && route.query.manage !== '1') {
       if (isPluginSingleton(pluginId.value)) {
         const existingWin = await findExistingPluginWindow(pluginId.value);
+        if (!isCurrent())
+          return;
         if (existingWin) {
           if (typeof existingWin.unminimize === 'function')
             await existingWin.unminimize();
@@ -187,12 +211,14 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
         }
       }
       await nextTick();
-      await detachToNewWindow();
+      if (isCurrent())
+        await detachToNewWindow();
     }
   });
 
   /** 插件路由变化时清除子输入框、重新加载数据、触发生命周期 */
   watch(pluginId, async (newId, oldId) => {
+    const request = ++generation;
     resetSubInputUi();
 
     // 切换期间挂起插件渲染，防止组件以空 pluginData 初始化后回写默认值
@@ -209,7 +235,8 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
 
     // 清空 pluginData 并加载新插件数据
     Object.keys(pluginData).forEach(key => delete pluginData[key]);
-    await loadPluginData(newId, pluginData);
+    if (!(await loadCurrentData(newId, request)))
+      return;
 
     // DB 历史数据已并入 pluginData，需以本次进入文本（若有）回写 content，防止覆盖新选区文本
     applyEnterTextToPluginData();
@@ -231,6 +258,9 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
 
     // 主窗口高度保持不变（不按插件 height 伸缩）
 
+    if (disposed || request !== generation)
+      return;
+
     // 新插件进入
     void emit('plugin-enter', buildPluginEnterPayload());
 
@@ -239,15 +269,18 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
   });
 
   onUnmounted(() => {
+    disposed = true;
+    generation++;
     cleanupSubInputListeners();
     cleanupBridge();
 
     // 清除权限上下文
-    setCurrentPluginId(null);
-    clearPermissionCache(pluginId.value);
+    if (getCurrentPluginId() === mountedPluginId)
+      setCurrentPluginId(null);
+    clearPermissionCache(mountedPluginId);
 
     // 发送插件退出生命周期事件
-    void emit('plugin-out', { pluginId: pluginId.value });
+    void emit('plugin-out', { pluginId: mountedPluginId });
 
     // 不重置窗口高度，避免进出插件时主窗跳动
   });

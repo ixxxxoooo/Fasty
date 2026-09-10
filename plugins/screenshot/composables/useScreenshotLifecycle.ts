@@ -2,7 +2,10 @@
 // 截图插件生命周期：挂载初始化与键盘监听清理
 
 import type { Ref } from 'vue';
+import { listen } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
+import { logger } from '@/utils/logger';
+import { createResourceScope } from '@/utils/resourceScope';
 
 export interface UseScreenshotLifecycleOptions {
   initialCommand: Ref<string> | undefined
@@ -17,7 +20,21 @@ export interface UseScreenshotLifecycleOptions {
 export function useScreenshotLifecycle(options: UseScreenshotLifecycleOptions) {
   const { initialCommand, loadSettings, loadHistory, selectAndPreview, historyLength, doCapture, onKeyDown } = options;
 
+  const resources = createResourceScope();
   onMounted(async () => {
+    try {
+      resources.add(
+        await listen('screenshot-history-updated', () => {
+          if (!resources.disposed)
+            void loadHistory();
+        }),
+      );
+    }
+    catch (error: unknown) {
+      logger.warn('screenshot', '历史监听失败', error);
+    }
+    if (resources.disposed)
+      return;
     document.addEventListener('keydown', onKeyDown);
     await loadSettings();
     await loadHistory();
@@ -34,6 +51,7 @@ export function useScreenshotLifecycle(options: UseScreenshotLifecycleOptions) {
   });
 
   onUnmounted(() => {
+    resources.dispose();
     document.removeEventListener('keydown', onKeyDown);
   });
 }

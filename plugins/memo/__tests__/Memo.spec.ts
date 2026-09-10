@@ -8,6 +8,7 @@ import Memo from '../Memo.vue';
 
 /** Mock fasty API */
 vi.mock('@/services/fasty-api', () => ({
+  createPluginDatabase: () => ({ put: vi.fn().mockResolvedValue(undefined) }),
   fasty: {
     tts: {
       speak: vi.fn().mockResolvedValue(undefined),

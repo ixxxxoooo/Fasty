@@ -5,6 +5,7 @@ import type { ClipboardHistoryData } from './useClipboardHistoryData';
 import type { ClipboardEntry } from '@/types';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { fasty, storeImageDataUrl } from '@/services/fasty-api';
 import {
   clearClipboardHistory,
   deleteClipboardEntry,
@@ -152,7 +153,11 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   async function pinToDesktop(entry: ClipboardEntry) {
     try {
       const label = `pin-${entry.id}-${Date.now()}`;
-      const isImage = isImageContent(entry);
+      const isImage = isImageContent(entry) || isImageFileEntry(entry);
+      if (isImage) {
+        await fasty.pinImage({ path: await storeImageDataUrl(entry.content) });
+        return;
+      }
 
       let winWidth = 360;
       let winHeight = 240;

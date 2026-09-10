@@ -1,0 +1,15 @@
+// @author ixxxxoooo
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
+export default defineConfig({
+ optimizeDeps: {entries: ['/Users/liwenjiao/Fasty/output/playwright/audit-harness/main.js']},
+ plugins: [vue(), tailwindcss()],
+ resolve: { dedupe: ['vue','vue-router','vue-i18n','pinia'], alias: [
+  {find: /^@\/services\/fasty-api$/, replacement: '/tmp/fasty-plugin-ui/mock.js'},
+  {find: /^@\/services\/tauri$/, replacement: '/tmp/fasty-plugin-ui/tauri.js'},
+  {find: /^@tauri-apps\/api\/(core|event|window|webviewWindow)$/, replacement: '/tmp/fasty-plugin-ui/mock.js'},
+  {find: '@', replacement: '/Users/liwenjiao/Fasty/src'}
+ ]},
+ server: {host: '127.0.0.1', port: 1439, strictPort: true, fs: {allow: ['/Users/liwenjiao/Fasty', '/tmp/fasty-plugin-ui']}},
+});

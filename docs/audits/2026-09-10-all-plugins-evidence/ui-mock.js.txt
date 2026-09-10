@@ -1,0 +1,58 @@
+// @author ixxxxoooo
+// 隔离预览中只返回合成数据，禁止系统副作用。
+const empty = () => {};
+const sys = {os:{name:'macOS',kernel_version:'Synthetic',os_version:'15',hostname:'Audit Mac',uptime:3600,arch:'arm64'},cpu:{brand:'Synthetic CPU',physical_cores:8,logical_cores:8,usage:12,per_core_usage:[10,12,15,8,14,20,9,8],frequency:3200},memory:{total:17179869184,used:8589934592,available:8589934592,usage_percent:50,swap_total:0,swap_used:0},disks:[],networks:[]};
+export async function nativeInvoke(cmd,args) {
+ if (cmd === 'get_system_info') return sys;
+ if (cmd === 'get_processes') return [{pid:4242,name:'Synthetic process',cpu_usage:12,memory:10240000,status:'Run',exe:'/audit/process',run_time:500,user:'audit'}];
+ if (cmd === 'get_local_ips') return ['192.0.2.10'];
+ if (cmd === 'query_public_ip' || cmd === 'query_ip') return {ip:'192.0.2.10',country:'Example',region:'Region',city:'City',isp:'Synthetic ISP',timezone:'Asia/Shanghai',longitude:121.47,latitude:31.23,org:'Audit',as_number:'AS0'};
+ if (/History|Favorites|Clipboard|listening|Models|search|dictSearch/.test(cmd)) return [];
+ if (cmd === 'ai_get_config') return {enabled:false,has_api_key:false};
+ if (cmd === 'get_setting' || cmd === 'db_get') return null;
+ if (cmd === 'screenshot_get_settings') return {save_path:'/audit',auto_copy:false};
+ if (cmd === 'screenshot_get_history') return [];
+ if (/pin|show|hide|close|delete|save|sync|notification|permission|execute/.test(cmd)) return null;
+ if (cmd === 'formatJson') {try {return {success:true,data:JSON.stringify(JSON.parse(args[0]),null,args[1]??2)}}catch{return {success:false,error:'Invalid JSON'}}}
+ if (cmd === 'calculate') return {success:true,data:'2'};
+ return [];
+}
+export const invoke = nativeInvoke;
+export const convertFileSrc = () => '';
+export const transformCallback = () => 0;
+export const isTauri = () => false;
+export const listen = async () => empty;
+export const once = async () => empty;
+export const emit = async () => {};
+export const emitTo = async () => {};
+const win = new Proxy({label:'launcher'}, {get:(o,k) => k in o?o[k]: async()=> k==='onCloseRequested'||k==='listen'?empty:k==='innerSize'?{width:900,height:620}:false});
+export const getCurrentWebviewWindow = () => win;
+export const getCurrentWindow = () => win;
+export const getAllWebviewWindows = async () => [];
+export const currentMonitor = async () => null;
+export const availableMonitors = async () => [];
+export const WebviewWindow = {getByLabel: async () => null};
+export const Window = {};
+function method(path) {
+ return new Proxy(() => {}, {get:(_,key)=>key==='then'?undefined:method(path?`${path}.${String(key)}`:String(key)), apply:async(_,__,args)=> {
+  window.__auditCalls.push(path);
+  if (/setSubInput$|onPluginEnter$|onPluginOut$|onThemeChange$|onClipboardChange$/.test(path)) return empty;
+  if (path==='db.get') return null;
+  if (path==='httpRequest') return {status:200,headers:{},body:JSON.stringify({code:0,holiday:{},current:{temperature_2m:24,relative_humidity_2m:56,weather_code:1,is_day:1,time:'2026-09-10T12:00',us_aqi:38},hourly:{time:[],temperature_2m:[]},daily:{time:[]}})};
+  if (path==='execCommand') return {exit_code:0,stdout:args[0]==='networksetup'?'Wi-Fi\n':'',stderr:''};
+  if (path==='ai.getConfig') return {enabled:false,has_api_key:false};
+  if (path==='clipboard.read') return '';
+  if (path==='pluginPerf.getSnapshot') return {collected_at:Date.now(),host:{system_cpu:12,system_memory_used:8589934592,system_memory_total:17179869184,system_memory_percent:50,fasty_cpu:2,fasty_memory:209715200,fasty_process_count:1,window_count:1,visible_window_count:1,browser_count:0,plugin_total:40,plugin_enabled:40,plugin_active:1},plugins:[],windows:[],fasty_processes:[],background_tasks:[]};
+  if (path==='getBatteryInfo') return {level:76,is_charging:false,time_remaining:240,power_source:'battery'};
+  if (path==='showOpenDialog'||path==='showSaveDialog') return null;
+  return [];
+ }});
+}
+export const fasty = method('');
+export const getCurrentPluginId = () => window.__auditPluginId;
+export const setCurrentPluginId = empty;
+export const clearPermissionCache = empty;
+export const createDeferredMarkdownConverter = () => ({convert: async x=>x, preload: empty});
+export const storeImageDataUrl = async () => '';
+
+export const createPluginDatabase = () => fasty.db;

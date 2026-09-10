@@ -1,0 +1,1216 @@
+{
+  "date": "2026-09-10",
+  "note": "Heuristic candidates; TS script line numbers for Vue are relative to script content. See reviewed report for verified locations.",
+  "localeParity": {
+    "enOnly": [],
+    "zhOnly": []
+  },
+  "rows": [
+    {
+      "id": "ai-chat",
+      "main": "AiChat.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 14,
+      "permissions": ["ai", "fs.write", "shell.execute"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ai-chat/components/AiChatSidebar.vue",
+          "line": 3,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ai-chat/components/AiDrawPanel.vue",
+          "line": 3,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ai-chat/composables/useAiChatController.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/ai-chat/composables/useAiChatController.ts",
+          "line": 26,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "ai-portal",
+      "main": "AiPortal.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 9,
+      "permissions": [
+        "browser.execute",
+        "browser.open",
+        "browser.navigate",
+        "browser.close",
+        "browser.setSize",
+        "browser.eval",
+        "browser.show",
+        "browser.hide",
+        "browser.list",
+        "browser.setAlwaysOnTop",
+        "shell.execute",
+        "shell.openUrl"
+      ],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/ai-portal/AiPortal.vue",
+          "line": 215,
+          "detail": "AI Hub"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ai-portal/AiPortal.vue",
+          "line": 8,
+          "detail": "@/services/tauri"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ai-portal/aiPortalSettings.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/event"
+        }
+      ]
+    },
+    {
+      "id": "base64-codec",
+      "main": "Base64Codec.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/base64-codec/Base64Codec.vue",
+          "line": 8,
+          "detail": "@/services/tauri"
+        }
+      ]
+    },
+    {
+      "id": "batch-rename",
+      "main": "BatchRename.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["filesystem"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/batch-rename/BatchRename.vue",
+          "line": 291,
+          "detail": "batchRename.backupBeforeRename"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/batch-rename/BatchRename.vue",
+          "line": 269,
+          "detail": "0\" class=\"file-list\">"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/batch-rename/BatchRename.vue",
+          "line": 289,
+          "detail": "0\" class=\"bottom-bar\">"
+        }
+      ]
+    },
+    {
+      "id": "calc-pad",
+      "main": "Calculator.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/calc-pad/Calculator.vue",
+          "line": 278,
+          "detail": "0\" class=\"history-section\">"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/calc-pad/Calculator.vue",
+          "line": 7,
+          "detail": "@/services/tauri"
+        }
+      ]
+    },
+    {
+      "id": "clipboard-history",
+      "main": "ClipboardHistory.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 15,
+      "permissions": ["clipboard.read", "fs.read", "clipboard.write", "input.simulate"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/clipboard-history/clipboardHistoryUtils.ts",
+          "line": 5,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/clipboard-history/components/ClipboardSettingsPanel.vue",
+          "line": 5,
+          "detail": "@/stores/settings"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/clipboard-history/components/ClipboardStatusBar.vue",
+          "line": 15,
+          "detail": "⌘F"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/clipboard-history/composables/useClipboardHistoryActions.ts",
+          "line": 9,
+          "detail": "@/services/tauri"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/clipboard-history/composables/useClipboardHistoryData.ts",
+          "line": 9,
+          "detail": "@/services/tauri"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/clipboard-history/composables/useClipboardHistorySettings.ts",
+          "line": 7,
+          "detail": "@/stores/settings"
+        }
+      ]
+    },
+    {
+      "id": "desktop-pet",
+      "main": "DesktopPet.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/desktop-pet/DesktopPet.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/webviewWindow"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/desktop-pet/DesktopPet.vue",
+          "line": 10,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "dictionary",
+      "main": "Dictionary.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 19,
+      "permissions": ["clipboard.write", "media.tts"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/dictionary/components/DictionaryDefinitionsSection.vue",
+          "line": 22,
+          "detail": "0\" class=\"dict-examples-section\">"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/dictionary/composables/useDictionarySearch.ts",
+          "line": 7,
+          "detail": "@/services/tauri"
+        }
+      ]
+    },
+    {
+      "id": "dns-switch",
+      "main": "DnsSwitch.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["shell.execute"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "explicitAny",
+          "file": "plugins/dns-switch/DnsSwitch.vue",
+          "line": 30,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "flip-clock",
+      "main": "FlipClock.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 4,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 251,
+          "detail": "FLIP CLOCK"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 4,
+          "detail": "@tauri-apps/api/dpi"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 5,
+          "detail": "@tauri-apps/api/webviewWindow"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 24,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 24,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 27,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 30,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/flip-clock/FlipClock.vue",
+          "line": 33,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "hash-calculator",
+      "main": "HashCalculator.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/hash-calculator/HashCalculator.vue",
+          "line": 99,
+          "detail": "0\" class=\"results-section\">"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/hash-calculator/HashCalculator.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "hosts-switch",
+      "main": "HostsSwitch.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["shell.execute", "fs.read", "fs.write"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "explicitAny",
+          "file": "plugins/hosts-switch/HostsSwitch.vue",
+          "line": 19,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "ip-query",
+      "main": "IpQuery.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": ["network"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/ip-query/IpQuery.vue",
+          "line": 221,
+          "detail": "AS"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ip-query/IpQuery.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "json-formatter",
+      "main": "JsonFormatter.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "scriptTooLong",
+          "file": "plugins/json-formatter/JsonFormatter.vue",
+          "line": 1,
+          "detail": "251"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/json-formatter/JsonFormatter.vue",
+          "line": 10,
+          "detail": "@/services/tauri"
+        }
+      ]
+    },
+    {
+      "id": "lunar-calendar",
+      "main": "LunarCalendar.vue",
+      "validManifest": true,
+      "tests": 2,
+      "sourceFiles": 6,
+      "permissions": ["network"],
+      "unknownIcons": [],
+      "findings": []
+    },
+    {
+      "id": "markdown-preview",
+      "main": "MarkdownPreview.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["clipboard.read", "clipboard.write"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/markdown-preview/MarkdownPreview.vue",
+          "line": 126,
+          "detail": "HTML"
+        }
+      ]
+    },
+    {
+      "id": "memo",
+      "main": "Memo.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 13,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/memo/Memo.css",
+          "line": 411,
+          "detail": "--color-border-subtle"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/memo/composables/useMemoData.ts",
+          "line": 5,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/memo/composables/useMemoData.ts",
+          "line": 25,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/memo/composables/useMemoData.ts",
+          "line": 41,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "mermaid-editor",
+      "main": "MermaidEditor.vue",
+      "validManifest": true,
+      "tests": 2,
+      "sourceFiles": 6,
+      "permissions": ["clipboard.read", "clipboard.write", "ai", "fs.write"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/mermaid-editor/MermaidEditor.vue",
+          "line": 110,
+          "detail": "AI"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/mermaid-editor/MermaidEditor.vue",
+          "line": 121,
+          "detail": "SVG"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/mermaid-editor/MermaidEditor.vue",
+          "line": 125,
+          "detail": "PNG"
+        }
+      ]
+    },
+    {
+      "id": "novel-reader",
+      "main": "NovelReader.vue",
+      "validManifest": true,
+      "tests": 3,
+      "sourceFiles": 20,
+      "permissions": ["network", "file.read"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "explicitAny",
+          "file": "plugins/novel-reader/NovelReader.vue",
+          "line": 19,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/BookshelfView.css",
+          "line": 25,
+          "detail": "--color-border-subtle"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/BookshelfView.css",
+          "line": 26,
+          "detail": "--color-bg-surface"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/OnlineSearchView.css",
+          "line": 20,
+          "detail": "--color-border-subtle"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/OnlineSearchView.css",
+          "line": 21,
+          "detail": "--color-bg-surface"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/OnlineSearchView.css",
+          "line": 146,
+          "detail": "--color-border-subtle"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/OnlineSearchView.css",
+          "line": 206,
+          "detail": "--color-bg-surface"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/OnlineSearchView.css",
+          "line": 207,
+          "detail": "--color-border-subtle"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/novel-reader/components/OnlineSearchView.css",
+          "line": 329,
+          "detail": "--color-border-subtle"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/novel-reader/components/ReaderSettingsModal.vue",
+          "line": 82,
+          "detail": "文"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/novel-reader/components/ReaderSettingsModal.vue",
+          "line": 95,
+          "detail": "A-"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/novel-reader/components/ReaderSettingsModal.vue",
+          "line": 98,
+          "detail": "= 32\" @click=\"changeFontSize(1)\">"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/novel-reader/components/ReaderSettingsModal.vue",
+          "line": 100,
+          "detail": "A+"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 89,
+          "detail": "novelReader.searchChapterPlaceholder"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 96,
+          "detail": "novelReader.sortAsc"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 96,
+          "detail": "novelReader.sortDesc"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 100,
+          "detail": "novelReader.desc"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 100,
+          "detail": "novelReader.asc"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 107,
+          "detail": "novelReader.matchedChapters"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 128,
+          "detail": "novelReader.cached"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/novel-reader/components/TocDrawer.vue",
+          "line": 134,
+          "detail": "novelReader.noChapterMatch"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/novel-reader/sources/sourceFetch.ts",
+          "line": 5,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "ocr",
+      "main": "OcrPlugin.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 5,
+      "permissions": ["media.ocr", "clipboard.read", "clipboard.write", "input.simulate"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/ocr/composables/useOcrRecognition.ts",
+          "line": 5,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "plugin-perf-monitor",
+      "main": "PluginPerfMonitor.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 5,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/plugin-perf-monitor/PluginPerfMonitor.vue",
+          "line": 392,
+          "detail": "PID"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/plugin-perf-monitor/PluginPerfMonitor.vue",
+          "line": 394,
+          "detail": "CPU"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/plugin-perf-monitor/PluginPerfMonitor.vue",
+          "line": 407,
+          "detail": "WebKit"
+        }
+      ]
+    },
+    {
+      "id": "port-scanner",
+      "main": "PortScanner.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": ["shell"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/port-scanner/PortScanner.vue",
+          "line": 211,
+          "detail": "0\" class=\"port-table\">"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/port-scanner/PortScanner.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "process-manager",
+      "main": "ProcessManager.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["shell"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/process-manager/ProcessManager.vue",
+          "line": 225,
+          "detail": "processManager.cpuAlert"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/process-manager/ProcessManager.vue",
+          "line": 303,
+          "detail": "processManager.cpuAlertThreshold"
+        },
+        {
+          "kind": "scriptTooLong",
+          "file": "plugins/process-manager/ProcessManager.vue",
+          "line": 1,
+          "detail": "265"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/process-manager/ProcessManager.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "screenshot",
+      "main": "Screenshot.vue",
+      "validManifest": true,
+      "tests": 2,
+      "sourceFiles": 10,
+      "permissions": ["clipboard.write", "screen", "filesystem", "media.ocr"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/screenshot/Screenshot.vue",
+          "line": 129,
+          "detail": "0\" ref=\"historyListRef\" class=\"history-list\" tabindex=\"-1\">"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/screenshot/composables/useScreenshotCapture.ts",
+          "line": 5,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/screenshot/composables/useScreenshotHistory.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/screenshot/composables/useScreenshotLifecycle.ts",
+          "line": 5,
+          "detail": "@tauri-apps/api/event"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/screenshot/composables/useScreenshotSettings.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "speed-test",
+      "main": "SpeedTest.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["network"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/speed-test/SpeedTest.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/event"
+        }
+      ]
+    },
+    {
+      "id": "sql-formatter",
+      "main": "SqlFormatter.vue",
+      "validManifest": true,
+      "tests": 3,
+      "sourceFiles": 5,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": []
+    },
+    {
+      "id": "sticky-notes",
+      "main": "StickyNotes.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 17,
+      "permissions": ["clipboard.read", "clipboard.write"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "explicitAny",
+          "file": "plugins/sticky-notes/StickyNotes.vue",
+          "line": 20,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/sticky-notes/composables/useStickyNotesData.ts",
+          "line": 28,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "stock-ticker",
+      "main": "StockTicker.vue",
+      "validManifest": true,
+      "tests": 2,
+      "sourceFiles": 14,
+      "permissions": ["network"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/stock-ticker/StockTicker.css",
+          "line": 26,
+          "detail": "--color-text-quaternary"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/stock-ticker/StockTicker.css",
+          "line": 134,
+          "detail": "--color-text-quaternary"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/stock-ticker/StockTicker.css",
+          "line": 303,
+          "detail": "--color-text-quaternary"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/stock-ticker/StockTicker.css",
+          "line": 476,
+          "detail": "--color-text-quaternary"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/stock-ticker/StockTicker.css",
+          "line": 508,
+          "detail": "--color-text-quaternary"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/stock-ticker/StockTicker.vue",
+          "line": 3,
+          "detail": "@tauri-apps/api/event"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/stock-ticker/StockTicker.vue",
+          "line": 4,
+          "detail": "@tauri-apps/api/webviewWindow"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/stock-ticker/components/StockTickerSearchResults.vue",
+          "line": 18,
+          "detail": "0\" class=\"search-section\">"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/stock-ticker/components/StockTickerWatchlist.vue",
+          "line": 63,
+          "detail": "0\" class=\"table-header\">"
+        }
+      ]
+    },
+    {
+      "id": "system-control",
+      "main": "SystemControl.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 3,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/system-control/SystemControl.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/system-control/SystemControl.vue",
+          "line": 9,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "system-info",
+      "main": "SystemInfo.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/system-info/SystemInfo.vue",
+          "line": 3,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "text-diff",
+      "main": "TextDiff.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 3,
+      "permissions": ["clipboard.read", "clipboard.write"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/text-diff/TextDiff.vue",
+          "line": 49,
+          "detail": "0 || diffStats.added > 0\">"
+        }
+      ]
+    },
+    {
+      "id": "theme-switch",
+      "main": "ThemeSwitch.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": ["shell.execute"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/theme-switch/ThemeSwitch.vue",
+          "line": 4,
+          "detail": "@/services/tauri"
+        }
+      ]
+    },
+    {
+      "id": "timestamp-converter",
+      "main": "TimestampConverter.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/timestamp-converter/TimestampConverter.vue",
+          "line": 214,
+          "detail": "0\" class=\"results-section\">"
+        }
+      ]
+    },
+    {
+      "id": "todo-list",
+      "main": "TodoList.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 8,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/todo-list/TodoList.css",
+          "line": 152,
+          "detail": "--color-text-quaternary"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/todo-list/composables/useTodoReminders.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/event"
+        }
+      ]
+    },
+    {
+      "id": "translator",
+      "main": "Translator.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 20,
+      "permissions": ["network", "clipboard.read", "clipboard.write", "media.tts", "ai"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/translator/components/TranslatorCompareGrid.vue",
+          "line": 28,
+          "detail": "MyMemory"
+        },
+        {
+          "kind": "undefinedColorToken",
+          "file": "plugins/translator/components/TranslatorHistoryDrawer.vue",
+          "line": 105,
+          "detail": "--color-danger"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/translator/components/TranslatorResultCard.vue",
+          "line": 40,
+          "detail": "MyMemory"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/translator/components/TranslatorTopBar.vue",
+          "line": 58,
+          "detail": "MyMemory"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/translator/composables/useTranslatorEngine.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "directHostImport",
+          "file": "plugins/translator/composables/useTranslatorTranslate.ts",
+          "line": 6,
+          "detail": "@tauri-apps/api/core"
+        }
+      ]
+    },
+    {
+      "id": "url-codec",
+      "main": "UrlCodec.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": [],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/url-codec/UrlCodec.vue",
+          "line": 149,
+          "detail": "encodeURI"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/url-codec/UrlCodec.vue",
+          "line": 156,
+          "detail": "encodeURIComponent"
+        }
+      ]
+    },
+    {
+      "id": "uuid-generator",
+      "main": "UuidGenerator.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 1,
+      "permissions": ["clipboard.write"],
+      "unknownIcons": [],
+      "findings": []
+    },
+    {
+      "id": "weather",
+      "main": "Weather.vue",
+      "validManifest": true,
+      "tests": 2,
+      "sourceFiles": 20,
+      "permissions": ["network"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/weather/components/WeatherHourlySection.vue",
+          "line": 29,
+          "detail": "0\" class=\"hourly-pop\">"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/weather/components/WeatherMetricsGrid.vue",
+          "line": 113,
+          "detail": "hPa"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/weather/components/WeatherTopBar.vue",
+          "line": 57,
+          "detail": "0\" class=\"search-dropdown-menu\">"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/weather/components/WeatherTopBar.vue",
+          "line": 79,
+          "detail": "°C"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/weather/components/WeatherTopBar.vue",
+          "line": 81,
+          "detail": "°F"
+        },
+        {
+          "kind": "missingTranslation",
+          "file": "plugins/weather/composables/useWeatherData.ts",
+          "line": 73,
+          "detail": "weather.fetchFailed"
+        }
+      ]
+    },
+    {
+      "id": "web-launcher",
+      "main": "WebLauncher.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 2,
+      "permissions": ["shell.execute"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "directHostImport",
+          "file": "plugins/web-launcher/WebLauncher.vue",
+          "line": 2,
+          "detail": "@tauri-apps/api/core"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/web-launcher/WebLauncher.vue",
+          "line": 24,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    },
+    {
+      "id": "word-counter",
+      "main": "WordCounter.vue",
+      "validManifest": true,
+      "tests": 1,
+      "sourceFiles": 3,
+      "permissions": ["clipboard.read", "clipboard.write"],
+      "unknownIcons": [],
+      "findings": [
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/word-counter/WordCounter.vue",
+          "line": 208,
+          "detail": "CN"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/word-counter/WordCounter.vue",
+          "line": 221,
+          "detail": "EN"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/word-counter/WordCounter.vue",
+          "line": 234,
+          "detail": "Total"
+        },
+        {
+          "kind": "literalTemplateText",
+          "file": "plugins/word-counter/WordCounter.vue",
+          "line": 247,
+          "detail": "Chars"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/word-counter/WordCounter.vue",
+          "line": 13,
+          "detail": "any (includes lint suppressions)"
+        },
+        {
+          "kind": "explicitAny",
+          "file": "plugins/word-counter/WordCounter.vue",
+          "line": 15,
+          "detail": "any (includes lint suppressions)"
+        }
+      ]
+    }
+  ]
+}

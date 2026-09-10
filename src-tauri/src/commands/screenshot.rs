@@ -2,12 +2,13 @@
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
 use crate::services::permission_guard::require_permission;
+use tauri::{Manager, Emitter};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use crate::services::screenshot_capture::{self, CaptureMode};
 
 use crate::commands::db::{db_list_sync, db_put_sync, db_remove_sync};
 
@@ -56,11 +57,7 @@ fn ensure_screenshot_dir() -> Result<PathBuf, String> {
 /// 生成带时间戳的截图文件路径
 fn new_screenshot_path() -> Result<PathBuf, String> {
     let dir = ensure_screenshot_dir()?;
-    let filename = format!(
-        "screenshot_{}.png",
-        chrono::Local::now().format("%Y%m%d_%H%M%S")
-    );
-    Ok(dir.join(filename))
+    Ok(screenshot_capture::unique_image_path(&dir))
 }
 
 /// 从 base64 字符串中提取纯 payload（去掉 data URL 前缀）
@@ -91,17 +88,20 @@ fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> Result<(),
 }
 
 /// 截图完成后写入历史记录、自动复制到剪贴板并返回原始尺寸
-fn save_history_record(path: &str) -> Result<(u32, u32), String> {
+fn save_history_record(path: &str, clipboard_version: isize) -> Result<(u32, u32), String> {
     let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
     let width = img.width();
     let height = img.height();
 
     // 自动将截图复制到系统剪贴板，方便立即 ⌘V 粘贴
+    if crate::services::window_detector::get_pasteboard_change_count() == clipboard_version {
     let rgba = img.to_rgba8();
     if let Err(e) = copy_rgba_to_clipboard(width, height, rgba.into_raw()) {
         log::warn!("自动复制截图到系统剪贴板失败: {e}");
     } else {
         log::info!("截图已成功自动复制到系统剪贴板: {path}");
+    }
+
     }
 
     let thumb = img.thumbnail(THUMBNAIL_MAX_SIZE, THUMBNAIL_MAX_SIZE);
@@ -112,8 +112,8 @@ fn save_history_record(path: &str) -> Result<(u32, u32), String> {
         .map_err(|e| format!("缩略图编码失败: {e}"))?;
 
     let thumbnail = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
-    let id = chrono::Local::now().timestamp_millis().to_string();
-    let created_at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let id = uuid::Uuid::new_v4().to_string();
+    let created_at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f").to_string();
 
     let record = ScreenshotRecord {
         id: id.clone(),
@@ -135,62 +135,52 @@ fn save_history_record(path: &str) -> Result<(u32, u32), String> {
     Ok((width, height))
 }
 
-/// 执行 screencapture 并保存历史
-fn run_screencapture(args: &[&str], output_path: &Path) -> Result<CaptureResult, String> {
-    let mut cmd = Command::new("screencapture");
-    for arg in args {
-        cmd.arg(*arg);
-    }
-    cmd.arg(output_path);
-
-    let status = cmd
-        .status()
-        .map_err(|e| format!("执行 screencapture 失败: {e}"))?;
-
-    if status.success() && output_path.exists() {
-        let path_str = output_path.to_string_lossy().to_string();
-        let (width, height) = save_history_record(&path_str)?;
-        Ok(CaptureResult {
-            path: path_str,
-            width,
-            height,
-        })
-    } else {
-        Err("用户取消截图或截图失败".to_string())
-    }
+/// 有界串行队列避免连续截图并行解码多张大图，失败不阻塞截图展示。
+fn queue_history(app: tauri::AppHandle, path: String) {
+    type HistoryJob = (tauri::AppHandle, String, isize);
+    static QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HistoryJob>> = std::sync::OnceLock::new();
+    let queue = QUEUE.get_or_init(|| {
+        let (sender, receiver) = std::sync::mpsc::sync_channel::<HistoryJob>(8);
+        std::thread::spawn(move || {
+            for (app, path, version) in receiver {
+                match save_history_record(&path, version) {
+                    Ok(_) => { let _ = app.emit("screenshot-history-updated", ()); },
+                    Err(error) => log::warn!("Screenshot history failed: {error}"),
+                }
+            }
+        });
+        sender
+    });
+    if queue.try_send((app, path, crate::services::window_detector::get_pasteboard_change_count())).is_err() { log::warn!("Screenshot history queue is full; captured file remains available"); }
 }
 
-/// 区域截图（用户框选）— 使用 macOS screencapture -i
-///
-/// @param plugin_id 调用方插件 ID
-/// @returns 截图结果（文件路径及尺寸）
-#[tauri::command]
-pub fn capture_area(plugin_id: Option<String>) -> Result<CaptureResult, String> {
-    require_permission(plugin_id.as_deref(), "screen.capture")?;
-    let path = new_screenshot_path()?;
-    run_screencapture(&["-i", "-x"], &path)
+/// 系统捕获完成即返回，历史和缩略图在独立队列中处理，不阻塞展示。
+async fn capture_and_record(app: tauri::AppHandle, mode: CaptureMode) -> Result<CaptureResult, String> {
+    let path = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
+    let (width, height) = image::image_dimensions(&path).map_err(|e| e.to_string())?;
+    let path_str = path.to_string_lossy().into_owned();
+    let background_path = path_str.clone();
+    queue_history(app, background_path);
+
+    Ok(CaptureResult { path: path_str, width, height })
 }
 
-/// 全屏截图 — 使用 macOS screencapture（无交互）
-///
-/// @param plugin_id 调用方插件 ID
-/// @returns 截图结果（文件路径及尺寸）
 #[tauri::command]
-pub fn capture_fullscreen(plugin_id: Option<String>) -> Result<CaptureResult, String> {
+pub async fn capture_area(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
-    let path = new_screenshot_path()?;
-    run_screencapture(&["-x"], &path)
+    capture_and_record(app, CaptureMode::Area).await
 }
 
-/// 窗口截图 — 使用 macOS screencapture -w（用户点击选择窗口）
-///
-/// @param plugin_id 调用方插件 ID
-/// @returns 截图结果（文件路径及尺寸）
 #[tauri::command]
-pub fn capture_window(plugin_id: Option<String>) -> Result<CaptureResult, String> {
+pub async fn capture_fullscreen(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
-    let path = new_screenshot_path()?;
-    run_screencapture(&["-w", "-x"], &path)
+    capture_and_record(app, CaptureMode::Fullscreen).await
+}
+
+#[tauri::command]
+pub async fn capture_window(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    capture_and_record(app, CaptureMode::Window).await
 }
 
 /// 获取指定图片的原始宽高 (width, height)
@@ -302,13 +292,14 @@ pub fn delete_screenshot(id: String) -> Result<(), String> {
 /// - `width`: 图片宽度（像素）
 /// - `height`: 图片高度（像素）
 #[tauri::command]
-pub fn open_screenshot_editor(
+pub async fn open_screenshot_editor(
     app: tauri::AppHandle,
     path: String,
     width: Option<u32>,
     height: Option<u32>,
 ) -> Result<String, String> {
-    open_editor_window(&app, &path, width.unwrap_or(0), height.unwrap_or(0))
+    tauri::async_runtime::spawn_blocking(move || open_editor_window(&app, &path, width.unwrap_or(0), height.unwrap_or(0)))
+        .await.map_err(|e| e.to_string())?
 }
 
 /// 内部：创建截图编辑器 WebviewWindow
@@ -318,6 +309,7 @@ pub fn open_editor_window(
     width: u32,
     height: u32,
 ) -> Result<String, String> {
+    app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
     let label = format!(
         "screenshot-editor-{}",
         std::time::SystemTime::now()
@@ -328,12 +320,12 @@ pub fn open_editor_window(
     let encoded = urlencoding::encode(path);
     let url = format!("/#/screenshot-editor?file={encoded}");
 
-    let (mon_w, mon_h, sf) = if let Ok(Some(mon)) = app.primary_monitor() {
+    let (mon_w, mon_h, sf, mon_x, mon_y) = if let Some(mon) = app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten()).or_else(|| app.primary_monitor().ok().flatten()) {
         let sf = mon.scale_factor();
         let size = mon.size().to_logical::<f64>(sf);
-        (size.width, size.height, sf)
+        (size.width, size.height, sf, mon.position().x, mon.position().y)
     } else {
-        (1440.0, 900.0, 2.0)
+        (1440.0, 900.0, 2.0, 0, 0)
     };
 
     let (img_w, img_h) = if width > 0 && height > 0 {
@@ -342,19 +334,9 @@ pub fn open_editor_window(
         get_image_dimensions(path.to_string()).unwrap_or((800, 600))
     };
 
-    let mut base_w = (img_w as f64) / sf;
-    let mut base_h = (img_h as f64) / sf;
-    // 防御：若传入尺寸已是逻辑像素（接近显示器尺寸），不再除以 scale_factor
-    if base_w > mon_w * 1.2 || base_h > mon_h * 1.2 {
-        base_w = img_w as f64;
-        base_h = img_h as f64;
-        if base_w > mon_w * 1.2 || base_h > mon_h * 1.2 {
-            // 仍然过大，按显示器比例缩放
-            let scale = (mon_w * 0.85 / base_w).min(mon_h * 0.85 / base_h).min(1.0);
-            base_w *= scale;
-            base_h *= scale;
-        }
-    }
+    // 捕获结果尺寸始终是物理像素，按目标显示器的比例换算一次。
+    let base_w = img_w as f64 / sf;
+    let base_h = img_h as f64 / sf;
     let min_w = 820.0_f64.min(mon_w * 0.88);
     let min_h = 360.0_f64.min(mon_h * 0.88);
     let chrome_w = 24.0;
@@ -368,7 +350,6 @@ pub fn open_editor_window(
         .title("Screenshot Editor")
         .inner_size(target_w, target_h)
         .min_inner_size(min_w, min_h)
-        .center()
         .decorations(false)
         .transparent(true)
         .resizable(true)
@@ -379,7 +360,11 @@ pub fn open_editor_window(
         .skip_taskbar(false)
         .build()
     {
-        Ok(_) => {
+        Ok(window) => {
+            let position = tauri::PhysicalPosition::new(mon_x + ((mon_w - target_w) * sf / 2.0).round() as i32, mon_y + ((mon_h - target_h) * sf / 2.0).round() as i32);
+            if let Err(error) = window.set_position(position).and_then(|_| window.set_size(tauri::LogicalSize::new(target_w, target_h))) {
+                let _ = window.destroy(); return Err(error.to_string());
+            }
             log::info!("截图编辑器已创建，等待首帧: {label} ({target_w}x{target_h})");
             Ok(label)
         }

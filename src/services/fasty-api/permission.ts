@@ -69,26 +69,26 @@ export function clearPermissionCache(pluginId?: string): void {
  * @param permission 所需权限标识
  * @throws PermissionDeniedError 权限不足时抛出
  */
-export async function requirePermission(permission: string): Promise<void> {
-  if (!_currentPluginId)
+export async function requirePermission(permission: string, pluginId: string | null = callerPluginId()): Promise<void> {
+  if (!pluginId)
     return; // 非插件上下文（Launcher/Settings）不限制
 
-  const cacheKey = `${_currentPluginId}:${permission}`;
+  const cacheKey = `${pluginId}:${permission}`;
   if (_permissionCache.has(cacheKey)) {
     if (!_permissionCache.get(cacheKey)) {
-      throw new PermissionDeniedError(_currentPluginId, permission);
+      throw new PermissionDeniedError(pluginId, permission);
     }
     return;
   }
 
   const allowed = await invoke<boolean>('check_plugin_permission', {
-    pluginId: _currentPluginId,
+    pluginId,
     permission,
   });
   _permissionCache.set(cacheKey, allowed);
 
   if (!allowed) {
-    logger.warn('fasty-api', `权限拒绝: 插件 ${_currentPluginId} 缺少 ${permission}`);
-    throw new PermissionDeniedError(_currentPluginId, permission);
+    logger.warn('fasty-api', `权限拒绝: 插件 ${pluginId} 缺少 ${permission}`);
+    throw new PermissionDeniedError(pluginId, permission);
   }
 }

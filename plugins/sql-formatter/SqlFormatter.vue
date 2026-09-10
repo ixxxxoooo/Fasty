@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- SQL 格式化 — 多方言语法高亮 + 格式化/压缩 -->
 <script setup lang="ts">
-import type { SqlDialectId } from './sqlFormatUtils';
+import type { SqlDialectId } from './sqlDialectUtils';
 import { AlignLeft, Check, Copy, Minimize2, Trash2 } from 'lucide-vue-next';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -11,8 +11,12 @@ import CodeEditor from '@/components/editor/CodeEditor.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { formatSql, minifySql, normalizeDialect, SQL_DIALECT_OPTIONS, toCodeMirrorDialect } from './sqlFormatUtils';
+import { normalizeDialect, SQL_DIALECT_OPTIONS, toCodeMirrorDialect } from './sqlDialectUtils';
 
+import { createSqlWorkerClient } from './sqlWorkerClient';
+
+const formatter = createSqlWorkerClient();
+let formatSeq = 0;
 const route = useRoute();
 const { t } = useI18n();
 
@@ -41,6 +45,8 @@ watch(content, (newVal, oldVal) => {
   pluginData.content = newVal;
   if (isFormatting)
     return;
+  formatSeq++;
+  formatter.cancel();
   if (autoFormatTimer) {
     clearTimeout(autoFormatTimer);
     autoFormatTimer = null;
@@ -95,61 +101,39 @@ const statementCount = computed(() => {
 /**
  * 格式化 SQL
  */
-function handleFormat() {
+async function transformSql(mode: 'format' | 'minify'): Promise<void> {
   if (autoFormatTimer) {
     clearTimeout(autoFormatTimer);
     autoFormatTimer = null;
   }
+  const sql = content.value;
+  if (!sql.trim())
+    return;
+  const seq = ++formatSeq;
   error.value = null;
   statusOk.value = false;
-  if (!content.value.trim())
-    return;
-
   try {
-    const formatted = formatSql(content.value, dialect.value, indent.value);
-    if (content.value !== formatted) {
-      isFormatting = true;
-      content.value = formatted;
-      void nextTick(() => {
-        isFormatting = false;
-      });
-    }
+    const result = await formatter.run({ sql, dialect: dialect.value, indent: indent.value, mode });
+    if (seq !== formatSeq || content.value !== sql)
+      return;
+    isFormatting = true;
+    content.value = result;
+    await nextTick();
+    isFormatting = false;
     statusOk.value = true;
   }
   catch (e: unknown) {
-    logger.warn('sql-formatter', 'SQL 格式化失败', e);
-    error.value = e instanceof Error ? e.message : t('sqlFormatter.formatFailed');
+    if (seq !== formatSeq || (e instanceof Error && e.name === 'AbortError'))
+      return;
+    logger.warn('sql-formatter', 'SQL 转换失败', e);
+    error.value = t(mode === 'format' ? 'sqlFormatter.formatFailed' : 'sqlFormatter.minifyFailed');
   }
 }
-
-/**
- * 压缩 SQL
- */
-function handleMinify() {
-  if (autoFormatTimer) {
-    clearTimeout(autoFormatTimer);
-    autoFormatTimer = null;
-  }
-  error.value = null;
-  statusOk.value = false;
-  if (!content.value.trim())
-    return;
-
-  try {
-    const minified = minifySql(content.value, dialect.value);
-    if (content.value !== minified) {
-      isFormatting = true;
-      content.value = minified;
-      void nextTick(() => {
-        isFormatting = false;
-      });
-    }
-    statusOk.value = true;
-  }
-  catch (e: unknown) {
-    logger.warn('sql-formatter', 'SQL 压缩失败', e);
-    error.value = e instanceof Error ? e.message : t('sqlFormatter.minifyFailed');
-  }
+function handleFormat(): void {
+  void transformSql('format');
+}
+function handleMinify(): void {
+  void transformSql('minify');
 }
 
 /**
@@ -230,6 +214,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  formatSeq++;
+  formatter.dispose();
   if (copyTimer)
     clearTimeout(copyTimer);
   if (autoFormatTimer)

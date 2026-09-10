@@ -24,26 +24,31 @@ export const pluginApi: Record<string, ApiDefinition> = {
     mapArgs: (code: string) => ({ code }),
   },
   removeSubInput: {
+    injectPluginId: true,
     invoke: null,
     emitEvent: 'sub-input-remove',
     mapArgs: () => ({}),
   },
   setSubInputValue: {
+    injectPluginId: true,
     invoke: null,
     emitEvent: 'sub-input-set-value',
     mapArgs: (text: string) => ({ text }),
   },
   subInputFocus: {
+    injectPluginId: true,
     invoke: null,
     emitEvent: 'sub-input-focus',
     mapArgs: () => ({}),
   },
   subInputBlur: {
+    injectPluginId: true,
     invoke: null,
     emitEvent: 'sub-input-blur',
     mapArgs: () => ({}),
   },
   subInputSelect: {
+    injectPluginId: true,
     invoke: null,
     emitEvent: 'sub-input-select',
     mapArgs: () => ({}),

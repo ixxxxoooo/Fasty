@@ -97,3 +97,14 @@ describe('normalizeDialect', () => {
     expect(normalizeDialect(null)).toBe('mysql');
   });
 });
+
+describe('comment boundaries', () => {
+  it('preserves the newline terminating a line comment', () => {
+    expect(minifySql('select 1; -- first query\nselect 2;')).toContain('-- first query\nSELECT 2;');
+  });
+  it('preserves comment-like text inside strings and block comments', () => {
+    expect(collapseSqlWhitespace('select \'-- x\', \'a  b\'; /* keep  hint */ select 2')).toBe(
+      'select \'-- x\', \'a  b\'; /* keep  hint */ select 2',
+    );
+  });
+});

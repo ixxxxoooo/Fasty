@@ -23,3 +23,7 @@ pub mod theme_switch;
 pub mod tools_service;
 pub mod web_quick;
 pub mod window_detector;
+
+pub mod ocr_service;
+
+pub mod screenshot_capture;

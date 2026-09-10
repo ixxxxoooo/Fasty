@@ -17,14 +17,14 @@ const cpuAlertThreshold = ref(80);
 const alertedPids = new Set<number>();
 
 interface ProcessInfo {
-  pid: number;
-  name: string;
-  cpu_usage: number;
-  memory: number;
-  status: string;
-  exe: string;
-  run_time: number;
-  user: string;
+  pid: number
+  name: string
+  cpu_usage: number
+  memory: number
+  status: string
+  exe: string
+  run_time: number
+  user: string
 }
 
 const processes = ref<ProcessInfo[]>([]);
@@ -54,11 +54,11 @@ const filteredProcesses = computed(() => {
   let list = processes.value;
   if (q) {
     list = list.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        String(p.pid).includes(q) ||
-        p.exe.toLowerCase().includes(q) ||
-        p.user.toLowerCase().includes(q),
+      p =>
+        p.name.toLowerCase().includes(q)
+        || String(p.pid).includes(q)
+        || p.exe.toLowerCase().includes(q)
+        || p.user.toLowerCase().includes(q),
     );
   }
   // 前端列排序（升/降序）
@@ -97,24 +97,29 @@ watch(searchQuery, () => {
 
 /** 加载进程列表（全量拉取，前端排序） */
 async function loadProcesses(isFirst = false) {
-  if (isFirst) isInitialLoading.value = true;
+  if (isFirst)
+    isInitialLoading.value = true;
   try {
     processes.value = await invoke<ProcessInfo[]>('get_processes', {
       limit: 1000,
     });
     // 检查高 CPU 进程告警
     checkCpuAlerts();
-  } catch (e) {
+  }
+  catch (e) {
     logger.error('process-manager', '获取进程列表失败', e);
-  } finally {
-    if (isFirst) isInitialLoading.value = false;
+  }
+  finally {
+    if (isFirst)
+      isInitialLoading.value = false;
   }
 }
 
 /** 滚动加载更多行 */
 function onListScroll() {
   const el = listRef.value;
-  if (!el || !hasMore.value) return;
+  if (!el || !hasMore.value)
+    return;
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - 60) {
     visibleCount.value = Math.min(visibleCount.value + 40, filteredProcesses.value.length);
   }
@@ -122,24 +127,27 @@ function onListScroll() {
 
 /** 终止进程 */
 async function handleKillProcess(pid: number, name: string) {
-  if (!confirm(t('processManager.killConfirm', { name, pid }))) return;
+  if (!confirm(t('processManager.killConfirm', { name, pid })))
+    return;
   killingPid.value = pid;
   try {
     const msg = await fasty.killProcess(pid);
     logger.info('process-manager', msg);
     // 乐观移除，避免刷新延迟造成“没杀掉”的错觉
-    processes.value = processes.value.filter((p) => p.pid !== pid);
+    processes.value = processes.value.filter(p => p.pid !== pid);
     await loadProcesses();
     // 若刷新后仍在列表中，提示用户可能被守护进程拉起
-    if (processes.value.some((p) => p.pid === pid)) {
+    if (processes.value.some(p => p.pid === pid)) {
       alert(t('processManager.killStillAlive', { name, pid }));
     }
-  } catch (e: unknown) {
+  }
+  catch (e: unknown) {
     const errorMessage = e instanceof Error ? e.message : String(e);
     logger.error('process-manager', `终止进程失败: ${errorMessage}`);
     alert(t('processManager.killFailed', { error: errorMessage }));
     await loadProcesses();
-  } finally {
+  }
+  finally {
     killingPid.value = null;
   }
 }
@@ -148,7 +156,8 @@ async function handleKillProcess(pid: number, name: string) {
 function toggleSort(field: typeof sortField.value) {
   if (sortField.value === field) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
+  }
+  else {
     sortField.value = field;
     // 数值列默认降序，文本列默认升序
     sortDir.value = field === 'cpu' || field === 'memory' || field === 'run_time' ? 'desc' : 'asc';
@@ -158,7 +167,8 @@ function toggleSort(field: typeof sortField.value) {
 
 /** 格式化字节 */
 function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
+  if (bytes === 0)
+    return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   return `${(bytes / 1024 ** i).toFixed(1)} ${units[i]}`;
@@ -166,32 +176,42 @@ function formatBytes(bytes: number): string {
 
 /** 格式化运行时间 */
 function formatRuntime(secs: number): string {
-  if (secs < 60) return `${secs}s`;
-  if (secs < 3600) return `${Math.floor(secs / 60)}m`;
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`;
+  if (secs < 60)
+    return `${secs}s`;
+  if (secs < 3600)
+    return `${Math.floor(secs / 60)}m`;
+  if (secs < 86400)
+    return `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`;
   return `${Math.floor(secs / 86400)}d`;
 }
 
 /** CPU 使用率颜色 */
 function cpuColor(usage: number): string {
-  if (usage > 80) return 'var(--color-error)';
-  if (usage > 50) return 'var(--color-warning)';
-  if (usage > 10) return 'var(--color-accent)';
+  if (usage > 80)
+    return 'var(--color-error)';
+  if (usage > 50)
+    return 'var(--color-warning)';
+  if (usage > 10)
+    return 'var(--color-accent)';
   return 'var(--color-text-primary)';
 }
 
 /** 内存颜色 */
 function memColor(bytes: number): string {
   const mb = bytes / (1024 * 1024);
-  if (mb > 1024) return 'var(--color-error)';
-  if (mb > 500) return 'var(--color-warning)';
+  if (mb > 1024)
+    return 'var(--color-error)';
+  if (mb > 500)
+    return 'var(--color-warning)';
   return 'var(--color-text-primary)';
 }
 
 /** 页面可见时才自动刷新 */
 function tickRefresh() {
-  if (!autoRefresh.value) return;
-  if (document.visibilityState !== 'visible') return;
+  if (!autoRefresh.value)
+    return;
+  if (document.visibilityState !== 'visible')
+    return;
   void loadProcesses();
 }
 
@@ -210,14 +230,16 @@ function checkCpuAlerts() {
     }
   }
   // 清理已结束的进程 PID
-  const currentPids = new Set(processes.value.map((p) => p.pid));
+  const currentPids = new Set(processes.value.map(p => p.pid));
   for (const pid of alertedPids) {
-    if (!currentPids.has(pid)) alertedPids.delete(pid);
+    if (!currentPids.has(pid))
+      alertedPids.delete(pid);
   }
 }
 
 onMounted(async () => {
-  if (pluginData.content) searchQuery.value = pluginData.content;
+  if (pluginData.content)
+    searchQuery.value = pluginData.content;
 
   subInputUnlisten = await fasty.setSubInput(
     ({ text }) => {
@@ -236,9 +258,11 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  if (subInputUnlisten) subInputUnlisten();
+  if (subInputUnlisten)
+    subInputUnlisten();
   void fasty.removeSubInput();
-  if (refreshTimer) clearInterval(refreshTimer);
+  if (refreshTimer)
+    clearInterval(refreshTimer);
 });
 </script>
 
@@ -273,12 +297,12 @@ onUnmounted(() => {
         </button>
       </div>
       <label class="auto-refresh-toggle">
-        <input v-model="autoRefresh" type="checkbox" />
+        <input v-model="autoRefresh" type="checkbox">
         <span>{{ $t('processManager.autoRefresh') }}</span>
       </label>
       <label class="auto-refresh-toggle" :title="$t('processManager.cpuAlertThreshold') ?? 'CPU 告警阈值'">
         <Bell :size="12" />
-        <input v-model.number="cpuAlertThreshold" type="number" min="50" max="100" class="threshold-input" />
+        <input v-model.number="cpuAlertThreshold" type="number" min="50" max="100" class="threshold-input">
         <span>%</span>
       </label>
       <button class="refresh-btn" :title="$t('processManager.refresh')" @click="loadProcesses()">
@@ -366,250 +390,10 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-else class="loading-state"><Loader2 :size="20" class="spin" /> {{ $t('common.loading') }}</div>
+    <div v-else class="loading-state">
+      <Loader2 :size="20" class="spin" /> {{ $t('common.loading') }}
+    </div>
   </div>
 </template>
 
-<style scoped>
-.process-manager {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-light);
-  flex-shrink: 0;
-}
-.sort-group {
-  display: flex;
-  gap: 2px;
-  flex: 1;
-}
-.sort-btn {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px 8px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 11px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.sort-btn:hover {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-.sort-btn.active {
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-.auto-refresh-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.auto-refresh-toggle input {
-  accent-color: var(--color-accent);
-}
-.threshold-input {
-  width: 36px;
-  padding: 1px 2px;
-  border: 1px solid var(--color-border);
-  border-radius: 3px;
-  font-size: 10px;
-  text-align: center;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-}
-.refresh-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.refresh-btn:hover {
-  background: var(--color-bg-tertiary);
-}
-
-.stats-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 3px 12px;
-  background: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border-light);
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-}
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.process-list {
-  flex: 1;
-  overflow: auto;
-}
-.proc-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11px;
-}
-.proc-table th {
-  text-align: left;
-  padding: 4px 8px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border-light);
-  background: var(--color-bg-secondary);
-  position: sticky;
-  top: 0;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  user-select: none;
-  white-space: nowrap;
-}
-.proc-table th:hover {
-  color: var(--color-accent);
-}
-.proc-table th.sorted {
-  color: var(--color-accent);
-}
-.th-label {
-  display: inline-flex;
-  align-items: center;
-}
-.sort-ind {
-  font-size: 9px;
-  margin-left: 2px;
-}
-.proc-table td {
-  padding: 3px 8px;
-  border-bottom: 1px solid var(--color-border-light);
-}
-.proc-row:hover {
-  background: var(--color-bg-secondary);
-}
-.mono {
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-.col-pid {
-  width: 60px;
-}
-.col-name {
-  min-width: 120px;
-}
-.col-cpu {
-  width: 60px;
-}
-.col-mem {
-  width: 70px;
-}
-.col-user {
-  width: 70px;
-}
-.col-time {
-  width: 50px;
-}
-.col-action {
-  width: 30px;
-}
-.pid-cell {
-  color: var(--color-text-tertiary);
-}
-.name-cell {
-  max-width: 0;
-}
-.proc-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-}
-.user-cell {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.time-cell {
-  color: var(--color-text-tertiary);
-}
-.action-cell {
-  text-align: center;
-}
-.kill-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  opacity: 0;
-}
-.proc-row:hover .kill-btn {
-  opacity: 1;
-}
-.kill-btn:hover {
-  color: var(--color-error);
-  background: color-mix(in srgb, var(--color-error) 10%, transparent);
-}
-.kill-btn:disabled {
-  opacity: 0.5;
-}
-
-.load-more-hint {
-  text-align: center;
-  padding: 8px;
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-}
-
-.loading-state {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--color-text-tertiary);
-}
-.spin {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-</style>
+<style scoped src="./ProcessManager.css"></style>

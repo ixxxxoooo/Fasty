@@ -207,9 +207,9 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         let app_clone = app.clone();
         std::thread::spawn(move || {
             let result = match cmd.as_str() {
-                "area" => crate::commands::screenshot::capture_area(None),
-                "fullscreen" => crate::commands::screenshot::capture_fullscreen(None),
-                "window" => crate::commands::screenshot::capture_window(None),
+                "area" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_area(app_clone.clone(), None)),
+                "fullscreen" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None)),
+                "window" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_window(app_clone.clone(), None)),
                 _ => return,
             };
             if let Ok(res) = result {

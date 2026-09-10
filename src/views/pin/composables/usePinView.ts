@@ -5,6 +5,7 @@ import type { OcrBlock } from '@/types';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { usePreparedWindow } from '@/composables/usePreparedWindow';
 import { fasty } from '@/services/fasty-api';
@@ -13,6 +14,7 @@ import { waitForPreparedWindow } from '@/utils/windowPresentation';
 
 export function usePinView() {
   const route = useRoute();
+  const { t } = useI18n();
   const presentation = usePreparedWindow();
 
   const content = ref('');
@@ -162,13 +164,17 @@ export function usePinView() {
     ocrSelected.value = [];
     try {
       const result = await fasty.ocr.recognize(ocrInput(), ['zh-Hans', 'en']);
+      if (presentation.signal.aborted)
+        return;
       ocrText.value = result?.text || '';
       ocrBlocks.value = result?.blocks ?? [];
       if (!ocrText.value)
         logger.info('pin', 'OCR 未识别到文字');
     }
     catch (e) {
-      ocrText.value = String(e);
+      if (presentation.signal.aborted)
+        return;
+      ocrText.value = t('ocr.operationFailed');
       logger.error('pin', 'OCR 识别失败', e);
     }
     finally {

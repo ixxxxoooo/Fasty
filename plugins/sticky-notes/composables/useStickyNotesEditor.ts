@@ -6,9 +6,9 @@ import type { StickyNoteItem } from '../constants';
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { useEditor } from '@tiptap/vue-3';
-import Turndown from 'turndown';
-import { nextTick, onUnmounted } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, onUnmounted } from 'vue';
 import { getMarkdownIt } from '@/composables/useMarkdown';
+import { createDeferredMarkdown } from '@/utils/deferredMarkdown';
 
 export interface UseStickyNotesEditorOptions {
   currentNote: ComputedRef<StickyNoteItem | undefined>
@@ -20,21 +20,30 @@ export function useStickyNotesEditor(options: UseStickyNotesEditorOptions) {
   const { currentNote, saveAllData, placeholder } = options;
 
   const md = getMarkdownIt();
-  const turndown = new Turndown({ headingStyle: 'atx', bulletListMarker: '-', codeBlockStyle: 'fenced' });
   let applyingExternal = false;
 
   function renderMd(content: string): string {
     return content ? md.render(content) : '';
   }
 
-  function syncFromEditor(ed: { getHTML: () => string }) {
+  const conversion = createDeferredMarkdown<StickyNoteItem>((note, markdown) => {
+    note.content = markdown;
+    void saveAllData();
+  });
+  function syncFromEditor(ed: { getHTML: () => string }): void {
     if (applyingExternal || !currentNote.value)
       return;
-    const html = ed.getHTML() || '';
-    currentNote.value.content = turndown.turndown(html);
     currentNote.value.updatedAt = Date.now();
-    void saveAllData();
+    conversion.schedule(currentNote.value, ed);
   }
+  function flushEditor(): void {
+    conversion.flush();
+  }
+  onMounted(() => {
+    window.addEventListener('blur', flushEditor);
+    window.addEventListener('beforeunload', flushEditor);
+  });
+  onBeforeUnmount(flushEditor);
 
   const editor = useEditor({
     content: '',
@@ -53,6 +62,7 @@ export function useStickyNotesEditor(options: UseStickyNotesEditorOptions) {
   function applyNoteToEditor(note?: StickyNoteItem) {
     if (!editor.value || !note)
       return;
+    conversion.flush();
     applyingExternal = true;
     editor.value.commands.setContent(renderMd(note.content));
     applyingExternal = false;
@@ -66,6 +76,9 @@ export function useStickyNotesEditor(options: UseStickyNotesEditorOptions) {
   }
 
   onUnmounted(() => {
+    conversion.dispose();
+    window.removeEventListener('blur', flushEditor);
+    window.removeEventListener('beforeunload', flushEditor);
     editor.value?.destroy();
   });
 

@@ -5,6 +5,7 @@ import type { Ref } from 'vue';
 import type { MemoNote } from '../types';
 import { onMounted, onUnmounted } from 'vue';
 import { fasty } from '@/services/fasty-api';
+import { logger } from '@/utils/logger';
 import { AUTO_SAVE_HEARTBEAT_MS } from '../constants';
 
 export interface UseMemoLifecycleOptions {
@@ -36,14 +37,19 @@ export function useMemoLifecycle(options: UseMemoLifecycleOptions) {
     handleBeforeUnload,
   } = options;
 
+  let disposed = false;
   let autoSaveHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   onMounted(() => {
-    void loadData().then(() => {
-      if (notes.value.length && !activeId.value) {
-        activeId.value = filteredNotes.value[0]?.id ?? null;
-      }
-    });
+    void loadData()
+      .then(() => {
+        if (disposed)
+          return;
+        if (notes.value.length && !activeId.value) {
+          activeId.value = filteredNotes.value[0]?.id ?? null;
+        }
+      })
+      .catch((error: unknown) => logger.error('memo', '备忘加载失败', error));
 
     // 3 秒轮询心跳定时器（确保打字不间断时也能每 3 秒稳定保存一次）
     autoSaveHeartbeatTimer = setInterval(() => {
@@ -57,6 +63,7 @@ export function useMemoLifecycle(options: UseMemoLifecycleOptions) {
   });
 
   onUnmounted(async () => {
+    disposed = true;
     // 销毁 TipTap 编辑器实例，防止内存泄漏（AGENTS.md 第 12 节）
     destroyEditor();
 
@@ -74,7 +81,7 @@ export function useMemoLifecycle(options: UseMemoLifecycleOptions) {
     }
 
     if (isSpeaking.value) {
-      await fasty.tts.stop().catch(() => {});
+      await fasty.tts.stop().catch((error: unknown) => logger.warn('memo', '停止朗读失败', error));
     }
   });
 }

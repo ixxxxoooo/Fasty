@@ -30,6 +30,8 @@ export function useExternalPluginLoader(options: UseExternalPluginLoaderOptions)
   });
 
   /** 外部插件 iframe 的 srcdoc HTML（注入 base 后） */
+  const externalPluginError = ref(false);
+  let generation = 0;
   const externalPluginHtml = ref<string | null>(null);
 
   /** 外部插件 iframe 引用 */
@@ -50,6 +52,7 @@ export function useExternalPluginLoader(options: UseExternalPluginLoaderOptions)
   }
 
   function cleanupBridge(): void {
+    generation++;
     resetBridge();
   }
 
@@ -64,9 +67,13 @@ export function useExternalPluginLoader(options: UseExternalPluginLoaderOptions)
     if (!isExternalPlugin.value || !currentPlugin.value?.main)
       return;
 
+    const seq = ++generation;
+    const id = pluginId.value;
+    const main = currentPlugin.value.main;
+    externalPluginError.value = false;
     try {
-      const basePath = await getPluginBasePath(pluginId.value);
-      const entryPath = `${basePath}/${currentPlugin.value.main}`;
+      const basePath = await getPluginBasePath(id);
+      const entryPath = `${basePath}/${main}`;
 
       let html = await invoke<string>('read_file', { path: entryPath, pluginId: null });
 
@@ -122,10 +129,15 @@ export function useExternalPluginLoader(options: UseExternalPluginLoaderOptions)
         );
       }
 
+      if (seq !== generation || id !== pluginId.value)
+        return;
       externalPluginHtml.value = html;
       logger.info('pluginView', `加载外部插件: ${pluginId.value} → srcdoc(inlined assets)`);
     }
     catch (e) {
+      if (seq !== generation || id !== pluginId.value)
+        return;
+      externalPluginError.value = true;
       logger.error('pluginView', `加载外部插件失败: ${pluginId.value}`, e);
       externalPluginHtml.value = null;
     }
@@ -148,6 +160,7 @@ export function useExternalPluginLoader(options: UseExternalPluginLoaderOptions)
   return {
     isExternalPlugin,
     externalPluginHtml,
+    externalPluginError,
     pluginIframeRef,
     loadExternalPlugin,
     onIframeLoad,

@@ -4,6 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
 import SqlFormatter from '../SqlFormatter.vue';
 
+// jsdom 没有 Worker；此处用真实算法模拟消息边界，取消行为由 client 单测覆盖。
+vi.mock('../sqlWorkerClient', async () => {
+  const { formatSql, minifySql } = await import('../sqlFormatUtils');
+  return {
+    createSqlWorkerClient: () => ({
+      run: async (work: { sql: string, dialect: 'mysql', indent: number, mode: string }) => {
+        return work.mode === 'format'
+          ? formatSql(work.sql, work.dialect, work.indent)
+          : minifySql(work.sql, work.dialect);
+      },
+      cancel: vi.fn(),
+      dispose: vi.fn(),
+    }),
+  };
+});
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ push: vi.fn() }),

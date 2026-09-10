@@ -1,0 +1,38 @@
+// @author ixxxxoooo
+// 隔离算法成本测量，不作为机器无关的性能阈值测试。
+import { writeFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
+import { it } from 'vitest';
+import { analyzeText } from '../../plugins/word-counter/wordCounterUtils';
+import { computeDiffLines } from '../../plugins/text-diff/textDiffUtils';
+import { buildMonthGrid } from '../../plugins/lunar-calendar/lunarUtils';
+import { parseTxtContent } from '../../plugins/novel-reader/parser/txtParser';
+import { renderMarkdown } from '@/composables/useMarkdown';
+it('records synchronous algorithm costs on this machine', () => {
+  const results: Array<Record<string, unknown>> = [];
+  function measure(name: string, size: number, fn: () => unknown) {
+    const samples = [];
+    for (let i = 0; i < 7; i++) {
+      const start = performance.now(); fn(); samples.push(performance.now() - start);
+    }
+    const sorted = [...samples].sort((a,b)=>a-b);
+    results.push({name,size,samplesMs:samples,p50Ms:sorted[3],maxMs:sorted[6]});
+  }
+  for (const n of [500, 1500, 3000]) {
+    const left = Array.from({length:n},(_,i)=>`line ${i}`);
+    const right = Array.from({length:n},(_,i)=>`modified ${i}`);
+    measure('text-diff-lines-per-side',n,()=>computeDiffLines(left,right));
+  }
+  for (const n of [100_000, 1_000_000]) {
+    const text='Fasty 中文测试 123, text.\n'.repeat(Math.ceil(n/21)).slice(0,n);
+    measure('word-counter-code-units',text.length,()=>analyzeText(text));
+  }
+  for (const n of [10_000,50_000]) {
+    const text='# Heading\n\n**Bold** and a [link](https://example.com).\n\n'.repeat(Math.ceil(n/54)).slice(0,n);
+    measure('markdown-jsdom-code-units',text.length,()=>renderMarkdown(text));
+  }
+  const novel=Array.from({length:1000},(_,i)=>`第${i+1}章 测试\n${'这是合成正文。'.repeat(500)}\n\n`).join('');
+  measure('novel-parse-code-units',novel.length,()=>parseTxtContent(novel));
+  measure('calendar-grid-cells',42,()=>buildMonthGrid(2026,9,new Date(2026,8,10)));
+  writeFileSync('/tmp/fasty-plugin-benchmarks.json',JSON.stringify({runtime:process.version,platform:process.platform,arch:process.arch,results},null,2));
+},30_000);

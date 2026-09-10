@@ -6,6 +6,8 @@
  * 大部分方法从 api-registry.ts 自动生成，少数签名特殊的方法手写保留。
  */
 
+import type { PluginDatabase } from './database';
+import type { NativeImagePinOptions } from '@/types/nativeImagePin';
 import { api } from './api-caller';
 import { aiChatStream, registerTool } from './fasty-ai';
 import {
@@ -53,6 +55,8 @@ export const fasty = {
   readCurrentBrowserUrl: api('readCurrentBrowserUrl'),
 
   // 窗口
+  pinImage: api('pinImage') as (options: NativeImagePinOptions) => Promise<string>,
+  closeImagePin: api('closeImagePin') as (id: string) => Promise<void>,
   showMainWindow: api('showMainWindow'),
   hideMainWindow: api('hideMainWindow'),
   setWindowSize: api('setWindowSize'),
@@ -76,7 +80,7 @@ export const fasty = {
     remove: api('db.remove'),
     list: api('db.list'),
     clear: api('db.clear'),
-  },
+  } as PluginDatabase,
 
   // 剪贴板（嵌套对象）
   clipboard: {
@@ -199,6 +203,9 @@ export const fasty = {
 
   // 图片处理
   image: {
+    store: api('image.store'),
+    copyFile: api('image.copyFile'),
+    saveFile: api('image.saveFile'),
     getInfo: api('image.getInfo'),
     resize: api('image.resize'),
     crop: api('image.crop'),

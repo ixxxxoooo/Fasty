@@ -38,6 +38,8 @@ fn gen_id(prefix: &str) -> String {
 /// WebSocket 消息事件载荷
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WsMessage {
+    #[serde(rename = "pluginId")]
+    pub plugin_id: Option<String>,
     /// 连接 ID
     pub id: String,
     /// 消息类型: message / open / close / error
@@ -77,6 +79,7 @@ pub async fn websocket_connect(
         match connect_async(&url).await {
             Ok((ws_stream, _)) => {
                 let _ = app2.emit("ws-message", WsMessage {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "open".into(),
                     data: None,
@@ -110,12 +113,14 @@ pub async fn websocket_connect(
                                 Some(Ok(msg)) => {
                                     if msg.is_text() || msg.is_binary() {
                                         let _ = app2.emit("ws-message", WsMessage {
+                    plugin_id: plugin_id.clone(),
                                             id: id.clone(),
                                             event: "message".into(),
                                             data: Some(msg.to_text().unwrap_or("").to_string()),
                                         });
                                     } else if msg.is_close() {
                                         let _ = app2.emit("ws-message", WsMessage {
+                    plugin_id: plugin_id.clone(),
                                             id: id.clone(),
                                             event: "close".into(),
                                             data: None,
@@ -125,6 +130,7 @@ pub async fn websocket_connect(
                                 }
                                 Some(Err(e)) => {
                                     let _ = app2.emit("ws-message", WsMessage {
+                    plugin_id: plugin_id.clone(),
                                         id: id.clone(),
                                         event: "error".into(),
                                         data: Some(e.to_string()),
@@ -143,6 +149,7 @@ pub async fn websocket_connect(
             }
             Err(e) => {
                 let _ = app2.emit("ws-message", WsMessage {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "error".into(),
                     data: Some(format!("连接失败: {e}")),
@@ -185,6 +192,8 @@ pub async fn websocket_close(id: String) -> Result<(), String> {
 /// SSE 事件载荷
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SseEvent {
+    #[serde(rename = "pluginId")]
+    pub plugin_id: Option<String>,
     /// 连接 ID
     pub id: String,
     /// 事件类型: message / open / close / error
@@ -234,6 +243,7 @@ pub async fn sse_connect(
         match req.send().await {
             Ok(resp) => {
                 let _ = app.emit("sse-event", SseEvent {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "open".into(),
                     event_type: None,
@@ -268,6 +278,7 @@ pub async fn sse_connect(
 
                                         if !data_lines.is_empty() {
                                             let _ = app.emit("sse-event", SseEvent {
+                    plugin_id: plugin_id.clone(),
                                                 id: id.clone(),
                                                 event: "message".into(),
                                                 event_type,
@@ -278,6 +289,7 @@ pub async fn sse_connect(
                                 }
                                 Some(Err(e)) => {
                                     let _ = app.emit("sse-event", SseEvent {
+                    plugin_id: plugin_id.clone(),
                                         id: id.clone(),
                                         event: "error".into(),
                                         event_type: None,
@@ -292,6 +304,7 @@ pub async fn sse_connect(
                 }
 
                 let _ = app.emit("sse-event", SseEvent {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "close".into(),
                     event_type: None,
@@ -301,6 +314,7 @@ pub async fn sse_connect(
             }
             Err(e) => {
                 let _ = app.emit("sse-event", SseEvent {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "error".into(),
                     event_type: None,
@@ -328,6 +342,8 @@ pub async fn sse_close(id: String) -> Result<(), String> {
 /// 流式命令输出事件载荷
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StreamCommandEvent {
+    #[serde(rename = "pluginId")]
+    pub plugin_id: Option<String>,
     /// 进程 ID
     pub id: String,
     /// 事件类型: stdout / stderr / exit / error
@@ -377,6 +393,7 @@ pub async fn stream_command(
             Ok(c) => c,
             Err(e) => {
                 let _ = app.emit("stream-command", StreamCommandEvent {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "error".into(),
                     data: Some(format!("启动命令失败: {e}")),
@@ -392,12 +409,15 @@ pub async fn stream_command(
         // 读取 stdout（新线程）
         let app_out = app.clone();
         let id_out = id.clone();
+        let stdout_plugin_id = plugin_id.clone();
         let stdout_handle = stdout.map(|pipe| {
+            let plugin_id = stdout_plugin_id;
             std::thread::spawn(move || {
                 let reader = BufReader::new(pipe);
                 for line in reader.lines() {
                     if let Ok(line) = line {
                         let _ = app_out.emit("stream-command", StreamCommandEvent {
+                    plugin_id: plugin_id.clone(),
                             id: id_out.clone(),
                             event: "stdout".into(),
                             data: Some(line),
@@ -411,12 +431,15 @@ pub async fn stream_command(
         // 读取 stderr（新线程）
         let app_err = app.clone();
         let id_err = id.clone();
+        let stderr_plugin_id = plugin_id.clone();
         let stderr_handle = stderr.map(|pipe| {
+            let plugin_id = stderr_plugin_id;
             std::thread::spawn(move || {
                 let reader = BufReader::new(pipe);
                 for line in reader.lines() {
                     if let Ok(line) = line {
                         let _ = app_err.emit("stream-command", StreamCommandEvent {
+                    plugin_id: plugin_id.clone(),
                             id: id_err.clone(),
                             event: "stderr".into(),
                             data: Some(line),
@@ -434,6 +457,7 @@ pub async fn stream_command(
         // 等待进程退出
         let exit_code = child.wait().ok().and_then(|s| s.code());
         let _ = app.emit("stream-command", StreamCommandEvent {
+                    plugin_id: plugin_id.clone(),
             id: id.clone(),
             event: "exit".into(),
             data: None,
@@ -464,6 +488,8 @@ pub async fn stream_command_kill(id: String) -> Result<(), String> {
 /// 下载进度事件载荷
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DownloadProgress {
+    #[serde(rename = "pluginId")]
+    pub plugin_id: Option<String>,
     /// 下载 ID
     pub id: String,
     /// 事件类型: progress / complete / error / paused / resumed / cancelled
@@ -530,6 +556,7 @@ pub async fn download_file(
                     Ok(f) => f,
                     Err(e) => {
                         let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                             id: id.clone(),
                             event: "error".into(),
                             downloaded: 0,
@@ -555,6 +582,7 @@ pub async fn download_file(
                     tokio::select! {
                         _ = cancel_rx.changed() => {
                             let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                                 id: id.clone(),
                                 event: "cancelled".into(),
                                 downloaded,
@@ -569,6 +597,7 @@ pub async fn download_file(
                                 Some(Ok(bytes)) => {
                                     if writer.write_all(&bytes).await.is_err() {
                                         let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                                             id: id.clone(),
                                             event: "error".into(),
                                             downloaded,
@@ -580,6 +609,7 @@ pub async fn download_file(
                                     }
                                     downloaded += bytes.len() as u64;
                                     let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                                         id: id.clone(),
                                         event: "progress".into(),
                                         downloaded,
@@ -590,6 +620,7 @@ pub async fn download_file(
                                 }
                                 Some(Err(e)) => {
                                     let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                                         id: id.clone(),
                                         event: "error".into(),
                                         downloaded,
@@ -602,6 +633,7 @@ pub async fn download_file(
                                 None => {
                                     let _ = writer.flush().await;
                                     let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                                         id: id.clone(),
                                         event: "complete".into(),
                                         downloaded,
@@ -620,6 +652,7 @@ pub async fn download_file(
             }
             Err(e) => {
                 let _ = app.emit("download-progress", DownloadProgress {
+                    plugin_id: plugin_id.clone(),
                     id: id.clone(),
                     event: "error".into(),
                     downloaded: 0,

@@ -4,13 +4,13 @@
 import type { Ref } from 'vue';
 import type { useScreenshotCanvas } from './useScreenshotCanvas';
 import type { useScreenshotShapes } from './useScreenshotShapes';
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { nextTick, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePreparedWindow } from '@/composables/usePreparedWindow';
+import { fasty, storeImageBlob } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { createPreparedWindow } from '@/utils/windowPresentation';
 
 type CanvasApi = ReturnType<typeof useScreenshotCanvas>;
 type ShapesApi = ReturnType<typeof useScreenshotShapes>;
@@ -58,32 +58,18 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       return;
     isPinning = true;
     try {
-      const dataUrl = shapes.getCanvasDataUrl();
-      const canvasRect = canvasRef.value.getBoundingClientRect();
-      const win = getCurrentWebviewWindow();
-      const sf = await win.scaleFactor();
-      const outerPos = await win.innerPosition();
-      const winLogicalX = outerPos.x / sf;
-      const winLogicalY = outerPos.y / sf;
-
-      const pinId = `pin-${Date.now()}`;
-      await createPreparedWindow(
-        pinId,
-        {
-          url: `/#/pin?type=image&content=${encodeURIComponent(dataUrl)}&w=${Math.round(canvasRect.width)}&h=${Math.round(canvasRect.height)}`,
-          width: Math.round(canvasRect.width),
-          height: Math.round(canvasRect.height),
-          x: Math.round(winLogicalX + canvasRect.left),
-          y: Math.round(winLogicalY + canvasRect.top),
-          decorations: false,
-          transparent: true,
-          alwaysOnTop: true,
-          shadow: true,
-          resizable: true,
-          skipTaskbar: true,
-        },
-        presentation.signal,
-      );
+      // 无标注直接使用原文件；有标注才异步编码一次。
+      const path = await exportedImagePath();
+      presentation.signal.throwIfAborted();
+      const rect = canvasRef.value.getBoundingClientRect();
+      const id = await fasty.pinImage({
+        path,
+        anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+      });
+      if (presentation.signal.aborted) {
+        await fasty.closeImagePin(id);
+        return;
+      }
 
       await closeEditor();
     }
@@ -98,9 +84,8 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
   async function openEditor(filePath: string): Promise<void> {
     editFilePath.value = filePath;
     try {
-      const dataUrl = await invoke<string>('read_image_as_base64', { path: filePath });
       const img = new Image();
-      img.src = dataUrl;
+      img.src = convertFileSrc(filePath);
       await img.decode();
       presentation.signal.throwIfAborted();
       dpr.value = await getCurrentWebviewWindow().scaleFactor();
@@ -138,9 +123,15 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     canvas.redrawCanvas();
   }
 
+  async function exportedImagePath(): Promise<string> {
+    if (!shapes.shapes.value.length)
+      return editFilePath.value;
+    return storeImageBlob(await shapes.exportImageBlob());
+  }
+
   async function copyToClipboard() {
     try {
-      await invoke('copy_image_to_clipboard', { data: shapes.getCanvasDataUrl() });
+      await fasty.image.copyFile(await exportedImagePath());
       showCopied('copy');
     }
     catch (e) {
@@ -155,7 +146,7 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
         options: { title: t('screenshotEditor.saveDialogTitle'), defaultPath: editFilePath.value },
       });
       if (r) {
-        await invoke('save_base64_image', { data: shapes.getCanvasDataUrl(), path: r });
+        await fasty.image.saveFile(await exportedImagePath(), r);
         showCopied('save');
       }
     }

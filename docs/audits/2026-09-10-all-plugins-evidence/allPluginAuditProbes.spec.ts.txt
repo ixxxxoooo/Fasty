@@ -1,0 +1,209 @@
+// @author ixxxxoooo
+// 审计探针：断言现存缺陷，运行后归档，不进入永久回归套件。
+import { writeFileSync } from 'node:fs';
+import { invoke } from '@tauri-apps/api/core';
+import { flushPromises } from '@vue/test-utils';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue';
+import { fasty } from '@/services/fasty-api';
+import { dictSearch, formatJson } from '@/services/tauri';
+import { mountWithI18n } from '@/utils/testUtils';
+import { useDictionarySearch } from '../../plugins/dictionary/composables/useDictionarySearch';
+import JsonFormatter from '../../plugins/json-formatter/JsonFormatter.vue';
+import BatchRename from '../../plugins/batch-rename/BatchRename.vue';
+import SystemInfo from '../../plugins/system-info/SystemInfo.vue';
+import PluginPerfMonitor from '../../plugins/plugin-perf-monitor/PluginPerfMonitor.vue';
+import NovelReader from '../../plugins/novel-reader/NovelReader.vue';
+import { useTodoData } from '../../plugins/todo-list/composables/useTodoData';
+import { useTranslatorTranslate } from '../../plugins/translator/composables/useTranslatorTranslate';
+import { useWeatherData } from '../../plugins/weather/composables/useWeatherData';
+import { fetchWeatherData as fetchMockWeather } from '../../plugins/weather/weatherApi';
+import { fetchWeatherData } from '../../plugins/weather/weatherFetchApi';
+import type { CityLocation, WeatherData, WeatherSettings } from '../../plugins/weather/types';
+import { loadPluginData, usePluginAutoSave } from '@/composables/usePluginStorage';
+import { useStockTickerData } from '../../plugins/stock-ticker/composables/useStockTickerData';
+import SystemControl from '../../plugins/system-control/SystemControl.vue';
+import LunarCalendar from '../../plugins/lunar-calendar/LunarCalendar.vue';
+
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/composables/useKeyboard', () => ({ useKeyboard: vi.fn() }));
+vi.mock('@/services/tauri', () => ({ dictSearch: vi.fn(), formatJson: vi.fn(), minifyJson: vi.fn() }));
+vi.mock('@/services/fasty-api', () => ({ fasty: {
+  clipboard: { write: vi.fn() }, getBatteryInfo: vi.fn(),
+  pluginPerf: { getSnapshot: vi.fn() }, httpRequest: vi.fn(),
+  showOpenDialog: vi.fn(), fs: { readDir: vi.fn(), copy: vi.fn(), rename: vi.fn() },
+} }));
+vi.mock('../../plugins/weather/weatherApi', () => ({ fetchWeatherData: vi.fn() }));
+vi.mock('@/components/editor/CodeEditor.vue', () => ({ default: {
+  props: ['modelValue'], emits: ['update:modelValue'],
+  template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+} }));
+
+const observations: Record<string, unknown> = {};
+const wrappers: Array<{ unmount: () => void }> = [];
+function host<T extends object>(fn: () => T, pluginData: Record<string, unknown> = {}) {
+  let api!: T;
+  const wrapper = mountWithI18n(defineComponent({ setup() { api = fn(); return () => h('div'); } }), {
+    global: { provide: { pluginData } },
+  });
+  wrappers.push(wrapper);
+  return { api, wrapper };
+}
+function pending<T extends unknown>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => { resolve = r; });
+  return { promise, resolve };
+}
+beforeEach(() => { vi.useFakeTimers(); vi.resetAllMocks(); });
+afterEach(() => {
+  wrappers.splice(0).forEach(w => w.unmount());
+  vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals();
+});
+afterAll(() => writeFileSync('/tmp/fasty-plugin-probe-results.json', JSON.stringify(observations, null, 2)));
+
+it('dictionary: clearing a pending lookup allows old results to reappear', async () => {
+  const work = pending<never[]>(); vi.mocked(dictSearch).mockReturnValue(work.promise);
+  const { api } = host(() => useDictionarySearch({ saveHistory: vi.fn() }));
+  const request = api.doSearch('old'); api.clearSearch();
+  work.resolve([{ word: 'old' }] as never[]); await request;
+  observations.dictionary = { input: api.searchWord.value, result: api.searchResults.value[0]?.word };
+  expect(api.searchResults.value[0]?.word).toBe('old');
+});
+
+it('JSON: an in-flight format overwrites cleared input', async () => {
+  const work = pending<{ success: boolean; data: string }>(); vi.mocked(formatJson).mockReturnValue(work.promise);
+  const w = mountWithI18n(JsonFormatter, { global: { provide: { pluginData: {} } } }); wrappers.push(w);
+  await w.find('textarea').setValue('{"old":1}'); await vi.advanceTimersByTimeAsync(110);
+  await w.find('textarea').setValue('');
+  work.resolve({ success: true, data: '{\n  "old": 1\n}' }); await flushPromises();
+  observations.json = w.find('textarea').element.value;
+  expect(w.find('textarea').element.value).toContain('old');
+});
+
+it('batch rename: duplicate target paths are passed to rename without preflight', async () => {
+  vi.mocked(fasty.showOpenDialog).mockResolvedValue(['/synthetic']);
+  vi.mocked(fasty.fs.readDir).mockResolvedValue([
+    { name: 'a1.txt', path: '/synthetic/a1.txt', is_dir: false },
+    { name: 'a2.txt', path: '/synthetic/a2.txt', is_dir: false },
+  ]);
+  const w = mountWithI18n(BatchRename); wrappers.push(w);
+  const vm = w.vm as unknown as { selectFolder: () => Promise<void>; executeRename: () => Promise<void>; searchPattern: string; useRegex: boolean };
+  await vm.selectFolder(); vm.searchPattern = '\\d'; vm.useRegex = true; await nextTick();
+  await vm.executeRename();
+  const targets = vi.mocked(fasty.fs.rename).mock.calls.map(c => c[1]); observations.batchRename = targets;
+  expect(targets).toEqual(['/synthetic/a.txt', '/synthetic/a.txt']);
+});
+
+it('system info: unmount while loading still creates a polling timer', async () => {
+  const work = pending<null>(); vi.mocked(invoke).mockReturnValue(work.promise);
+  const w = mountWithI18n(SystemInfo); w.unmount();
+  work.resolve(null); await flushPromises();
+  observations.systemInfoLeakedTimers = vi.getTimerCount(); expect(vi.getTimerCount()).toBeGreaterThan(0);
+});
+
+it('performance monitor: unmount while loading still creates a polling timer', async () => {
+  const work = pending<never>(); vi.mocked(fasty.pluginPerf.getSnapshot).mockReturnValue(work.promise);
+  const w = mountWithI18n(PluginPerfMonitor); w.unmount();
+  work.resolve(null as never); await flushPromises();
+  observations.perfMonitorLeakedTimers = vi.getTimerCount(); expect(vi.getTimerCount()).toBeGreaterThan(0);
+});
+
+it('translator: clear does not invalidate pending translation', async () => {
+  const work = pending<string>(); vi.mocked(invoke).mockReturnValue(work.promise);
+  const input = ref('old text'); const result = ref('');
+  const { api } = host(() => useTranslatorTranslate({
+    input, result, engine: ref('free'), aiStyle: ref('direct'), sourceLang: ref('auto'), targetLang: ref('en'),
+    effectiveSource: computed(() => 'auto'), effectiveTarget: computed(() => 'en'),
+    isSingleEnglishWord: computed(() => false), aiAvailable: ref(false), showAiConfigDialog: ref(false),
+    compareFreeResult: ref(''), compareAiResult: ref(''), fetchDictionary: vi.fn(), clearDictEntry: vi.fn(),
+    saveToHistory: vi.fn(), pluginData: {}, t: key => key,
+  }));
+  const request = api.triggerTranslationFlow(); input.value = ''; await nextTick();
+  work.resolve('stale translation'); await request;
+  observations.translator = { input: input.value, result: result.value }; expect(result.value).toBe('stale translation');
+});
+
+it('novel reader: pending settings save is discarded on close', async () => {
+  const data = reactive<Record<string, unknown>>({});
+  const w = mountWithI18n(NovelReader, { global: { provide: { pluginData: data } } });
+  const vm = w.vm as unknown as { handleUpdateSettings: (settings: { fontSize: number }) => void };
+  vm.handleUpdateSettings({ fontSize: 27 }); await nextTick(); w.unmount();
+  await vi.advanceTimersByTimeAsync(1000);
+  observations.novelSettingsSaved = data.settings !== undefined; expect(data.settings).toBeUndefined();
+});
+
+it('todo: a group named __proto__ crashes grouping', () => {
+  const { api } = host(useTodoData);
+  api.items.value = [{ id: '1', text: 'test', done: false, priority: 0, group: '__proto__', createdAt: 1 }];
+  expect(() => api.groupedItems.value).toThrow(); observations.todoPrototypeGroupCrash = true;
+});
+
+const city = (id: string) => ({ id, name: id, latitude: 31, longitude: 121 } as CityLocation);
+function weatherHost() {
+  return host(() => useWeatherData({ settings: ref({ currentCityId: 'a', savedCities: [city('a'), city('b')], unit: 'c', autoRefreshInterval: 30 } as WeatherSettings), saveSettings: vi.fn(), t: key => key }));
+}
+it('weather: older city response replaces newer selection', async () => {
+  const a = pending<WeatherData>(); const b = pending<WeatherData>();
+  vi.mocked(fetchMockWeather).mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+  const { api } = weatherHost(); const r1 = api.loadWeather(city('a')); const r2 = api.loadWeather(city('b'));
+  b.resolve({ city: city('b') } as WeatherData); await r2; a.resolve({ city: city('a') } as WeatherData); await r1;
+  observations.weatherStaleCity = api.weatherData.value?.city.id; expect(api.weatherData.value?.city.id).toBe('a');
+});
+
+it('weather: retry with no cached data never starts a request', async () => {
+  const { api } = weatherHost(); await api.refreshWeather();
+  observations.weatherColdRetryCalls = vi.mocked(fetchMockWeather).mock.calls.length;
+  expect(fetchMockWeather).not.toHaveBeenCalled();
+});
+
+it('weather: failed air quality request returns invented live-looking values', async () => {
+  vi.mocked(fasty.httpRequest).mockImplementation(async options => {
+    if (options.url.includes('air-quality')) throw new Error('offline');
+    return { status: 200, body: JSON.stringify({ current: { temperature_2m: 24, time: '2026-09-10T10:00' } }), headers: {} };
+  });
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  const result = await fetchWeatherData(city('a'));
+  observations.weatherFallbackAqi = result.airQuality; expect(result.airQuality?.aqi).toBe(42);
+});
+
+it('calendar: Monday header leaves Sunday-first dates unchanged', async () => {
+  vi.mocked(fasty.httpRequest).mockResolvedValue({ status: 200, body: '{"code":0,"holiday":{}}', headers: {} });
+  const w = mountWithI18n(LunarCalendar, { global: { provide: { pluginData: {} } } }); wrappers.push(w);
+  await flushPromises();
+  const vm = w.vm as unknown as { weekStart: number; weekHead: string[]; grid: Array<{ year: number; month: number; day: number }> };
+  vm.weekStart = 1; await nextTick();
+  const first = vm.grid[0]; const weekday = new Date(first.year, first.month - 1, first.day).getDay();
+  observations.calendar = { firstHeader: vm.weekHead[0], firstDateWeekday: weekday }; expect(weekday).toBe(0);
+});
+
+
+it('stock ticker: market identities with the same code overwrite one quote', async () => {
+  vi.mocked(fasty.httpRequest).mockResolvedValue({status:200,headers:{},body:JSON.stringify({data:{diff:[
+    {f12:'000001',f14:'Shanghai index',f2:3000},{f12:'000001',f14:'Shenzhen equity',f2:12},
+  ]}})});
+  const {api}=host(()=>useStockTickerData({stocks:ref([{market:1,code:'000001',name:'Shanghai index'},{market:0,code:'000001',name:'Shenzhen equity'}]),actualInterval:computed(()=>60),isRefreshing:ref(false),countdown:ref(0),formatVolume:String,formatChange:String,formatPrice:String,t:k=>k}));
+  await api.fetchQuotes(); observations.stockIdentityCount=Object.keys(api.quotes).length;
+  expect(Object.keys(api.quotes)).toHaveLength(1);expect(api.quotes['000001'].price).toBe(12);
+});
+
+it('shared storage: failed load allows defaults to overwrite the saved record', async () => {
+  vi.mocked(invoke).mockRejectedValueOnce(new Error('transient read failure')).mockResolvedValue(undefined);
+  const data=reactive<Record<string,unknown>>({});
+  host(()=>{usePluginAutoSave(()=> 'audit-plugin',data);return {};});
+  await loadPluginData('audit-plugin',data);await vi.advanceTimersByTimeAsync(150);
+  data.entries=['default'];await nextTick();await vi.advanceTimersByTimeAsync(600);
+  const puts=vi.mocked(invoke).mock.calls.filter(c=>c[0]==='db_put');
+  observations.storageWriteAfterFailedRead=puts.map(c=>c[1]);expect(puts).toHaveLength(1);
+});
+
+it('system control: synchronizes index before its settings reach SQLite', async () => {
+  vi.mocked(invoke).mockResolvedValue(undefined);
+  const data=reactive<Record<string,unknown>>({});
+  host(()=>{usePluginAutoSave(()=> 'system-control',data);return {};});
+  const w=mountWithI18n(SystemControl,{global:{provide:{pluginData:data}}});wrappers.push(w);
+  await vi.advanceTimersByTimeAsync(150);vi.mocked(invoke).mockClear();
+  const vm=w.vm as unknown as {rows:Array<{code:string;enabled:boolean}>;toggleEnabled:(r:unknown,e:boolean)=>Promise<void>};
+  await vm.toggleEnabled(vm.rows[0],false);await nextTick();await vi.advanceTimersByTimeAsync(600);
+  observations.systemControlPersistenceOrder=vi.mocked(invoke).mock.calls.map(c=>c[0]);
+  expect(observations.systemControlPersistenceOrder).toEqual(['sync_system_control_features','db_put']);
+});

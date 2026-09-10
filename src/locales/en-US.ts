@@ -3,6 +3,8 @@
 export default {
   // ─── Common ───
   common: {
+    saveFailed: 'Unable to save your changes. Keep this window open and try again.',
+    retry: 'Retry',
     imageLoadFailed: 'Unable to load this image. Close this window and try again.',
     search: 'Search',
     settings: 'Settings',
@@ -492,6 +494,7 @@ export default {
 
   // ─── Plugin View ───
   pluginView: {
+    loadFailed: 'Unable to load this plugin. Try again.',
     back: 'Back',
     backToLauncher: 'Back to Launcher',
     detach: 'Open in New Window',
@@ -501,7 +504,6 @@ export default {
     closeWindow: 'Close Window',
     pluginSettings: 'Plugin Settings',
     subInputPlaceholder: 'Search...',
-    loadFailed: 'Plugin failed to load',
     notFound: 'Plugin not found',
     notFoundWithId: 'Plugin "{id}" not found',
   },
@@ -1522,6 +1524,7 @@ export default {
   // ─── Pin Window (pinned image/text) ───
   // ─── OCR Plugin ───
   ocr: {
+    operationFailed: 'Unable to recognize this image. Please try again.',
     captureOcr: 'Screenshot OCR',
     pasteOcr: 'Paste Image',
     fileOcr: 'Open File',
@@ -1545,6 +1548,8 @@ export default {
   },
 
   pinView: {
+    nativeTitle: 'Pinned Image',
+    reEditFailed: 'Unable to open the image editor. Please try again.',
     ocrRecognize: 'OCR Text',
     ocrRecognizing: 'Recognizing…',
     ocrResult: 'OCR Result',
@@ -1624,6 +1629,7 @@ export default {
     featurePronunciation: 'Native instant natural pronunciation',
   },
   novelReader: {
+    noContent: 'No content available',
     title: 'Novel Reader',
     bookshelf: 'My Bookshelf',
     searchShelfPlaceholder: 'Search by title or author...',

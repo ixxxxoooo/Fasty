@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import PluginAboutDialog from '@/components/plugin/PluginAboutDialog.vue';
 import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
+import PluginErrorBoundary from '@/components/plugin/PluginErrorBoundary.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { usePluginRuntimeSettings } from '@/composables/usePluginRuntimeSettings';
 import { usePluginsStore } from '@/stores/plugins';
@@ -46,11 +47,12 @@ const {
   setupSubInputValueWatch,
   cleanupSubInputListeners,
   resetSubInputUi,
-} = usePluginSubInput(t);
+} = usePluginSubInput(t, () => pluginId.value);
 
 const {
   isExternalPlugin,
   externalPluginHtml,
+  externalPluginError,
   pluginIframeRef,
   loadExternalPlugin,
   onIframeLoad,
@@ -282,7 +284,9 @@ useKeyboard([
 
       <!-- 内置插件：编译进应用的 Vue 组件（viewReady 门控，确保子输入框监听已就绪） -->
       <!-- key 含带入文本：同插件二次带入新文本时强制重挂，让 onMounted 重新读取 query -->
-      <component :is="pluginComponent" v-if="pluginComponent && viewReady" :key="`${pluginId}|${enterText}`" />
+      <PluginErrorBoundary v-if="pluginComponent && viewReady" :key="`${pluginId}|${enterText}`">
+        <component :is="pluginComponent" />
+      </PluginErrorBoundary>
 
       <!-- 第三方外部插件：srcdoc + base，确保相对 CSS/JS 走 asset 协议 -->
       <iframe
@@ -293,6 +297,13 @@ useKeyboard([
         sandbox="allow-scripts allow-popups allow-forms"
         @load="onIframeLoad"
       />
+
+      <div v-else-if="isExternalPlugin && externalPluginError && viewReady" class="plugin-loading" role="alert">
+        <p>{{ $t('pluginView.loadFailed') }}</p>
+        <button class="back-link" @click="loadExternalPlugin">
+          {{ $t('common.retry') }}
+        </button>
+      </div>
 
       <!-- 外部插件加载中 -->
       <div v-else-if="isExternalPlugin && !externalPluginHtml && viewReady" class="plugin-loading">

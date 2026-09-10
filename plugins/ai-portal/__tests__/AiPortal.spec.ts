@@ -16,7 +16,7 @@ import {
   saveSettings,
   setProviderAlwaysOnTop,
 } from '../aiPortalUtils';
-import { AI_PROVIDERS, DEFAULT_SETTINGS, getProvider, isProviderId, PLUGIN_ID, resolveWindowSize } from '../providers';
+import { AI_PROVIDERS, DEFAULT_SETTINGS, getProvider, isProviderId, resolveWindowSize } from '../providers';
 
 let mockRouteQuery: Record<string, string> = { command: 'settings' };
 const mockReplace = vi.fn().mockResolvedValue(undefined);
@@ -68,6 +68,7 @@ vi.mock('@/services/fasty-api', () => {
     eval: (...args: unknown[]) => mockBrowserEval(...args),
   };
   return {
+    createPluginDatabase: () => ({ get: vi.fn().mockResolvedValue(null), put: mockDbPut }),
     fasty: {
       hideWindow: () => mockHideWindow(),
       shellOpenUrl: (...args: unknown[]) => mockShellOpenUrl(...args),
@@ -137,7 +138,7 @@ describe('aiPortalUtils 窗口管理', () => {
       windowSizes: { deepseek: { width: 1280, height: 800 } },
     });
     expect(localStorage.getItem('fasty-ai-portal-settings-v1')).toBeTruthy();
-    expect(mockDbPut).toHaveBeenCalledWith(PLUGIN_ID, 'settings_v1', expect.any(String));
+    expect(mockDbPut).toHaveBeenCalledWith('settings_v1', expect.any(String));
 
     const loaded = await loadSettings();
     expect(loaded.alwaysOnTop).toBe(true);

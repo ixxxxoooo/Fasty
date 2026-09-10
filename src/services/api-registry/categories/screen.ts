@@ -19,7 +19,8 @@ export const screenApi: Record<string, ApiDefinition> = {
   },
   screenCapture: {
     invoke: 'screen_capture',
-    permission: 'screen',
+    permission: 'screen.capture',
+    injectPluginId: true,
     mapArgs: (savePath?: string) => ({ savePath }),
   },
   screenColorPick: {

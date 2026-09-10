@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "屏幕截图工具，支持区域/窗口/全屏截图，内置编辑器",
   "category": "utility",
-  "permissions": ["clipboard.write", "screen", "filesystem"],
+  "permissions": ["clipboard.write", "screen", "filesystem", "media.ocr"],
   "features": [
     {
       "code": "capture",

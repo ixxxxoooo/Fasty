@@ -418,6 +418,7 @@ pub fn show_notification_with_id(
     title: String,
     body: String,
     notification_id: String,
+    plugin_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     use tauri::Emitter;
@@ -442,6 +443,7 @@ pub fn show_notification_with_id(
                         "click" | "__closed" | "default" => {
                             let _ = app2.emit("notification-click", serde_json::json!({
                                 "id": nid,
+                                "pluginId": plugin_id,
                                 "action": action,
                             }));
                         }

@@ -18,7 +18,10 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { logger } from '@/utils/logger';
+import { createResourceScope } from '@/utils/resourceScope';
 import { API_REGISTRY, FORWARDED_EVENTS } from './api-registry';
+import { applyHostPinLabels } from './nativePinLabels';
+import { canForwardPluginEvent } from './plugin-event-policy';
 
 // ─────────────────────── 类型定义 ───────────────────────
 
@@ -97,7 +100,10 @@ function isAllowedMessageOrigin(origin: string): boolean {
  * @param pluginId 当前插件 ID（用于权限校验和数据隔离）
  * @returns 方法名 → 处理函数的映射
  */
-function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
+function buildApiHandlers(
+  pluginId: string,
+  postToIframe: (message: BridgeResponse | BridgeEvent) => void,
+): Record<string, ApiHandler> {
   /**
    * 权限检查辅助函数（带缓存，避免每次 IPC 重复校验）
    * @param permission 所需权限标识
@@ -133,6 +139,7 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
       }
       // 参数映射
       const params = def.mapArgs(...args);
+      applyHostPinLabels(method, params);
       // 注入 pluginId
       if (def.injectPluginId) {
         params.pluginId = pluginId;
@@ -151,7 +158,7 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
   // setSubInput 特殊处理（桥接模式下只 emit，不监听）
   handlers.setSubInput = async (_pid: string, args: unknown[]) => {
     const [placeholder, isFocus] = args as [string?, boolean?];
-    await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
+    await emit('sub-input-set', { pluginId, placeholder, isFocus: isFocus ?? true });
   };
 
   // ai.chatStream 特殊处理（Tauri Channel 流式 → postMessage 事件转发）
@@ -187,13 +194,6 @@ function buildApiHandlers(pluginId: string): Record<string, ApiHandler> {
     return requestId;
   };
 
-  // postToIframe 辅助函数引用（在闭包中传递）
-  let postToIframe: (msg: BridgeResponse | BridgeEvent) => void = () => {};
-  // eslint-disable-next-line ts/no-explicit-any -- 插件桥接动态 handler，运行时注入 postMessage 回调
-  (handlers as any)._setPostToIframe = (fn: typeof postToIframe) => {
-    postToIframe = fn;
-  };
-
   return handlers;
 }
 
@@ -214,26 +214,18 @@ export function createPluginBridge(
   pluginId: string,
   enterPayload?: Record<string, unknown>,
 ): () => void {
-  const handlers = buildApiHandlers(pluginId);
-  const eventUnlisteners: (() => void)[] = [];
+  const scope = createResourceScope();
+  const handlers = buildApiHandlers(pluginId, postToPlugin);
 
   /**
    * 向插件 iframe 发送消息
    * @param message 消息对象
    */
   function postToPlugin(message: BridgeResponse | BridgeEvent): void {
-    if (iframe.contentWindow) {
+    if (!scope.disposed && iframe.contentWindow) {
       // srcdoc / asset iframe 的 origin 可能与宿主不同，用 * 并依赖 source 校验
       iframe.contentWindow.postMessage(message, '*');
     }
-  }
-
-  // 将 postToPlugin 传递给 ai.chatStream 的特殊处理器
-  // eslint-disable-next-line ts/no-explicit-any -- 插件桥接动态 handler，运行时注入 postMessage 回调
-  const bridgeHandlers = handlers as any;
-  if (bridgeHandlers._setPostToIframe) {
-    bridgeHandlers._setPostToIframe(postToPlugin);
-    delete bridgeHandlers._setPostToIframe;
   }
 
   /**
@@ -291,7 +283,12 @@ export function createPluginBridge(
     if (event.source !== iframe.contentWindow)
       return;
 
-    if (data.type === 'fasty-api-call') {
+    if (
+      data.type === 'fasty-api-call'
+      && typeof data.id === 'string'
+      && typeof data.method === 'string'
+      && Array.isArray(data.args)
+    ) {
       void handleApiCall(data as BridgeRequest);
     }
     else if (data.type === 'fasty-plugin-ready') {
@@ -321,26 +318,32 @@ export function createPluginBridge(
   });
 
   // 声明式事件转发 — 从 FORWARDED_EVENTS 列表自动注册
-  const setupEventForwarding = async () => {
-    for (const eventName of FORWARDED_EVENTS) {
-      const unlisten = await listen(eventName, (event) => {
-        postToPlugin({
-          type: 'fasty-event',
-          event: eventName,
-          payload: event.payload,
+  const setupEventForwarding = async (): Promise<void> => {
+    try {
+      for (const eventName of FORWARDED_EVENTS) {
+        if (scope.disposed)
+          return;
+        const unlisten = await listen(eventName, (event) => {
+          void canForwardPluginEvent(pluginId, eventName, event.payload)
+            .then((allowed) => {
+              if (allowed)
+                postToPlugin({ type: 'fasty-event', event: eventName, payload: event.payload });
+            })
+            .catch((error: unknown) => logger.warn('plugin-bridge', '事件权限检查失败', error));
         });
-      });
-      eventUnlisteners.push(unlisten);
+        scope.add(unlisten);
+      }
+    }
+    catch (error: unknown) {
+      logger.warn('plugin-bridge', '事件注册失败', error);
     }
   };
-
   void setupEventForwarding();
 
   // 返回清理函数
   return () => {
     window.removeEventListener('message', onMessage);
-    eventUnlisteners.forEach(fn => fn());
-    eventUnlisteners.length = 0;
+    scope.dispose();
     clearBridgePermissionCache(pluginId);
     logger.info('plugin-bridge', `插件桥接器已销毁: ${pluginId}`);
   };

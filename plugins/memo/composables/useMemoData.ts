@@ -4,10 +4,12 @@
 import type { MemoNote, MemoSaveStatus } from '../types';
 import { invoke } from '@tauri-apps/api/core';
 import { computed, inject, ref, watch } from 'vue';
-import { fasty } from '@/services/fasty-api';
+import { createPluginDatabase, fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { AUTO_SAVE_DEBOUNCE_MS, MEMO_BACKUP_STORAGE_KEY, SIDEBAR_COLLAPSED_KEY } from '../constants';
 import { stripMarkdown } from '../memoUtils';
+
+const database = createPluginDatabase('memo');
 
 export interface UseMemoDataOptions {
   /** 获取过滤后的笔记列表（删除/切换时用于确定下一选中项） */
@@ -29,6 +31,9 @@ export function useMemoData(options: UseMemoDataOptions) {
   const isDirty = ref(false);
   const isSpeaking = ref(false);
 
+  let saveSequence = 0;
+  let editRevision = 0;
+  let writeQueue: Promise<unknown> = Promise.resolve();
   let autoSaveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** 获取宿主注入的插件存储容器（兼容普通 reactive 对象与 Ref） */
@@ -76,7 +81,7 @@ export function useMemoData(options: UseMemoDataOptions) {
   function syncToStorage(): void {
     const storage = getStorage();
     if (storage) {
-      storage.notes = JSON.parse(JSON.stringify(notes.value));
+      storage.notes = notes.value;
     }
   }
 
@@ -121,11 +126,10 @@ export function useMemoData(options: UseMemoDataOptions) {
   /** 立即强刷盘持久化数据（直写 SQLite + localStorage + pluginData） */
   async function saveDataNow(): Promise<void> {
     flushCurrentEditorToNote();
-    if (activeNote.value) {
-      activeNote.value.updatedAt = Date.now();
-    }
-
+    const sequence = ++saveSequence;
+    const revision = editRevision;
     saveStatus.value = 'saving';
+    let durable = false;
     const payload = JSON.parse(JSON.stringify(notes.value));
 
     const storage = getStorage();
@@ -135,23 +139,37 @@ export function useMemoData(options: UseMemoDataOptions) {
 
     try {
       localStorage.setItem(MEMO_BACKUP_STORAGE_KEY, JSON.stringify(payload));
+      durable = true;
     }
     catch (e: unknown) {
       logger.warn('memo', 'localStorage 保存失败', e);
     }
 
     try {
-      await invoke('db_put', { pluginId: 'memo', key: 'data', value: JSON.stringify({ notes: payload }) });
+      const write = writeQueue
+        .catch(() => undefined)
+        .then(() => invoke('db_put', { pluginId: 'memo', key: 'data', value: JSON.stringify({ notes: payload }) }));
+      writeQueue = write;
+      await write;
+      durable = true;
     }
     catch (e: unknown) {
       try {
-        await fasty.db.put('data', JSON.stringify({ notes: payload }));
+        await database.put('data', JSON.stringify({ notes: payload }));
+        durable = true;
       }
       catch (fallbackErr: unknown) {
         logger.warn('memo', 'SQLite 保存失败', fallbackErr);
       }
     }
 
+    if (sequence !== saveSequence || revision !== editRevision)
+      return;
+    if (!durable) {
+      isDirty.value = true;
+      saveStatus.value = 'unsaved';
+      return;
+    }
     isDirty.value = false;
     saveStatus.value = 'saved';
     const now = new Date();
@@ -160,6 +178,7 @@ export function useMemoData(options: UseMemoDataOptions) {
 
   /** 计划 3 秒自动保存（防抖） */
   function scheduleAutoSave(): void {
+    editRevision++;
     isDirty.value = true;
     saveStatus.value = 'unsaved';
     if (autoSaveDebounceTimer) {
@@ -258,7 +277,7 @@ export function useMemoData(options: UseMemoDataOptions) {
       saveStatus.value = 'unsaved';
       scheduleAutoSave();
     },
-    { deep: true },
+    { deep: true, flush: 'sync' },
   );
 
   function clearAutoSaveDebounceTimer(): void {

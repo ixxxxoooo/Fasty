@@ -8,12 +8,11 @@ import type SearchInput from '@/components/search/SearchInput.vue';
 import type { ContentMatchResult, SearchItem } from '@/types';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { fasty } from '@/services/fasty-api';
+import { fasty, storeImageDataUrl } from '@/services/fasty-api';
 import { matchImage } from '@/services/tauri';
 import { useSearchStore } from '@/stores/search';
 import { logger } from '@/utils/logger';
 import { openPluginPage } from '@/utils/openPlugin';
-import { createPreparedWindow } from '@/utils/windowPresentation';
 
 interface UseLauncherImagePasteOptions {
   router: Router
@@ -201,23 +200,11 @@ export function useLauncherImagePaste(options: UseLauncherImagePasteOptions) {
     else if (item.id === 'img-action:pin') {
       // 钉在桌面（贴图）
       try {
-        const encoded = encodeURIComponent(currentImg.dataUrl);
-        const w = Math.max(100, Math.min(600, currentImg.width || 360));
-        const h = Math.max(80, Math.min(500, currentImg.height || 240));
-        const pinId = `pin-${Date.now()}`;
-        await createPreparedWindow(pinId, {
-          url: `/#/pin?type=image&content=${encoded}&w=${w}&h=${h}`,
-          title: 'Pin',
-          width: w,
-          height: h,
-          alwaysOnTop: true,
-          decorations: false,
-          transparent: true,
-          skipTaskbar: true,
-        });
+        await fasty.pinImage({ path: await storeImageDataUrl(currentImg.dataUrl) });
       }
       catch (e) {
         logger.error('launcher', '启动钉图失败', e);
+        return;
       }
       clearPastedImage();
       await handleHideWindow();

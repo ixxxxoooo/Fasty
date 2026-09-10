@@ -1,0 +1,60 @@
+
+ RUN  v3.2.7 /Users/liwenjiao/Fasty
+
+stderr | src/__tests__/allPluginAuditProbes.spec.ts > batch rename: duplicate target paths are passed to rename without preflight
+[intlify] Not found 'batchRename.backupBeforeRename' key in 'zh' locale messages.
+
+stderr | src/__tests__/allPluginAuditProbes.spec.ts > batch rename: duplicate target paths are passed to rename without preflight
+[intlify] Not found 'batchRename.backupBeforeRename' key in 'zh' locale messages.
+
+stderr | src/__tests__/allPluginAuditProbes.spec.ts > batch rename: duplicate target paths are passed to rename without preflight
+[intlify] Not found 'batchRename.backupBeforeRename' key in 'zh' locale messages.
+
+stdout | src/__tests__/allPluginAuditProbes.spec.ts > batch rename: duplicate target paths are passed to rename without preflight
+[2026-09-10T11:17:17.101Z] [INFO] [batch-rename] 成功重命名 2/2 个文件
+
+stderr | src/__tests__/allPluginAuditProbes.spec.ts > batch rename: duplicate target paths are passed to rename without preflight
+[intlify] Not found 'batchRename.backupBeforeRename' key in 'zh' locale messages.
+[intlify] Not found 'batchRename.backupBeforeRename' key in 'zh' locale messages.
+
+stderr | src/__tests__/allPluginAuditProbes.spec.ts > batch rename: duplicate target paths are passed to rename without preflight
+[intlify] Not found 'batchRename.backupBeforeRename' key in 'zh' locale messages.
+
+stdout | src/__tests__/allPluginAuditProbes.spec.ts > weather: failed air quality request returns invented live-looking values
+[2026-09-10T11:17:17.130Z] [DEBUG] [weather] fasty.httpRequest 失败，降级使用 Web fetch Error: offline
+    at Object.<anonymous> (/Users/liwenjiao/Fasty/src/__tests__/allPluginAuditProbes.spec.ts:161:52)
+    at Object.mockCall (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+spy@3.2.7/node_modules/@vitest/spy/dist/index.js:96:15)
+    at Object.spy [as httpRequest] (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/tinyspy@4.0.4/node_modules/tinyspy/dist/index.js:47:80)
+    at sendRequest (/Users/liwenjiao/Fasty/plugins/weather/weatherFetchApi.ts:21:29)
+    at Module.fetchWeatherData (/Users/liwenjiao/Fasty/plugins/weather/weatherFetchApi.ts:43:83)
+    at /Users/liwenjiao/Fasty/src/__tests__/allPluginAuditProbes.spec.ts:165:24
+    at file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11
+    at file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26
+    at file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+
+stderr | src/__tests__/allPluginAuditProbes.spec.ts > shared storage: failed load allows defaults to overwrite the saved record
+[2026-09-10T11:17:17.199Z] [ERROR] [pluginStorage] 加载插件 audit-plugin 数据失败 Error: transient read failure
+    at /Users/liwenjiao/Fasty/src/__tests__/allPluginAuditProbes.spec.ts:190:43
+    at file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11
+    at file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26
+    at file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1863:10)
+    at runTest (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1574:12)
+    at runSuite (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1729:8)
+    at runFiles (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1787:3)
+    at startTests (file:///Users/liwenjiao/Fasty/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1820:3)
+
+stdout | src/__tests__/allPluginAuditProbes.spec.ts > shared storage: failed load allows defaults to overwrite the saved record
+[2026-09-10T11:17:17.849Z] [DEBUG] [pluginStorage] 已保存插件 audit-plugin 数据 (23 bytes)
+
+stdout | src/__tests__/allPluginAuditProbes.spec.ts > system control: synchronizes index before its settings reach SQLite
+[2026-09-10T11:17:17.853Z] [DEBUG] [pluginStorage] 已保存插件 system-control 数据 (36 bytes)
+
+ ✓ src/__tests__/allPluginAuditProbes.spec.ts (15 tests) 150ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  19:17:14
+   Duration  2.80s (transform 733ms, setup 25ms, collect 1.01s, tests 150ms, environment 717ms, prepare 248ms)

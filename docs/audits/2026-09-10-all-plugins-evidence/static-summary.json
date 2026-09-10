@@ -1,0 +1,316 @@
+{
+  "plugins": 40,
+  "validManifests": 40,
+  "crossPluginImports": [],
+  "localeParity": {
+    "enOnly": [],
+    "zhOnly": []
+  },
+  "totals": [
+    {
+      "id": "ai-chat",
+      "issues": {
+        "directHostImport": 3,
+        "explicitAny": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "ai-portal",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "base64-codec",
+      "issues": {
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "batch-rename",
+      "issues": {
+        "missingTranslation": 1,
+        "literalTemplateText": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "calc-pad",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "clipboard-history",
+      "issues": {
+        "directHostImport": 5,
+        "literalTemplateText": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "desktop-pet",
+      "issues": {
+        "directHostImport": 1,
+        "explicitAny": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "dictionary",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "dns-switch",
+      "issues": {
+        "explicitAny": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "flip-clock",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 2,
+        "explicitAny": 5
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "hash-calculator",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "hosts-switch",
+      "issues": {
+        "explicitAny": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "ip-query",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "json-formatter",
+      "issues": {
+        "scriptTooLong": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "lunar-calendar",
+      "issues": {},
+      "unknownIcons": []
+    },
+    {
+      "id": "markdown-preview",
+      "issues": {
+        "literalTemplateText": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "memo",
+      "issues": {
+        "undefinedColorToken": 1,
+        "directHostImport": 1,
+        "explicitAny": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "mermaid-editor",
+      "issues": {
+        "literalTemplateText": 3
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "novel-reader",
+      "issues": {
+        "explicitAny": 1,
+        "undefinedColorToken": 8,
+        "literalTemplateText": 4,
+        "missingTranslation": 8,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "ocr",
+      "issues": {
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "plugin-perf-monitor",
+      "issues": {
+        "literalTemplateText": 3
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "port-scanner",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "process-manager",
+      "issues": {
+        "missingTranslation": 2,
+        "scriptTooLong": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "screenshot",
+      "issues": {
+        "literalTemplateText": 1,
+        "directHostImport": 4
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "speed-test",
+      "issues": {
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "sql-formatter",
+      "issues": {},
+      "unknownIcons": []
+    },
+    {
+      "id": "sticky-notes",
+      "issues": {
+        "explicitAny": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "stock-ticker",
+      "issues": {
+        "undefinedColorToken": 5,
+        "directHostImport": 2,
+        "literalTemplateText": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "system-control",
+      "issues": {
+        "directHostImport": 1,
+        "explicitAny": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "system-info",
+      "issues": {
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "text-diff",
+      "issues": {
+        "literalTemplateText": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "theme-switch",
+      "issues": {
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "timestamp-converter",
+      "issues": {
+        "literalTemplateText": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "todo-list",
+      "issues": {
+        "undefinedColorToken": 1,
+        "directHostImport": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "translator",
+      "issues": {
+        "literalTemplateText": 3,
+        "undefinedColorToken": 1,
+        "directHostImport": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "url-codec",
+      "issues": {
+        "literalTemplateText": 2
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "uuid-generator",
+      "issues": {},
+      "unknownIcons": []
+    },
+    {
+      "id": "weather",
+      "issues": {
+        "literalTemplateText": 5,
+        "missingTranslation": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "web-launcher",
+      "issues": {
+        "directHostImport": 1,
+        "explicitAny": 1
+      },
+      "unknownIcons": []
+    },
+    {
+      "id": "word-counter",
+      "issues": {
+        "literalTemplateText": 4,
+        "explicitAny": 2
+      },
+      "unknownIcons": []
+    }
+  ]
+}

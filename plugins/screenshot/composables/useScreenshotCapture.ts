@@ -6,7 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { createPreparedWindow, waitForPreparedWindow } from '@/utils/windowPresentation';
+import { waitForPreparedWindow } from '@/utils/windowPresentation';
 
 export interface UseScreenshotCaptureOptions {
   loadHistory: () => Promise<void>
@@ -17,6 +17,8 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
   const isCapturing = ref(false);
 
   async function doCapture(mode: 'area' | 'fullscreen' | 'window'): Promise<void> {
+    if (isCapturing.value)
+      return;
     isCapturing.value = true;
     try {
       const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
@@ -77,33 +79,7 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
   /** 钉住历史中的截图到桌面 */
   async function pinRecord(record: ScreenshotRecord): Promise<void> {
     try {
-      const dataUrl = await invoke<string>('read_image_as_base64', { path: record.path });
-      const dpr = window.devicePixelRatio || 2;
-      const sw = window.screen.availWidth || window.screen.width;
-      const sh = window.screen.availHeight || window.screen.height;
-      const baseW = record.width / dpr;
-      const baseH = record.height / dpr;
-      const maxW = sw * 0.5;
-      const maxH = sh * 0.5;
-      const ratio = Math.min(maxW / baseW, maxH / baseH, 1);
-      const finalW = Math.round(baseW * ratio);
-      const finalH = Math.round(baseH * ratio);
-
-      const pinId = `pin-${Date.now()}`;
-      const encoded = encodeURIComponent(dataUrl);
-      await createPreparedWindow(pinId, {
-        url: `/#/pin?type=image&content=${encoded}&w=${finalW}&h=${finalH}`,
-        width: finalW,
-        height: finalH,
-        x: Math.round((sw - finalW) / 2),
-        y: Math.round((sh - finalH) / 2),
-        decorations: false,
-        transparent: true,
-        alwaysOnTop: true,
-        shadow: true,
-        resizable: true,
-        skipTaskbar: true,
-      });
+      await fasty.pinImage({ path: record.path });
     }
     catch (e) {
       logger.error('screenshot', '钉住失败', e);

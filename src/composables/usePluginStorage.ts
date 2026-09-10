@@ -35,6 +35,7 @@ export async function loadPluginData(pluginId: string, pluginData: Record<string
  * @param pluginData reactive 数据容器
  */
 export function usePluginAutoSave(pluginId: () => string, pluginData: Record<string, unknown>): void {
+  const ownerId = pluginId();
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** 是否已完成初始化加载（避免加载时触发 save） */
   let initialized = false;
@@ -53,7 +54,7 @@ export function usePluginAutoSave(pluginId: () => string, pluginData: Record<str
     if (saveTimer)
       clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-      const id = pluginId();
+      const id = ownerId;
       if (!id)
         return;
       try {
@@ -70,17 +71,20 @@ export function usePluginAutoSave(pluginId: () => string, pluginData: Record<str
   watch(() => pluginData, scheduleSave, { deep: true });
 
   onUnmounted(() => {
+    clearTimeout(initializationTimer);
     if (saveTimer)
       clearTimeout(saveTimer);
     // 组件卸载前立即保存（不再防抖）
-    const id = pluginId();
+    const id = ownerId;
     if (id && initialized && Object.keys(pluginData).length > 0) {
       const json = JSON.stringify(pluginData);
-      void invoke('db_put', { pluginId: id, key: 'data', value: json }).catch(() => {});
+      void invoke('db_put', { pluginId: id, key: 'data', value: json }).catch((error: unknown) =>
+        logger.error('pluginStorage', '关闭前保存失败', error),
+      );
     }
   });
 
   // 返回初始化标记函数，供外部调用
   // 使用 nextTick 延迟标记，确保加载的数据不会立即触发保存
-  setTimeout(markInitialized, 100);
+  const initializationTimer = setTimeout(markInitialized, 100);
 }

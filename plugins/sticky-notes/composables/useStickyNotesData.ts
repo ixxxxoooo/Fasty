@@ -3,87 +3,23 @@
 
 import type { StickyNoteItem, StickyNoteSettings } from '../constants';
 import { computed, inject, onUnmounted, ref, watch } from 'vue';
-import { fasty } from '@/services/fasty-api';
+import { createPluginDatabase } from '@/services/fasty-api';
 import { STORAGE_SAVE_DEBOUNCE_MS } from '@/utils/constants';
 import { logger } from '@/utils/logger';
+import { createResourceScope } from '@/utils/resourceScope';
 import { DEFAULT_SETTINGS, getNextRandomColor } from '../constants';
+import { mergeNotePools, normalizeQueryParam, resolveStickyNotesQuery } from '../stickyNotesUtils';
+
+export { mergeNotePools, normalizeQueryParam, resolveStickyNotesQuery } from '../stickyNotesUtils';
+
+const database = createPluginDatabase('sticky-notes');
 
 export const STORAGE_KEY = 'fasty-sticky-notes-data-v3';
 export const SETTINGS_KEY = 'fasty-sticky-notes-settings-v3';
 
-export interface StickyNotesRouteQuery {
-  blank?: string
-  noteId?: string
-  color?: string
-}
-
 export interface UseStickyNotesDataOptions {
   route: { query?: Record<string, unknown> } | null
   applyNoteToEditor: (note?: StickyNoteItem) => void
-}
-
-/** 将 vue-router query 值规范为单一字符串 */
-export function normalizeQueryParam(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.length > 0)
-    return value;
-  if (Array.isArray(value)) {
-    const first = value.find((v): v is string => typeof v === 'string' && v.length > 0);
-    return first;
-  }
-  return undefined;
-}
-
-/**
- * 解析新建便签窗口携带的 query。
- * route 与 location.hash 按字段合并（任一源有值即采用），避免「route 只有 noteId」时早退丢掉 hash 里的 blank/color。
- */
-export function resolveStickyNotesQuery(
-  route: { query?: Record<string, unknown> } | null | undefined,
-): StickyNotesRouteQuery {
-  const fromRoute: StickyNotesRouteQuery = {
-    blank: normalizeQueryParam(route?.query?.blank),
-    noteId: normalizeQueryParam(route?.query?.noteId),
-    color: normalizeQueryParam(route?.query?.color),
-  };
-
-  let fromHash: StickyNotesRouteQuery = {};
-  if (typeof window !== 'undefined') {
-    const hash = window.location.hash || '';
-    const qIndex = hash.indexOf('?');
-    if (qIndex >= 0) {
-      const params = new URLSearchParams(hash.slice(qIndex + 1));
-      fromHash = {
-        blank: params.get('blank') || undefined,
-        noteId: params.get('noteId') || undefined,
-        color: params.get('color') || undefined,
-      };
-    }
-  }
-
-  return {
-    blank: fromRoute.blank || fromHash.blank,
-    noteId: fromRoute.noteId || fromHash.noteId,
-    color: fromRoute.color || fromHash.color,
-  };
-}
-
-/** 合并多源便签池：同 id 保留 updatedAt 更新的，并优先保留 local 中已有而 pluginData 缺失的新便签 */
-export function mergeNotePools(
-  ...pools: Array<Record<string, StickyNoteItem> | null | undefined>
-): Record<string, StickyNoteItem> {
-  const merged: Record<string, StickyNoteItem> = {};
-  for (const pool of pools) {
-    if (!pool || typeof pool !== 'object')
-      continue;
-    for (const [id, note] of Object.entries(pool)) {
-      if (!note || typeof note !== 'object')
-        continue;
-      const prev = merged[id];
-      if (!prev || (note.updatedAt ?? 0) >= (prev.updatedAt ?? 0))
-        merged[id] = note;
-    }
-  }
-  return merged;
 }
 
 export function useStickyNotesData(options: UseStickyNotesDataOptions) {
@@ -93,6 +29,22 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
 
   const allNotes = ref<Record<string, StickyNoteItem>>({});
   const currentNoteId = ref('');
+  const deletedNotes: Record<string, number> = {};
+  let saveQueue: Promise<unknown> = Promise.resolve();
+  const saveError = ref(false);
+  function mergeDeletions(remote: Record<string, number> = {}): void {
+    for (const [id, timestamp] of Object.entries(remote)) deletedNotes[id] = Math.max(deletedNotes[id] ?? 0, timestamp);
+  }
+  function pruneDeleted(): void {
+    for (const [id, timestamp] of Object.entries(deletedNotes)) {
+      if ((allNotes.value[id]?.updatedAt ?? 0) <= timestamp)
+        delete allNotes.value[id];
+    }
+  }
+  function deleteStoredNote(id: string): void {
+    deletedNotes[id] = Date.now();
+    delete allNotes.value[id];
+  }
   const settings = ref<StickyNoteSettings>({ ...DEFAULT_SETTINGS });
 
   const currentNote = computed<StickyNoteItem | undefined>(() => {
@@ -112,26 +64,48 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
   }
 
   async function saveAllData(shouldBroadcast = true, lastActiveIdOverride?: string) {
+    try {
+      const latest = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      mergeDeletions(latest.deletedNotes);
+      allNotes.value = mergeNotePools(latest.notes, allNotes.value);
+      pruneDeleted();
+    }
+    catch (error: unknown) {
+      logger.warn('StickyNotes', '合并存储快照失败', error);
+    }
+    let durable = false;
     const payload = {
       notes: allNotes.value,
+      deletedNotes,
       lastActiveId: lastActiveIdOverride ?? currentNoteId.value,
     };
     pluginData.stickyNotes = payload;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings.value));
+      durable = true;
     }
     catch (e: unknown) {
       logger.warn('StickyNotes', 'localStorage 保存失败', e);
     }
     try {
-      await fasty.db.put('sticky-notes', 'notes_v3', JSON.stringify(payload));
-      await fasty.db.put('sticky-notes', 'settings_v3', JSON.stringify(settings.value));
+      const notesJson = JSON.stringify(payload);
+      const settingsJson = JSON.stringify(settings.value);
+      const write = saveQueue
+        .catch(() => undefined)
+        .then(async () => {
+          await database.put('notes_v3', notesJson);
+          await database.put('settings_v3', settingsJson);
+        });
+      saveQueue = write;
+      await write;
+      durable = true;
     }
     catch (e: unknown) {
       logger.warn('StickyNotes', 'SQLite 保存失败', e);
     }
-    if (shouldBroadcast) {
+    saveError.value = !durable;
+    if (shouldBroadcast && durable) {
       void broadcastSync();
     }
   }
@@ -144,7 +118,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
         settings.value = { ...DEFAULT_SETTINGS, ...JSON.parse(localSettings) };
       }
       else {
-        const dbSettings = await fasty.db.get('sticky-notes', 'settings_v3');
+        const dbSettings = await database.get('settings_v3');
         if (dbSettings && typeof dbSettings === 'string') {
           settings.value = { ...DEFAULT_SETTINGS, ...JSON.parse(dbSettings) };
         }
@@ -164,6 +138,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
 
     if (pluginData.stickyNotes?.notes && typeof pluginData.stickyNotes.notes === 'object') {
       pluginNotes = pluginData.stickyNotes.notes as Record<string, StickyNoteItem>;
+      mergeDeletions(pluginData.stickyNotes.deletedNotes);
       lastId = (pluginData.stickyNotes.lastActiveId as string) || '';
     }
 
@@ -173,7 +148,9 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
         const parsed = JSON.parse(localData) as {
           notes?: Record<string, StickyNoteItem>
           lastActiveId?: string
+          deletedNotes?: Record<string, number>
         };
+        mergeDeletions(parsed.deletedNotes);
         if (parsed.notes && typeof parsed.notes === 'object') {
           localNotes = parsed.notes;
           localLastId = parsed.lastActiveId || '';
@@ -185,12 +162,14 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
     }
 
     try {
-      const dbData = await fasty.db.get('sticky-notes', 'notes_v3');
+      const dbData = await database.get('notes_v3');
       if (dbData && typeof dbData === 'string') {
         const parsed = JSON.parse(dbData) as {
           notes?: Record<string, StickyNoteItem>
           lastActiveId?: string
+          deletedNotes?: Record<string, number>
         };
+        mergeDeletions(parsed.deletedNotes);
         if (parsed.notes && typeof parsed.notes === 'object') {
           dbNotes = parsed.notes;
           if (parsed.lastActiveId && !lastId)
@@ -208,6 +187,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
       lastId = localLastId;
 
     allNotes.value = loadedNotes;
+    pruneDeleted();
 
     // 3. 确定当前窗口展示哪张便签（含 hash query 兜底）
     const { blank, noteId: queryNoteId, color: queryColor } = resolveStickyNotesQuery(route);
@@ -274,37 +254,38 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
     applyNoteToEditor(currentNote.value);
   }
 
-  let unlistenSync: (() => void) | null = null;
+  const syncResources = createResourceScope();
 
   /** 合并远端同步的便签数据，仅在新版本时更新当前编辑项 */
-  function mergeRemoteNotes(parsed: { notes?: Record<string, StickyNoteItem> }): void {
+  function mergeRemoteNotes(parsed: {
+    notes?: Record<string, StickyNoteItem>
+    deletedNotes?: Record<string, number>
+  }): void {
     if (!parsed.notes || typeof parsed.notes !== 'object')
       return;
 
-    allNotes.value = parsed.notes;
-
-    const noteId = currentNoteId.value;
-    if (!noteId || !parsed.notes[noteId])
-      return;
-
-    const remote = parsed.notes[noteId];
     const local = currentNote.value;
-    if (!local || remote.updatedAt <= local.updatedAt)
+    const remote = parsed.notes[currentNoteId.value];
+    mergeDeletions(parsed.deletedNotes);
+    allNotes.value = mergeNotePools(parsed.notes, allNotes.value);
+    pruneDeleted();
+    if (!currentNote.value && local) {
+      currentNoteId.value = Object.keys(allNotes.value)[0] ?? '';
+      applyNoteToEditor(currentNote.value ?? { ...local, content: '' });
       return;
-
-    local.colorId = remote.colorId;
-    local.customColor = remote.customColor;
-    if (remote.content === local.content)
+    }
+    if (!remote || (local && remote.updatedAt <= local.updatedAt))
       return;
-
-    local.content = remote.content;
-    applyNoteToEditor(remote);
+    if (!local || remote.content !== local.content)
+      applyNoteToEditor(remote);
   }
 
   async function setupSyncListener() {
     try {
       const { listen } = await import('@tauri-apps/api/event');
-      unlistenSync = await listen('sticky-notes:sync', () => {
+      const unlisten = await listen('sticky-notes:sync', () => {
+        if (syncResources.disposed)
+          return;
         const localData = localStorage.getItem(STORAGE_KEY);
         if (!localData)
           return;
@@ -316,6 +297,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
           logger.debug('StickyNotes', '解析同步数据失败', e);
         }
       });
+      syncResources.add(unlisten);
     }
     catch (e: unknown) {
       logger.debug('StickyNotes', '设置同步监听失败（非 Tauri 环境可忽略）', e);
@@ -323,8 +305,7 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
   }
 
   function cleanupSyncListener() {
-    unlistenSync?.();
-    unlistenSync = null;
+    syncResources.dispose();
   }
 
   let settingsSaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -357,6 +338,8 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
 
   return {
     allNotes,
+    deleteStoredNote,
+    saveError,
     currentNoteId,
     currentNote,
     settings,

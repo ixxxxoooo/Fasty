@@ -1,10 +1,13 @@
 // @author ixxxxoooo
 // 子输入框 — Tauri 事件监听、值同步与 viewReady 门控
 
+import type { Event } from '@tauri-apps/api/event';
 import { emit, listen } from '@tauri-apps/api/event';
 import { nextTick, provide, ref, watch } from 'vue';
+import { logger } from '@/utils/logger';
+import { createResourceScope } from '@/utils/resourceScope';
 
-export function usePluginSubInput(t: (key: string) => string) {
+export function usePluginSubInput(t: (key: string) => string, getPluginId: () => string) {
   const subInputVisible = ref(false);
   const subInputValue = ref('');
   const subInputPlaceholder = ref(t('pluginView.subInputPlaceholder'));
@@ -15,7 +18,17 @@ export function usePluginSubInput(t: (key: string) => string) {
   provide('subInputValue', subInputValue);
 
   /** 子输入框事件监听器 */
-  let subInputUnlisteners: (() => void)[] = [];
+  const resources = createResourceScope();
+  async function listenOwned<T extends object = Record<string, unknown>>(
+    name: string,
+    handler: (event: Event<T>) => void,
+  ): Promise<void> {
+    const cleanup = await listen<T & { pluginId?: string }>(name, (event) => {
+      if (!resources.disposed && event.payload?.pluginId === getPluginId())
+        handler(event);
+    });
+    resources.add(cleanup);
+  }
 
   /** 子输入框监听是否就绪 —— 就绪后才挂载插件组件，避免提前 emit 事件丢失 */
   const viewReady = ref(false);
@@ -28,8 +41,8 @@ export function usePluginSubInput(t: (key: string) => string) {
    * 导致子输入框时有时无。此处集中注册并作为 viewReady 门控。
    */
   async function setupSubInputListeners(): Promise<void> {
-    const [unSet, unRemove, unSetVal, unFocus, unBlur, unSelect] = await Promise.all([
-      listen<{ placeholder?: string, isFocus?: boolean }>('sub-input-set', (event) => {
+    await Promise.all([
+      listenOwned<{ placeholder?: string, isFocus?: boolean }>('sub-input-set', (event) => {
         subInputVisible.value = true;
         if (event.payload.placeholder)
           subInputPlaceholder.value = event.payload.placeholder;
@@ -37,34 +50,34 @@ export function usePluginSubInput(t: (key: string) => string) {
           nextTick(() => subInputRef.value?.focus());
         }
       }),
-      listen('sub-input-remove', () => {
+      listenOwned('sub-input-remove', () => {
         subInputVisible.value = false;
         subInputValue.value = '';
       }),
-      listen<{ text: string }>('sub-input-set-value', (event) => {
+      listenOwned<{ text: string }>('sub-input-set-value', (event) => {
         subInputValue.value = event.payload.text;
       }),
-      listen('sub-input-focus', () => subInputRef.value?.focus()),
-      listen('sub-input-blur', () => subInputRef.value?.blur()),
-      listen('sub-input-select', () => {
+      listenOwned('sub-input-focus', () => subInputRef.value?.focus()),
+      listenOwned('sub-input-blur', () => subInputRef.value?.blur()),
+      listenOwned('sub-input-select', () => {
         subInputRef.value?.focus();
         subInputRef.value?.select();
       }),
     ]);
-    subInputUnlisteners.push(unSet, unRemove, unSetVal, unFocus, unBlur, unSelect);
   }
 
   /** 子输入框值变化时发送事件 */
   function setupSubInputValueWatch(): void {
     watch(subInputValue, (text) => {
-      void emit('sub-input-change', { text });
+      void emit('sub-input-change', { text, pluginId: getPluginId() }).catch((error: unknown) =>
+        logger.warn('pluginView', '子输入同步失败', error),
+      );
     });
   }
 
   /** 清理子输入框 Tauri 事件监听 */
   function cleanupSubInputListeners(): void {
-    subInputUnlisteners.forEach(fn => fn());
-    subInputUnlisteners = [];
+    resources.dispose();
   }
 
   /** 插件切换时重置子输入框 UI 状态 */

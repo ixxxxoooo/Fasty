@@ -53,6 +53,8 @@ const {
   activeNote,
   activeId,
   touchNote,
+  saveDataNow,
+  clearAutoSaveDebounceTimer,
   contentPlaceholder: t('memo.contentPlaceholder'),
 });
 

@@ -3,6 +3,19 @@
 import type { ApiDefinition, SdkMethodMeta } from '../types';
 
 export const imageApi: Record<string, ApiDefinition> = {
+  'image.store': { invoke: 'store_image_asset', mapArgs: (bytes: number[]) => ({ bytes }) },
+  'image.copyFile': {
+    invoke: 'copy_image_file',
+    permission: 'fs.read',
+    injectPluginId: true,
+    mapArgs: (path: string) => ({ path }),
+  },
+  'image.saveFile': {
+    invoke: 'save_image_file',
+    permission: 'fs.write',
+    injectPluginId: true,
+    mapArgs: (source: string, destination: string) => ({ source, destination }),
+  },
   'image.getInfo': {
     invoke: 'image_get_info',
     mapArgs: (path: string) => ({ path }),
@@ -70,6 +83,9 @@ export const imageApi: Record<string, ApiDefinition> = {
 };
 
 export const imageSdkMethods: SdkMethodMeta[] = [
+  { method: 'image.store', path: 'image.store', params: ['bytes'] },
+  { method: 'image.copyFile', path: 'image.copyFile', params: ['path'] },
+  { method: 'image.saveFile', path: 'image.saveFile', params: ['source', 'destination'] },
   { method: 'image.getInfo', path: 'image.getInfo', params: ['path'] },
   {
     method: 'image.resize',

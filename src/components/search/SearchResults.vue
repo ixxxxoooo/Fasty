@@ -13,13 +13,13 @@ import { logger } from '@/utils/logger';
 import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 interface Props {
-  results: SearchItem[];
-  fileResults?: FileResult[];
-  selectedIndex: number;
-  isLoading?: boolean;
-  emptyText?: string;
+  results: SearchItem[]
+  fileResults?: FileResult[]
+  selectedIndex: number
+  isLoading?: boolean
+  emptyText?: string
   /** 可选分组标题（如「最近使用」） */
-  sectionLabel?: string;
+  sectionLabel?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -30,11 +30,11 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  select: [index: number];
-  activate: [item: SearchItem];
-  activateFile: [file: FileResult];
+  select: [index: number]
+  activate: [item: SearchItem]
+  activateFile: [file: FileResult]
   /** 滚动接近底部时触发（用于默认列表懒加载） */
-  reachBottom: [];
+  reachBottom: []
 }>();
 
 const { t } = useI18n();
@@ -52,20 +52,23 @@ let scrollTimer: ReturnType<typeof setTimeout> | null = null;
  */
 function handleScroll(event: Event) {
   isScrolling.value = true;
-  if (scrollTimer) clearTimeout(scrollTimer);
+  if (scrollTimer)
+    clearTimeout(scrollTimer);
   scrollTimer = setTimeout(() => {
     isScrolling.value = false;
   }, 1000);
 
   const el = event.target as HTMLElement;
-  if (!el) return;
+  if (!el)
+    return;
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - SCROLL_BOTTOM_THRESHOLD) {
     emit('reachBottom');
   }
 }
 
 onUnmounted(() => {
-  if (scrollTimer) clearTimeout(scrollTimer);
+  if (scrollTimer)
+    clearTimeout(scrollTimer);
 });
 
 const listRef = ref<HTMLElement | null>(null);
@@ -117,9 +120,11 @@ function getTypeLabel(type: SearchItem['item_type']): string {
  * @param path 完整路径
  */
 function shortenPath(path: string): string {
-  if (path.length <= 40) return path;
+  if (path.length <= 40)
+    return path;
   const parts = path.split('/');
-  if (parts.length <= 3) return `…${path.slice(-37)}`;
+  if (parts.length <= 3)
+    return `…${path.slice(-37)}`;
   return `…/${parts.slice(-2).join('/')}`;
 }
 
@@ -134,7 +139,8 @@ function setIconCache(path: string, base64: string) {
   next.set(path, base64);
   while (next.size > MAX_ICON_CACHE) {
     const firstKey = next.keys().next().value;
-    if (firstKey) next.delete(firstKey);
+    if (firstKey)
+      next.delete(firstKey);
     else break;
   }
   iconCache.value = next;
@@ -144,7 +150,8 @@ function setIconCache(path: string, base64: string) {
  * 处理图标加载队列中的下一个
  */
 async function processIconQueue() {
-  if (activeIconLoads >= MAX_CONCURRENT_ICON_LOADS || iconLoadQueue.length === 0) return;
+  if (activeIconLoads >= MAX_CONCURRENT_ICON_LOADS || iconLoadQueue.length === 0)
+    return;
 
   const path = iconLoadQueue.shift()!;
   if (iconCache.value.has(path)) {
@@ -158,9 +165,11 @@ async function processIconQueue() {
     if (base64) {
       setIconCache(path, base64);
     }
-  } catch (e: unknown) {
+  }
+  catch (e: unknown) {
     logger.debug('searchResults', `加载应用图标失败: ${path}`, e);
-  } finally {
+  }
+  finally {
     activeIconLoads--;
     void processIconQueue();
   }
@@ -171,7 +180,8 @@ async function processIconQueue() {
  * @param path 应用路径
  */
 function loadAppIcon(path: string) {
-  if (iconCache.value.has(path)) return;
+  if (iconCache.value.has(path))
+    return;
   if (!iconLoadQueue.includes(path)) {
     iconLoadQueue.push(path);
   }
@@ -188,7 +198,8 @@ watch(
     for (const item of items) {
       if (item.item_type === 'app' && item.subtitle) {
         loadAppIcon(item.subtitle);
-        if (++count >= 5) break;
+        if (++count >= 5)
+          break;
       }
     }
   },
@@ -267,7 +278,7 @@ function handleFileClick(file: FileResult) {
           :src="`data:image/png;base64,${iconCache.get(item.subtitle)}`"
           class="result-app-icon"
           alt=""
-        />
+        >
         <div v-else-if="item.item_type === 'app'" class="result-app-icon-placeholder">
           <AppWindow :size="22" />
         </div>

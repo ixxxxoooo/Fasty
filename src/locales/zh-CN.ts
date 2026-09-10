@@ -3,6 +3,8 @@
 export default {
   // ─── 通用 ───
   common: {
+    saveFailed: '保存失败，请保持窗口打开并重试。',
+    retry: '重试',
     imageLoadFailed: '图片加载失败，请关闭窗口后重试。',
     search: '搜索',
     settings: '设置',
@@ -488,12 +490,12 @@ export default {
 
   // ─── 插件页面 ───
   pluginView: {
+    loadFailed: '插件加载失败，请重试。',
     back: '返回',
     detach: '在新窗口中打开',
     detachWindow: '分离窗口 ({shortcut})',
     pluginSettings: '插件设置',
     subInputPlaceholder: '搜索...',
-    loadFailed: '插件加载失败',
     notFound: '未找到插件',
     notFoundWithId: '未找到插件: {id}',
     backToLauncher: '返回 Launcher',
@@ -1536,6 +1538,7 @@ console.log(greeting);
   // ─── 钉住浮窗（图片/文本） ───
   // ─── OCR 插件 ───
   ocr: {
+    operationFailed: '图片识别失败，请重试。',
     captureOcr: '截图识别',
     pasteOcr: '粘贴图片',
     fileOcr: '选择文件',
@@ -1559,6 +1562,8 @@ console.log(greeting);
   },
 
   pinView: {
+    nativeTitle: '钉图',
+    reEditFailed: '无法打开图片编辑器，请重试。',
     ocrRecognize: 'OCR 识别',
     ocrRecognizing: '正在识别…',
     ocrResult: 'OCR 识别结果',

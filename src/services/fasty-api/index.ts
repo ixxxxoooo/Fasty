@@ -11,12 +11,16 @@
  * - 未声明权限时抛出 PermissionDeniedError
  */
 
+export { storeImageBlob, storeImageDataUrl } from '../imageAssets';
+
+export { createPluginDatabase } from './database';
+
 // AI 类型与流式对话
 export type { AiAbortable, AiChatOptions, AiMessage, AiStreamChunk, AiToolDef, ToolHandlers } from './fasty-ai';
-
 // 统一 API 对象
 export { fasty } from './fasty-object';
 
 export { fasty as default } from './fasty-object';
+
 // 权限系统
 export { clearPermissionCache, getCurrentPluginId, PermissionDeniedError, setCurrentPluginId } from './permission';

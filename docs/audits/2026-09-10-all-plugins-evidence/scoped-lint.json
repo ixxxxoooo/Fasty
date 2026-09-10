@@ -1,0 +1,949 @@
+[
+  {
+    "file": "plugins/ai-chat/__tests__/aiChatStore.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (90). Maximum allowed is 80.",
+        "line": 30,
+        "column": 35,
+        "messageId": "exceed",
+        "endLine": 30,
+        "endColumn": 37
+      }
+    ]
+  },
+  {
+    "file": "plugins/ai-chat/composables/useAiChatController.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useAiChatController' has too many lines (282). Maximum allowed is 80.",
+        "line": 23,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 23,
+        "endColumn": 36
+      }
+    ]
+  },
+  {
+    "file": "plugins/ai-chat/composables/useAiChatStream.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useAiChatStream' has too many lines (197). Maximum allowed is 80.",
+        "line": 37,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 37,
+        "endColumn": 32
+      }
+    ]
+  },
+  {
+    "file": "plugins/ai-portal/capsuleInjectionScript.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'generateCapsuleInjectionScript' has too many lines (310). Maximum allowed is 80.",
+        "line": 15,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 15,
+        "endColumn": 47
+      }
+    ]
+  },
+  {
+    "file": "plugins/clipboard-history/composables/useClipboardHistoryActions.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useClipboardHistoryActions' has too many lines (177). Maximum allowed is 80.",
+        "line": 25,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 25,
+        "endColumn": 43
+      }
+    ]
+  },
+  {
+    "file": "plugins/clipboard-history/composables/useClipboardHistoryData.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useClipboardHistoryData' has too many lines (102). Maximum allowed is 80.",
+        "line": 12,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 12,
+        "endColumn": 40
+      }
+    ]
+  },
+  {
+    "file": "plugins/dictionary/__tests__/Dictionary.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (128). Maximum allowed is 80.",
+        "line": 77,
+        "column": 31,
+        "messageId": "exceed",
+        "endLine": 77,
+        "endColumn": 33
+      }
+    ]
+  },
+  {
+    "file": "plugins/dictionary/composables/useDictionarySearch.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useDictionarySearch' has too many lines (81). Maximum allowed is 80.",
+        "line": 28,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 28,
+        "endColumn": 36
+      }
+    ]
+  },
+  {
+    "file": "plugins/markdown-preview/__tests__/MarkdownPreview.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (87). Maximum allowed is 80.",
+        "line": 23,
+        "column": 36,
+        "messageId": "exceed",
+        "endLine": 23,
+        "endColumn": 38
+      }
+    ]
+  },
+  {
+    "file": "plugins/memo/__tests__/Memo.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (176). Maximum allowed is 80.",
+        "line": 33,
+        "column": 45,
+        "messageId": "exceed",
+        "endLine": 33,
+        "endColumn": 47
+      }
+    ]
+  },
+  {
+    "file": "plugins/memo/composables/useMemoData.ts",
+    "errors": 0,
+    "warnings": 2,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useMemoData' has too many lines (241). Maximum allowed is 80.",
+        "line": 21,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 21,
+        "endColumn": 28
+      },
+      {
+        "ruleId": "unused-imports/no-unused-vars",
+        "severity": 1,
+        "message": "'e' is defined but never used.",
+        "line": 154,
+        "column": 12,
+        "messageId": "unusedVar",
+        "endLine": 154,
+        "endColumn": 13
+      }
+    ]
+  },
+  {
+    "file": "plugins/mermaid-editor/composables/useMermaidEditor.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useMermaidEditor' has too many lines (283). Maximum allowed is 80.",
+        "line": 41,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 41,
+        "endColumn": 33
+      }
+    ]
+  },
+  {
+    "file": "plugins/novel-reader/__tests__/NovelReader.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (173). Maximum allowed is 80.",
+        "line": 22,
+        "column": 39,
+        "messageId": "exceed",
+        "endLine": 22,
+        "endColumn": 41
+      }
+    ]
+  },
+  {
+    "file": "plugins/novel-reader/__tests__/sourceManager.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (159). Maximum allowed is 80.",
+        "line": 88,
+        "column": 38,
+        "messageId": "exceed",
+        "endLine": 88,
+        "endColumn": 40
+      }
+    ]
+  },
+  {
+    "file": "plugins/novel-reader/__tests__/txtParser.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (111). Maximum allowed is 80.",
+        "line": 13,
+        "column": 26,
+        "messageId": "exceed",
+        "endLine": 13,
+        "endColumn": 28
+      }
+    ]
+  },
+  {
+    "file": "plugins/novel-reader/composables/useReaderView.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useReaderView' has too many lines (277). Maximum allowed is 80.",
+        "line": 22,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 22,
+        "endColumn": 30
+      }
+    ]
+  },
+  {
+    "file": "plugins/novel-reader/parser/txtParser.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'parseTxtContent' has too many lines (95). Maximum allowed is 80.",
+        "line": 289,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 289,
+        "endColumn": 32
+      }
+    ]
+  },
+  {
+    "file": "plugins/ocr/composables/useOcrRecognition.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useOcrRecognition' has too many lines (233). Maximum allowed is 80.",
+        "line": 18,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 18,
+        "endColumn": 34
+      }
+    ]
+  },
+  {
+    "file": "plugins/screenshot/composables/useScreenshotCapture.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useScreenshotCapture' has too many lines (86). Maximum allowed is 80.",
+        "line": 15,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 15,
+        "endColumn": 37
+      }
+    ]
+  },
+  {
+    "file": "plugins/screenshot/composables/useScreenshotHistory.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useScreenshotHistory' has too many lines (91). Maximum allowed is 80.",
+        "line": 10,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 10,
+        "endColumn": 37
+      }
+    ]
+  },
+  {
+    "file": "plugins/screenshot/composables/useScreenshotOcr.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useScreenshotOcr' has too many lines (93). Maximum allowed is 80.",
+        "line": 11,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 11,
+        "endColumn": 33
+      }
+    ]
+  },
+  {
+    "file": "plugins/sql-formatter/sqlFormatUtils.ts",
+    "errors": 0,
+    "warnings": 2,
+    "messages": [
+      {
+        "ruleId": "max-depth",
+        "severity": 1,
+        "message": "Blocks are nested too deeply (5). Maximum allowed is 4.",
+        "line": 73,
+        "column": 11,
+        "messageId": "tooDeeply",
+        "endLine": 73,
+        "endColumn": 13
+      },
+      {
+        "ruleId": "max-depth",
+        "severity": 1,
+        "message": "Blocks are nested too deeply (5). Maximum allowed is 4.",
+        "line": 98,
+        "column": 11,
+        "messageId": "tooDeeply",
+        "endLine": 98,
+        "endColumn": 13
+      }
+    ]
+  },
+  {
+    "file": "plugins/sticky-notes/__tests__/StickyNotes.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (219). Maximum allowed is 80.",
+        "line": 22,
+        "column": 40,
+        "messageId": "exceed",
+        "endLine": 22,
+        "endColumn": 42
+      }
+    ]
+  },
+  {
+    "file": "plugins/sticky-notes/composables/useStickyNotesData.ts",
+    "errors": 0,
+    "warnings": 2,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useStickyNotesData' has too many lines (290). Maximum allowed is 80.",
+        "line": 25,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 25,
+        "endColumn": 35
+      },
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Async function 'loadAllData' has too many lines (129). Maximum allowed is 80.",
+        "line": 109,
+        "column": 3,
+        "messageId": "exceed",
+        "endLine": 109,
+        "endColumn": 29
+      }
+    ]
+  },
+  {
+    "file": "plugins/sticky-notes/composables/useStickyNotesFloatingBar.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useStickyNotesFloatingBar' has too many lines (98). Maximum allowed is 80.",
+        "line": 13,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 13,
+        "endColumn": 42
+      }
+    ]
+  },
+  {
+    "file": "plugins/sticky-notes/composables/useStickyNotesHistory.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useStickyNotesHistory' has too many lines (100). Maximum allowed is 80.",
+        "line": 21,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 21,
+        "endColumn": 38
+      }
+    ]
+  },
+  {
+    "file": "plugins/sticky-notes/composables/useStickyNotesInteraction.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useStickyNotesInteraction' has too many lines (94). Maximum allowed is 80.",
+        "line": 22,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 22,
+        "endColumn": 42
+      }
+    ]
+  },
+  {
+    "file": "plugins/sticky-notes/composables/useStickyNotesWindow.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useStickyNotesWindow' has too many lines (135). Maximum allowed is 80.",
+        "line": 21,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 21,
+        "endColumn": 37
+      }
+    ]
+  },
+  {
+    "file": "plugins/stock-ticker/composables/useStockTickerData.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useStockTickerData' has too many lines (112). Maximum allowed is 80.",
+        "line": 29,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 29,
+        "endColumn": 35
+      }
+    ]
+  },
+  {
+    "file": "plugins/text-diff/composables/useTextDiff.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useTextDiff' has too many lines (245). Maximum allowed is 80.",
+        "line": 17,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 17,
+        "endColumn": 28
+      }
+    ]
+  },
+  {
+    "file": "plugins/todo-list/composables/useTodoData.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useTodoData' has too many lines (171). Maximum allowed is 80.",
+        "line": 10,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 10,
+        "endColumn": 28
+      }
+    ]
+  },
+  {
+    "file": "plugins/todo-list/composables/useTodoDue.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useTodoDue' has too many lines (81). Maximum allowed is 80.",
+        "line": 15,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 15,
+        "endColumn": 27
+      }
+    ]
+  },
+  {
+    "file": "plugins/translator/composables/useTranslatorDictionary.ts",
+    "errors": 0,
+    "warnings": 3,
+    "messages": [
+      {
+        "ruleId": "max-depth",
+        "severity": 1,
+        "message": "Blocks are nested too deeply (5). Maximum allowed is 4.",
+        "line": 61,
+        "column": 13,
+        "messageId": "tooDeeply",
+        "endLine": 61,
+        "endColumn": 15
+      },
+      {
+        "ruleId": "max-depth",
+        "severity": 1,
+        "message": "Blocks are nested too deeply (5). Maximum allowed is 4.",
+        "line": 63,
+        "column": 13,
+        "messageId": "tooDeeply",
+        "endLine": 63,
+        "endColumn": 15
+      },
+      {
+        "ruleId": "max-depth",
+        "severity": 1,
+        "message": "Blocks are nested too deeply (5). Maximum allowed is 4.",
+        "line": 65,
+        "column": 13,
+        "messageId": "tooDeeply",
+        "endLine": 65,
+        "endColumn": 15
+      }
+    ]
+  },
+  {
+    "file": "plugins/translator/composables/useTranslatorTranslate.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useTranslatorTranslate' has too many lines (187). Maximum allowed is 80.",
+        "line": 38,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 38,
+        "endColumn": 39
+      }
+    ]
+  },
+  {
+    "file": "plugins/weather/__tests__/Weather.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (87). Maximum allowed is 80.",
+        "line": 7,
+        "column": 43,
+        "messageId": "exceed",
+        "endLine": 7,
+        "endColumn": 45
+      }
+    ]
+  },
+  {
+    "file": "plugins/weather/composables/useWeatherCities.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useWeatherCities' has too many lines (96). Maximum allowed is 80.",
+        "line": 30,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 30,
+        "endColumn": 33
+      }
+    ]
+  },
+  {
+    "file": "plugins/weather/composables/useWeatherDisplay.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useWeatherDisplay' has too many lines (110). Maximum allowed is 80.",
+        "line": 29,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 29,
+        "endColumn": 34
+      }
+    ]
+  },
+  {
+    "file": "plugins/weather/weatherFetchApi.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Async function 'fetchWeatherData' has too many lines (139). Maximum allowed is 80.",
+        "line": 39,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 39,
+        "endColumn": 39
+      }
+    ]
+  },
+  {
+    "file": "plugins/weather/weatherMetaUtils.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'getWeatherCodeMeta' has too many lines (148). Maximum allowed is 80.",
+        "line": 18,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 18,
+        "endColumn": 35
+      }
+    ]
+  },
+  {
+    "file": "src/composables/__tests__/useAppContextMenu.spec.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (88). Maximum allowed is 80.",
+        "line": 5,
+        "column": 34,
+        "messageId": "exceed",
+        "endLine": 5,
+        "endColumn": 36
+      }
+    ]
+  },
+  {
+    "file": "src/composables/super-panel/useSuperPanelActions.ts",
+    "errors": 0,
+    "warnings": 2,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useSuperPanelActions' has too many lines (223). Maximum allowed is 80.",
+        "line": 65,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 65,
+        "endColumn": 37
+      },
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Arrow function has too many lines (207). Maximum allowed is 80.",
+        "line": 80,
+        "column": 48,
+        "messageId": "exceed",
+        "endLine": 80,
+        "endColumn": 50
+      }
+    ]
+  },
+  {
+    "file": "src/composables/super-panel/useSuperPanelLayout.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useSuperPanelLayout' has too many lines (82). Maximum allowed is 80.",
+        "line": 20,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 20,
+        "endColumn": 36
+      }
+    ]
+  },
+  {
+    "file": "src/composables/useAppBootstrap.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useAppBootstrap' has too many lines (201). Maximum allowed is 80.",
+        "line": 75,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 75,
+        "endColumn": 32
+      }
+    ]
+  },
+  {
+    "file": "src/composables/useAppContextMenu.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'inspectContextMenu' has too many lines (208). Maximum allowed is 80.",
+        "line": 104,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 104,
+        "endColumn": 35
+      }
+    ]
+  },
+  {
+    "file": "src/composables/useCodeEditor.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useCodeEditor' has too many lines (102). Maximum allowed is 80.",
+        "line": 157,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 157,
+        "endColumn": 30
+      }
+    ]
+  },
+  {
+    "file": "src/composables/useShortcutRecorder.ts",
+    "errors": 0,
+    "warnings": 2,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'keyTokenFromEvent' has too many lines (86). Maximum allowed is 80.",
+        "line": 22,
+        "column": 1,
+        "messageId": "exceed",
+        "endLine": 22,
+        "endColumn": 27
+      },
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useShortcutRecorder' has too many lines (97). Maximum allowed is 80.",
+        "line": 137,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 137,
+        "endColumn": 36
+      }
+    ]
+  },
+  {
+    "file": "src/views/plugins/composables/useExternalPluginLoader.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'useExternalPluginLoader' has too many lines (113). Maximum allowed is 80.",
+        "line": 23,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 23,
+        "endColumn": 40
+      }
+    ]
+  },
+  {
+    "file": "src/views/plugins/composables/usePluginDetachWindow.ts",
+    "errors": 0,
+    "warnings": 2,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'usePluginDetachWindow' has too many lines (116). Maximum allowed is 80.",
+        "line": 65,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 65,
+        "endColumn": 38
+      },
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Async function 'detachToNewWindow' has too many lines (103). Maximum allowed is 80.",
+        "line": 80,
+        "column": 3,
+        "messageId": "exceed",
+        "endLine": 80,
+        "endColumn": 35
+      }
+    ]
+  },
+  {
+    "file": "src/views/plugins/composables/usePluginLifecycle.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'usePluginLifecycle' has too many lines (154). Maximum allowed is 80.",
+        "line": 70,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 70,
+        "endColumn": 35
+      }
+    ]
+  },
+  {
+    "file": "src/views/plugins/composables/usePluginMenu.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'usePluginMenu' has too many lines (90). Maximum allowed is 80.",
+        "line": 20,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 20,
+        "endColumn": 30
+      }
+    ]
+  },
+  {
+    "file": "src/views/plugins/composables/usePluginWindowActions.ts",
+    "errors": 0,
+    "warnings": 1,
+    "messages": [
+      {
+        "ruleId": "max-lines-per-function",
+        "severity": 1,
+        "message": "Function 'usePluginWindowActions' has too many lines (88). Maximum allowed is 80.",
+        "line": 25,
+        "column": 8,
+        "messageId": "exceed",
+        "endLine": 25,
+        "endColumn": 39
+      }
+    ]
+  }
+]

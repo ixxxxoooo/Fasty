@@ -17,7 +17,7 @@ import type { Component } from 'vue';
  *   2. 创建对应的 Vue 组件
  * 无需手动修改任何映射文件。
  */
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, h } from 'vue';
 import { logger } from '@/utils/logger';
 
 /**
@@ -95,7 +95,7 @@ const componentCache: Record<string, Component> = {};
  */
 const PluginLoadingPlaceholder = {
   name: 'PluginLoadingPlaceholder',
-  template: '<div style="width:100%;height:100%;background:var(--color-bg-primary)"></div>',
+  render: () => h('div', { class: 'plugin-boot-placeholder' }),
 };
 
 /**
@@ -137,6 +137,12 @@ export function getPluginComponent(pluginId: string): Component | null {
     loader,
     loadingComponent: PluginLoadingPlaceholder,
     delay: 0,
+    timeout: 15000,
+    onError(_error, retry, fail, attempts) {
+      if (attempts < 2)
+        retry();
+      else fail();
+    },
   });
   componentCache[pluginId] = comp;
   return comp;

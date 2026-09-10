@@ -95,7 +95,8 @@ pub struct WordDefinitionResult {
 /// 快速查词（离线优先，极高响应速度）
 #[tauri::command]
 pub async fn dict_lookup(word: String) -> Result<Option<WordDefinitionResult>, String> {
-    if let Some(entry) = crate::services::dictionary::lookup(&word) {
+    if let Some(entry) = tokio::task::spawn_blocking(move || crate::services::dictionary::lookup(&word))
+        .await.map_err(|e| format!("Dictionary task failed: {e}"))? {
         return Ok(Some(WordDefinitionResult {
             word: entry.word,
             phonetic: entry.phonetic,
@@ -112,7 +113,8 @@ pub async fn dict_search(
     limit: Option<usize>,
 ) -> Result<Vec<WordDefinitionResult>, String> {
     let max_count = limit.unwrap_or(20).clamp(1, 100);
-    let list = crate::services::dictionary::search(&query, max_count);
+    let list = tokio::task::spawn_blocking(move || crate::services::dictionary::search(&query, max_count))
+        .await.map_err(|e| format!("Dictionary task failed: {e}"))?;
     let results = list
         .into_iter()
         .map(|entry| WordDefinitionResult {

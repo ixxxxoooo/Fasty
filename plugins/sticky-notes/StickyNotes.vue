@@ -33,11 +33,21 @@ const showHistory = ref(false);
 // 延迟绑定 applyNoteToEditor，解决 data 与 editor composable 的循环依赖
 let applyNoteToEditor: (note?: StickyNoteItem) => void = () => {};
 
-const { allNotes, currentNoteId, currentNote, settings, saveAllData, loadAllData, broadcastSync, setupSyncListener }
-  = useStickyNotesData({
-    route,
-    applyNoteToEditor: note => applyNoteToEditor(note),
-  });
+const {
+  allNotes,
+  deleteStoredNote,
+  saveError,
+  currentNoteId,
+  currentNote,
+  settings,
+  saveAllData,
+  loadAllData,
+  broadcastSync,
+  setupSyncListener,
+} = useStickyNotesData({
+  route,
+  applyNoteToEditor: note => applyNoteToEditor(note),
+});
 
 const {
   editor,
@@ -79,6 +89,7 @@ const {
   switchToNote,
   deleteNoteItem,
 } = useStickyNotesHistory({
+  deleteStoredNote,
   allNotes,
   currentNoteId,
   showHistory,
@@ -148,6 +159,9 @@ onMounted(async () => {
     @mousemove="onContainerMouseMove"
     @mouseleave="onContainerMouseLeave"
   >
+    <div v-if="saveError" class="save-error" role="alert">
+      {{ t('common.saveFailed') }}
+    </div>
     <StickyNotesFloatingBar
       :visible="isFloatingBarVisible"
       :is-pinned="isPinned"

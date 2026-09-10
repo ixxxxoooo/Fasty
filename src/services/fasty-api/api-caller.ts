@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import { logger } from '@/utils/logger';
 import { API_REGISTRY } from '../api-registry';
+import { applyHostPinLabels } from '../nativePinLabels';
 import { callerPluginId, requirePermission } from './permission';
 
 /**
@@ -21,18 +22,20 @@ function createApiCaller(methodName: string): (...args: any[]) => Promise<any> {
     throw new Error(`API "${methodName}" 未在注册表中定义`);
 
   return async (...args: unknown[]) => {
+    const pluginId = callerPluginId();
     // 权限检查
     if (def.permission) {
-      await requirePermission(def.permission);
+      await requirePermission(def.permission, pluginId);
     }
     // 参数映射
     const params = def.mapArgs(...args);
+    applyHostPinLabels(methodName, params);
     // 注入 pluginId
     if (def.injectPluginId) {
-      params.pluginId = callerPluginId();
+      params.pluginId = pluginId;
     }
     // 日志（debug 级别，避免生产环境日志噪声）
-    logger.debug('fasty-api', `${methodName}: ${JSON.stringify(args).slice(0, 120)}`);
+    logger.debug('fasty-api', `${methodName}: ${args.length} arguments`);
     // 执行
     if (def.invoke) {
       return invoke(def.invoke, params);

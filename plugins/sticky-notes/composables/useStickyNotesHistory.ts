@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n';
 import { getNextRandomColor } from '../constants';
 
 export interface UseStickyNotesHistoryOptions {
+  deleteStoredNote: (id: string) => void
   allNotes: Ref<Record<string, StickyNoteItem>>
   currentNoteId: Ref<string>
   showHistory: Ref<boolean>
@@ -86,9 +87,8 @@ export function useStickyNotesHistory(options: UseStickyNotesHistoryOptions) {
   }
 
   async function deleteNoteItem(noteId: string) {
-    const updated = { ...allNotes.value };
-    delete updated[noteId];
-    allNotes.value = updated;
+    options.deleteStoredNote(noteId);
+    const updated = allNotes.value;
     await saveAllData();
     void broadcastSync();
     if (currentNoteId.value === noteId) {

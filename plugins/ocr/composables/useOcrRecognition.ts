@@ -3,7 +3,7 @@
 
 import type { OcrResult } from '@/types';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { computed, ref } from 'vue';
+import { computed, onUnmounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -27,7 +27,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
   const imageWidth = ref(0);
   const imageHeight = ref(0);
   /** OCR 结果 */
-  const ocrResult = ref<OcrResult | null>(null);
+  const ocrResult = shallowRef<OcrResult | null>(null);
   /** 是否正在识别 */
   const isRecognizing = ref(false);
   /** 是否正在截图 */
@@ -38,6 +38,15 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
   const errorMsg = ref('');
   /** 识别耗时（毫秒） */
   const recognizeTime = ref(0);
+
+  let requestSeq = 0;
+  let inputSeq = 0;
+  let disposed = false;
+  onUnmounted(() => {
+    disposed = true;
+    requestSeq++;
+    clearCopyTimer();
+  });
 
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -51,6 +60,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
   const hasResult = computed(() => !!ocrResult.value && fullText.value.length > 0);
 
   async function captureAndRecognize(): Promise<void> {
+    const input = ++inputSeq;
     isCapturing.value = true;
     errorMsg.value = '';
     try {
@@ -65,13 +75,17 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
         await new Promise(r => setTimeout(r, 16));
       }
       const res = await invoke<{ path: string, width: number, height: number }>('capture_area');
+      if (disposed || input !== inputSeq)
+        return;
       await win.show();
       await win.setFocus();
       await setImageAndRecognize(res.path, res.width, res.height);
     }
     catch (e: unknown) {
+      if (disposed || input !== inputSeq)
+        return;
       if (!String(e).includes('取消')) {
-        errorMsg.value = String(e);
+        errorMsg.value = t('ocr.operationFailed');
         logger.error('ocr', '截图识别失败', e);
       }
       try {
@@ -88,9 +102,12 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
   }
 
   async function pasteAndRecognize(): Promise<void> {
+    const input = ++inputSeq;
     errorMsg.value = '';
     try {
       const base64 = await fasty.clipboard.readImage();
+      if (disposed || input !== inputSeq)
+        return;
       if (!base64) {
         errorMsg.value = t('ocr.noClipboardImage');
         return;
@@ -99,6 +116,8 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
       imagePreviewSrc.value = `data:image/png;base64,${base64}`;
       const img = new Image();
       img.onload = () => {
+        if (disposed || input !== inputSeq)
+          return;
         imageWidth.value = img.naturalWidth;
         imageHeight.value = img.naturalHeight;
       };
@@ -106,12 +125,13 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
       await doRecognize();
     }
     catch (e: unknown) {
-      errorMsg.value = String(e);
+      errorMsg.value = t('ocr.operationFailed');
       logger.error('ocr', '剪贴板识别失败', e);
     }
   }
 
   async function pickFileAndRecognize(): Promise<void> {
+    const input = ++inputSeq;
     errorMsg.value = '';
     try {
       const result = await fasty.showOpenDialog({
@@ -119,19 +139,22 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
         filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'webp', 'tiff', 'gif'] }],
         multiple: false,
       });
-      if (!result || result.length === 0)
+      if (disposed || input !== inputSeq || !result || result.length === 0)
         return;
       const filePath = result[0];
       const [w, h] = await invoke<[number, number]>('get_image_dimensions', { path: filePath });
-      await setImageAndRecognize(filePath, w, h);
+      if (!disposed && input === inputSeq)
+        await setImageAndRecognize(filePath, w, h);
     }
     catch (e: unknown) {
-      errorMsg.value = String(e);
+      errorMsg.value = t('ocr.operationFailed');
       logger.error('ocr', '选择文件识别失败', e);
     }
   }
 
   async function setImageAndRecognize(path: string, width: number, height: number): Promise<void> {
+    if (disposed)
+      return;
     imagePath.value = path;
     imagePreviewSrc.value = convertFileSrc(path);
     imageWidth.value = width;
@@ -140,7 +163,8 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
   }
 
   async function doRecognize(): Promise<void> {
-    if (!imagePath.value)
+    const seq = ++requestSeq;
+    if (disposed || !imagePath.value)
       return;
     onBeforeRecognize?.();
     isRecognizing.value = true;
@@ -151,6 +175,8 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
     const startTime = performance.now();
     try {
       const result = await fasty.ocr.recognize(imagePath.value, ['zh-Hans', 'en']);
+      if (disposed || seq !== requestSeq)
+        return;
       recognizeTime.value = Math.round(performance.now() - startTime);
       ocrResult.value = result;
       if (!result?.text) {
@@ -159,13 +185,17 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
       logger.info('ocr', `识别完成，${result?.blocks?.length || 0} 个文字块，耗时 ${recognizeTime.value}ms`);
     }
     catch (e: unknown) {
+      if (disposed || seq !== requestSeq)
+        return;
       recognizeTime.value = Math.round(performance.now() - startTime);
-      errorMsg.value = String(e);
+      errorMsg.value = t('ocr.operationFailed');
       logger.error('ocr', 'OCR 识别失败', e);
     }
     finally {
-      isRecognizing.value = false;
-      await onAfterRecognize?.();
+      if (!disposed && seq === requestSeq) {
+        isRecognizing.value = false;
+        await onAfterRecognize?.();
+      }
     }
   }
 
@@ -208,6 +238,10 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
   }
 
   function clearResult(): void {
+    inputSeq++;
+    requestSeq++;
+    isRecognizing.value = false;
+    recognizeTime.value = 0;
     imagePath.value = '';
     imagePreviewSrc.value = '';
     ocrResult.value = null;

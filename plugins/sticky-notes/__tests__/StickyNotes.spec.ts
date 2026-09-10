@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, getColorTheme, getNextRandomColor, NOTE_COLORS } from
 import StickyNotes from '../StickyNotes.vue';
 
 vi.mock('@/services/fasty-api', () => ({
+  createPluginDatabase: () => ({ get: vi.fn().mockResolvedValue(null), put: vi.fn().mockResolvedValue(undefined) }),
   fasty: {
     clipboard: { write: vi.fn().mockResolvedValue(true) },
     db: {

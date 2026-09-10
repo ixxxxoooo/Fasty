@@ -1,0 +1,68 @@
+// @author ixxxxoooo
+// 静态扫描只输出候选项，需人工核对，不替代运行验收。
+import fs from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import { parse } from 'vue/compiler-sfc';
+import enUS from '../src/locales/en-US';
+import zhCN from '../src/locales/zh-CN';
+const root=process.cwd();
+function files(dir: string): string[] {return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)]);}
+function keys(o: object, prefix=''): string[] {return Object.entries(o).flatMap(([k,v])=>v && typeof v==='object'&&!Array.isArray(v)?keys(v,`${prefix}${k}.`):[`${prefix}${k}`]);}
+const enKeys=new Set(keys(enUS)); const zhKeys=new Set(keys(zhCN));
+const definitions=new Set<string>();
+for(const file of [...files('src'),...files('plugins')].filter(f=>/\.(css|vue|ts)$/.test(f)&&!f.includes('__tests__'))) {
+ for(const match of fs.readFileSync(file,'utf8').matchAll(/(--color-[\w-]+)\s*:/g))definitions.add(match[1]);
+}
+const iconsText=fs.readFileSync('src/utils/pluginIcons.ts','utf8');
+const iconKeys=new Set([...iconsText.matchAll(/^\s*['"]?([\w-]+)['"]?\s*:/gm)].map(m=>m[1]));
+const rows=[];
+for(const dir of fs.readdirSync('plugins').sort()) {
+ const folder=path.join('plugins',dir);const mf=path.join(folder,'plugin.json');if(!fs.existsSync(mf))continue;
+ const manifest=JSON.parse(fs.readFileSync(mf,'utf8'));
+ const source=files(folder).filter(f=>/\.(ts|vue|css)$/.test(f)&&!f.includes('__tests__'));
+ const findings: Array<{kind:string,file:string,line:number,detail:string}>=[];
+ const add=(kind:string,file:string,line:number,detail:string)=>findings.push({kind,file,line,detail});
+ for(const file of source) {
+  const text=fs.readFileSync(file,'utf8');const lines=text.split('\n');
+  for(const m of text.matchAll(/\b(?:\$?t|tm)\(\s*['"]([\w.]+)['"]/g)) {
+   const key=m[1]; if(!enKeys.has(key)&&!zhKeys.has(key)&&![...enKeys].some(k=>k.startsWith(key+'.'))) add('missingTranslation',file,text.slice(0,m.index).split('\n').length,key);
+  }
+  for(const m of text.matchAll(/var\((--color-[\w-]+)(?:\s*\)|\s*,)/g)) {
+   if(!definitions.has(m[1])) add('undefinedColorToken',file,text.slice(0,m.index).split('\n').length,m[1]);
+  }
+  let script=text;
+  if(file.endsWith('.vue')) {
+   const descriptor=parse(text).descriptor;
+   script=descriptor.scriptSetup?.content??descriptor.script?.content??'';
+   const scriptLines=script.split('\n').length;
+   if(scriptLines>250)add('scriptTooLong',file,1,String(scriptLines));
+   for(const style of descriptor.styles) if(style.content.split('\n').length>200)add('styleTooLong',file,style.loc.start.line,String(style.content.split('\n').length));
+   const template=descriptor.template?.content??'';
+   for(const m of template.matchAll(/(?:^|>)\s*([^<{\n][^<\n]*?)\s*</g)) {
+    const value=m[1].trim();if(/[a-zA-Z\u4e00-\u9fff]/.test(value)&&!value.includes('{{')&&!value.startsWith('!--'))add('literalTemplateText',file,(descriptor.template?.loc.start.line??0)+template.slice(0,m.index).split('\n').length-1,value.slice(0,100));
+   }
+  }
+  if(file.endsWith('.css'))continue;
+  const ast=ts.createSourceFile(file,script,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
+  function visit(node:ts.Node):void {
+   const line=ast.getLineAndCharacterOfPosition(node.getStart()).line+1;
+   if(ts.isImportDeclaration(node)&&ts.isStringLiteral(node.moduleSpecifier)&&!node.importClause?.isTypeOnly) {
+    const spec=node.moduleSpecifier.text;
+    const target=spec.startsWith('.')?path.resolve(path.dirname(file),spec):spec;
+    if(target.startsWith(path.join(root,'plugins'))&&!target.startsWith(path.join(root,folder)+path.sep))add('crossPluginImport',file,line,spec);
+    if(spec.startsWith('@/stores/')||spec.startsWith('@/views/')||spec.startsWith('@/services/tauri')||spec.startsWith('@tauri-apps')) add('directHostImport',file,line,spec);
+   }
+   if(node.kind===ts.SyntaxKind.AnyKeyword)add('explicitAny',file,line,'any (includes lint suppressions)');
+   ts.forEachChild(node,visit);
+  }
+  visit(ast);
+ }
+ const tests=files(folder).filter(f=>f.endsWith('.spec.ts'));
+ const declaredIcons=[manifest.icon,...(manifest.features??[]).map((f:{icon?:string})=>f.icon)].filter(Boolean);
+ const unknownIcons=declaredIcons.filter(icon=>!iconKeys.has(icon)&&!fs.existsSync(path.join(folder,icon))&&!/^(data:|https?:)/.test(icon));
+ rows.push({id:dir,main:manifest.main,validManifest:['id','name','main','version','permissions','features'].every(k=>k in manifest)&&fs.existsSync(path.join(folder,manifest.main))&&manifest.main.endsWith('.vue'),tests:tests.length,sourceFiles:source.length,permissions:manifest.permissions,unknownIcons,findings});
+}
+const result={date:'2026-09-10',note:'Heuristic candidates; TS script line numbers for Vue are relative to script content. See reviewed report for verified locations.',localeParity:{enOnly:[...enKeys].filter(k=>!zhKeys.has(k)),zhOnly:[...zhKeys].filter(k=>!enKeys.has(k))},rows};
+fs.writeFileSync('/tmp/fasty-all-plugin-static.json',JSON.stringify(result,null,2));
+console.log(JSON.stringify({plugins:rows.length,validManifests:rows.filter(r=>r.validManifest).length,crossPluginImports:rows.flatMap(r=>r.findings).filter(f=>f.kind==='crossPluginImport'),localeParity:result.localeParity,totals:rows.map(r=>({id:r.id,issues:Object.fromEntries([...new Set(r.findings.map(f=>f.kind))].map(k=>[k,r.findings.filter(f=>f.kind===k).length])),unknownIcons:r.unknownIcons}))},null,2));

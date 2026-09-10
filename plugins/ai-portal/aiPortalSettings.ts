@@ -4,9 +4,11 @@
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { AiPortalSettings, BrowserResizedPayload } from './types';
 import { listen } from '@tauri-apps/api/event';
-import { fasty } from '@/services/fasty-api';
+import { createPluginDatabase } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { AI_PROVIDERS, DEFAULT_SETTINGS, PLUGIN_ID, SETTINGS_STORAGE_KEY } from './providers';
+import { AI_PROVIDERS, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from './providers';
+
+const database = createPluginDatabase('ai-portal');
 
 /** 窗口尺寸变更监听（模块单例，避免重复订阅） */
 let resizeUnlisten: UnlistenFn | null = null;
@@ -45,7 +47,7 @@ export async function loadSettings(): Promise<AiPortalSettings> {
   }
 
   try {
-    const dbVal = await fasty.db.get(PLUGIN_ID, 'settings_v1');
+    const dbVal = await database.get('settings_v1');
     if (dbVal && typeof dbVal === 'string') {
       return mergeSettings(JSON.parse(dbVal));
     }
@@ -73,7 +75,7 @@ export async function saveSettings(settings: AiPortalSettings): Promise<void> {
     logger.warn('ai-portal', '保存设置到 localStorage 失败', e);
   }
   try {
-    await fasty.db.put(PLUGIN_ID, 'settings_v1', serialized);
+    await database.put('settings_v1', serialized);
   }
   catch (e: unknown) {
     logger.warn('ai-portal', '保存设置到数据库失败', e);

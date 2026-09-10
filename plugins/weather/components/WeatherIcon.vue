@@ -15,9 +15,9 @@ import {
 } from 'lucide-vue-next';
 
 defineProps<{
-  icon: string;
-  size?: number;
-  variant?: 'hero' | 'hourly' | 'daily';
+  icon: string
+  size?: number
+  variant?: 'hero' | 'hourly' | 'daily'
 }>();
 </script>
 

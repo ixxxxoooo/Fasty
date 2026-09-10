@@ -1,7 +1,7 @@
 import type { SearchItem } from '@/types';
 // @author ixxxxoooo
 import { defineStore } from 'pinia';
-import { onUnmounted, ref, watch } from 'vue';
+import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { getPluginRtSetting } from '@/composables/usePluginRuntimeSettings';
 import { calculate, dictLookup, searchItems } from '@/services/tauri';
 import { logger } from '@/utils/logger';
@@ -10,7 +10,7 @@ import { logger } from '@/utils/logger';
  * 搜索防抖时间（毫秒）
  * 内存索引搜索用较短防抖；文件搜索在 Launcher 侧单独 450ms
  */
-const SEARCH_DEBOUNCE_MS = 120;
+const SEARCH_DEBOUNCE_MS = 50;
 
 /** 判断输入是否可能是数学表达式 */
 function looksLikeMathExpr(q: string): boolean {
@@ -21,9 +21,9 @@ function looksLikeMathExpr(q: string): boolean {
 
 export const useSearchStore = defineStore('search', () => {
   const query = ref('');
-  const results = ref<SearchItem[]>([]);
+  const results = shallowRef<SearchItem[]>([]);
   /** mainPush 推送结果（计算器、即时查词等） */
-  const pushResults = ref<SearchItem[]>([]);
+  const pushResults = shallowRef<SearchItem[]>([]);
   const selectedIndex = ref(0);
   const isLoading = ref(false);
 
@@ -146,15 +146,15 @@ export const useSearchStore = defineStore('search', () => {
    * 执行搜索请求
    * @param q 搜索关键词
    */
-  async function runSearch(q: string) {
-    const seq = ++requestSeq;
+  async function runSearch(q: string, seq = ++requestSeq) {
     // 仅首次加载（无旧结果）时才显示 loading，避免输入过程中结果区域闪烁
     if (results.value.length === 0) {
       isLoading.value = true;
     }
     logger.debug('search', `开始搜索: "${q}" (seq=${seq})`);
     try {
-      const [items] = await Promise.all([searchItems(q), runMainPush(q, seq)]);
+      void runMainPush(q, seq).catch((error: unknown) => logger.warn('search', '即时推送失败', error));
+      const items = await searchItems(q);
       // 仅当本次请求仍是最新时才应用结果
       if (seq === requestSeq) {
         results.value = items;
@@ -174,13 +174,18 @@ export const useSearchStore = defineStore('search', () => {
     }
   }
 
-  watch(query, (newQuery) => {
-    if (searchTimer)
-      clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      void runSearch(newQuery);
-    }, SEARCH_DEBOUNCE_MS);
-  });
+  watch(
+    query,
+    (newQuery) => {
+      const seq = ++requestSeq;
+      if (searchTimer)
+        clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        void runSearch(newQuery, seq);
+      }, SEARCH_DEBOUNCE_MS);
+    },
+    { flush: 'sync' },
+  );
 
   /** 总结果数量（pushResults + results） */
   function totalCount() {
@@ -219,7 +224,8 @@ export const useSearchStore = defineStore('search', () => {
     await runSearch(query.value);
   }
 
-  onUnmounted(() => {
+  onScopeDispose(() => {
+    requestSeq++;
     if (searchTimer)
       clearTimeout(searchTimer);
   });

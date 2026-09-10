@@ -206,10 +206,12 @@ export function useScreenshotShapes(options: UseScreenshotShapesOptions) {
         tc.height = editImage.value.height;
         const tctx = tc.getContext('2d')!;
         tctx.drawImage(editImage.value, 0, 0);
-        for (let by = y1; by < y2; by += bs) {
-          for (let bx = x1; bx < x2; bx += bs) {
-            const p = tctx.getImageData(Math.floor(bx), Math.floor(by), 1, 1).data;
-            ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`;
+        // 单次读取像素缓冲，避免每个马赛克块触发一次 Canvas GPU 读回。
+        const pixels = tctx.getImageData(0, 0, tc.width, tc.height).data;
+        for (let by = Math.max(0, y1); by < Math.min(y2, tc.height); by += bs) {
+          for (let bx = Math.max(0, x1); bx < Math.min(x2, tc.width); bx += bs) {
+            const offset = (Math.floor(by) * tc.width + Math.floor(bx)) * 4;
+            ctx.fillStyle = `rgb(${pixels[offset]},${pixels[offset + 1]},${pixels[offset + 2]})`;
             ctx.fillRect(bx, by, Math.min(bs, x2 - bx), Math.min(bs, y2 - by));
           }
         }
@@ -219,10 +221,10 @@ export function useScreenshotShapes(options: UseScreenshotShapesOptions) {
     ctx.restore();
   }
 
-  /** 将所有标注合成到原图尺寸 canvas 并返回 PNG data URL */
-  function getCanvasDataUrl(): string {
+  /** 异步编码标注图片，避免 toDataURL 同步 PNG 编码阻塞交互。 */
+  async function exportImageBlob(): Promise<Blob> {
     if (!editImage.value)
-      return '';
+      throw new Error('No image to export');
     const c = document.createElement('canvas');
     c.width = imgW.value;
     c.height = imgH.value;
@@ -230,7 +232,9 @@ export function useScreenshotShapes(options: UseScreenshotShapesOptions) {
     ctx.drawImage(editImage.value, 0, 0);
     const exportCompensate = dpr.value;
     for (const s of shapes.value) drawShape(ctx, s, exportCompensate);
-    return c.toDataURL('image/png');
+    return new Promise<Blob>((resolve, reject) => {
+      c.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Image encoding failed'))), 'image/png');
+    });
   }
 
   return {
@@ -252,6 +256,6 @@ export function useScreenshotShapes(options: UseScreenshotShapesOptions) {
     redo,
     clearAll,
     drawShape,
-    getCanvasDataUrl,
+    exportImageBlob,
   };
 }

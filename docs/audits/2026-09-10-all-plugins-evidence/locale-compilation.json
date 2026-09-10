@@ -1,0 +1,11 @@
+{
+  "count": 3278,
+  "failures": [
+    {
+      "locale": "en",
+      "key": "jsonFormatter.editorPlaceholder",
+      "value": "Paste JSON, e.g. {\"name\": \"Fasty\"}",
+      "error": "SyntaxError: Message compilation error: Invalid token in placeholder: '\"name\":'\n1  |  Paste JSON, e.g. {\"name\": \"Fasty\"}\n   |                    ^^^^^^^"
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 
 import type { Ref } from 'vue';
 import type { OcrBlock } from '@/types';
-import { onUnmounted, ref } from 'vue';
+import { onUnmounted, ref, shallowRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
@@ -18,13 +19,27 @@ export interface UseScreenshotOcrOptions {
  */
 export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
   const { editFilePath, showCopied } = options;
+  const { t } = useI18n();
+  let sequence = 0;
+  let disposed = false;
 
   const isOcrBusy = ref(false);
   const ocrPanelOpen = ref(false);
   const ocrText = ref('');
-  const ocrBlocks = ref<OcrBlock[]>([]);
+  const ocrBlocks = shallowRef<OcrBlock[]>([]);
   const ocrSelected = ref<number[]>([]);
 
+  watch(
+    editFilePath,
+    () => {
+      sequence++;
+      isOcrBusy.value = false;
+      ocrPanelOpen.value = false;
+      ocrText.value = '';
+      ocrBlocks.value = [];
+    },
+    { flush: 'sync' },
+  );
   const ocrPanelWidth = ref(280);
   const OCR_PANEL_MIN_W = 200;
   const OCR_PANEL_MAX_W = 520;
@@ -59,6 +74,7 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
   async function runOcr() {
     if (isOcrBusy.value || !editFilePath.value)
       return;
+    const request = ++sequence;
     isOcrBusy.value = true;
     ocrPanelOpen.value = true;
     ocrText.value = '';
@@ -66,17 +82,22 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
     ocrSelected.value = [];
     try {
       const result = await fasty.ocr.recognize(editFilePath.value, ['zh-Hans', 'en']);
+      if (disposed || request !== sequence)
+        return;
       ocrText.value = result?.text || '';
       ocrBlocks.value = result?.blocks ?? [];
       if (!ocrText.value)
         logger.info('screenshot-editor', 'OCR 未识别到文字');
     }
     catch (e) {
-      ocrText.value = String(e);
+      if (disposed || request !== sequence)
+        return;
+      ocrText.value = t('ocr.operationFailed');
       logger.error('screenshot-editor', 'OCR 识别失败', e);
     }
     finally {
-      isOcrBusy.value = false;
+      if (!disposed && request === sequence)
+        isOcrBusy.value = false;
     }
   }
 
@@ -115,6 +136,8 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
   }
 
   onUnmounted(() => {
+    disposed = true;
+    sequence++;
     onOcrResizeEnd();
   });
 

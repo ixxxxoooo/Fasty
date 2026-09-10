@@ -7,11 +7,7 @@
   "author": "ixxxxoooo",
   "description": "自动记录剪贴板历史，支持搜索、收藏、分类查看",
   "category": "utility",
-  "permissions": [
-    "clipboard.read",
-    "clipboard.write",
-    "input.simulate"
-  ],
+  "permissions": ["clipboard.read", "fs.read", "clipboard.write", "input.simulate"],
   "pluginSetting": {
     "height": 544
   },
@@ -20,25 +16,13 @@
       "code": "history",
       "explain": "查看和搜索剪贴板记录",
       "icon": "clipboard-list",
-      "cmds": [
-        "剪贴板历史",
-        "剪贴板",
-        "剪切板",
-        "剪切",
-        "clipboard",
-        "粘贴板",
-        "历史"
-      ]
+      "cmds": ["剪贴板历史", "剪贴板", "剪切板", "剪切", "clipboard", "粘贴板", "历史"]
     },
     {
       "code": "favorites",
       "explain": "查看收藏的剪贴板内容",
       "icon": "clipboard-list",
-      "cmds": [
-        "剪贴板收藏",
-        "收藏",
-        "favorites"
-      ]
+      "cmds": ["剪贴板收藏", "收藏", "favorites"]
     }
   ]
 }

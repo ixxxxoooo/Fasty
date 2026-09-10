@@ -3,7 +3,7 @@
 
 import type { ClipboardCategory, ClipboardEntry } from '@/types';
 import { FileText, Image, ListFilter, Star } from 'lucide-vue-next';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { getClipboardFavorites, getClipboardHistory, searchClipboard } from '@/services/tauri';
@@ -12,7 +12,7 @@ import { logger } from '@/utils/logger';
 export function useClipboardHistoryData() {
   const { t } = useI18n();
 
-  const entries = ref<ClipboardEntry[]>([]);
+  const entries = shallowRef<ClipboardEntry[]>([]);
   const searchQuery = ref('');
   const selectedIndex = ref(0);
   const isLoading = ref(false);
@@ -20,6 +20,14 @@ export function useClipboardHistoryData() {
   const itemRefs = ref<(HTMLElement | null)[]>([]);
 
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  let requestSeq = 0;
+  let disposed = false;
+  onUnmounted(() => {
+    disposed = true;
+    requestSeq++;
+    cleanupSearchTimer();
+  });
 
   /** 分类标签列表 */
   const categories = computed(() => [
@@ -56,19 +64,23 @@ export function useClipboardHistoryData() {
 
   /** 加载剪贴板数据 */
   async function loadEntries() {
+    if (disposed)
+      return;
+    const seq = ++requestSeq;
+    const query = searchQuery.value.trim();
+    const category = activeCategory.value;
     isLoading.value = true;
     const prevSelected = entries.value[selectedIndex.value] ?? null;
     try {
-      if (searchQuery.value.trim()) {
-        entries.value = await searchClipboard(searchQuery.value.trim());
-      }
-      else if (activeCategory.value === 'favorites') {
-        entries.value = await getClipboardFavorites();
-      }
-      else {
-        const typeFilter = activeCategory.value === 'all' ? undefined : activeCategory.value;
-        entries.value = await getClipboardHistory(100, typeFilter);
-      }
+      let loaded: ClipboardEntry[];
+      if (query)
+        loaded = await searchClipboard(query);
+      else if (category === 'favorites')
+        loaded = await getClipboardFavorites();
+      else loaded = await getClipboardHistory(100, category === 'all' ? undefined : category);
+      if (disposed || seq !== requestSeq || category !== activeCategory.value || query !== searchQuery.value.trim())
+        return;
+      entries.value = loaded;
       restoreSelection(prevSelected?.id);
       logger.debug('clipboard', `加载 ${entries.value.length} 条记录`);
     }
@@ -76,12 +88,14 @@ export function useClipboardHistoryData() {
       logger.error('clipboard', '加载剪贴板历史失败', e);
     }
     finally {
-      isLoading.value = false;
+      if (seq === requestSeq)
+        isLoading.value = false;
     }
   }
 
   /** 切换分类 */
   function switchCategory(category: ClipboardCategory) {
+    requestSeq++;
     activeCategory.value = category;
     searchQuery.value = '';
     void fasty.setSubInputValue('');
@@ -90,6 +104,7 @@ export function useClipboardHistoryData() {
 
   /** 搜索防抖 */
   function handleSearchInput() {
+    requestSeq++;
     if (searchTimer)
       clearTimeout(searchTimer);
     searchTimer = setTimeout(() => void loadEntries(), 200);
@@ -107,7 +122,7 @@ export function useClipboardHistoryData() {
   watch(selectedIndex, async () => {
     await nextTick();
     const el = itemRefs.value[selectedIndex.value];
-    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   });
 
   return {

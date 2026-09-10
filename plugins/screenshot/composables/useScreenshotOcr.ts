@@ -2,7 +2,7 @@
 // 截图预览 OCR 文字识别 — 右侧面板 + 拖拽调宽
 
 import type { ScreenshotRecord } from '../types';
-import { onUnmounted, ref } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -16,6 +16,14 @@ export function useScreenshotOcr() {
   const ocrCopied = ref(false);
   const ocrPanelWidth = ref(OCR_PANEL_DEFAULT_W);
 
+  let sequence = 0;
+  let disposed = false;
+  watch(showOcrPanel, (open) => {
+    if (!open) {
+      sequence++;
+      isOcrLoading.value = false;
+    }
+  });
   let ocrResizing = false;
   let ocrResizeStartX = 0;
   let ocrResizeStartW = 0;
@@ -23,19 +31,25 @@ export function useScreenshotOcr() {
 
   /** 对当前预览截图执行 OCR 文字识别 */
   async function ocrFromPreview(record: ScreenshotRecord): Promise<void> {
+    const request = ++sequence;
     isOcrLoading.value = true;
     showOcrPanel.value = true;
     ocrResult.value = '';
     try {
       const result = await fasty.ocr.recognize(record.path, ['zh-Hans', 'en']);
+      if (disposed || request !== sequence)
+        return;
       ocrResult.value = result?.text || t('screenshot.ocrNoText');
     }
     catch (e: unknown) {
-      ocrResult.value = e instanceof Error ? e.message : String(e);
+      if (disposed || request !== sequence)
+        return;
+      ocrResult.value = t('ocr.operationFailed');
       logger.error('screenshot', 'OCR 识别失败', e);
     }
     finally {
-      isOcrLoading.value = false;
+      if (!disposed && request === sequence)
+        isOcrLoading.value = false;
     }
   }
 
@@ -83,6 +97,8 @@ export function useScreenshotOcr() {
   }
 
   onUnmounted(() => {
+    disposed = true;
+    sequence++;
     onOcrResizeEnd();
     if (copyTimer) {
       clearTimeout(copyTimer);

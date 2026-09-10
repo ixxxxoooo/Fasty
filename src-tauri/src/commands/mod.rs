@@ -26,3 +26,6 @@ pub mod tools;
 pub mod browser;
 pub mod web_quick;
 pub mod window;
+
+pub mod image_assets;
+pub mod image_pin;

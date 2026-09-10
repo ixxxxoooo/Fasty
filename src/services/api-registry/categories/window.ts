@@ -1,8 +1,24 @@
 // @author ixxxxoooo
 /** 窗口 API */
 import type { ApiDefinition, SdkMethodMeta } from '../types';
+import type { NativeImagePinOptions } from '@/types/nativeImagePin';
 
 export const windowApi: Record<string, ApiDefinition> = {
+  pinImage: {
+    invoke: 'open_image_pin',
+    permission: 'fs.read',
+    injectPluginId: true,
+    mapArgs: (options: NativeImagePinOptions) => {
+      if (!options || typeof options.path !== 'string' || !options.path.startsWith('/'))
+        throw new TypeError('Pin requires an absolute file path');
+      return { options: { path: options.path, anchor: options.anchor } };
+    },
+  },
+  closeImagePin: {
+    invoke: 'close_image_pin',
+    injectPluginId: true,
+    mapArgs: (id: string) => ({ id }),
+  },
   showMainWindow: {
     invoke: 'show_main_window',
     mapArgs: () => ({}),
@@ -42,6 +58,8 @@ export const windowApi: Record<string, ApiDefinition> = {
 };
 
 export const windowSdkMethods: SdkMethodMeta[] = [
+  { method: 'pinImage', path: 'pinImage', params: ['options'] },
+  { method: 'closeImagePin', path: 'closeImagePin', params: ['id'] },
   { method: 'showMainWindow', path: 'showMainWindow', params: [] },
   { method: 'hideMainWindow', path: 'hideMainWindow', params: [] },
   { method: 'setWindowSize', path: 'setWindowSize', params: ['width', 'height'] },

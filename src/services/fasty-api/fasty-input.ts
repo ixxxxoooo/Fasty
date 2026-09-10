@@ -5,6 +5,7 @@
 
 import type { MainPushResult, PluginEnterAction, SubInputChangeDetail } from '@/types';
 import { emit, listen } from '@tauri-apps/api/event';
+import { callerPluginId } from './permission';
 
 /** 取消事件监听的函数类型 */
 export type UnlistenFn = () => void;
@@ -21,10 +22,19 @@ export async function setSubInput(
   placeholder?: string,
   isFocus?: boolean,
 ): Promise<UnlistenFn> {
-  await emit('sub-input-set', { placeholder, isFocus: isFocus ?? true });
-  return listen<SubInputChangeDetail>('sub-input-change', (event) => {
-    onChange(event.payload);
+  const pluginId = callerPluginId();
+  const unlisten = await listen<SubInputChangeDetail & { pluginId?: string }>('sub-input-change', (event) => {
+    if (event.payload.pluginId === pluginId)
+      onChange(event.payload);
   });
+  try {
+    await emit('sub-input-set', { pluginId, placeholder, isFocus: isFocus ?? true });
+    return unlisten;
+  }
+  catch (error: unknown) {
+    unlisten();
+    throw error;
+  }
 }
 
 /**

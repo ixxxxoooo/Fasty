@@ -207,6 +207,9 @@
 
     // ─── image ───
     image: {
+      store: function (bytes) { return callApi('image.store', [bytes]); },
+      copyFile: function (path) { return callApi('image.copyFile', [path]); },
+      saveFile: function (source, destination) { return callApi('image.saveFile', [source, destination]); },
       getInfo: function (path) { return callApi('image.getInfo', [path]); },
       resize: function (inputPath, outputPath, width, height, maintainAspect) { return callApi('image.resize', [inputPath, outputPath, width, height, maintainAspect]); },
       crop: function (inputPath, outputPath, x, y, width, height) { return callApi('image.crop', [inputPath, outputPath, x, y, width, height]); },
@@ -275,6 +278,8 @@
     // ─── 其他 ───
     readCurrentFolderPath: function () { return callApi('readCurrentFolderPath', []); },
     readCurrentBrowserUrl: function () { return callApi('readCurrentBrowserUrl', []); },
+    pinImage: function (options) { return callApi('pinImage', [options]); },
+    closeImagePin: function (id) { return callApi('closeImagePin', [id]); },
     // ─── 窗口 ───
     showMainWindow: function () { return callApi('showMainWindow', []); },
     hideMainWindow: function () { return callApi('hideMainWindow', []); },

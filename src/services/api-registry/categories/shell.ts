@@ -61,6 +61,7 @@ export const shellApi: Record<string, ApiDefinition> = {
   },
   'showNotificationWithId': {
     invoke: 'show_notification_with_id',
+    injectPluginId: true,
     mapArgs: (title: string, body: string, notificationId: string) => ({ title, body, notificationId }),
   },
 };

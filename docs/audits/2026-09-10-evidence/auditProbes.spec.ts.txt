@@ -1,0 +1,161 @@
+// @author ixxxxoooo
+// 审查专用行为探针：断言当前缺陷表现，验证后从常规测试目录移除。
+import { mount, flushPromises } from '@vue/test-utils';
+import { defineComponent, ref } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/locales';
+import { dbApi } from '@/services/api-registry/categories/db';
+import { createPluginBridge } from '@/services/plugin-bridge';
+import { useSearchStore } from '@/stores/search';
+import { useStickyNotesData, STORAGE_KEY } from '../../plugins/sticky-notes/composables/useStickyNotesData';
+import { useClipboardHistoryData } from '../../plugins/clipboard-history/composables/useClipboardHistoryData';
+import { useOcrRecognition } from '../../plugins/ocr/composables/useOcrRecognition';
+
+import { useAiChatStream } from '../../plugins/ai-chat/composables/useAiChatStream';
+import { createEmptyData } from '../../plugins/ai-chat/aiChatStore';
+
+const mock = vi.hoisted(() => ({
+  invoke: vi.fn().mockResolvedValue(false),
+  handlers: new Map<string, (event: { payload: unknown }) => void>(),
+  recognize: vi.fn(),
+  chatStream: vi.fn(),
+  history: vi.fn(),
+  search: vi.fn(),
+  lookup: vi.fn(),
+}));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mock.invoke, Channel: class {}, convertFileSrc: (p: string) => p }));
+vi.mock('@tauri-apps/api/event', () => ({
+  emit: vi.fn().mockResolvedValue(undefined),
+  listen: vi.fn(async (name, callback) => {
+    mock.handlers.set(name, callback);
+    return () => mock.handlers.delete(name);
+  }),
+}));
+vi.mock('@/services/fasty-api', () => ({ fasty: {
+  db: { get: vi.fn().mockResolvedValue(null), put: vi.fn().mockResolvedValue(undefined) },
+  ocr: { recognize: mock.recognize },
+  ai: { chatStream: mock.chatStream },
+  setSubInputValue: vi.fn().mockResolvedValue(undefined),
+} }));
+vi.mock('@/services/tauri', () => ({
+  getClipboardHistory: mock.history,
+  searchClipboard: vi.fn(),
+  getClipboardFavorites: vi.fn(),
+  searchItems: mock.search,
+  dictLookup: mock.lookup,
+  calculate: vi.fn(),
+}));
+vi.mock('@/composables/usePluginRuntimeSettings', () => ({ getPluginRtSetting: vi.fn().mockResolvedValue(true) }));
+
+function deferred<T extends unknown>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => { resolve = r; });
+  return { promise, resolve };
+}
+const wrappers: ReturnType<typeof mount>[] = [];
+function harness<T extends object>(factory: () => T): T {
+  let api!: T;
+  wrappers.push(mount(defineComponent({ setup() { api = factory(); return () => null; } }), {
+    global: { plugins: [i18n], provide: { pluginData: {} } },
+  }));
+  return api;
+}
+beforeEach(() => { vi.clearAllMocks(); mock.handlers.clear(); localStorage.clear(); setActivePinia(createPinia()); });
+afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers(); });
+
+describe('audit: reproduce current defects', () => {
+  it('DB contract drops payload supplied as third argument', () => {
+    expect(dbApi['db.put'].mapArgs('sticky-notes', 'notes_v3', '{"notes":[]}'))
+      .toEqual({ key: 'sticky-notes', value: 'notes_v3' });
+    expect(dbApi['db.get'].mapArgs('sticky-notes', 'notes_v3'))
+      .toEqual({ key: 'sticky-notes' });
+  });
+  it('sticky sync replaces data but never updates the editor', async () => {
+    const apply = vi.fn();
+    const api = harness(() => useStickyNotesData({ route: null, applyNoteToEditor: apply }));
+    const note = { id: 'note-1', content: 'old', updatedAt: 1, createdAt: 1, colorId: 'yellow' };
+    api.allNotes.value = { 'note-1': note };
+    api.currentNoteId.value = 'note-1';
+    await api.setupSyncListener();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ notes: { 'note-1': { ...note, content: 'new', updatedAt: 2 } } }));
+    mock.handlers.get('sticky-notes:sync')!({ payload: {} });
+    expect(api.currentNote.value?.content).toBe('new');
+    expect(apply).not.toHaveBeenCalled();
+  });
+  it('external bridge forwards clipboard content without checking permission', async () => {
+    const post = vi.fn();
+    const iframe = { contentWindow: { postMessage: post } } as unknown as HTMLIFrameElement;
+    const cleanup = createPluginBridge(iframe, 'unprivileged-plugin');
+    await flushPromises();
+    mock.handlers.get('clipboard-change')!({ payload: { content: 'synthetic clipboard text' } });
+    expect(post).toHaveBeenCalledWith({ type: 'fasty-event', event: 'clipboard-change', payload: { content: 'synthetic clipboard text' } }, '*');
+    expect(mock.invoke).not.toHaveBeenCalled();
+    cleanup();
+  });
+  it('bridge teardown during async setup leaves listeners behind', async () => {
+    const iframe = { contentWindow: { postMessage: vi.fn() } } as unknown as HTMLIFrameElement;
+    const cleanup = createPluginBridge(iframe, 'test');
+    cleanup();
+    await flushPromises();
+    expect(mock.handlers.size).toBeGreaterThan(0);
+  });
+  it('launcher waits for dictionary even when local search finished', async () => {
+    vi.useFakeTimers();
+    const dict = deferred<null>();
+    mock.lookup.mockReturnValue(dict.promise);
+    mock.search.mockResolvedValue([{ id: 'app-result' }]);
+    const store = useSearchStore();
+    store.query = 'chrome';
+    await vi.advanceTimersByTimeAsync(121);
+    expect(mock.search).toHaveBeenCalledWith('chrome');
+    expect(store.results).toHaveLength(0);
+    dict.resolve(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.results).toHaveLength(1);
+    store.$dispose();
+  });
+  it('clipboard late response replaces the currently selected category', async () => {
+    const older = deferred<unknown[]>();
+    const newer = deferred<unknown[]>();
+    mock.history.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    const api = harness(useClipboardHistoryData);
+    const a = api.loadEntries();
+    api.activeCategory.value = 'image';
+    const b = api.loadEntries();
+    newer.resolve([{ id: 2, content_type: 'image' }]); await b;
+    older.resolve([{ id: 1, content_type: 'text' }]); await a;
+    expect(api.activeCategory.value).toBe('image');
+    expect(api.entries.value[0].content_type).toBe('text');
+  });
+  it('OCR result reappears after clearing an in-flight recognition', async () => {
+    const result = deferred<{text: string, blocks: []}>();
+    mock.recognize.mockReturnValue(result.promise);
+    const api = harness(() => useOcrRecognition());
+    api.imagePath.value = '/synthetic-image.png';
+    const pending = api.doRecognize();
+    api.clearResult();
+    result.resolve({ text: 'stale OCR result', blocks: [] });
+    await pending;
+    expect(api.imagePath.value).toBe('');
+    expect(api.fullText.value).toBe('stale OCR result');
+  });
+  it('AI invoke rejection leaves the composer stuck in streaming state', async () => {
+    const failed = Object.assign(Promise.reject(new Error('synthetic IPC failure')), { abort: vi.fn() });
+    // 探针接住拒绝以便检查 UI；生产调用方缺少这个处理。
+    void failed.catch(() => undefined);
+    mock.chatStream.mockReturnValue(failed);
+    const busy = ref(false);
+    const api = harness(() => useAiChatStream({
+      data: ref(createEmptyData()), inputText: ref('hello'), selectedModel: ref('test'),
+      reasoningEnabled: ref(false), aiConfig: ref({ enabled: true, provider: 'test', model: 'test', has_api_key: true }),
+      isStreaming: busy, followScroll: ref(true), followReasoningScroll: ref(true),
+      scrollToBottom: vi.fn(), t: i18n.global.t,
+    }));
+    await api.sendMessage();
+    expect(busy.value).toBe(true);
+    api.stopGeneration();
+    expect(busy.value).toBe(true);
+  });
+
+});

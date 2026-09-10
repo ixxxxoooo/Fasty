@@ -7,13 +7,13 @@ import { DEFAULT_CITY, POPULAR_CITIES } from './weatherConstants';
 import { sendRequest } from './weatherFetchApi';
 
 interface IpApiResponse {
-  status: string;
-  city?: string;
-  regionName?: string;
-  region?: string;
-  country?: string;
-  lat: number;
-  lon: number;
+  status: string
+  city?: string
+  regionName?: string
+  region?: string
+  country?: string
+  lat: number
+  lon: number
 }
 
 /**
@@ -33,7 +33,8 @@ export async function detectLocationByIp(): Promise<CityLocation> {
         isCurrent: true,
       };
     }
-  } catch (e: unknown) {
+  }
+  catch (e: unknown) {
     logger.debug('weather', 'IP 定位请求失败，使用默认城市', e);
   }
   return { ...DEFAULT_CITY, isCurrent: true };
@@ -44,20 +45,21 @@ export async function detectLocationByIp(): Promise<CityLocation> {
  */
 export async function searchCities(query: string): Promise<CityLocation[]> {
   const q = query.trim();
-  if (!q) return [];
+  if (!q)
+    return [];
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=zh&format=json`;
   try {
     const data = await sendRequest(url);
     if (data && Array.isArray(data.results)) {
       return data.results.map(
         (item: {
-          id?: number | string;
-          name: string;
-          admin1?: string;
-          admin2?: string;
-          country?: string;
-          latitude: number;
-          longitude: number;
+          id?: number | string
+          name: string
+          admin1?: string
+          admin2?: string
+          country?: string
+          latitude: number
+          longitude: number
         }) => ({
           id: item.id?.toString() || `${item.name}-${item.latitude}`,
           name: item.name,
@@ -68,9 +70,10 @@ export async function searchCities(query: string): Promise<CityLocation[]> {
         }),
       );
     }
-  } catch (e: unknown) {
+  }
+  catch (e: unknown) {
     logger.debug('weather', '城市搜索 API 失败，使用本地常用城市过滤', e);
-    return POPULAR_CITIES.filter((c) => c.name.includes(q) || (c.admin1 && c.admin1.includes(q)));
+    return POPULAR_CITIES.filter(c => c.name.includes(q) || (c.admin1 && c.admin1.includes(q)));
   }
   return [];
 }
