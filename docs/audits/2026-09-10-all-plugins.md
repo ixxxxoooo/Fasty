@@ -37,6 +37,8 @@ All five audit steps are complete. Native Release acceptance and repairs to the 
 | Locale compilation                                    | 3,278 strings checked; 1 failure | English `jsonFormatter.editorPlaceholder`                                                                |
 | Browser render review                                 | 160 snapshots                    | 40 × two themes × English 900×620 / Chinese 640×480                                                      |
 
+Post-commit verification of `1afc932` (after ESLint/Prettier hooks): all 450 tests passed again in 19.23 s; type/SDK/build checks passed (Vite 9.54 s); **repository-wide** ESLint passed with 0 errors / 107 warnings. Logs are archived in the evidence index. The earlier scoped count and historical native-run count above refer to their respective runs.
+
 The browser harness mounts the actual Vue components, CSS, editors, and locale dictionaries with Vue Router and Pinia. Native APIs, files, notifications, system changes, and HTTP are mocked; external browser requests are blocked. AI is disabled, most collections are empty, and process/weather/system data are synthetic. No user files were renamed, no hosts/DNS settings were changed, and no external messages were sent.
 
 The final render sweep has no captured component exceptions in Chinese. English JSON rendering fails in both themes. Default snapshots show no horizontal element overflow in either viewport. This does **not** cover populated tables, every dialog, long translations, full keyboard navigation, native title bars, TCC permissions, or every application state. The small translator toolbar visibly wraps labels awkwardly despite staying inside the viewport.

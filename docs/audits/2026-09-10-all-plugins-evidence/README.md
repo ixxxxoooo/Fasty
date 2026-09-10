@@ -17,6 +17,8 @@ These artifacts describe the working tree at the time of the [all-plugin audit](
 - [Earlier native Rust validation](native-rust-tests.txt), [native pin smoke](native-pin-smoke.txt), and [earlier repository-wide lint](native-repository-lint.txt). Earlier native checks were not rerun during the browser audit.
 - Browser observations: [English 900×620](browser-en-900x620.json) and [Chinese 640×480](browser-zh-640x480.json). Synthetic fixtures; external/native operations mocked. `elapsedMs` includes a deliberate 180 ms wait and screenshot overhead and must not be used as a plugin-opening benchmark.
 
+Final source-commit verification (`1afc932`): [450 tests](committed-frontend-tests.txt), [type/SDK/build](committed-frontend-build.txt), and [repository ESLint, 0 errors / 107 warnings](committed-repository-lint.txt).
+
 ## Visual review
 
 All 40 default views were captured in both themes at each language/size combination. The 160 full-resolution images remain locally under `output/playwright/`. The following contact sheets are retained in this evidence directory for portable review:

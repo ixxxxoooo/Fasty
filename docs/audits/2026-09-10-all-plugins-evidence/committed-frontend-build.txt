@@ -1,0 +1,214 @@
+$ npx tsx scripts/gen-sdk.ts
+✅ 已生成 /Users/liwenjiao/Fasty/public/fasty-sdk.js
+   方法数: 140 个（从注册表自动派生）
+   转发事件: 15 个
+🎉 SDK 生成完成！
+$ vue-tsc --noEmit && vite build
+vite v6.4.3 building for production...
+transforming...
+✓ 4482 modules transformed.
+rendering chunks...
+[plugin vite:reporter]
+(!) /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/core.js is dynamically imported by /Users/liwenjiao/Fasty/plugins/clipboard-history/composables/useClipboardHistoryActions.ts, /Users/liwenjiao/Fasty/plugins/theme-switch/ThemeSwitch.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherActivation.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherActivation.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherActivation.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherActivation.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherImagePaste.ts but also statically imported by /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/dpi.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/event.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/image.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/webview.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/webviewWindow.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/window.js, /Users/liwenjiao/Fasty/plugins/ai-chat/components/AiChatSidebar.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/ai-chat/components/AiDrawPanel.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/ai-chat/composables/useAiChatController.ts, /Users/liwenjiao/Fasty/plugins/clipboard-history/clipboardHistoryUtils.ts, /Users/liwenjiao/Fasty/plugins/hash-calculator/HashCalculator.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/ip-query/IpQuery.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/memo/composables/useMemoData.ts, /Users/liwenjiao/Fasty/plugins/novel-reader/sources/sourceFetch.ts, /Users/liwenjiao/Fasty/plugins/ocr/composables/useOcrRecognition.ts, /Users/liwenjiao/Fasty/plugins/port-scanner/PortScanner.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/process-manager/ProcessManager.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/screenshot/composables/useScreenshotCapture.ts, /Users/liwenjiao/Fasty/plugins/screenshot/composables/useScreenshotHistory.ts, /Users/liwenjiao/Fasty/plugins/screenshot/composables/useScreenshotSettings.ts, /Users/liwenjiao/Fasty/plugins/system-control/SystemControl.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/system-info/SystemInfo.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/translator/composables/useTranslatorEngine.ts, /Users/liwenjiao/Fasty/plugins/translator/composables/useTranslatorTranslate.ts, /Users/liwenjiao/Fasty/plugins/web-launcher/WebLauncher.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/components/settings/sections/useShortcutsSettings.ts, /Users/liwenjiao/Fasty/src/composables/super-panel/useSuperPanelActions.ts, /Users/liwenjiao/Fasty/src/composables/useAppBootstrap.ts, /Users/liwenjiao/Fasty/src/composables/useAppContextMenu.ts, /Users/liwenjiao/Fasty/src/composables/usePluginRuntimeSettings.ts, /Users/liwenjiao/Fasty/src/composables/usePluginStorage.ts, /Users/liwenjiao/Fasty/src/composables/useShortcutRecorder.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/api-caller.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/database.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/fasty-ai.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/permission.ts, /Users/liwenjiao/Fasty/src/services/imageAssets.ts, /Users/liwenjiao/Fasty/src/services/plugin-bridge.ts, /Users/liwenjiao/Fasty/src/services/plugin-event-policy.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-background.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-clipboard.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-plugins.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-search.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-settings.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-super-panel.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-tools.ts, /Users/liwenjiao/Fasty/src/services/tauri/tauri-window.ts, /Users/liwenjiao/Fasty/src/stores/settings.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherLifecycle.ts, /Users/liwenjiao/Fasty/src/views/pin/composables/usePinView.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/useExternalPluginLoader.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginLifecycle.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelAi.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelClipboard.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelLifecycle.ts, /Users/liwenjiao/Fasty/src/views/tools/composables/useScreenshotEditorHost.ts, dynamic import will not move module into another chunk.
+
+[plugin vite:reporter]
+(!) /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/event.js is dynamically imported by /Users/liwenjiao/Fasty/plugins/ai-chat/composables/useAiChatController.ts, /Users/liwenjiao/Fasty/plugins/clipboard-history/composables/useClipboardHistoryLifecycle.ts, /Users/liwenjiao/Fasty/plugins/ocr/composables/useOcrRecognition.ts, /Users/liwenjiao/Fasty/plugins/sticky-notes/composables/useStickyNotesData.ts, /Users/liwenjiao/Fasty/plugins/sticky-notes/composables/useStickyNotesData.ts, /Users/liwenjiao/Fasty/plugins/translator/composables/useTranslatorEngine.ts, /Users/liwenjiao/Fasty/src/stores/settings.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelAi.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelClipboard.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelClipboard.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelClipboard.ts but also statically imported by /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/webview.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/webviewWindow.js, /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/window.js, /Users/liwenjiao/Fasty/plugins/ai-portal/aiPortalSettings.ts, /Users/liwenjiao/Fasty/plugins/screenshot/composables/useScreenshotLifecycle.ts, /Users/liwenjiao/Fasty/plugins/speed-test/SpeedTest.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/stock-ticker/StockTicker.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/todo-list/composables/useTodoReminders.ts, /Users/liwenjiao/Fasty/src/composables/useAppBootstrap.ts, /Users/liwenjiao/Fasty/src/composables/usePreparedWindow.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/api-caller.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/fasty-ai.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/fasty-events.ts, /Users/liwenjiao/Fasty/src/services/fasty-api/fasty-input.ts, /Users/liwenjiao/Fasty/src/services/plugin-bridge.ts, /Users/liwenjiao/Fasty/src/utils/windowPresentation.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherAutoPasteClear.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherDragDrop.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherLifecycle.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginLifecycle.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginSubInput.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginViewData.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginWindowActions.ts, /Users/liwenjiao/Fasty/src/views/super-panel/composables/useSuperPanelLifecycle.ts, dynamic import will not move module into another chunk.
+
+[plugin vite:reporter]
+(!) /Users/liwenjiao/Fasty/node_modules/.pnpm/@tauri-apps+api@2.11.1/node_modules/@tauri-apps/api/webviewWindow.js is dynamically imported by /Users/liwenjiao/Fasty/plugins/ocr/composables/useOcrRecognition.ts, /Users/liwenjiao/Fasty/plugins/ocr/composables/useOcrRecognition.ts, /Users/liwenjiao/Fasty/plugins/screenshot/composables/useScreenshotCapture.ts, /Users/liwenjiao/Fasty/plugins/screenshot/composables/useScreenshotCapture.ts, /Users/liwenjiao/Fasty/plugins/sticky-notes/composables/useStickyNotesWindow.ts, /Users/liwenjiao/Fasty/plugins/sticky-notes/composables/useStickyNotesWindow.ts, /Users/liwenjiao/Fasty/plugins/sticky-notes/composables/useStickyNotesWindow.ts, /Users/liwenjiao/Fasty/plugins/sticky-notes/composables/useStickyNotesWindow.ts, /Users/liwenjiao/Fasty/src/router/index.ts, /Users/liwenjiao/Fasty/src/utils/openPlugin.ts, /Users/liwenjiao/Fasty/src/utils/windowSingleton.ts but also statically imported by /Users/liwenjiao/Fasty/plugins/desktop-pet/DesktopPet.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/flip-clock/FlipClock.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/plugins/stock-ticker/StockTicker.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/components/settings/sections/PluginsSettingsSection.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/composables/useAppBootstrap.ts, /Users/liwenjiao/Fasty/src/composables/usePreparedWindow.ts, /Users/liwenjiao/Fasty/src/utils/windowPresentation.ts, /Users/liwenjiao/Fasty/src/views/pin/composables/usePinView.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginDetachWindow.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginLifecycle.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginWindowActions.ts, /Users/liwenjiao/Fasty/src/views/settings/SettingsView.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/views/tools/composables/useScreenshotEditorHost.ts, dynamic import will not move module into another chunk.
+
+[plugin vite:reporter]
+(!) /Users/liwenjiao/Fasty/src/utils/routeCover.ts is dynamically imported by /Users/liwenjiao/Fasty/src/router/index.ts but also statically imported by /Users/liwenjiao/Fasty/src/App.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherLifecycle.ts, /Users/liwenjiao/Fasty/src/views/plugins/composables/usePluginLifecycle.ts, dynamic import will not move module into another chunk.
+
+[plugin vite:reporter]
+(!) /Users/liwenjiao/Fasty/src/stores/search.ts is dynamically imported by /Users/liwenjiao/Fasty/src/router/index.ts but also statically imported by /Users/liwenjiao/Fasty/src/views/launcher/LauncherView.vue?vue&type=script&setup=true&lang.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherActivation.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherAutoPasteClear.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherDisplay.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherFileSearch.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherImagePaste.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherKeyboard.ts, /Users/liwenjiao/Fasty/src/views/launcher/composables/useLauncherLifecycle.ts, dynamic import will not move module into another chunk.
+
+computing gzip size...
+dist/index.html                                         2.34 kB │ gzip:   1.18 kB
+dist/assets/kimi-Dq9k-BkP.png                           7.30 kB
+dist/assets/deepseek-CJjblxKi.png                       7.38 kB
+dist/assets/chatgpt-Du_HfWBf.png                       16.02 kB
+dist/assets/doubao-uoCKLhlv.png                        34.37 kB
+dist/assets/gemini-Bk-V9kKu.png                        61.82 kB
+dist/assets/sqlFormat.worker-CRg0jbZ-.js              294.82 kB
+dist/assets/CodeEditor-Cck1bH6i.css                     0.12 kB │ gzip:   0.10 kB
+dist/assets/ThemeSwitch-DLm0STZm.css                    0.15 kB │ gzip:   0.14 kB
+dist/assets/SqlFormatter-51APbeNe.css                   1.85 kB │ gzip:   0.60 kB
+dist/assets/JsonFormatter-UmIWiDqF.css                  1.88 kB │ gzip:   0.61 kB
+dist/assets/UuidGenerator-CDR_ttqS.css                  2.05 kB │ gzip:   0.60 kB
+dist/assets/HashCalculator-C8EPH1yH.css                 2.13 kB │ gzip:   0.67 kB
+dist/assets/TextDiff-Drm5yFjp.css                       2.27 kB │ gzip:   0.72 kB
+dist/assets/PortScanner-CrbIYg6k.css                    2.29 kB │ gzip:   0.73 kB
+dist/assets/IpQuery-DetC8Xzs.css                        2.54 kB │ gzip:   0.69 kB
+dist/assets/AppSelect-hDqrfd9-.css                      2.54 kB │ gzip:   0.76 kB
+dist/assets/Base64Codec-DynIq3uV.css                    2.60 kB │ gzip:   0.75 kB
+dist/assets/UrlCodec-CZXR4LFt.css                       2.99 kB │ gzip:   0.71 kB
+dist/assets/Calculator-CdOv2bq5.css                     3.01 kB │ gzip:   0.84 kB
+dist/assets/SystemControl-C-EfMtj8.css                  3.07 kB │ gzip:   0.93 kB
+dist/assets/TimestampConverter-P66wlssR.css             3.17 kB │ gzip:   0.85 kB
+dist/assets/SpeedTest-CHflvjcs.css                      3.98 kB │ gzip:   1.18 kB
+dist/assets/MarkdownPreview-D5ET0RJg.css                4.06 kB │ gzip:   0.97 kB
+dist/assets/PinView-CmzH1eGI.css                        4.11 kB │ gzip:   1.18 kB
+dist/assets/ProcessManager-BmGB2701.css                 4.32 kB │ gzip:   1.06 kB
+dist/assets/WebLauncher-yab-SQu1.css                    4.42 kB │ gzip:   1.04 kB
+dist/assets/BatchRename-CTFWVCHs.css                    4.80 kB │ gzip:   1.00 kB
+dist/assets/WordCounter-DM76Xd22.css                    4.92 kB │ gzip:   1.28 kB
+dist/assets/DesktopPet-NppLcUM_.css                     5.06 kB │ gzip:   1.47 kB
+dist/assets/DnsSwitch-DB1Jl6dG.css                      5.14 kB │ gzip:   1.03 kB
+dist/assets/MermaidEditor-DMGwz4fP.css                  5.35 kB │ gzip:   1.27 kB
+dist/assets/OcrPlugin-S6nq_LFX.css                      5.52 kB │ gzip:   1.29 kB
+dist/assets/SystemInfo-j8G4s6_X.css                     5.52 kB │ gzip:   1.17 kB
+dist/assets/HostsSwitch-CoVrtcS-.css                    5.72 kB │ gzip:   1.32 kB
+dist/assets/PluginPerfMonitor-BVLUMbH4.css              5.76 kB │ gzip:   1.39 kB
+dist/assets/TodoList-DxEZqPS8.css                       6.12 kB │ gzip:   1.22 kB
+dist/assets/ScreenshotEditor-BxdLHVL8.css               6.29 kB │ gzip:   1.67 kB
+dist/assets/AiPortal-DumKZyV8.css                       7.07 kB │ gzip:   1.66 kB
+dist/assets/Memo-CtssF9rr.css                           7.68 kB │ gzip:   1.84 kB
+dist/assets/Screenshot-CPDvy5TJ.css                     7.78 kB │ gzip:   1.53 kB
+dist/assets/LunarCalendar-DSWBiKGg.css                  8.13 kB │ gzip:   1.58 kB
+dist/assets/ClipboardHistory-Bg6Bd1tt.css               9.19 kB │ gzip:   1.82 kB
+dist/assets/FlipClock-k5RVfepP.css                     10.41 kB │ gzip:   2.55 kB
+dist/assets/StickyNotes-kUtT-gvw.css                   10.95 kB │ gzip:   2.63 kB
+dist/assets/Dictionary-Dh9EcW9f.css                    15.18 kB │ gzip:   2.48 kB
+dist/assets/SuperPanelView-EBz9ZuAZ.css                16.91 kB │ gzip:   3.36 kB
+dist/assets/Weather-BNIn41Wc.css                       18.02 kB │ gzip:   3.22 kB
+dist/assets/Translator-BX-akgAM.css                    20.17 kB │ gzip:   2.73 kB
+dist/assets/AiChat-CQFdYx8I.css                        20.97 kB │ gzip:   3.72 kB
+dist/assets/NovelReader-DgZvOnBF.css                   24.59 kB │ gzip:   4.55 kB
+dist/assets/index-B3DXOpwK.css                         37.64 kB │ gzip:   7.42 kB
+dist/assets/StockTicker-CDscZuFQ.css                   54.60 kB │ gzip:   4.09 kB
+dist/assets/SettingsView-BXMgAOHV.css                  56.06 kB │ gzip:   6.62 kB
+dist/assets/constants-BgNY0b3h.js                       0.04 kB │ gzip:   0.06 kB
+dist/assets/channel-Gul5iVWv.js                         0.11 kB │ gzip:   0.13 kB
+dist/assets/init-Gi6I4Gst.js                            0.15 kB │ gzip:   0.13 kB
+dist/assets/chunk-2Q5K7J3B-BSY1wz7O.js                  0.19 kB │ gzip:   0.16 kB
+dist/assets/chunk-XXDRQBXY-BEt0McV1.js                  0.23 kB │ gzip:   0.21 kB
+dist/assets/chunk-JWPE2WC7-xhezyPbq.js                  0.30 kB │ gzip:   0.20 kB
+dist/assets/chunk-5VM5RSS4-Dx6pYtEs.js                  0.37 kB │ gzip:   0.27 kB
+dist/assets/database-DL6VS_Au.js                        0.43 kB │ gzip:   0.29 kB
+dist/assets/stateDiagram-v2-MP3YSRHH-CjzFkRU6.js        0.52 kB │ gzip:   0.35 kB
+dist/assets/chunk-POPQ4Y6H-BN7lWHFc.js                  0.53 kB │ gzip:   0.38 kB
+dist/assets/classDiagram-ZZMXUADV-CJZWawrE.js           0.56 kB │ gzip:   0.36 kB
+dist/assets/classDiagram-v2-VYDZK3BY-CJZWawrE.js        0.56 kB │ gzip:   0.36 kB
+dist/assets/swimlanesDiagram-VR7AAH4N-C4uCIYLQ.js       0.64 kB │ gzip:   0.42 kB
+dist/assets/infoDiagram-27XIBGKW-5clZMUN5.js            0.68 kB │ gzip:   0.45 kB
+dist/assets/ThemeSwitch-34EL1hhr.js                     0.95 kB │ gzip:   0.57 kB
+dist/assets/sizeCapture-INFHLROL-CXkL127v.js            1.09 kB │ gzip:   0.60 kB
+dist/assets/usePreparedWindow-Ccx8f7Jo.js               1.10 kB │ gzip:   0.64 kB
+dist/assets/ordinal-Cboi1Yqb.js                         1.19 kB │ gzip:   0.57 kB
+dist/assets/windowPresentation-49mzIFBo.js              1.39 kB │ gzip:   0.80 kB
+dist/assets/index-Vcq4gwWv.js                           1.49 kB │ gzip:   0.82 kB
+dist/assets/railroadDiagram-O6MQD6OU-C-qEel7C.js        1.70 kB │ gzip:   0.80 kB
+dist/assets/chunk-F27PBJKO-1c9Jrw8-.js                  1.88 kB │ gzip:   0.83 kB
+dist/assets/abnfDiagram-VCTEODGH-dYoD819P.js            1.90 kB │ gzip:   0.94 kB
+dist/assets/index-hptWoXcu.js                           2.04 kB │ gzip:   1.28 kB
+dist/assets/pegDiagram-XKGWAZYB-DbKV3Fv7.js             2.05 kB │ gzip:   0.97 kB
+dist/assets/ebnfDiagram-PWID7BFC-DMhuIsn6.js            2.10 kB │ gzip:   0.93 kB
+dist/assets/HashCalculator-DTz2c762.js                  2.46 kB │ gzip:   1.24 kB
+dist/assets/UuidGenerator-Cx41OLEn.js                   2.68 kB │ gzip:   1.23 kB
+dist/assets/tauri-KQx7wl81.js                           3.04 kB │ gzip:   1.17 kB
+dist/assets/DesktopPet-DHqPY0IV.js                      3.11 kB │ gzip:   1.42 kB
+dist/assets/SystemControl-BtAayBbg.js                   3.39 kB │ gzip:   1.44 kB
+dist/assets/arc-Dn2bF6mR.js                             3.43 kB │ gzip:   1.47 kB
+dist/assets/MarkdownPreview-C2kfLjLz.js                 3.44 kB │ gzip:   1.56 kB
+dist/assets/Base64Codec-WqjcBWV0.js                     3.60 kB │ gzip:   1.52 kB
+dist/assets/UrlCodec-BgjRtT7R.js                        3.79 kB │ gzip:   1.44 kB
+dist/assets/AppSelect-CXZGQGB7.js                       4.29 kB │ gzip:   1.90 kB
+dist/assets/Calculator-DlxMJMIW.js                      4.32 kB │ gzip:   2.01 kB
+dist/assets/diagram-Z3DM3KII-pnEJd8if.js                4.34 kB │ gzip:   1.91 kB
+dist/assets/TimestampConverter-Dsz74K-c.js              4.64 kB │ gzip:   1.99 kB
+dist/assets/defaultLocale-DX6XiGOO.js                   4.69 kB │ gzip:   2.18 kB
+dist/assets/JsonFormatter-CWPf5c7P.js                   4.72 kB │ gzip:   1.91 kB
+dist/assets/PortScanner-BiI5HgB9.js                     4.90 kB │ gzip:   1.89 kB
+dist/assets/IpQuery-yxLnXu04.js                         5.00 kB │ gzip:   1.87 kB
+dist/assets/HostsSwitch-yXf6dg7z.js                     5.25 kB │ gzip:   2.35 kB
+dist/assets/DnsSwitch-B54FYXNd.js                       5.65 kB │ gzip:   2.41 kB
+dist/assets/linear-ITmaCtvQ.js                          5.66 kB │ gzip:   2.31 kB
+dist/assets/SqlFormatter-BvcjvMFr.js                    6.01 kB │ gzip:   2.54 kB
+dist/assets/SpeedTest-D7Q_eXrz.js                       6.02 kB │ gzip:   2.14 kB
+dist/assets/diagram-UQ7AKVKN-DB03ZrAZ.js                6.32 kB │ gzip:   2.73 kB
+dist/assets/WebLauncher-KO9ovuOR.js                     6.43 kB │ gzip:   2.42 kB
+dist/assets/pieDiagram-E7YTZNPT-CeJnh0NK.js             6.45 kB │ gzip:   2.70 kB
+dist/assets/SystemInfo-DGe20HLV.js                      7.66 kB │ gzip:   2.63 kB
+dist/assets/BatchRename-CwEkZUNE.js                     7.80 kB │ gzip:   2.78 kB
+dist/assets/TextDiff-B1FIj4Qi.js                        7.85 kB │ gzip:   3.34 kB
+dist/assets/ProcessManager-TIcvT2dD.js                  8.21 kB │ gzip:   3.16 kB
+dist/assets/diagram-S7CK7UJ4-CEWDh70g.js                8.45 kB │ gzip:   3.77 kB
+dist/assets/PinView-D_YYkC0i.js                         8.57 kB │ gzip:   3.72 kB
+dist/assets/WordCounter-DKZPI9JW.js                     8.81 kB │ gzip:   3.45 kB
+dist/assets/FlipClock-1xqp_ha8.js                       9.79 kB │ gzip:   3.44 kB
+dist/assets/cynefinDiagram-5FMLGOSQ-impK7a0X.js        10.19 kB │ gzip:   3.68 kB
+dist/assets/stateDiagram-D77RDMKH-D5IcjpPF.js          10.46 kB │ gzip:   3.68 kB
+dist/assets/turndown.browser.es-kLzRgxYD.js            10.89 kB │ gzip:   4.10 kB
+dist/assets/diagram-VSXAHHWV-DFJAtEef.js               10.91 kB │ gzip:   4.22 kB
+dist/assets/OcrPlugin-DT9fkhyC.js                      11.05 kB │ gzip:   4.33 kB
+dist/assets/dagre-GXQ25YYZ-D3gPWYOu.js                 11.23 kB │ gzip:   4.23 kB
+dist/assets/PluginPerfMonitor-XW1Jb_Xb.js              11.58 kB │ gzip:   3.79 kB
+dist/assets/TodoList-BAO7L5lA.js                       11.88 kB │ gzip:   4.56 kB
+dist/assets/Screenshot-lBlyIpCb.js                     12.23 kB │ gzip:   4.74 kB
+dist/assets/Memo-B9QuL4tj.js                           13.68 kB │ gzip:   5.03 kB
+dist/assets/index-Cm9iBWvR.js                          14.82 kB │ gzip:   5.98 kB
+dist/assets/chunk-SVP7TREG-CQFzqL1y.js                 15.75 kB │ gzip:   4.42 kB
+dist/assets/diagram-VX7I27RA-gFGy3q44.js               16.17 kB │ gzip:   5.78 kB
+dist/assets/MermaidEditor-BDR_k8k5.js                  17.46 kB │ gzip:   7.27 kB
+dist/assets/ishikawaDiagram-5VMMS53U-DOz_UdL_.js       17.66 kB │ gzip:   6.73 kB
+dist/assets/Dictionary-BayLA72n.js                     17.82 kB │ gzip:   5.75 kB
+dist/assets/StockTicker-DhB4V_p2.js                    19.99 kB │ gzip:   6.30 kB
+dist/assets/ClipboardHistory-ls15GiET.js               20.15 kB │ gzip:   6.93 kB
+dist/assets/kanban-definition-UXKFOSKX-PkLNRq0v.js     20.80 kB │ gzip:   7.34 kB
+dist/assets/mindmap-definition-YA3MSWOX-YutgPQvo.js    23.46 kB │ gzip:   7.95 kB
+dist/assets/ScreenshotEditor-Bc2jaV2R.js               23.48 kB │ gzip:   8.57 kB
+dist/assets/sankeyDiagram-P5KCCOFB-BZzonKrm.js         23.49 kB │ gzip:   8.63 kB
+dist/assets/journeyDiagram-3NMN7TZE-d63ItkfU.js        23.67 kB │ gzip:   8.40 kB
+dist/assets/AiPortal-DBkIa6xf.js                       24.82 kB │ gzip:   7.73 kB
+dist/assets/wardleyDiagram-VM6X3IG4-D-NCi9Gd.js        26.19 kB │ gzip:   6.99 kB
+dist/assets/CodeEditor-B5GJW1Ic.js                     26.43 kB │ gzip:   9.13 kB
+dist/assets/index-D36hbdoS.js                          26.52 kB │ gzip:   8.81 kB
+dist/assets/Translator-zafMVFj6.js                     27.03 kB │ gzip:   8.63 kB
+dist/assets/index-ClyNpQsT.js                          28.26 kB │ gzip:  12.75 kB
+dist/assets/AiChat-Hlag6-f7.js                         28.31 kB │ gzip:   9.08 kB
+dist/assets/index-C9ZNsMbZ.js                          28.79 kB │ gzip:  11.70 kB
+dist/assets/Weather-DR5Y4L7d.js                        28.98 kB │ gzip:   9.68 kB
+dist/assets/purify.es-jLCuLCx5.js                      29.04 kB │ gzip:  11.18 kB
+dist/assets/gitGraphDiagram-WWUBYQGX-BYkQ0DdX.js       30.03 kB │ gzip:   8.93 kB
+dist/assets/StickyNotes-Boh4Th6n.js                    30.99 kB │ gzip:  10.40 kB
+dist/assets/erDiagram-RLTQ6QDP-1qHZMq7q.js             31.02 kB │ gzip:  10.68 kB
+dist/assets/requirementDiagram-BXWQKSXE-B3VsiyXq.js    31.30 kB │ gzip:   9.87 kB
+dist/assets/timeline-definition-24CTP7MA-Cj-mOEa6.js   31.44 kB │ gzip:  10.48 kB
+dist/assets/index-wmKR4qY6.js                          32.35 kB │ gzip:  13.07 kB
+dist/assets/quadrantDiagram-AXDQQJYC-COrzHmFq.js       34.59 kB │ gzip:  10.18 kB
+dist/assets/layout-BxNA9h6C.js                         35.44 kB │ gzip:  12.75 kB
+dist/assets/SuperPanelView-c81WkeLI.js                 36.36 kB │ gzip:  10.94 kB
+dist/assets/chunk-IMKFNOWR-zVK7nr4d.js                 38.62 kB │ gzip:  12.68 kB
+dist/assets/index-CKe2De4E.js                          40.76 kB │ gzip:  16.76 kB
+dist/assets/vennDiagram-4TSXK5OY-DUDqLgL9.js           42.47 kB │ gzip:  15.85 kB
+dist/assets/blockDiagram-I7D4REHJ-Bgpgm-vn.js          43.25 kB │ gzip:  13.96 kB
+dist/assets/index-TaZBjicJ.js                          44.36 kB │ gzip:  15.38 kB
+dist/assets/xychartDiagram-S5SC5T6Z-BU5sBgPT.js        44.60 kB │ gzip:  12.66 kB
+dist/assets/NovelReader-BKFPIRpu.js                    44.68 kB │ gzip:  15.51 kB
+dist/assets/index-BiS9AZ4r.js                          45.13 kB │ gzip:  19.16 kB
+dist/assets/chunk-TICWLB2K-Dmw4RwTU.js                 49.34 kB │ gzip:  15.79 kB
+dist/assets/zh-CN-DrFEOBIo.js                          50.03 kB │ gzip:  20.71 kB
+dist/assets/flowDiagram-HODETNUW-DD7UuRcj.js           62.65 kB │ gzip:  20.06 kB
+dist/assets/c4Diagram-7LVT6UL2-DC8hFhGg.js             65.65 kB │ gzip:  18.88 kB
+dist/assets/SettingsView-D0K2MJyc.js                   65.87 kB │ gzip:  18.18 kB
+dist/assets/ganttDiagram-EL5Y4UJY-DZdue9Gv.js          69.79 kB │ gzip:  23.60 kB
+dist/assets/index-DL8AOKQ3.js                          70.84 kB │ gzip:  25.85 kB
+dist/assets/lucide-ConUddag.js                         75.05 kB │ gzip:  13.77 kB
+dist/assets/cose-bilkent-JH36ORCC-Iw9VPBN5.js          81.81 kB │ gzip:  22.53 kB
+dist/assets/index--XWfIL_q.js                          84.66 kB │ gzip:  33.50 kB
+dist/assets/index-tEbZ8s3l.js                         103.94 kB │ gzip:  34.38 kB
+dist/assets/useMarkdown-C4vloair.js                   115.71 kB │ gzip:  48.63 kB
+dist/assets/swimlanes-42K2YHIH-CnkHVeMC.js            117.21 kB │ gzip:  42.89 kB
+dist/assets/sequenceDiagram-WJ2MYXX4-DukxZH9H.js      117.55 kB │ gzip:  31.33 kB
+dist/assets/architectureDiagram-5GKGNRK7-D2xhaPlS.js  152.11 kB │ gzip:  43.27 kB
+dist/assets/vue-vendor-CoqrPSAc.js                    170.82 kB │ gzip:  63.44 kB
+dist/assets/LunarCalendar-BcRqIc1I.js                 223.51 kB │ gzip:  77.37 kB
+dist/assets/katex-C5jXJg4s.js                         261.33 kB │ gzip:  77.57 kB
+dist/assets/index-BV5PQpVh.js                         316.25 kB │ gzip: 109.30 kB
+dist/assets/index-BfgQxNH_.js                         322.13 kB │ gzip: 105.24 kB
+dist/assets/deferredMarkdown-dlrZLZ-2.js              379.80 kB │ gzip: 120.50 kB
+dist/assets/cytoscape.esm-Bch-eiPH.js                 443.83 kB │ gzip: 142.41 kB
+dist/assets/mermaid.core-DDDLdFIv.js                  666.91 kB │ gzip: 160.83 kB
+dist/assets/cynefin-OW5HDTMX-BAKXD7tO.js              690.86 kB │ gzip: 155.11 kB
+✓ built in 9.54s
