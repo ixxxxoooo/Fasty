@@ -191,6 +191,4 @@ onMounted(async () => {
   </div>
 </template>
 
-<style scoped>
-@import './StickyNotes.css';
-</style>
+<style scoped src="./StickyNotes.css"></style>

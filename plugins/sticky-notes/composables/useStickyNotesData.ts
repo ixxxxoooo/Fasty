@@ -35,8 +35,7 @@ export function normalizeQueryParam(value: unknown): string | undefined {
 
 /**
  * 解析新建便签窗口携带的 query。
- * 优先读 vue-router；若独立窗口偶发 route/query 未就绪，则从 location.hash 兜底，
- * 确保 blank/color/noteId 不丢失（否则会回退到上一张便签，看起来「没有随机色」）。
+ * route 与 location.hash 按字段合并（任一源有值即采用），避免「route 只有 noteId」时早退丢掉 hash 里的 blank/color。
  */
 export function resolveStickyNotesQuery(
   route: { query?: Record<string, unknown> } | null | undefined,
@@ -46,23 +45,45 @@ export function resolveStickyNotesQuery(
     noteId: normalizeQueryParam(route?.query?.noteId),
     color: normalizeQueryParam(route?.query?.color),
   };
-  if (fromRoute.noteId || fromRoute.blank === '1' || fromRoute.color)
-    return fromRoute;
 
-  if (typeof window === 'undefined')
-    return fromRoute;
+  let fromHash: StickyNotesRouteQuery = {};
+  if (typeof window !== 'undefined') {
+    const hash = window.location.hash || '';
+    const qIndex = hash.indexOf('?');
+    if (qIndex >= 0) {
+      const params = new URLSearchParams(hash.slice(qIndex + 1));
+      fromHash = {
+        blank: params.get('blank') || undefined,
+        noteId: params.get('noteId') || undefined,
+        color: params.get('color') || undefined,
+      };
+    }
+  }
 
-  const hash = window.location.hash || '';
-  const qIndex = hash.indexOf('?');
-  if (qIndex < 0)
-    return fromRoute;
-
-  const params = new URLSearchParams(hash.slice(qIndex + 1));
   return {
-    blank: params.get('blank') || undefined,
-    noteId: params.get('noteId') || undefined,
-    color: params.get('color') || undefined,
+    blank: fromRoute.blank || fromHash.blank,
+    noteId: fromRoute.noteId || fromHash.noteId,
+    color: fromRoute.color || fromHash.color,
   };
+}
+
+/** 合并多源便签池：同 id 保留 updatedAt 更新的，并优先保留 local 中已有而 pluginData 缺失的新便签 */
+export function mergeNotePools(
+  ...pools: Array<Record<string, StickyNoteItem> | null | undefined>
+): Record<string, StickyNoteItem> {
+  const merged: Record<string, StickyNoteItem> = {};
+  for (const pool of pools) {
+    if (!pool || typeof pool !== 'object')
+      continue;
+    for (const [id, note] of Object.entries(pool)) {
+      if (!note || typeof note !== 'object')
+        continue;
+      const prev = merged[id];
+      if (!prev || (note.updatedAt ?? 0) >= (prev.updatedAt ?? 0))
+        merged[id] = note;
+    }
+  }
+  return merged;
 }
 
 export function useStickyNotesData(options: UseStickyNotesDataOptions) {
@@ -134,46 +155,57 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
       settings.value = { ...DEFAULT_SETTINGS };
     }
 
-    // 2. 读取所有便签池
-    let loadedNotes: Record<string, StickyNoteItem> = {};
+    // 2. 读取所有便签池（pluginData / localStorage / SQLite 按 updatedAt 合并，避免陈旧 pluginData 挡住新色）
+    let pluginNotes: Record<string, StickyNoteItem> = {};
+    let localNotes: Record<string, StickyNoteItem> = {};
+    let dbNotes: Record<string, StickyNoteItem> = {};
     let lastId = '';
+    let localLastId = '';
 
-    if (pluginData.stickyNotes?.notes) {
-      loadedNotes = pluginData.stickyNotes.notes;
-      lastId = pluginData.stickyNotes.lastActiveId || '';
+    if (pluginData.stickyNotes?.notes && typeof pluginData.stickyNotes.notes === 'object') {
+      pluginNotes = pluginData.stickyNotes.notes as Record<string, StickyNoteItem>;
+      lastId = (pluginData.stickyNotes.lastActiveId as string) || '';
     }
 
-    if (Object.keys(loadedNotes).length === 0) {
-      try {
-        const localData = localStorage.getItem(STORAGE_KEY);
-        if (localData) {
-          const parsed = JSON.parse(localData);
-          if (parsed.notes && typeof parsed.notes === 'object') {
-            loadedNotes = parsed.notes;
-            lastId = parsed.lastActiveId || '';
-          }
+    try {
+      const localData = localStorage.getItem(STORAGE_KEY);
+      if (localData) {
+        const parsed = JSON.parse(localData) as {
+          notes?: Record<string, StickyNoteItem>
+          lastActiveId?: string
+        };
+        if (parsed.notes && typeof parsed.notes === 'object') {
+          localNotes = parsed.notes;
+          localLastId = parsed.lastActiveId || '';
         }
       }
-      catch (e: unknown) {
-        logger.debug('StickyNotes', '从 localStorage 加载便签失败', e);
-      }
+    }
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '从 localStorage 加载便签失败', e);
     }
 
-    if (Object.keys(loadedNotes).length === 0) {
-      try {
-        const dbData = await fasty.db.get('sticky-notes', 'notes_v3');
-        if (dbData && typeof dbData === 'string') {
-          const parsed = JSON.parse(dbData);
-          if (parsed.notes && typeof parsed.notes === 'object') {
-            loadedNotes = parsed.notes;
-            lastId = parsed.lastActiveId || '';
-          }
+    try {
+      const dbData = await fasty.db.get('sticky-notes', 'notes_v3');
+      if (dbData && typeof dbData === 'string') {
+        const parsed = JSON.parse(dbData) as {
+          notes?: Record<string, StickyNoteItem>
+          lastActiveId?: string
+        };
+        if (parsed.notes && typeof parsed.notes === 'object') {
+          dbNotes = parsed.notes;
+          if (parsed.lastActiveId && !lastId)
+            lastId = parsed.lastActiveId;
         }
       }
-      catch (e: unknown) {
-        logger.debug('StickyNotes', '从 SQLite 加载便签失败', e);
-      }
     }
+    catch (e: unknown) {
+      logger.debug('StickyNotes', '从 SQLite 加载便签失败', e);
+    }
+
+    // localStorage 通常最新（父窗 saveAllData 同步写入），放最后以同 updatedAt 时胜出
+    const loadedNotes = mergeNotePools(dbNotes, pluginNotes, localNotes);
+    if (localLastId)
+      lastId = localLastId;
 
     allNotes.value = loadedNotes;
 

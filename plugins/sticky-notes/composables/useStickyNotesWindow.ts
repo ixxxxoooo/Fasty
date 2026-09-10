@@ -85,7 +85,16 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
     showHistory.value = false;
 
     try {
-      const pluginUrl = `/#/plugin/sticky-notes?noteId=${encodeURIComponent(newId)}&color=${encodeURIComponent(nextColor)}&blank=1&manage=1`;
+      // 携带最新 stickyNotes，避免新窗 loadPluginData 读到防抖未刷完的陈旧 SQLite
+      const dataPayload = encodeURIComponent(
+        JSON.stringify({
+          stickyNotes: {
+            notes: allNotes.value,
+            lastActiveId: newId,
+          },
+        }),
+      );
+      const pluginUrl = `/#/plugin/sticky-notes?noteId=${encodeURIComponent(newId)}&color=${encodeURIComponent(nextColor)}&blank=1&manage=1&data=${dataPayload}`;
       await createStickyWindow(pluginUrl);
     }
     catch (e: unknown) {

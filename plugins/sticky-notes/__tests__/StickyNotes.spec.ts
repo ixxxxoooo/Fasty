@@ -3,7 +3,8 @@ import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMarkdown } from '@/composables/useMarkdown';
 import { mountWithI18n } from '@/utils/testUtils';
-import { normalizeQueryParam, resolveStickyNotesQuery } from '../composables/useStickyNotesData';
+import { mergeNotePools, normalizeQueryParam, resolveStickyNotesQuery } from '../composables/useStickyNotesData';
+import { buildNoteInlineStyle } from '../composables/useStickyNotesTheme';
 import { DEFAULT_SETTINGS, getColorTheme, getNextRandomColor, NOTE_COLORS } from '../constants';
 import StickyNotes from '../StickyNotes.vue';
 
@@ -57,22 +58,93 @@ describe('stickyNotes 便签核心逻辑与组件测试', () => {
     expect(normalizeQueryParam([null, 'purple'])).toBe('purple');
   });
 
-  it('resolveStickyNotesQuery 在 route 缺失时应从 location.hash 兜底解析 color/blank', () => {
+  it('resolveStickyNotesQuery 应合并 route 与 hash，避免仅有 noteId 时丢掉 blank/color', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/plugin/sticky-notes?noteId=note-abc&color=green&blank=1&manage=1';
 
-    const resolved = resolveStickyNotesQuery(null);
-    expect(resolved.noteId).toBe('note-abc');
-    expect(resolved.color).toBe('green');
-    expect(resolved.blank).toBe('1');
-
-    const fromRoute = resolveStickyNotesQuery({
-      query: { noteId: 'note-from-route', color: 'blue', blank: '1' },
+    expect(resolveStickyNotesQuery(null)).toEqual({
+      blank: '1',
+      noteId: 'note-abc',
+      color: 'green',
     });
-    expect(fromRoute.noteId).toBe('note-from-route');
-    expect(fromRoute.color).toBe('blue');
+
+    // route 残缺（只有 noteId）时，必须从 hash 补全 blank/color
+    expect(
+      resolveStickyNotesQuery({
+        query: { noteId: 'note-from-route' },
+      }),
+    ).toEqual({
+      blank: '1',
+      noteId: 'note-from-route',
+      color: 'green',
+    });
+
+    expect(
+      resolveStickyNotesQuery({
+        query: { noteId: 'note-full', color: 'blue', blank: '1' },
+      }),
+    ).toEqual({
+      blank: '1',
+      noteId: 'note-full',
+      color: 'blue',
+    });
 
     window.location.hash = originalHash;
+  });
+
+  it('mergeNotePools 应按 updatedAt 合并，local 新色不被陈旧 pluginData 覆盖', () => {
+    const stale = {
+      'note-1': {
+        id: 'note-1',
+        content: 'old',
+        colorId: 'yellow',
+        createdAt: 1,
+        updatedAt: 10,
+      },
+    };
+    const fresh = {
+      'note-1': {
+        id: 'note-1',
+        content: '',
+        colorId: 'green',
+        createdAt: 1,
+        updatedAt: 20,
+      },
+      'note-2': {
+        id: 'note-2',
+        content: '',
+        colorId: 'rose',
+        createdAt: 2,
+        updatedAt: 2,
+      },
+    };
+    const merged = mergeNotePools(stale, fresh);
+    expect(merged['note-1'].colorId).toBe('green');
+    expect(merged['note-2'].colorId).toBe('rose');
+  });
+
+  it('buildNoteInlineStyle 必须直接写入 backgroundColor，避免透明毛玻璃同色', () => {
+    const light = buildNoteInlineStyle(
+      { id: 'n1', content: '', colorId: 'green', createdAt: 1, updatedAt: 1 },
+      100,
+      false,
+    );
+    expect(light.backgroundColor).toBe('#DFF3E4');
+    expect(light.color).toBe('#1C3E27');
+
+    const dark = buildNoteInlineStyle(
+      { id: 'n1', content: '', colorId: 'green', createdAt: 1, updatedAt: 1 },
+      100,
+      true,
+    );
+    expect(dark.backgroundColor).toBe('#15291C');
+
+    const rose = buildNoteInlineStyle(
+      { id: 'n2', content: '', colorId: 'rose', createdAt: 1, updatedAt: 1 },
+      100,
+      false,
+    );
+    expect(rose.backgroundColor).not.toBe(light.backgroundColor);
   });
 
   it('getColorTheme 应能正确返回对应的颜色主题或回退到经典黄', () => {
@@ -114,6 +186,10 @@ describe('stickyNotes 便签核心逻辑与组件测试', () => {
     // 验证组件存在与悬浮条
     expect(wrapper.exists()).toBe(true);
     expect(wrapper.find('.sticky-floating-bar').exists()).toBe(true);
+
+    // 验证容器写入了实色 backgroundColor（不能依赖易失效的 CSS 变量）
+    const containerStyle = wrapper.find('.sticky-container').attributes('style') || '';
+    expect(containerStyle).toMatch(/background-color:\s*rgb|#/i);
 
     // 验证 TipTap 编辑器容器存在，无需预览/编辑切换
     expect(wrapper.find('.tiptap-wrapper').exists()).toBe(true);
