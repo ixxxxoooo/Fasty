@@ -29,6 +29,16 @@ const router = createRouter({
       component: () => import('@/views/tools/ScreenshotEditor.vue'),
     },
     {
+      path: '/screenshot-select',
+      name: 'screenshot-select',
+      component: () => import('@/views/tools/ScreenshotSelect.vue'),
+    },
+    {
+      path: '/screenshot-overlay',
+      name: 'screenshot-overlay',
+      component: () => import('@/views/tools/ScreenshotOverlay.vue'),
+    },
+    {
       path: '/pin',
       name: 'pin',
       component: () => import('@/views/pin/PinView.vue'),

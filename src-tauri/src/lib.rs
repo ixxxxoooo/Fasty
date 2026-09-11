@@ -721,8 +721,11 @@ pub fn run() {
             commands::image_assets::save_image_file,
             // ═══ 截图 (9) ═══
             commands::screenshot::capture_area,
+            commands::screenshot::capture_area_frozen,
             commands::screenshot::capture_fullscreen,
             commands::screenshot::capture_window,
+            commands::screenshot::capture_full_display_frozen,
+            commands::screenshot::crop_screenshot,
             commands::screenshot::get_image_dimensions,
             commands::screenshot::read_image_as_base64,
             commands::screenshot::save_base64_image,
@@ -730,6 +733,7 @@ pub fn run() {
             commands::screenshot::get_screenshot_history,
             commands::screenshot::delete_screenshot,
             commands::screenshot::open_screenshot_editor,
+            commands::screenshot::open_frozen_overlay,
             // ═══ 系统增强 (3) ═══
             show_notification_with_id,
             get_disk_info,

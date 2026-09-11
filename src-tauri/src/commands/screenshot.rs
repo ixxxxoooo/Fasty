@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use crate::services::screenshot_capture::{self, CaptureMode};
 
 use crate::commands::db::{db_list_sync, db_put_sync, db_remove_sync};
@@ -28,6 +29,22 @@ pub struct CaptureResult {
     pub path: String,
     pub width: u32,
     pub height: u32,
+}
+
+/// 冻结截取的全屏画面（物理像素坐标系，用于全屏选择层展示与裁切）
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct FrozenScreen {
+    /// 全屏图片文件路径
+    pub image_path: String,
+    /// 显示器原点（物理像素，主屏为 0）
+    pub x: i32,
+    pub y: i32,
+    /// 全屏图片物理宽度
+    pub width: u32,
+    /// 全屏图片物理高度
+    pub height: u32,
+    /// 显示器缩放系数
+    pub scale_factor: f64,
 }
 
 /// 截图历史记录
@@ -182,6 +199,183 @@ pub async fn capture_fullscreen(app: tauri::AppHandle, plugin_id: Option<String>
 pub async fn capture_window(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     capture_and_record(app, CaptureMode::Window).await
+}
+
+/// 冻结截取主屏全屏画面，供全屏选择层展示与后续原位裁切。
+///
+/// 使用系统 `screencapture -x`（非交互、静音），返回图片路径与显示器物理信息，
+/// 由前端在全屏选择层中拖选后调用 `crop_screenshot` 得到精确选区坐标。
+#[tauri::command]
+pub async fn capture_full_display_frozen(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+) -> Result<FrozenScreen, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    tauri::async_runtime::spawn_blocking(move || capture_full_display_frozen_inner(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// 内部：冻结截取主屏全屏画面（同步）
+fn capture_full_display_frozen_inner(app: &tauri::AppHandle) -> Result<FrozenScreen, String> {
+    let path = new_screenshot_path()?;
+    let out = Command::new("/usr/sbin/screencapture")
+        .args(["-x"])
+        .arg(&path)
+        .output()
+        .map_err(|e| format!("无法启动系统截图: {e}"))?;
+    if !out.status.success() || !path.is_file() {
+        let _ = fs::remove_file(&path);
+        return Err("截取全屏失败或缺少屏幕录制权限 / Screen capture failed".into());
+    }
+    let (width, height) =
+        image::image_dimensions(&path).map_err(|e| format!("读取全屏尺寸失败: {e}"))?;
+    let mon = app
+        .primary_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or("未找到主显示器 / No primary monitor")?;
+    Ok(FrozenScreen {
+        image_path: path.to_string_lossy().into_owned(),
+        x: mon.position().x,
+        y: mon.position().y,
+        width,
+        height,
+        scale_factor: mon.scale_factor(),
+    })
+}
+
+/// 创建全屏选择层窗口（前端选择层负责拖选、裁切并原位打开冻结编辑层）
+fn open_select_window(app: &tauri::AppHandle, full: &FrozenScreen) -> Result<String, String> {
+    app.asset_protocol_scope()
+        .allow_file(&full.image_path)
+        .map_err(|e| e.to_string())?;
+    let sf = if full.scale_factor > 0.0 { full.scale_factor } else { 2.0 };
+    let label = format!(
+        "screenshot-select-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+    );
+    let encoded = urlencoding::encode(&full.image_path);
+    let url = format!(
+        "/#/screenshot-select?file={encoded}&x={}&y={}&w={}&h={}&sf={sf}",
+        full.x, full.y, full.width, full.height
+    );
+    let logical_w = ((full.width as f64 / sf).round() as u32).max(1);
+    let logical_h = ((full.height as f64 / sf).round() as u32).max(1);
+
+    match tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
+        .title("Screenshot Select")
+        .inner_size(logical_w as f64, logical_h as f64)
+        .decorations(false)
+        .transparent(true)
+        .resizable(false)
+        .shadow(false)
+        .visible(false)
+        .focused(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .build()
+    {
+        Ok(window) => {
+            let position = tauri::PhysicalPosition::new(full.x, full.y);
+            if let Err(error) = window.set_position(position) {
+                let _ = window.destroy();
+                return Err(error.to_string());
+            }
+            log::info!("全屏选择层已创建，等待首帧: {label} ({logical_w}x{logical_h})");
+            Ok(label)
+        }
+        Err(e) => Err(format!("创建全屏选择层失败: {e}")),
+    }
+}
+
+/// 快捷键链路：区域截图（冻结模式）— 隐藏主窗口 → 冻结主屏 → 打开全屏选择层。
+///
+/// 后续裁切与原位冻结编辑层由选择层前端自动接管，无需在此等待。
+#[tauri::command]
+pub async fn capture_area_frozen(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    if let Some(win) = app.get_webview_window("launcher") {
+        let _ = win.hide();
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        // 给窗口隐藏一个合成帧的时间，避免把主窗口截进冻结图
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let full = capture_full_display_frozen_inner(&app)?;
+        open_select_window(&app, &full)?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 从全屏冻结图中按物理像素坐标裁切出选区，并写入历史与系统剪贴板。
+///
+/// # 参数
+/// - `path`: 全屏冻结图路径
+/// - `x` / `y`: 选区左上角（绝对物理像素）
+/// - `width` / `height`: 选区物理宽高
+#[tauri::command]
+pub async fn crop_screenshot(
+    app: tauri::AppHandle,
+    path: String,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+    plugin_id: Option<String>,
+) -> Result<CaptureResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    if width == 0 || height == 0 || x > i32::MAX as u32 || y > i32::MAX as u32 {
+        return Err("非法裁切区域 / Invalid crop bounds".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let out_path = new_screenshot_path()?;
+        let source = image::open(&path).map_err(|e| format!("读取全屏图失败: {e}"))?;
+        let src_w = source.width();
+        let src_h = source.height();
+        // 防御性夹紧，避免越界
+        let cx = x.min(src_w);
+        let cy = y.min(src_h);
+        let cw = width.min(src_w.saturating_sub(cx));
+        let ch = height.min(src_h.saturating_sub(cy));
+        if cw == 0 || ch == 0 {
+            return Err("选区为空 / Empty selection".into());
+        }
+        let cropped = source.crop_imm(cx, cy, cw, ch);
+        cropped
+            .save_with_format(&out_path, image::ImageFormat::Png)
+            .map_err(|e| format!("保存裁切图失败: {e}"))?;
+
+        let out_str = out_path.to_string_lossy().into_owned();
+        let bg = out_str.clone();
+        queue_history(app, bg);
+        Ok(CaptureResult { path: out_str, width: cw, height: ch })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 打开原位冻结编辑层窗口，固定在选区物理坐标处（含下方悬浮编辑栏高度）。
+///
+/// 与 `open_editor_window` 类似，但窗口被放置在选区原位而非屏幕中央。
+#[tauri::command]
+pub async fn open_frozen_overlay(
+    app: tauri::AppHandle,
+    path: String,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || open_frozen_overlay_inner(&app, &path, x, y, width, height))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// 获取指定图片的原始宽高 (width, height)
@@ -398,5 +592,89 @@ pub fn open_editor_window(
             Ok(label)
         }
         Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
+    }
+}
+
+/// 悬浮编辑栏高度（逻辑像素）
+const OVERLAY_TOOLBAR_H: f64 = 64.0;
+
+/// 定位包含指定物理坐标点的显示器（与 `monitor_under_cursor` 相同的物理坐标判定逻辑）
+fn monitor_at(app: &tauri::AppHandle, px: i32, py: i32) -> Option<(i32, i32, f64)> {
+    let monitors = app.available_monitors().ok()?;
+    if monitors.is_empty() {
+        let mon = app.primary_monitor().ok().flatten()?;
+        return Some((mon.position().x, mon.position().y, mon.scale_factor()));
+    }
+    for mon in monitors {
+        let pos = mon.position();
+        let size = mon.size();
+        if point_in_monitor(px, py, pos.x, pos.y, size.width, size.height) {
+            return Some((pos.x, pos.y, mon.scale_factor()));
+        }
+    }
+    let mon = app.primary_monitor().ok().flatten()?;
+    Some((mon.position().x, mon.position().y, mon.scale_factor()))
+}
+
+/// 内部：创建原位冻结编辑层 WebviewWindow
+pub fn open_frozen_overlay_inner(
+    app: &tauri::AppHandle,
+    path: &str,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Result<String, String> {
+    app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
+    if width == 0 || height == 0 {
+        return Err("非法冻结区域 / Invalid overlay bounds".into());
+    }
+    let (mon_x, mon_y, sf) = monitor_at(app, x + (width / 2) as i32, y + (height / 2) as i32)
+        .ok_or("未找到显示器 / No monitor found")?;
+
+    let label = format!(
+        "screenshot-overlay-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+    );
+    // 窗口宽度至少容纳悬浮编辑栏，窄选区时向右扩展透明区域承载编辑栏
+    let overlay_w = (width as f64 / sf).max(320.0);
+    let overlay_h = height as f64 / sf;
+    let total_h = overlay_h + OVERLAY_TOOLBAR_H;
+    let encoded = urlencoding::encode(path);
+    let url = format!("/#/screenshot-overlay?file={encoded}&w={overlay_w}&h={overlay_h}");
+
+    let logical_x = (x - mon_x) as f64 / sf;
+    let logical_y = (y - mon_y) as f64 / sf;
+
+    match tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
+        .title("Screenshot Overlay")
+        .inner_size(overlay_w.round(), total_h.round())
+        .min_inner_size(120.0, 120.0)
+        .decorations(false)
+        .transparent(true)
+        .resizable(false)
+        .shadow(false)
+        .visible(false)
+        .focused(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .build()
+    {
+        Ok(window) => {
+            let position = tauri::PhysicalPosition::new(
+                mon_x + (logical_x * sf).round() as i32,
+                mon_y + (logical_y * sf).round() as i32,
+            );
+            if let Err(error) = window.set_position(position) {
+                let _ = window.destroy();
+                return Err(error.to_string());
+            }
+            log::info!("原位冻结编辑层已创建，等待首帧: {label} ({overlay_w}x{total_h})");
+            Ok(label)
+        }
+        Err(e) => Err(format!("创建冻结编辑层窗口失败: {e}")),
     }
 }

@@ -43,7 +43,7 @@
 
           /* 裸壳窗口保持透明（pin / super-panel / screenshot-editor / desktop-pet / sticky-notes 等） */
           var h = location.hash || '';
-          if (/^#\/(pin|super-panel|screenshot-editor|desktop-pet|plugin\/sticky-notes)/.test(h)) {
+          if (/^#\/(pin|super-panel|screenshot-editor|screenshot-select|screenshot-overlay|desktop-pet|plugin\/sticky-notes)(\/|\?|$)/.test(h)) {
             root.classList.add('is-bare-shell');
           } else {
             /* 非裸壳窗口：实色打底，完全覆盖 HudWindow 毛玻璃效果 */

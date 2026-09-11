@@ -671,6 +671,24 @@ export default {
     ocrResizeHint: 'Drag to resize',
   },
 
+  // ─── Screenshot Select (frozen fullscreen selection) ───
+  screenshotSelect: {
+    dragHint: 'Drag to select a region',
+    cancelHint: 'Esc or right-click to cancel',
+    releaseHint: 'Release to capture',
+  },
+
+  // ─── Screenshot Overlay (in-place frozen editor) ───
+  screenshotOverlay: {
+    title: 'Screenshot',
+    copy: 'Copy (⌘C)',
+    save: 'Save (⌘S)',
+    pin: 'Pin to Desktop',
+    ocr: 'OCR Text',
+    close: 'Close (Esc)',
+    pinDone: 'Pinned',
+  },
+
   // ─── JSON Formatter ───
   jsonFormatter: {
     title: 'JSON Formatter',

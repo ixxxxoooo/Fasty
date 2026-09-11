@@ -667,6 +667,24 @@ export default {
     ocrResizeHint: '拖拽调整宽度',
   },
 
+  // ─── 截图选区（冻结全屏选择层） ───
+  screenshotSelect: {
+    dragHint: '拖动框选截图区域',
+    cancelHint: '按 Esc 或右键取消',
+    releaseHint: '松开完成截图',
+  },
+
+  // ─── 截图冻结编辑层（原位悬浮编辑） ───
+  screenshotOverlay: {
+    title: '截图',
+    copy: '复制 ⌘C',
+    save: '保存 ⌘S',
+    pin: '钉住到桌面',
+    ocr: 'OCR 识别',
+    close: '关闭 Esc',
+    pinDone: '已钉住',
+  },
+
   // ─── JSON 格式化 ───
   jsonFormatter: {
     title: 'JSON 格式化',
