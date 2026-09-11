@@ -1,9 +1,16 @@
 // @author ixxxxoooo
-// 原生图片面板：后台解码，主线程创建和展示；系统颜色随主题自动适配。
+// 原生图片面板：后台解码，主线程创建和展示；工具栏对齐截图标注栏（方角、加高）。
 #import "image-pin.h"
 #import <ImageIO/ImageIO.h>
 #import <QuartzCore/QuartzCore.h>
 NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
+
+// 钉图工具栏尺寸（与截图标注栏一致）
+static const CGFloat kPinBtn = 32.0;
+static const CGFloat kPinBarH = 40.0;
+static const CGFloat kPinPad = 6.0;
+static const CGFloat kPinGap = 2.0;
+
 @interface FastyImagePanel : NSPanel @end
 @implementation FastyImagePanel
 - (BOOL)canBecomeKeyWindow { return YES; }
@@ -15,7 +22,7 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 - (void)cancelOperation:(id)sender { [self close]; }
 @end
 
-// 圆形磨砂按钮：按背景亮度自适应（亮背景→深色磨砂+白图标，暗背景→浅色磨砂+深图标）。
+// 方角按钮：与截图标注工具栏一致（无圆角磨砂球）
 @interface FastyPinButton : NSButton
 - (void)applyBackgroundLuminance:(CGFloat)luminance;
 @end
@@ -33,10 +40,15 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
     CGFloat panelW = self.panelOpen ? size.width - imageWidth : 0;
     self.imageView.frame = NSMakeRect(0, 0, imageWidth, size.height);
     if (self.panelOpen) self.ocrPanel.frame = NSMakeRect(imageWidth, 0, panelW, size.height);
-    const CGFloat buttonSize = 24, gap = 5, margin = 8;
+    // 工具栏贴在图片下边缘居中（方角条）
     NSUInteger count = self.toolbar.arrangedSubviews.count;
-    CGFloat toolbarWidth = count ? count * buttonSize + (count - 1) * gap : 0;
-    self.toolbar.frame = NSMakeRect(MAX(0, imageWidth - toolbarWidth - margin), MAX(0, size.height - buttonSize - margin), toolbarWidth, buttonSize);
+    CGFloat innerW = count * kPinBtn + (count > 0 ? (count - 1) * kPinGap : 0);
+    CGFloat toolbarWidth = innerW + kPinPad * 2;
+    CGFloat toolbarHeight = kPinBarH;
+    self.toolbar.frame = NSMakeRect(MAX(0, (imageWidth - toolbarWidth) / 2.0),
+                                    kPinPad,
+                                    toolbarWidth,
+                                    toolbarHeight);
     if (self.panelOpen) {
         const CGFloat headerH = 30;
         self.panelTitle.frame = NSMakeRect(12, size.height - headerH + 7, MAX(0, panelW - 76), 16);
@@ -101,8 +113,12 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
     return 0.2126 * pixel[0] / 255.0 + 0.7152 * pixel[1] / 255.0 + 0.0722 * pixel[2] / 255.0;
 }
 - (void)refreshToolbarAppearance {
-    CGFloat luminance = [self luminanceBehindToolbar];
-    for (FastyPinButton *button in self.toolbar.arrangedSubviews) [button applyBackgroundLuminance:luminance];
+    // 白底圆角条固定样式（与标注栏一致）
+    if (self.toolbar.wantsLayer) {
+        self.toolbar.layer.backgroundColor = [NSColor colorWithCalibratedWhite:1.0 alpha:0.98].CGColor;
+        self.toolbar.layer.cornerRadius = 10;
+    }
+    for (FastyPinButton *button in self.toolbar.arrangedSubviews) [button applyBackgroundLuminance:1.0];
 }
 - (NSMenu *)contextMenu {
     NSMenu *menu = [NSMenu new];
@@ -124,9 +140,11 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
     if (!self.hintLabel) return;
     self.hintLabel.stringValue = text ?: @"";
     [self.hintLabel sizeToFit];
-    NSSize size = self.window.contentView.bounds.size;
-    CGFloat imageWidth = self.panelOpen ? MAX(64, size.width - self.panelWidth) : size.width;
-    self.hintLabel.frame = NSMakeRect((imageWidth - self.hintLabel.frame.size.width - 16) / 2.0, size.height - 46, self.hintLabel.frame.size.width + 16, 22);
+    CGFloat imageWidth = self.imageView.bounds.size.width;
+    CGFloat imageHeight = self.imageView.bounds.size.height;
+    self.hintLabel.frame = NSMakeRect((imageWidth - self.hintLabel.frame.size.width - 16) / 2.0,
+                                      imageHeight - 46,
+                                      self.hintLabel.frame.size.width + 16, 22);
     self.hintLabel.hidden = NO;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideHint) object:nil];
     [self performSelector:@selector(hideHint) withObject:nil afterDelay:0.9];
@@ -189,39 +207,32 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 }
 @end
 
-// 圆形磨砂按钮：按背景亮度自适应（亮背景→深色磨砂+白图标，暗背景→浅色磨砂+深图标）。
+// 方角图标按钮（对齐截图标注栏）
 @implementation FastyPinButton {
-    NSVisualEffectView *_frost;
-    NSView *_tint;
     NSImageView *_icon;
     NSTrackingArea *_hoverTracking;
     BOOL _hovering;
     BOOL _lightBackground;
 }
 - (instancetype)initWithSymbol:(NSString *)symbol description:(NSString *)description {
-    self = [super initWithFrame:NSMakeRect(0, 0, 24, 24)];
+    self = [super initWithFrame:NSMakeRect(0, 0, kPinBtn, kPinBtn)];
     if (self) {
         self.bordered = NO;
         self.bezelStyle = NSBezelStyleShadowlessSquare;
         self.imagePosition = NSImageOnly;
         self.title = @"";
         self.wantsLayer = YES;
-        self.layer.masksToBounds = NO;
-        _frost = [[NSVisualEffectView alloc] initWithFrame:self.bounds];
-        _frost.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-        _frost.state = NSVisualEffectStateActive;
-        _frost.wantsLayer = YES;
-        _frost.layer.masksToBounds = YES;
-        _frost.layer.borderWidth = 0.5;
-        [self addSubview:_frost];
-        _tint = [[NSView alloc] initWithFrame:self.bounds];
-        _tint.wantsLayer = YES;
-        _tint.layer.masksToBounds = YES;
-        [self addSubview:_tint];
-        NSImage *image;
+        self.layer.cornerRadius = 0;
+        self.layer.masksToBounds = YES;
+        NSImage *image = nil;
         if (@available(macOS 11.0, *)) {
             image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:description];
-            image = [image imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightSemibold]];
+            if (!image && [symbol isEqualToString:@"doc.on.clipboard"])
+                image = [NSImage imageWithSystemSymbolName:@"doc.on.doc" accessibilityDescription:description];
+            NSImageSymbolConfiguration *cfg =
+                [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium scale:NSImageSymbolScaleMedium];
+            image = [image imageWithSymbolConfiguration:cfg] ?: image;
+            image.template = YES;
         } else {
             image = [NSImage imageNamed:NSImageNameActionTemplate];
         }
@@ -233,31 +244,22 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
     }
     return self;
 }
-// 亮背景用深色磨砂 + 白图标；暗背景用浅色磨砂 + 深图标，保证两种背景下都高辨识。
 - (void)applyBackgroundLuminance:(CGFloat)luminance {
-    _lightBackground = luminance > 0.6;
-    _frost.material = _lightBackground ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialPopover;
-    _tint.layer.backgroundColor = (_lightBackground ? [NSColor colorWithWhite:0.0 alpha:0.5] : [NSColor colorWithWhite:1.0 alpha:0.72]).CGColor;
-    _icon.contentTintColor = _lightBackground ? NSColor.whiteColor : [NSColor colorWithWhite:0.12 alpha:1.0];
+    _lightBackground = luminance > 0.55;
+    // 白底条用深色图标；OCR 侧栏等深色场景用白图标
+    _icon.contentTintColor = _lightBackground
+        ? [NSColor colorWithCalibratedWhite:0.22 alpha:1.0]
+        : NSColor.whiteColor;
     [self updateAppearance];
 }
-// 忽略子视图命中，保证点击落在按钮本身触发 action。
 - (NSView *)hitTest:(NSPoint)point {
     NSPoint local = [self convertPoint:point fromView:self.superview];
     return NSPointInRect(local, self.bounds) ? self : nil;
 }
 - (void)layout {
     [super layout];
-    // 始终取居中正方形，保证任何尺寸下都是正圆而非椭圆。
-    CGFloat side = MIN(NSWidth(self.bounds), NSHeight(self.bounds));
-    NSRect square = NSMakeRect(NSMidX(self.bounds) - side / 2.0, NSMidY(self.bounds) - side / 2.0, side, side);
-    _frost.frame = square;
-    _tint.frame = square;
-    _icon.frame = square;
-    CGFloat radius = side / 2.0;
-    self.layer.cornerRadius = radius;
-    _frost.layer.cornerRadius = radius;
-    _tint.layer.cornerRadius = radius;
+    _icon.frame = self.bounds;
+    self.layer.cornerRadius = 6;
 }
 - (void)updateTrackingAreas {
     [super updateTrackingAreas];
@@ -270,12 +272,9 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 - (void)setHighlighted:(BOOL)highlighted { [super setHighlighted:highlighted]; [self updateAppearance]; }
 - (void)updateAppearance {
     BOOL active = _hovering || self.isHighlighted;
-    NSColor *ring = _lightBackground ? [NSColor colorWithWhite:1.0 alpha:(active ? 0.6 : 0.3)] : [NSColor colorWithWhite:0.0 alpha:(active ? 0.32 : 0.14)];
-    [CATransaction begin];
-    [CATransaction setAnimationDuration:0.12];
-    self.layer.transform = active ? CATransform3DMakeScale(1.14, 1.14, 1) : CATransform3DIdentity;
-    _frost.layer.borderColor = ring.CGColor;
-    [CATransaction commit];
+    self.layer.backgroundColor = active
+        ? [NSColor colorWithCalibratedRed:0.10 green:0.55 blue:0.95 alpha:0.12].CGColor
+        : [NSColor clearColor].CGColor;
 }
 @end
 
@@ -306,9 +305,21 @@ static NSRect initialFrame(NSDictionary *options, NSWindow *source, NSSize pixel
     }
     screen = screen ?: NSScreen.mainScreen;
     NSDictionary *anchor = options[@"anchor"];
-    if ([anchor isKindOfClass:NSDictionary.class] && source) {
-        NSRect rect = NSMakeRect([anchor[@"x"] doubleValue], source.contentView.bounds.size.height - [anchor[@"y"] doubleValue] - [anchor[@"height"] doubleValue], [anchor[@"width"] doubleValue], [anchor[@"height"] doubleValue]);
-        return [source convertRectToScreen:rect];
+    if ([anchor isKindOfClass:NSDictionary.class]) {
+        BOOL isScreen = [anchor[@"screen"] boolValue];
+        CGFloat w = [anchor[@"width"] doubleValue];
+        CGFloat h = [anchor[@"height"] doubleValue];
+        CGFloat x = [anchor[@"x"] doubleValue];
+        CGFloat y = [anchor[@"y"] doubleValue];
+        if (w >= 1 && h >= 1) {
+            if (isScreen || !source) {
+                // 已是 AppKit 屏幕坐标：原地钉住选区
+                return NSMakeRect(x, y, w, h);
+            }
+            // 相对 source 窗口内容区（截图编辑器 WebView 钉图）
+            NSRect rect = NSMakeRect(x, source.contentView.bounds.size.height - y - h, w, h);
+            return [source convertRectToScreen:rect];
+        }
     }
     CGFloat scale = screen.backingScaleFactor ?: 1;
     NSSize size = NSMakeSize(pixels.width / scale, pixels.height / scale);
@@ -328,12 +339,13 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             NSDictionary *options = [NSJSONSerialization JSONObjectWithData:[[NSString stringWithUTF8String:json] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
             if (!options) { CGImageRelease(image); return 1; }
             NSSize pixels = NSMakeSize(CGImageGetWidth(image), CGImageGetHeight(image));
-            NSImage *nsImage = [[NSImage alloc] initWithCGImage:image size:pixels];
+            NSRect frame = initialFrame(options, (__bridge NSWindow *)sourceWindow, pixels);
+            // 逻辑点尺寸 = 钉图窗口大小，保证 1:1 原位显示
+            NSImage *nsImage = [[NSImage alloc] initWithCGImage:image size:frame.size];
             CGImageRelease(image); image = NULL;
             FastyPinController *owner = [FastyPinController new];
             owner.identifier = options[@"id"]; owner.labels = options[@"labels"]; owner.callback = callback;
             owner.blocks = @[]; owner.selected = [NSMutableIndexSet new];
-            NSRect frame = initialFrame(options, (__bridge NSWindow *)sourceWindow, pixels);
             FastyImagePanel *panel = [[FastyImagePanel alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
             owner.window = panel; owner.baseWidth = frame.size.width; panel.delegate = owner;
             panel.title = owner.labels[@"title"] ?: @""; panel.releasedWhenClosed = NO;
@@ -344,21 +356,23 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             owner.imageAspectSize = frame.size;
 
             NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height)];
-            container.wantsLayer = YES; container.layer.cornerRadius = 10.0; container.layer.masksToBounds = YES;
+            container.wantsLayer = YES;
+            container.layer.cornerRadius = 10;
+            container.layer.masksToBounds = YES;
             panel.contentView = container; owner.container = container;
 
             FastyPinImageView *view = [[FastyPinImageView alloc] initWithFrame:container.bounds];
-            view.owner = owner; view.image = nsImage; view.imageScaling = NSImageScaleProportionallyUpOrDown;
+            view.owner = owner; view.image = nsImage; view.imageScaling = NSImageScaleAxesIndependently;
             view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            view.pixelSize = pixels;
             [container addSubview:view]; owner.imageView = view;
 
-            // 缩放/透明度/置顶状态提示浮层
             NSTextField *hint = [NSTextField labelWithString:@""];
             hint.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold];
             hint.textColor = NSColor.whiteColor;
             hint.alignment = NSTextAlignmentCenter;
             hint.wantsLayer = YES;
-            hint.layer.cornerRadius = 11;
+            hint.layer.cornerRadius = 0;
             hint.layer.backgroundColor = [NSColor colorWithWhite:0.0 alpha:0.62].CGColor;
             hint.hidden = YES;
             hint.autoresizingMask = NSViewMinYMargin;
@@ -368,17 +382,32 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             owner.flipX = NO;
             owner.flipY = NO;
 
-            owner.toolbar = [NSStackView new]; owner.toolbar.hidden = YES; owner.toolbar.orientation = NSUserInterfaceLayoutOrientationHorizontal; owner.toolbar.spacing = 5;
-            for (NSArray *item in @[@[@"copy", @"doc.on.doc"], @[@"edit", @"pencil"], @[@"ocr", @"text.viewfinder"], @[@"close", @"xmark"]]) {
-                NSButton *button = makeButton(owner, item[0], item[1]); [owner.toolbar addArrangedSubview:button];
-                [button.widthAnchor constraintEqualToConstant:24].active = YES;
-                [button.heightAnchor constraintEqualToConstant:24].active = YES;
+            owner.toolbar = [NSStackView new];
+            owner.toolbar.hidden = YES;
+            owner.toolbar.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+            owner.toolbar.spacing = kPinGap;
+            owner.toolbar.alignment = NSLayoutAttributeCenterY;
+            owner.toolbar.edgeInsets = NSEdgeInsetsMake(4, kPinPad, 4, kPinPad);
+            owner.toolbar.wantsLayer = YES;
+            owner.toolbar.layer.cornerRadius = 10;
+            owner.toolbar.layer.backgroundColor = [NSColor colorWithCalibratedWhite:1.0 alpha:0.98].CGColor;
+            owner.toolbar.layer.borderWidth = 1;
+            owner.toolbar.layer.borderColor = [NSColor colorWithCalibratedWhite:0.0 alpha:0.10].CGColor;
+            for (NSArray *item in @[
+                     @[@"copy", @"doc.on.clipboard"],
+                     @[@"edit", @"pencil"],
+                     @[@"ocr", @"text.viewfinder"],
+                     @[@"close", @"xmark"],
+                 ]) {
+                NSButton *button = makeButton(owner, item[0], item[1]);
+                [owner.toolbar addArrangedSubview:button];
+                [button.widthAnchor constraintEqualToConstant:kPinBtn].active = YES;
+                [button.heightAnchor constraintEqualToConstant:kPinBtn].active = YES;
                 if ([item[0] isEqualToString:@"ocr"]) owner.ocrButton = button;
                 if ([item[0] isEqualToString:@"edit"]) owner.editButton = button;
             }
             [view addSubview:owner.toolbar];
 
-            // 右侧 OCR 面板：磨砂侧栏，点 OCR 时窗口向右加宽出现，不遮挡图片。
             NSVisualEffectView *ocrPanel = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(frame.size.width, 0, 280, frame.size.height)];
             ocrPanel.material = NSVisualEffectMaterialPopover;
             ocrPanel.blendingMode = NSVisualEffectBlendingModeBehindWindow;
@@ -402,13 +431,14 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             owner.dismissTextButton = makeButton(owner, @"dismiss", @"xmark"); owner.dismissTextButton.translatesAutoresizingMaskIntoConstraints = YES;
             [(FastyPinButton *)owner.dismissTextButton applyBackgroundLuminance:1.0]; [ocrPanel addSubview:owner.dismissTextButton];
 
-            owner.textCopyButton = makeButton(owner, @"copyText", @"doc.on.doc"); owner.textCopyButton.translatesAutoresizingMaskIntoConstraints = YES;
+            owner.textCopyButton = makeButton(owner, @"copyText", @"doc.on.clipboard"); owner.textCopyButton.translatesAutoresizingMaskIntoConstraints = YES;
             owner.textCopyButton.toolTip = owner.labels[@"copy"];
             [(FastyPinButton *)owner.textCopyButton applyBackgroundLuminance:1.0]; [ocrPanel addSubview:owner.textCopyButton];
 
             [owner layoutOverlays];
             if (!FastyPins) FastyPins = [NSMutableDictionary new];
             FastyPins[owner.identifier] = owner;
+            [panel setFrame:frame display:YES];
             [panel orderFrontRegardless]; [container displayIfNeeded]; [CATransaction flush];
             return 0;
         } @catch (NSException *exception) {

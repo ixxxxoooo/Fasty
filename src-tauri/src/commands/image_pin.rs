@@ -16,6 +16,9 @@ pub struct PinAnchor {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    /// true = 已是 AppKit 屏幕坐标（原地钉图）；false = 相对 source 窗口内容区
+    #[serde(default)]
+    pub screen: bool,
 }
 #[derive(Clone, Deserialize, Serialize)]
 pub struct PinOptions {
@@ -106,7 +109,7 @@ impl Drop for DecodedImage {
 
 /// 供原生截图覆盖层调用：无 WebView 场景下直接打开原生钉图面板。
 ///
-/// 复用 `open_pin_inner`，但 source 窗口为 nil，钉图居中显示。
+/// 若 `options.anchor.screen == true`，按屏幕坐标原地钉住；否则居中显示。
 pub async fn open_pin_for_native(
     app: &tauri::AppHandle,
     options: PinOptions,

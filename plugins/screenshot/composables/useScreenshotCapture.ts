@@ -48,8 +48,7 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
 
       // 区域/窗口截图：Snipaste 式原生覆盖层（内存捕获 → 冻结框选 → 原位编辑标注）
       // 交互完全由 AppKit 完成，不经过 WebView；取消/关闭后恢复插件窗口
-      await invoke('capture_area_native', { mode, pluginId: 'screenshot' });
-      await loadHistory();
+      await invoke('capture_area_native', { mode, purpose: 'edit', pluginId: 'screenshot' });
       await win.show();
     }
     catch (e: unknown) {

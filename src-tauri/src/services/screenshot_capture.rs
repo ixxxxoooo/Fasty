@@ -13,18 +13,12 @@ impl Drop for CaptureGuard {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub enum CaptureMode {
-    Area,
-    Window,
-    Fullscreen,
-}
-
 pub fn unique_image_path(directory: &Path) -> PathBuf {
     directory.join(format!("screenshot_{}.png", uuid::Uuid::new_v4()))
 }
 
-pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<PathBuf, String> {
+/// 全屏截图：ScreenCaptureKit 优先，不可用时回退系统 screencapture。
+pub async fn capture_fullscreen(path: PathBuf) -> Result<PathBuf, String> {
     if CAPTURING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
@@ -34,7 +28,7 @@ pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<PathBuf, String
     let guard = CaptureGuard;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let result = capture_blocking(mode, &path);
+        let result = capture_fullscreen_blocking(&path);
         if result.is_err() {
             let _ = std::fs::remove_file(&path);
         }
@@ -44,10 +38,10 @@ pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<PathBuf, String
     .map_err(|e| format!("Screenshot worker failed: {e}"))?
 }
 
-fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<(), String> {
-    log::info!("Screenshot capture started: {mode:?}");
+fn capture_fullscreen_blocking(path: &Path) -> Result<(), String> {
+    log::info!("Fullscreen capture started");
     #[cfg(target_os = "macos")]
-    if matches!(mode, CaptureMode::Fullscreen) {
+    {
         let path_c =
             std::ffi::CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
         // 原生回调负责超时后释放对象，不再向已过期的目标文件写入。
@@ -60,13 +54,8 @@ fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<(), String> {
         }
         log::info!("ScreenCaptureKit unavailable; using system screencapture");
     }
-    let args: &[&str] = match mode {
-        CaptureMode::Area => &["-i", "-s", "-x"],
-        CaptureMode::Window => &["-i", "-w", "-x"],
-        CaptureMode::Fullscreen => &["-m", "-x"],
-    };
     let output = Command::new("/usr/sbin/screencapture")
-        .args(args)
+        .args(["-m", "-x"])
         .arg(path)
         .output()
         .map_err(|e| format!("Could not start system screenshot: {e}"))?;
@@ -101,7 +90,8 @@ extern "C" {
     fn fasty_capture_display_image(display_id: u32) -> *mut std::ffi::c_void;
     fn fasty_image_release(image: *mut std::ffi::c_void);
     fn fasty_display_id_under_cursor() -> u32;
-    fn fasty_get_window_frames(path: *const std::ffi::c_char, display_id: u32) -> i32;
+    fn fasty_get_window_frames(display_id: u32) -> *mut std::ffi::c_char;
+    fn fasty_free_string(value: *mut std::ffi::c_char);
 }
 
 /// 捕获指定显示器整屏为内存 CGImageRef（已 retain），供原生覆盖层零磁盘使用。
@@ -135,31 +125,24 @@ pub fn release_image(raw: usize) {
 }
 
 /// 获取目标显示器上可见窗口帧（物理像素，左上角原点），供覆盖层吸附与点击选窗。
+///
+/// 原生侧直接返回 JSON 字符串（内存传递，无临时文件往返）。
 pub fn window_frames_json(display_id: u32) -> Vec<serde_json::Value> {
-    let tmp = unique_image_path(&std::env::temp_dir());
-    let tmp_str = tmp.clone();
-    let status = std::thread::spawn(move || {
-        #[cfg(target_os = "macos")]
-        {
-            let path_c =
-                std::ffi::CString::new(tmp_str.to_string_lossy().as_bytes()).unwrap_or_default();
-            unsafe { fasty_get_window_frames(path_c.as_ptr(), display_id) }
+    #[cfg(target_os = "macos")]
+    unsafe {
+        let ptr = fasty_get_window_frames(display_id);
+        if ptr.is_null() {
+            return Vec::new();
         }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = (&tmp_str, display_id);
-            1
-        }
-    })
-    .join()
-    .unwrap_or(1);
-    let data = if status == 0 && tmp.is_file() {
-        std::fs::read_to_string(&tmp).unwrap_or_default()
-    } else {
-        String::new()
-    };
-    let _ = std::fs::remove_file(&tmp);
-    serde_json::from_str(&data).unwrap_or_default()
+        let json = std::ffi::CStr::from_ptr(ptr).to_string_lossy().into_owned();
+        fasty_free_string(ptr);
+        serde_json::from_str(&json).unwrap_or_default()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = display_id;
+        Vec::new()
+    }
 }
 
 #[cfg(test)]

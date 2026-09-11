@@ -106,9 +106,7 @@ export const fasty = {
 
   // 截图
   screenshot: {
-    captureArea: api('captureArea'),
     captureFullscreen: api('captureFullscreen'),
-    captureWindow: api('captureWindow'),
     captureAreaNative: api('captureAreaNative'),
     getImageDimensions: api('getImageDimensions'),
     readImageAsBase64: api('readImageAsBase64'),

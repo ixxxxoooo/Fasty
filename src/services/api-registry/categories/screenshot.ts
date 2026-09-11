@@ -3,20 +3,8 @@
 import type { ApiDefinition, SdkMethodMeta } from '../types';
 
 export const screenshotApi: Record<string, ApiDefinition> = {
-  captureArea: {
-    invoke: 'capture_area',
-    permission: 'screen.capture',
-    injectPluginId: true,
-    mapArgs: () => ({}),
-  },
   captureFullscreen: {
     invoke: 'capture_fullscreen',
-    permission: 'screen.capture',
-    injectPluginId: true,
-    mapArgs: () => ({}),
-  },
-  captureWindow: {
-    invoke: 'capture_window',
     permission: 'screen.capture',
     injectPluginId: true,
     mapArgs: () => ({}),
@@ -25,7 +13,7 @@ export const screenshotApi: Record<string, ApiDefinition> = {
     invoke: 'capture_area_native',
     permission: 'screen.capture',
     injectPluginId: true,
-    mapArgs: (mode?: string) => ({ mode }),
+    mapArgs: (mode?: string, purpose?: string) => ({ mode, purpose }),
   },
   getImageDimensions: {
     invoke: 'get_image_dimensions',
@@ -59,10 +47,8 @@ export const screenshotApi: Record<string, ApiDefinition> = {
 };
 
 export const screenshotSdkMethods: SdkMethodMeta[] = [
-  { method: 'captureArea', path: 'captureArea', params: [] },
   { method: 'captureFullscreen', path: 'captureFullscreen', params: [] },
-  { method: 'captureWindow', path: 'captureWindow', params: [] },
-  { method: 'captureAreaNative', path: 'captureAreaNative', params: ['mode'] },
+  { method: 'captureAreaNative', path: 'captureAreaNative', params: ['mode', 'purpose'] },
   { method: 'getImageDimensions', path: 'getImageDimensions', params: ['path'] },
   { method: 'readImageAsBase64', path: 'readImageAsBase64', params: ['path'] },
   { method: 'saveBase64Image', path: 'saveBase64Image', params: ['data', 'path'] },

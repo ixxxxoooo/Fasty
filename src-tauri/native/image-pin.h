@@ -39,6 +39,8 @@ typedef void (*FastyPinCallback)(const char *identifier, const char *action);
 @end
 @interface FastyPinImageView : NSImageView
 @property(weak) FastyPinController *owner;
+/// 原始像素尺寸（OCR 坐标映射用；NSImage.size 可能是逻辑点）
+@property NSSize pixelSize;
 - (NSRect)rectForBlock:(NSDictionary *)block;
 - (void)applyFlip;
 - (NSPoint)unflipPoint:(NSPoint)point;

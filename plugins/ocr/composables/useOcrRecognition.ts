@@ -74,11 +74,17 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
           break;
         await new Promise(r => setTimeout(r, 16));
       }
-      const res = await invoke<{ path: string, width: number, height: number }>('capture_area');
+      // 区域截图：复用原生 Snipaste 覆盖层的轻量框选模式，框选后返回裁剪图路径
+      const res = await invoke<{ path: string, width: number, height: number } | null>('capture_area_native', {
+        mode: 'area',
+        purpose: 'path',
+      });
       if (disposed || input !== inputSeq)
         return;
       await win.show();
       await win.setFocus();
+      if (!res)
+        return;
       await setImageAndRecognize(res.path, res.width, res.height);
     }
     catch (e: unknown) {

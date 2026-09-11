@@ -14,13 +14,20 @@ typedef NS_ENUM(NSInteger, FastyTool) {
     FastyToolText,
     FastyToolHighlight,
     FastyToolMosaic,
+    FastyToolEraser,
+    FastyToolBlur,
+    FastyToolStep, // 步骤序号标注（1、2、3…）
 };
 
-// 回调：action 0=取消/关闭；1=确认框选（进入编辑态，不关窗）；2=钉住（path 为导出图路径）
+// 回调：action 0=取消/关闭；1=确认框选（进入编辑态，不关窗）；2=钉住（path 为导出图路径）；
+// 3=轻量框选完成（path 为裁剪图导出路径，purpose=path 模式）
 typedef void (*FastyOverlayCallback)(int action, const char *path);
 
-@interface FastyCaptureOverlayPanel : NSPanel
+@interface FastyCaptureOverlayPanel : NSPanel <NSWindowDelegate>
 @end
+
+/// 安全关闭截图覆盖层面板（断委托、清强引用后再 close，避免关闭路径上的自释放崩溃）
+void FastyOverlayDismissPanel(FastyCaptureOverlayPanel *panel);
 
 // 标注形状（由编辑视图管理）
 @interface FastyShape : NSObject
@@ -32,7 +39,9 @@ typedef void (*FastyOverlayCallback)(int action, const char *path);
 @property CGFloat fillAlpha;
 @property CGFloat highlightAlpha;
 @property NSString *text;            // 文字内容
-@property NSMutableArray<NSValue *> *points; // 画笔折线（物理像素）
+@property CGFloat fontSize;          // 文字字号（逻辑点）
+@property NSInteger stepNumber;      // 步骤序号（FastyToolStep）
+@property NSMutableArray<NSValue *> *points; // 画笔/橡皮/马赛克折线（物理像素）
 @end
 
 @class FastyScreenshotEditorView;
@@ -46,8 +55,11 @@ typedef void (*FastyOverlayCallback)(int action, const char *path);
 @property NSRect screenFrame; // 目标显示器 AppKit 逻辑坐标（含 origin，bottom-left）
 @property NSArray<NSDictionary *> *frames;
 @property NSString *mode;
+// 非空表示轻量框选：松开鼠标即裁剪导出到该路径，不进入编辑态
+@property NSString *outputPath;
 @property FastyOverlayCallback callback;
 - (void)setupWithImage:(CGImageRef)image;
+- (NSImage *)displayImage; // 供底层 NSImageView 显示的逻辑尺寸图
 - (void)enterEditMode;
 - (void)cancel;
 @end
@@ -70,6 +82,7 @@ typedef void (*FastyOverlayCallback)(int action, const char *path);
 - (void)saveImage;
 - (void)pinImage;
 - (void)closeView;
+- (void)layoutToolbar;
 @end
 
 extern int fasty_overlay_show(
@@ -79,4 +92,5 @@ extern int fasty_overlay_show(
     double scale,
     const char *framesJson,
     const char *mode,
+    const char *outputPath,
     FastyOverlayCallback callback);

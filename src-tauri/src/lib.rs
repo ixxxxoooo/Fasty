@@ -719,10 +719,8 @@ pub fn run() {
             commands::image_assets::store_image_asset,
             commands::image_assets::copy_image_file,
             commands::image_assets::save_image_file,
-            // ═══ 截图 (11) ═══
-            commands::screenshot::capture_area,
+            // ═══ 截图 (9) ═══
             commands::screenshot::capture_fullscreen,
-            commands::screenshot::capture_window,
             commands::screenshot::get_image_dimensions,
             commands::screenshot::read_image_as_base64,
             commands::screenshot::save_base64_image,

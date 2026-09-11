@@ -96,18 +96,24 @@ pub fn get_cursor_position() -> Result<CursorPosition, String> {
     }
 }
 
-/// 屏幕截图（macOS screencapture 命令）
+/// 区域截图（交互式）— 复用原生 Snipaste 覆盖层，框选后返回图片路径。
 ///
+/// @param app 应用句柄
 /// @param plugin_id 调用方插件 ID
 /// @param save_path 可选保存路径，不传则返回临时文件路径
-/// @returns 截图文件路径
+/// @returns 截图文件路径；用户取消返回错误
 #[tauri::command]
-pub async fn screen_capture(plugin_id: Option<String>, save_path: Option<String>) -> Result<String, String> {
+pub async fn screen_capture(app: AppHandle, plugin_id: Option<String>, save_path: Option<String>) -> Result<String, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     let final_path = save_path.map(std::path::PathBuf::from);
-    // 即使用户指定了已有路径，也先捕获到唯一临时文件，取消绝不返回旧图。
+    // 始终先捕获到唯一临时文件，取消绝不返回旧图。
     let temp = crate::services::screenshot_capture::unique_image_path(&std::env::temp_dir());
-    let path = crate::services::screenshot_capture::capture(crate::services::screenshot_capture::CaptureMode::Area, temp).await?;
+    let captured =
+        crate::commands::screenshot::run_overlay_capture(app, "area", Some(temp)).await?;
+    let path = match captured {
+        Some(result) => result.path,
+        None => return Err("用户取消截图 / Screenshot cancelled".into()),
+    };
     if let Some(target) = final_path {
         let result = tauri::async_runtime::spawn_blocking(move || {
             let copy = std::fs::copy(&path, &target).map_err(|e| e.to_string());
@@ -116,7 +122,7 @@ pub async fn screen_capture(plugin_id: Option<String>, save_path: Option<String>
         }).await.map_err(|e| e.to_string())?;
         return result;
     }
-    Ok(path.to_string_lossy().into_owned())
+    Ok(path)
 }
 
 /// 屏幕取色器 — macOS 使用 NSColorSampler (通过 osascript 调用)

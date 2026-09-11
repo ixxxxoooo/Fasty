@@ -302,14 +302,9 @@
     getCursorPosition: function () { return callApi('getCursorPosition', []); },
     screenCapture: function (savePath) { return callApi('screenCapture', [savePath]); },
     screenColorPick: function () { return callApi('screenColorPick', []); },
-    // ─── 其他 ───
-    captureArea: function () { return callApi('captureArea', []); },
-    // ─── 屏幕 ───
     captureFullscreen: function () { return callApi('captureFullscreen', []); },
-    // ─── 窗口 ───
-    captureWindow: function () { return callApi('captureWindow', []); },
     // ─── 其他 ───
-    captureAreaNative: function (mode) { return callApi('captureAreaNative', [mode]); },
+    captureAreaNative: function (mode, purpose) { return callApi('captureAreaNative', [mode, purpose]); },
     getImageDimensions: function (path) { return callApi('getImageDimensions', [path]); },
     readImageAsBase64: function (path) { return callApi('readImageAsBase64', [path]); },
     saveBase64Image: function (data, path) { return callApi('saveBase64Image', [data, path]); },

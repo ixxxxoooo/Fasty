@@ -18,14 +18,19 @@
 // 图片按比例居中绘制时的实际内容矩形，用于把 OCR 像素坐标映射到视图坐标。
 - (NSRect)imageContentRect {
     NSSize view = self.bounds.size;
-    NSSize pixels = self.image.size;
+    NSSize pixels = self.pixelSize.width > 0 ? self.pixelSize : self.image.size;
     if (pixels.width <= 0 || pixels.height <= 0 || view.width <= 0 || view.height <= 0) return self.bounds;
     CGFloat scale = MIN(view.width / pixels.width, view.height / pixels.height);
+    // 钉图 1:1 铺满时直接用 bounds
+    if (fabs(view.width / pixels.width - view.height / pixels.height) < 0.01
+        || self.imageScaling == NSImageScaleAxesIndependently) {
+        return self.bounds;
+    }
     CGFloat w = pixels.width * scale, h = pixels.height * scale;
     return NSMakeRect((view.width - w) / 2.0, (view.height - h) / 2.0, w, h);
 }
 - (NSRect)rectForBlock:(NSDictionary *)block {
-    NSSize pixels = self.image.size;
+    NSSize pixels = self.pixelSize.width > 0 ? self.pixelSize : self.image.size;
     if (!pixels.width || !pixels.height) return NSZeroRect;
     NSRect content = [self imageContentRect];
     CGFloat x = content.origin.x + [block[@"x"] doubleValue] / pixels.width * content.size.width;

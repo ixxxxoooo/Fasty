@@ -208,29 +208,36 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         std::thread::spawn(move || {
             // 区域/窗口截图：原生覆盖层（Snipaste 式）内部完成隐藏窗口、冻结框选与原位编辑
             if cmd == "area" {
-                let _ = tauri::async_runtime::block_on(
-                    crate::commands::screenshot::capture_area_native(app_clone, Some("area".into()), None),
-                );
+                if let Err(e) = tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_area_native(app_clone, Some("area".into()), None, None),
+                ) {
+                    log::error!("[shortcut] area capture failed: {e}");
+                }
                 return;
             }
             if cmd == "window" {
-                let _ = tauri::async_runtime::block_on(
-                    crate::commands::screenshot::capture_area_native(app_clone, Some("window".into()), None),
-                );
+                if let Err(e) = tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_area_native(app_clone, Some("window".into()), None, None),
+                ) {
+                    log::error!("[shortcut] window capture failed: {e}");
+                }
                 return;
             }
             let result = tauri::async_runtime::block_on(
                 crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None),
             );
-            if let Ok(res) = result {
-                if let Err(e) = crate::commands::screenshot::open_editor_window(
-                    &app_clone,
-                    &res.path,
-                    res.width,
-                    res.height,
-                ) {
-                    log::error!("{e}");
+            match result {
+                Ok(res) => {
+                    if let Err(e) = crate::commands::screenshot::open_editor_window(
+                        &app_clone,
+                        &res.path,
+                        res.width,
+                        res.height,
+                    ) {
+                        log::error!("[shortcut] open screenshot editor failed: {e}");
+                    }
                 }
+                Err(e) => log::error!("[shortcut] fullscreen capture failed: {e}"),
             }
         });
         return;

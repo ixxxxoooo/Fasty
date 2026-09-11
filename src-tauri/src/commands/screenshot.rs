@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use crate::services::screenshot_capture::{self, CaptureMode};
+use crate::services::screenshot_capture;
 
 use crate::commands::db::{db_list_sync, db_put_sync, db_remove_sync};
 
@@ -23,6 +24,7 @@ extern "C" {
         scale: f64,
         frames_json: *const std::ffi::c_char,
         mode: *const std::ffi::c_char,
+        output_path: *const std::ffi::c_char,
         callback: extern "C" fn(i32, *const std::ffi::c_char),
     ) -> i32;
 }
@@ -170,8 +172,8 @@ fn queue_history(app: tauri::AppHandle, path: String) {
 }
 
 /// 系统捕获完成即返回，历史和缩略图在独立队列中处理，不阻塞展示。
-async fn capture_and_record(app: tauri::AppHandle, mode: CaptureMode) -> Result<CaptureResult, String> {
-    let path = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
+async fn capture_fullscreen_and_record(app: tauri::AppHandle) -> Result<CaptureResult, String> {
+    let path = screenshot_capture::capture_fullscreen(new_screenshot_path()?).await?;
     let (width, height) = image::image_dimensions(&path).map_err(|e| e.to_string())?;
     let path_str = path.to_string_lossy().into_owned();
     let background_path = path_str.clone();
@@ -181,21 +183,9 @@ async fn capture_and_record(app: tauri::AppHandle, mode: CaptureMode) -> Result<
 }
 
 #[tauri::command]
-pub async fn capture_area(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
-    require_permission(plugin_id.as_deref(), "screen.capture")?;
-    capture_and_record(app, CaptureMode::Area).await
-}
-
-#[tauri::command]
 pub async fn capture_fullscreen(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
-    capture_and_record(app, CaptureMode::Fullscreen).await
-}
-
-#[tauri::command]
-pub async fn capture_window(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
-    require_permission(plugin_id.as_deref(), "screen.capture")?;
-    capture_and_record(app, CaptureMode::Window).await
+    capture_fullscreen_and_record(app).await
 }
 
 /// 获取指定图片的原始宽高 (width, height)
@@ -299,8 +289,17 @@ pub fn delete_screenshot(id: String) -> Result<(), String> {
     db_remove_sync(None, PLUGIN_ID.to_string(), key)
 }
 
-// 原生覆盖层回调通道：action 0=取消/关闭，1=进入编辑态，2=钉住（path 为导出图路径）
+// 原生覆盖层回调通道：action 0=取消/关闭，1=进入编辑态，2=钉住（path 为导出图路径），
+// 3=轻量框选导出完成（path 为裁剪图路径）
 static OVERLAY_TX: Mutex<Option<std::sync::mpsc::Sender<(i32, String)>>> = Mutex::new(None);
+// 覆盖层独占锁：避免并发/重复触发导致多个覆盖层互相抢事件、快捷键失效
+static OVERLAY_ACTIVE: AtomicBool = AtomicBool::new(false);
+struct OverlayGuard;
+impl Drop for OverlayGuard {
+    fn drop(&mut self) {
+        OVERLAY_ACTIVE.store(false, Ordering::Release);
+    }
+}
 fn set_overlay_tx(tx: std::sync::mpsc::Sender<(i32, String)>) {
     if let Ok(mut guard) = OVERLAY_TX.lock() {
         *guard = Some(tx);
@@ -315,6 +314,10 @@ extern "C" fn native_overlay_callback(action: i32, path: *const std::ffi::c_char
             .to_string_lossy()
             .into_owned()
     };
+    log::info!(
+        "native_overlay_callback action={action} path_len={}",
+        path.len()
+    );
     if let Ok(guard) = OVERLAY_TX.lock() {
         if let Some(tx) = guard.as_ref() {
             let _ = tx.send((action, path));
@@ -322,24 +325,31 @@ extern "C" fn native_overlay_callback(action: i32, path: *const std::ffi::c_char
     }
 }
 
-/// 区域/窗口截图 — Snipaste 式原生覆盖层：内存捕获 → 冻结框选 → 原位编辑标注。
+/// 区域/窗口截图 — Snipaste 式原生覆盖层（内存捕获 → 冻结框选）。
 ///
-/// 全部交互由 AppKit 原生窗口完成，不经过 WebView。用户在覆盖层内完成框选与
-/// 标注后，可复制/保存/钉住/关闭；复制与保存由原生面板完成，钉住则回调导出
-/// 图路径后复用原生钉图面板。
+/// `purpose`:
+/// - `edit`（默认）：框选后进入原位编辑标注，复制/保存/钉住均在原生面板内完成，返回 `None`。
+/// - `path`：轻量框选，松开鼠标即裁剪导出到临时文件并返回 `Some(CaptureResult)`，供 OCR / screenCapture 复用。
+///
+/// 全部交互由 AppKit 原生窗口完成，不经过 WebView。用户取消时返回 `Ok(None)`。
 #[tauri::command]
 pub async fn capture_area_native(
     app: tauri::AppHandle,
     mode: Option<String>,
+    purpose: Option<String>,
     plugin_id: Option<String>,
-) -> Result<(), String> {
+) -> Result<Option<CaptureResult>, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     let mode = mode.unwrap_or_else(|| "area".to_string());
     if !matches!(mode.as_str(), "area" | "window") {
         return Err("Unsupported capture mode".into());
     }
+    let purpose = purpose.unwrap_or_else(|| "edit".to_string());
+    if !matches!(purpose.as_str(), "edit" | "path") {
+        return Err("Unsupported capture purpose".into());
+    }
 
-    // 隐藏 launcher，等待一个合成帧，避免把主窗口截进冻结图
+    // 隐藏 launcher，等待窗口从屏幕消失并让合成器产出一帧，避免冻结到黑帧或残留窗口
     if let Some(win) = app.get_webview_window("launcher") {
         let _ = win.hide();
     }
@@ -347,6 +357,30 @@ pub async fn capture_area_native(
         .await
         .map_err(|e| e.to_string())?;
 
+    let output = if purpose == "path" {
+        Some(screenshot_capture::unique_image_path(&std::env::temp_dir()))
+    } else {
+        None
+    };
+    run_overlay_capture(app, &mode, output).await
+}
+
+/// 运行原生覆盖层：内存捕获 → 冻结框选 →（edit：原位编辑 / path：裁剪导出）。
+///
+/// 不做权限校验、不隐藏任何窗口，供上层命令按需复用。
+/// `output` 非空表示轻量框选导出模式（值为导出文件路径）。
+pub(crate) async fn run_overlay_capture(
+    app: tauri::AppHandle,
+    mode: &str,
+    output: Option<PathBuf>,
+) -> Result<Option<CaptureResult>, String> {
+    if OVERLAY_ACTIVE
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return Err("已有截图操作进行中 / A capture is already in progress".into());
+    }
+    let _overlay_guard = OverlayGuard;
     // 内存捕获光标所在显示器整屏
     let display_id = screenshot_capture::display_id_under_cursor();
     let image = tauri::async_runtime::spawn_blocking(move || {
@@ -357,77 +391,127 @@ pub async fn capture_area_native(
     if image == 0 {
         return Err("屏幕捕获失败，请检查屏幕录制权限".into());
     }
-    // 释放器：命令结束后回收内存图像
-    struct ReleaseImage(usize);
-    impl Drop for ReleaseImage {
-        fn drop(&mut self) {
-            screenshot_capture::release_image(self.0);
+    // 释放器：默认在 Drop 时回收；show 成功后 disarm，所有权交给 native
+    struct ReleaseImage {
+        ptr: usize,
+        armed: bool,
+    }
+    impl ReleaseImage {
+        fn new(ptr: usize) -> Self {
+            Self { ptr, armed: true }
+        }
+        fn disarm(&mut self) {
+            self.armed = false;
         }
     }
-    let _release = ReleaseImage(image);
+    impl Drop for ReleaseImage {
+        fn drop(&mut self) {
+            if self.armed {
+                log::info!("overlay: ReleaseImage drop ptr=0x{:x}", self.ptr);
+                screenshot_capture::release_image(self.ptr);
+            }
+        }
+    }
+    let mut _release = ReleaseImage::new(image);
 
-    // 获取窗口帧（供吸附与点击选窗）
-    let frames = tauri::async_runtime::spawn_blocking(move || {
-        screenshot_capture::window_frames_json(display_id)
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    // 仅窗口模式枚举窗口帧（区域模式不做窗口识别，省一次 SCK 调用）
+    let frames = if mode == "window" {
+        tauri::async_runtime::spawn_blocking(move || {
+            screenshot_capture::window_frames_json(display_id)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    } else {
+        Vec::new()
+    };
     let frames_json = serde_json::to_string(&frames).unwrap_or_else(|_| "[]".into());
     let (tx, rx) = std::sync::mpsc::channel::<(i32, String)>();
     set_overlay_tx(tx.clone());
 
-    // 主线程显示原生覆盖层
-    let mode_c = std::ffi::CString::new(mode.as_str()).map_err(|e| e.to_string())?;
+    // 主线程显示原生覆盖层；成功则把 CGImage 所有权交给 native（Rust 不再 release）
+    let mode_c = std::ffi::CString::new(mode).map_err(|e| e.to_string())?;
     let frames_c = std::ffi::CString::new(frames_json).map_err(|e| e.to_string())?;
+    let output_path = output.map(|p| p.to_string_lossy().into_owned());
     let app_clone = app.clone();
     let mon = monitor_under_cursor(&app_clone).ok_or("找不到光标所在显示器")?;
     let (ox, oy) = (mon.position().x, mon.position().y);
     let sf = mon.scale_factor();
-    let result = app
-        .run_on_main_thread(move || {
-            let raw = image as *mut std::ffi::c_void;
-            let status = unsafe {
-                fasty_overlay_show(
-                    raw,
-                    ox,
-                    oy,
-                    sf,
-                    frames_c.as_ptr(),
-                    mode_c.as_ptr(),
-                    native_overlay_callback,
-                )
-            };
-            if status != 0 {
-                tx.send((0, String::new())).unwrap_or_default();
-            }
-        })
-        .map_err(|e| e.to_string())?;
-    let _ = result;
+    log::info!(
+        "overlay capture: image=0x{image:x} display_origin=({ox},{oy}) scale={sf} mode={mode} path_mode={}",
+        output_path.is_some()
+    );
+    let (status_tx, status_rx) = std::sync::mpsc::channel::<i32>();
+    app.run_on_main_thread(move || {
+        let output_c = output_path
+            .as_deref()
+            .and_then(|s| std::ffi::CString::new(s).ok());
+        let output_ptr = output_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
+        let raw = image as *mut std::ffi::c_void;
+        let status = unsafe {
+            fasty_overlay_show(
+                raw,
+                ox,
+                oy,
+                sf,
+                frames_c.as_ptr(),
+                mode_c.as_ptr(),
+                output_ptr,
+                native_overlay_callback,
+            )
+        };
+        log::info!("overlay show status={status}");
+        let _ = status_tx.send(status);
+        if status != 0 {
+            let _ = tx.send((0, String::new()));
+        }
+    })
+    .map_err(|e| e.to_string())?;
 
-    // 等待覆盖层完成（取消/关闭 → action 0；钉住 → action 2）
+    let show_status = status_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .map_err(|e| format!("等待覆盖层显示超时: {e}"))?;
+    if show_status == 0 {
+        // native setupWithImage 已接管 CGImage，禁止再 release
+        _release.disarm();
+        log::info!("overlay: CGImage ownership transferred to native");
+    } else {
+        log::error!("overlay show failed status={show_status}");
+        return Err("截图覆盖层创建失败".into());
+    }
+
+    // 等待覆盖层完成（0=取消/关闭；2=钉住；3=轻量框选导出）
+    let mut captured: Option<CaptureResult> = None;
     loop {
         let (action, path) = rx
             .recv_timeout(std::time::Duration::from_secs(300))
             .map_err(|e| format!("截图覆盖层超时或已退出: {e}"))?;
-        if action == 0 {
-            break;
-        }
-        if action == 2 && !path.is_empty() {
-            // 复用原生钉图面板（独立于 WebView）
-            let pin_path = path.clone();
-            let app_for_pin = app.clone();
-            let app_pin = app_for_pin.clone();
-            let _ = app_for_pin.run_on_main_thread(move || {
-                open_native_pin(&app_pin, &pin_path);
-            });
+        log::info!("overlay callback action={action} path_empty={}", path.is_empty());
+        match action {
+            0 => break,
+            2 if !path.is_empty() => {
+                let pin_path = path.clone();
+                let app_for_pin = app.clone();
+                let app_pin = app_for_pin.clone();
+                let _ = app_for_pin.run_on_main_thread(move || {
+                    open_native_pin(&app_pin, &pin_path);
+                });
+            }
+            3 if !path.is_empty() => {
+                let (width, height) =
+                    image::image_dimensions(&path).map_err(|e| e.to_string())?;
+                captured = Some(CaptureResult { path, width, height });
+                break;
+            }
+            _ => {}
         }
     }
-    Ok(())
+    Ok(captured)
 }
 
-/// 用原生钉图面板展示导出的截图（无 WebView 参与）
-fn open_native_pin(app: &tauri::AppHandle, path: &str) {
-    use crate::commands::image_pin;
+/// 用原生钉图面板展示导出的截图（无 WebView 参与）。
+/// `payload` 可为纯路径，或含 path + screen anchor 的 JSON（原地钉图）。
+fn open_native_pin(app: &tauri::AppHandle, payload: &str) {
+    use crate::commands::image_pin::{self, PinOptions};
     use serde_json::json;
     let labels = json!({
         "title": "截图",
@@ -440,16 +524,60 @@ fn open_native_pin(app: &tauri::AppHandle, path: &str) {
         "error": "识别失败",
         "editError": "打开编辑器失败",
         "dismiss": "关闭",
+        "alwaysTop": "置顶",
+        "pin": "置顶",
+        "unpin": "取消置顶",
+        "pinOn": "已置顶",
+        "pinOff": "已取消置顶",
     });
-    let options = image_pin::PinOptions {
-        path: path.to_string(),
-        anchor: None,
+    let (path, anchor) = parse_pin_payload(payload);
+    if path.is_empty() {
+        log::warn!("open_native_pin: empty path from payload");
+        return;
+    }
+    let options = PinOptions {
+        path,
+        anchor,
         labels: serde_json::from_value(labels).unwrap_or_default(),
     };
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let _ = crate::commands::image_pin::open_pin_for_native(&app_handle, options).await;
+        if let Err(e) = image_pin::open_pin_for_native(&app_handle, options).await {
+            log::warn!("open_native_pin failed: {e}");
+        }
     });
+}
+
+/// 解析钉图回调：纯路径，或 `{"path","anchor":{x,y,width,height,screen}}`
+fn parse_pin_payload(payload: &str) -> (String, Option<crate::commands::image_pin::PinAnchor>) {
+    use crate::commands::image_pin::PinAnchor;
+    let trimmed = payload.trim();
+    if !trimmed.starts_with('{') {
+        return (trimmed.to_string(), None);
+    }
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+        return (trimmed.to_string(), None);
+    };
+    let path = value
+        .get("path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let anchor = value.get("anchor").and_then(|a| {
+        let x = a.get("x")?.as_f64()?;
+        let y = a.get("y")?.as_f64()?;
+        let width = a.get("width")?.as_f64()?;
+        let height = a.get("height")?.as_f64()?;
+        let screen = a.get("screen").and_then(|v| v.as_bool()).unwrap_or(false);
+        Some(PinAnchor {
+            x,
+            y,
+            width,
+            height,
+            screen,
+        })
+    });
+    (path, anchor)
 }
 
 /// 打开截图编辑器窗口（唯一权威路径，供 mainHide 与插件 UI 共用）
