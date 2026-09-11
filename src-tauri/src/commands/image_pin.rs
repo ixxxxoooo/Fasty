@@ -297,6 +297,8 @@ async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> R
         tauri::async_runtime::spawn_blocking(move || image_assets::snapshot_image(&source))
             .await
             .map_err(|e| e.to_string())??;
+    // 在关闭钉图前读取画面 frame，供编辑窗原位叠放。
+    let content_anchor = pin_content_anchor(app, id).await;
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let listener = app.listen("fasty:window-presented", move |event| {
         if let Ok(value) = serde_json::from_str::<serde_json::Value>(event.payload()) {
@@ -315,7 +317,13 @@ async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> R
     let target_app = app.clone();
     let target_path = snapshot.clone();
     let target = tauri::async_runtime::spawn_blocking(move || {
-        super::screenshot::open_editor_window(&target_app, &target_path.to_string_lossy(), 0, 0)
+        super::screenshot::open_editor_window(
+            &target_app,
+            &target_path.to_string_lossy(),
+            0,
+            0,
+            content_anchor,
+        )
     })
     .await
     .map_err(|e| e.to_string());
@@ -365,6 +373,60 @@ async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> R
         let _ = std::fs::remove_file(snapshot);
     }
     result
+}
+
+/// 在主线程读取钉图图片区域的 Cocoa 屏幕 frame。
+async fn pin_content_anchor(
+    app: &tauri::AppHandle,
+    id: &str,
+) -> Option<crate::services::editor_geometry::ContentAnchor> {
+    #[cfg(target_os = "macos")]
+    {
+        let id = id.to_string();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let _ = app.run_on_main_thread(move || {
+            let mut x = 0.0;
+            let mut y = 0.0;
+            let mut w = 0.0;
+            let mut h = 0.0;
+            let ok = unsafe {
+                let c_id = std::ffi::CString::new(id).ok();
+                match c_id {
+                    Some(c_id) => {
+                        fasty_pin_content_frame(c_id.as_ptr(), &mut x, &mut y, &mut w, &mut h) == 1
+                    }
+                    None => false,
+                }
+            };
+            let _ = tx.send(if ok {
+                Some(crate::services::editor_geometry::ContentAnchor {
+                    x,
+                    y,
+                    width: w,
+                    height: h,
+                })
+            } else {
+                None
+            });
+        });
+        return rx.await.ok().flatten();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, id);
+        None
+    }
+}
+
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn fasty_pin_content_frame(
+        id: *const std::ffi::c_char,
+        x: *mut f64,
+        y: *mut f64,
+        w: *mut f64,
+        h: *mut f64,
+    ) -> i32;
 }
 
 #[cfg(test)]

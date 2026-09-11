@@ -107,7 +107,8 @@ pub async fn screen_capture(plugin_id: Option<String>, save_path: Option<String>
     let final_path = save_path.map(std::path::PathBuf::from);
     // 即使用户指定了已有路径，也先捕获到唯一临时文件，取消绝不返回旧图。
     let temp = crate::services::screenshot_capture::unique_image_path(&std::env::temp_dir());
-    let path = crate::services::screenshot_capture::capture(crate::services::screenshot_capture::CaptureMode::Area, temp).await?;
+    let captured = crate::services::screenshot_capture::capture(crate::services::screenshot_capture::CaptureMode::Area, temp).await?;
+    let path = captured.path;
     if let Some(target) = final_path {
         let result = tauri::async_runtime::spawn_blocking(move || {
             let copy = std::fs::copy(&path, &target).map_err(|e| e.to_string());

@@ -22,12 +22,24 @@ const HISTORY_PREFIX: &str = "history:";
 /// 缩略图最大边长（像素）
 const THUMBNAIL_MAX_SIZE: u32 = 200;
 
-/// 截图结果（含文件路径与原始尺寸）
+/// 截图结果（含文件路径与原始尺寸；可选内容锚点供编辑窗原位打开）
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CaptureResult {
     pub path: String,
     pub width: u32,
     pub height: u32,
+    /// Cocoa 屏幕坐标：内容左下角 X（点）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin_x: Option<f64>,
+    /// Cocoa 屏幕坐标：内容左下角 Y（点）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin_y: Option<f64>,
+    /// 内容宽度（点）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin_w: Option<f64>,
+    /// 内容高度（点）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin_h: Option<f64>,
 }
 
 /// 截图历史记录
@@ -157,13 +169,21 @@ fn queue_history(app: tauri::AppHandle, path: String) {
 
 /// 系统捕获完成即返回，历史和缩略图在独立队列中处理，不阻塞展示。
 async fn capture_and_record(app: tauri::AppHandle, mode: CaptureMode) -> Result<CaptureResult, String> {
-    let path = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
-    let (width, height) = image::image_dimensions(&path).map_err(|e| e.to_string())?;
-    let path_str = path.to_string_lossy().into_owned();
+    let captured = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
+    let (width, height) = image::image_dimensions(&captured.path).map_err(|e| e.to_string())?;
+    let path_str = captured.path.to_string_lossy().into_owned();
     let background_path = path_str.clone();
     queue_history(app, background_path);
 
-    Ok(CaptureResult { path: path_str, width, height })
+    Ok(CaptureResult {
+        path: path_str,
+        width,
+        height,
+        origin_x: captured.anchor.map(|a| a.x),
+        origin_y: captured.anchor.map(|a| a.y),
+        origin_w: captured.anchor.map(|a| a.width),
+        origin_h: captured.anchor.map(|a| a.height),
+    })
 }
 
 #[tauri::command]
@@ -298,9 +318,27 @@ pub async fn open_screenshot_editor(
     path: String,
     width: Option<u32>,
     height: Option<u32>,
+    origin_x: Option<f64>,
+    origin_y: Option<f64>,
+    origin_w: Option<f64>,
+    origin_h: Option<f64>,
 ) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || open_editor_window(&app, &path, width.unwrap_or(0), height.unwrap_or(0)))
-        .await.map_err(|e| e.to_string())?
+    let anchor = match (origin_x, origin_y, origin_w, origin_h) {
+        (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
+            Some(crate::services::editor_geometry::ContentAnchor {
+                x,
+                y,
+                width: w,
+                height: h,
+            })
+        }
+        _ => None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        open_editor_window(&app, &path, width.unwrap_or(0), height.unwrap_or(0), anchor)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// 定位光标所在的显示器（物理坐标判断，与 launcher 定位一致）
@@ -332,11 +370,15 @@ fn monitor_under_cursor(app: &tauri::AppHandle) -> Option<tauri::Monitor> {
 }
 
 /// 内部：创建截图编辑器 WebviewWindow
+///
+/// `content_anchor` 为 Cocoa 屏幕坐标下的内容矩形；有值时编辑窗叠在该区域上，
+/// 无值时回退为光标所在屏居中。
 pub fn open_editor_window(
     app: &tauri::AppHandle,
     path: &str,
     width: u32,
     height: u32,
+    content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
 ) -> Result<String, String> {
     app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
     let label = format!(
@@ -364,8 +406,12 @@ pub fn open_editor_window(
     };
 
     // 捕获结果尺寸始终是物理像素，按目标显示器的比例换算一次。
-    let base_w = img_w as f64 / sf;
-    let base_h = img_h as f64 / sf;
+    // 若有内容锚点，优先用锚点逻辑尺寸作为画布占位，避免与钉图/选区视觉尺寸不一致。
+    let (base_w, base_h) = if let Some(anchor) = &content_anchor {
+        (anchor.width, anchor.height)
+    } else {
+        (img_w as f64 / sf, img_h as f64 / sf)
+    };
     let min_w = 820.0_f64.min(mon_w * 0.88);
     let min_h = 360.0_f64.min(mon_h * 0.88);
     let chrome_w = 24.0;
@@ -390,13 +436,116 @@ pub fn open_editor_window(
         .build()
     {
         Ok(window) => {
-            let position = tauri::PhysicalPosition::new(mon_x + ((mon_w - target_w) * sf / 2.0).round() as i32, mon_y + ((mon_h - target_h) * sf / 2.0).round() as i32);
-            if let Err(error) = window.set_position(position).and_then(|_| window.set_size(tauri::LogicalSize::new(target_w, target_h))) {
-                let _ = window.destroy(); return Err(error.to_string());
+            if let Some(anchor) = content_anchor {
+                let place = fitted_anchor_for_window(&anchor, target_w, target_h, chrome_h);
+                if let Err(error) =
+                    position_editor_over_content(&window, &place, target_w, target_h, chrome_h)
+                {
+                    let _ = window.destroy();
+                    return Err(error);
+                }
+            } else {
+                let position = tauri::PhysicalPosition::new(
+                    mon_x + ((mon_w - target_w) * sf / 2.0).round() as i32,
+                    mon_y + ((mon_h - target_h) * sf / 2.0).round() as i32,
+                );
+                if let Err(error) = window
+                    .set_position(position)
+                    .and_then(|_| window.set_size(tauri::LogicalSize::new(target_w, target_h)))
+                {
+                    let _ = window.destroy();
+                    return Err(error.to_string());
+                }
             }
             log::info!("截图编辑器已创建，等待首帧: {label} ({target_w}x{target_h})");
             Ok(label)
         }
         Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
     }
+}
+
+/// 窗口被 max 钳制缩小时，按等比缩小的画布尺寸居中对齐原锚点。
+fn fitted_anchor_for_window(
+    anchor: &crate::services::editor_geometry::ContentAnchor,
+    target_w: f64,
+    target_h: f64,
+    chrome_h: f64,
+) -> crate::services::editor_geometry::ContentAnchor {
+    let avail_w = target_w.max(1.0);
+    let avail_h = (target_h - chrome_h).max(1.0);
+    if anchor.width <= avail_w + 0.5 && anchor.height <= avail_h + 0.5 {
+        return *anchor;
+    }
+    let fit = (avail_w / anchor.width)
+        .min(avail_h / anchor.height)
+        .clamp(0.01, 1.0);
+    let width = anchor.width * fit;
+    let height = anchor.height * fit;
+    crate::services::editor_geometry::ContentAnchor {
+        x: anchor.x + (anchor.width - width) / 2.0,
+        y: anchor.y + (anchor.height - height) / 2.0,
+        width,
+        height,
+    }
+}
+
+/// 用 Cocoa 坐标把编辑窗叠到内容锚点上（钉图 / 框选原位）。
+fn position_editor_over_content(
+    window: &tauri::WebviewWindow,
+    anchor: &crate::services::editor_geometry::ContentAnchor,
+    target_w: f64,
+    target_h: f64,
+    chrome_h: f64,
+) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let ns = window.ns_window().map_err(|e| e.to_string())? as usize;
+        let content_x = anchor.x;
+        let content_y = anchor.y;
+        let content_w = anchor.width;
+        let content_h = anchor.height;
+        // setFrame 必须在主线程；spawn_blocking 场景下切回主线程执行。
+        let (tx, rx) = std::sync::mpsc::channel();
+        window
+            .app_handle()
+            .run_on_main_thread(move || {
+                unsafe {
+                    fasty_position_window_over_content(
+                        ns as *mut std::ffi::c_void,
+                        content_x,
+                        content_y,
+                        content_w,
+                        content_h,
+                        target_w,
+                        target_h,
+                        chrome_h,
+                    );
+                }
+                let _ = tx.send(());
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv()
+            .map_err(|_| "Failed to position screenshot editor".to_string())?;
+        let _ = window.set_size(tauri::LogicalSize::new(target_w, target_h));
+        return Ok(());
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, anchor, target_w, target_h, chrome_h);
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn fasty_position_window_over_content(
+        nswindow: *mut std::ffi::c_void,
+        content_x: f64,
+        content_y: f64,
+        content_w: f64,
+        content_h: f64,
+        win_w: f64,
+        win_h: f64,
+        chrome_top: f64,
+    );
 }

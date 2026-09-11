@@ -385,3 +385,16 @@ void fasty_pin_update(const char *identifier, const char *json) {
     NSDictionary *result = [NSJSONSerialization JSONObjectWithData:[[NSString stringWithUTF8String:json] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     if (result) [FastyPins[[NSString stringWithUTF8String:identifier]] updateResult:result];
 }
+
+/// 读取钉图图片区域的屏幕 frame（Cocoa 点坐标）。成功返回 1。
+int fasty_pin_content_frame(const char *identifier, double *x, double *y, double *w, double *h) {
+    if (!identifier || !x || !y || !w || !h) return 0;
+    FastyPinController *owner = FastyPins[[NSString stringWithUTF8String:identifier]];
+    if (!owner.window || !owner.imageView) return 0;
+    NSRect local = owner.imageView.bounds;
+    NSRect inWindow = [owner.imageView convertRect:local toView:nil];
+    NSRect screen = [owner.window convertRectToScreen:inWindow];
+    if (screen.size.width < 1 || screen.size.height < 1) return 0;
+    *x = screen.origin.x; *y = screen.origin.y; *w = screen.size.width; *h = screen.size.height;
+    return 1;
+}

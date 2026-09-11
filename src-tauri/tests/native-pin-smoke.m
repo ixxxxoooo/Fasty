@@ -36,6 +36,10 @@ int main(int argc, char **argv) {
                 if (index) {
                     NSCAssert(fabs(owner.window.frame.origin.x - 120) < 1, @"Anchor X");
                     NSCAssert(fabs(owner.window.frame.origin.y - 474) < 1, @"Anchor Y");
+                    double fx = 0, fy = 0, fw = 0, fh = 0;
+                    extern int fasty_pin_content_frame(const char *, double *, double *, double *, double *);
+                    NSCAssert(fasty_pin_content_frame(identifier.UTF8String, &fx, &fy, &fw, &fh) == 1, @"Content frame");
+                    NSCAssert(fabs(fx - 120) < 1 && fabs(fw - 400) < 1, @"Content frame matches image");
                 }
                 printf("native_pin_decode_create_ms=%.2f\n", (CFAbsoluteTimeGetCurrent()-start)*1000);
                 owner.textScroll.hidden = NO;

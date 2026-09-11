@@ -35,7 +35,12 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
 
       const cmd = mode === 'area' ? 'capture_area' : mode === 'fullscreen' ? 'capture_fullscreen' : 'capture_window';
       const res = await invoke<CaptureResult>(cmd);
-      await openEditorWindow(res.path, res.width, res.height);
+      await openEditorWindow(res.path, res.width, res.height, {
+        origin_x: res.origin_x,
+        origin_y: res.origin_y,
+        origin_w: res.origin_w,
+        origin_h: res.origin_h,
+      });
     }
     catch (e: unknown) {
       if (!String(e).includes('取消'))
@@ -54,13 +59,22 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
   }
 
   /** 打开编辑器窗口 — 统一走 Rust 权威路径 */
-  async function openEditorWindow(filePath: string, imgWidth?: number, imgHeight?: number): Promise<void> {
+  async function openEditorWindow(
+    filePath: string,
+    imgWidth?: number,
+    imgHeight?: number,
+    origin?: { origin_x?: number, origin_y?: number, origin_w?: number, origin_h?: number },
+  ): Promise<void> {
     try {
       await waitForPreparedWindow(() =>
         invoke<string>('open_screenshot_editor', {
           path: filePath,
           width: imgWidth ?? 0,
           height: imgHeight ?? 0,
+          originX: origin?.origin_x ?? null,
+          originY: origin?.origin_y ?? null,
+          originW: origin?.origin_w ?? null,
+          originH: origin?.origin_h ?? null,
         }),
       );
     }

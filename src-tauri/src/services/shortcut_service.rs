@@ -218,6 +218,17 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                     &res.path,
                     res.width,
                     res.height,
+                    match (res.origin_x, res.origin_y, res.origin_w, res.origin_h) {
+                        (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
+                            Some(crate::services::editor_geometry::ContentAnchor {
+                                x,
+                                y,
+                                width: w,
+                                height: h,
+                            })
+                        }
+                        _ => None,
+                    },
                 ) {
                     log::error!("{e}");
                 }
