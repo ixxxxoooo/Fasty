@@ -89,7 +89,7 @@ typedef NS_ENUM(NSInteger, FastyDragMode) {
 
 - (NSColor *)pixelAtX:(NSInteger)x y:(NSInteger)y {
     if (!_pixels || x < 0 || y < 0 || x >= _pixelW || y >= _pixelH)
-        return NSColor.blackColor;
+        return [NSColor colorWithCalibratedRed:0 green:0 blue:0 alpha:1];
     NSInteger i = (y * _pixelW + x) * 4;
     return [NSColor colorWithCalibratedRed:_pixels[i] / 255.0
                                      green:_pixels[i + 1] / 255.0
@@ -509,6 +509,8 @@ typedef NS_ENUM(NSInteger, FastyDragMode) {
     border.lineWidth = 1;
     [border stroke];
     int px = (int)llround(c.x * self.sf), py = (int)llround(c.y * self.sf);
+    px = MAX(0, MIN(_pixelW - 1, px));
+    py = MAX(0, MIN(_pixelH - 1, py));
     NSColor *rgb = [self pixelAtX:px y:py];
     NSString *text = [NSString stringWithFormat:@"%d, %d  rgb(%d, %d, %d)", px, py,
                                                 (int)llround(rgb.redComponent * 255),
