@@ -80,12 +80,11 @@ export function useAppBootstrap() {
 
   const isPin = computed(() => route.path === '/pin');
   const isScreenshotEditor = computed(() => route.path === '/screenshot-editor');
-  const isScreenshotOverlay = computed(() => route.path === '/screenshot-overlay');
   const isDetachWindow = ref(false);
   const isSuperPanel = computed(() => route.path === '/super-panel');
 
   const isBareShell = computed(() => {
-    if (isPin.value || isSuperPanel.value || isScreenshotEditor.value || isScreenshotOverlay.value) {
+    if (isPin.value || isSuperPanel.value || isScreenshotEditor.value) {
       return true;
     }
     if (!isDetachWindow.value)

@@ -206,18 +206,22 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         let cmd = command.to_string();
         let app_clone = app.clone();
         std::thread::spawn(move || {
-            // 区域截图：隐藏主窗口后打开自绘覆盖层，框选确认后原位打开冻结编辑层。
+            // 区域/窗口截图：原生覆盖层（Snipaste 式）内部完成隐藏窗口、冻结框选与原位编辑
             if cmd == "area" {
                 let _ = tauri::async_runtime::block_on(
-                    crate::commands::screenshot::capture_area_overlay(app_clone, None),
+                    crate::commands::screenshot::capture_area_native(app_clone, Some("area".into()), None),
                 );
                 return;
             }
-            let result = match cmd.as_str() {
-                "fullscreen" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None)),
-                "window" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_window(app_clone.clone(), None)),
-                _ => return,
-            };
+            if cmd == "window" {
+                let _ = tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_area_native(app_clone, Some("window".into()), None),
+                );
+                return;
+            }
+            let result = tauri::async_runtime::block_on(
+                crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None),
+            );
             if let Ok(res) = result {
                 if let Err(e) = crate::commands::screenshot::open_editor_window(
                     &app_clone,

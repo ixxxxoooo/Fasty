@@ -309,12 +309,7 @@
     // ─── 窗口 ───
     captureWindow: function () { return callApi('captureWindow', []); },
     // ─── 其他 ───
-    startInteractiveCapture: function (mode) { return callApi('startInteractiveCapture', [mode]); },
-    confirmOverlayCapture: function (path, x, y, width, height) { return callApi('confirmOverlayCapture', [path, x, y, width, height]); },
-    cancelOverlayCapture: function () { return callApi('cancelOverlayCapture', []); },
-    // ─── 窗口 ───
-    getWindowFrames: function (displayId) { return callApi('getWindowFrames', [displayId]); },
-    // ─── 其他 ───
+    captureAreaNative: function (mode) { return callApi('captureAreaNative', [mode]); },
     getImageDimensions: function (path) { return callApi('getImageDimensions', [path]); },
     readImageAsBase64: function (path) { return callApi('readImageAsBase64', [path]); },
     saveBase64Image: function (data, path) { return callApi('saveBase64Image', [data, path]); },

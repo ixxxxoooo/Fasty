@@ -29,16 +29,6 @@ const router = createRouter({
       component: () => import('@/views/tools/ScreenshotEditor.vue'),
     },
     {
-      path: '/capture-overlay',
-      name: 'capture-overlay',
-      component: () => import('@/views/capture/CaptureOverlay.vue'),
-    },
-    {
-      path: '/screenshot-overlay',
-      name: 'screenshot-overlay',
-      component: () => import('@/views/tools/ScreenshotOverlay.vue'),
-    },
-    {
       path: '/pin',
       name: 'pin',
       component: () => import('@/views/pin/PinView.vue'),
@@ -57,10 +47,6 @@ router.beforeEach(async (to, from, next) => {
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
     const win = getCurrentWebviewWindow();
     if (win.label === 'super-panel' && to.path !== '/super-panel') {
-      next(false);
-      return;
-    }
-    if (win.label.startsWith('capture-overlay-') && to.path !== '/capture-overlay') {
       next(false);
       return;
     }

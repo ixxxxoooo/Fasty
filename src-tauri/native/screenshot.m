@@ -68,6 +68,43 @@ int fasty_capture_display_at(const char *outputPath, uint32_t displayID) {
     return capture_display_at_path(displayID, outputPath);
 }
 
+// 捕获指定显示器整屏并返回内存 CGImageRef（已 retain），供原生覆盖层零磁盘使用。
+// 返回 NULL 表示失败或 SCK 不可用。调用方需用 fasty_image_release 释放。
+void *fasty_capture_display_image(uint32_t displayID) {
+    @autoreleasepool {
+        if (@available(macOS 14.0, *)) {
+            dispatch_semaphore_t done = dispatch_semaphore_create(0);
+            __block CGImageRef result = NULL;
+            [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES
+                completionHandler:^(SCShareableContent *content, NSError *error) {
+                SCDisplay *target = nil;
+                for (SCDisplay *display in content.displays)
+                    if (display.displayID == displayID) { target = display; break; }
+                if (!target || error) { dispatch_semaphore_signal(done); return; }
+                SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:target excludingWindows:@[]];
+                SCStreamConfiguration *config = [SCStreamConfiguration new];
+                config.width = CGDisplayPixelsWide(displayID);
+                config.height = CGDisplayPixelsHigh(displayID);
+                config.showsCursor = NO;
+                [SCScreenshotManager captureImageWithFilter:filter configuration:config
+                    completionHandler:^(CGImageRef image, NSError *captureError) {
+                    if (image && !captureError)
+                        result = CGImageRetain(image);
+                    dispatch_semaphore_signal(done);
+                }];
+            }];
+            if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC)) != 0)
+                return NULL;
+            return result;
+        }
+        return NULL;
+    }
+}
+
+void fasty_image_release(void *image) {
+    if (image) CGImageRelease((CGImageRef)image);
+}
+
 // 将窗口帧列表写为 JSON 文件。坐标以 target 显示器的物理像素、左上角原点表示。
 // 返回 0 成功；1 SCK 不可用；2 失败/超时。
 int fasty_get_window_frames(const char *outputJsonPath, uint32_t displayID) {

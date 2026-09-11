@@ -19,10 +19,10 @@ pub struct PinAnchor {
 }
 #[derive(Clone, Deserialize, Serialize)]
 pub struct PinOptions {
-    path: String,
+    pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    anchor: Option<PinAnchor>,
-    labels: HashMap<String, String>,
+    pub anchor: Option<PinAnchor>,
+    pub labels: HashMap<String, String>,
 }
 #[derive(Clone)]
 struct PinState {
@@ -104,6 +104,37 @@ impl Drop for DecodedImage {
     }
 }
 
+/// 供原生截图覆盖层调用：无 WebView 场景下直接打开原生钉图面板。
+///
+/// 复用 `open_pin_inner`，但 source 窗口为 nil，钉图居中显示。
+pub async fn open_pin_for_native(
+    app: &tauri::AppHandle,
+    options: PinOptions,
+) -> Result<(), String> {
+    validate(&options)?;
+    let _ = APP.set(app.clone());
+    let id = format!("native-pin-{}", uuid::Uuid::new_v4());
+    {
+        let mut states = pins().lock().unwrap_or_else(|e| e.into_inner());
+        if states.len() >= 32 {
+            return Err("Too many image pins".into());
+        }
+        states.insert(
+            id.clone(),
+            PinState {
+                path: PathBuf::new(),
+                source: "screenshot-native".into(),
+                plugin_id: None,
+            },
+        );
+    }
+    let result = open_pin_inner(app, None, &id, options).await;
+    if result.is_err() {
+        remove_pin(&id);
+    }
+    result
+}
+
 #[tauri::command]
 pub async fn open_image_pin(
     app: tauri::AppHandle,
@@ -113,10 +144,7 @@ pub async fn open_image_pin(
 ) -> Result<String, String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "fs.read")?;
     validate(&options)?;
-    if options.anchor.is_some()
-        && !window.label().starts_with("screenshot-editor-")
-        && !window.label().starts_with("screenshot-overlay-")
-    {
+    if options.anchor.is_some() && !window.label().starts_with("screenshot-editor-") {
         return Err("Only the screenshot editor can anchor a pin to its canvas".into());
     }
     let _ = APP.set(app.clone());
@@ -135,7 +163,7 @@ pub async fn open_image_pin(
             },
         );
     }
-    let result = open_pin_inner(&app, window, &id, options).await;
+    let result = open_pin_inner(&app, Some(window), &id, options).await;
     if result.is_err() {
         remove_pin(&id);
     }
@@ -144,7 +172,7 @@ pub async fn open_image_pin(
 
 async fn open_pin_inner(
     app: &tauri::AppHandle,
-    window: tauri::WebviewWindow,
+    window: Option<tauri::WebviewWindow>,
     id: &str,
     options: PinOptions,
 ) -> Result<(), String> {
@@ -175,19 +203,20 @@ async fn open_pin_inner(
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.run_on_main_thread(move || {
         #[cfg(target_os = "macos")]
-        let result = window
-            .ns_window()
-            .map_err(|e| e.to_string())
-            .and_then(|source| {
-                let raw = decoded.0 as *mut c_void;
-                std::mem::forget(decoded);
-                let status = unsafe { fasty_pin_show(json.as_ptr(), raw, source, native_action) };
-                if status == 0 {
-                    Ok(())
-                } else {
-                    Err("Native pin creation failed".into())
-                }
-            });
+        let result: Result<(), String> = (|| {
+            let source = match &window {
+                Some(win) => win.ns_window().map_err(|e| e.to_string())?,
+                None => std::ptr::null_mut(),
+            };
+            let raw = decoded.0 as *mut c_void;
+            std::mem::forget(decoded);
+            let status = unsafe { fasty_pin_show(json.as_ptr(), raw, source, native_action) };
+            if status == 0 {
+                Ok(())
+            } else {
+                Err("Native pin creation failed".into())
+            }
+        })();
         #[cfg(not(target_os = "macos"))]
         let result: Result<(), String> = Err("Native pins require macOS".into());
         // 调用方已经退出时，晚创建的窗口也必须释放。

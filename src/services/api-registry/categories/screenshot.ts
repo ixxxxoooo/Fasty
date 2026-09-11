@@ -21,34 +21,11 @@ export const screenshotApi: Record<string, ApiDefinition> = {
     injectPluginId: true,
     mapArgs: () => ({}),
   },
-  startInteractiveCapture: {
-    invoke: 'start_interactive_capture',
+  captureAreaNative: {
+    invoke: 'capture_area_native',
     permission: 'screen.capture',
     injectPluginId: true,
-    mapArgs: (mode: string) => ({ mode }),
-  },
-  confirmOverlayCapture: {
-    invoke: 'confirm_overlay_capture',
-    permission: 'screen.capture',
-    injectPluginId: true,
-    mapArgs: (path: string, x: number, y: number, width: number, height: number) => ({
-      path,
-      x,
-      y,
-      width,
-      height,
-    }),
-  },
-  cancelOverlayCapture: {
-    invoke: 'cancel_overlay_capture',
-    permission: 'screen.capture',
-    mapArgs: () => ({}),
-  },
-  getWindowFrames: {
-    invoke: 'get_window_frames',
-    permission: 'screen.capture',
-    injectPluginId: true,
-    mapArgs: (displayId: number) => ({ displayId }),
+    mapArgs: (mode?: string) => ({ mode }),
   },
   getImageDimensions: {
     invoke: 'get_image_dimensions',
@@ -85,14 +62,7 @@ export const screenshotSdkMethods: SdkMethodMeta[] = [
   { method: 'captureArea', path: 'captureArea', params: [] },
   { method: 'captureFullscreen', path: 'captureFullscreen', params: [] },
   { method: 'captureWindow', path: 'captureWindow', params: [] },
-  { method: 'startInteractiveCapture', path: 'startInteractiveCapture', params: ['mode'] },
-  {
-    method: 'confirmOverlayCapture',
-    path: 'confirmOverlayCapture',
-    params: ['path', 'x', 'y', 'width', 'height'],
-  },
-  { method: 'cancelOverlayCapture', path: 'cancelOverlayCapture', params: [] },
-  { method: 'getWindowFrames', path: 'getWindowFrames', params: ['displayId'] },
+  { method: 'captureAreaNative', path: 'captureAreaNative', params: ['mode'] },
   { method: 'getImageDimensions', path: 'getImageDimensions', params: ['path'] },
   { method: 'readImageAsBase64', path: 'readImageAsBase64', params: ['path'] },
   { method: 'saveBase64Image', path: 'saveBase64Image', params: ['data', 'path'] },

@@ -3,7 +3,6 @@
 
 import type { CaptureResult, ScreenshotRecord } from '../types';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -47,23 +46,11 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
         return;
       }
 
-      // 区域/窗口截图：进入自定义覆盖层，等待确认或取消
-      let finishedOk = false;
-      const finished = new Promise<void>((resolve) => {
-        void listen<{ ok: boolean }>('capture-overlay-finished', (event) => {
-          finishedOk = event.payload.ok;
-          resolve();
-        }).catch((error: unknown) => {
-          logger.warn('screenshot', '监听覆盖层完成事件失败', error);
-          resolve();
-        });
-      });
-      await invoke('start_interactive_capture', { mode });
-      await finished;
+      // 区域/窗口截图：Snipaste 式原生覆盖层（内存捕获 → 冻结框选 → 原位编辑标注）
+      // 交互完全由 AppKit 完成，不经过 WebView；取消/关闭后恢复插件窗口
+      await invoke('capture_area_native', { mode, pluginId: 'screenshot' });
       await loadHistory();
-      // 取消时恢复插件窗口；确认后由 Rust 打开编辑器，保持隐藏
-      if (!finishedOk)
-        await win.show();
+      await win.show();
     }
     catch (e: unknown) {
       if (!String(e).includes('取消'))

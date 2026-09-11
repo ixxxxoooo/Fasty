@@ -730,12 +730,7 @@ pub fn run() {
             commands::screenshot::get_screenshot_history,
             commands::screenshot::delete_screenshot,
             commands::screenshot::open_screenshot_editor,
-            commands::screenshot::start_interactive_capture,
-            commands::screenshot::capture_area_overlay,
-            commands::screenshot::confirm_overlay_capture,
-            commands::screenshot::cancel_overlay_capture,
-            commands::screenshot::get_window_frames,
-            commands::screenshot::open_frozen_overlay,
+            commands::screenshot::capture_area_native,
             // ═══ 系统增强 (3) ═══
             show_notification_with_id,
             get_disk_info,
