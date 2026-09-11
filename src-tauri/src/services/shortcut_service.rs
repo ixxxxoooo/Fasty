@@ -206,8 +206,14 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         let cmd = command.to_string();
         let app_clone = app.clone();
         std::thread::spawn(move || {
+            // 区域截图：隐藏主窗口后打开自绘覆盖层，框选确认后原位打开冻结编辑层。
+            if cmd == "area" {
+                let _ = tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_area_overlay(app_clone, None),
+                );
+                return;
+            }
             let result = match cmd.as_str() {
-                "area" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_area(app_clone.clone(), None)),
                 "fullscreen" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None)),
                 "window" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_window(app_clone.clone(), None)),
                 _ => return,

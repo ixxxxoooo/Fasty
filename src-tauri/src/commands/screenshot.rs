@@ -399,13 +399,38 @@ pub async fn start_interactive_capture(
     })
 }
 
-/// 裁剪选区并进入编辑器，然后关闭覆盖层。
+/// 全局快捷键 / 搜索结果入口：区域截图（覆盖层链路）。
+///
+/// 与插件 UI 不同，此路径没有前端负责隐藏主窗口，因此先在 Rust 侧隐藏 launcher
+/// 并等待一个合成帧，再复用 `start_interactive_capture` 打开覆盖层。
+#[tauri::command]
+pub async fn capture_area_overlay(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+) -> Result<(), String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    if let Some(win) = app.get_webview_window("launcher") {
+        let _ = win.hide();
+    }
+    // 给窗口隐藏一个合成帧的时间，避免把主窗口截进覆盖层底图
+    tauri::async_runtime::spawn_blocking(|| std::thread::sleep(std::time::Duration::from_millis(150)))
+        .await
+        .map_err(|e| e.to_string())?;
+    start_interactive_capture(app, "area".to_string(), plugin_id).await?;
+    Ok(())
+}
+
+/// 裁剪选区并原位打开冻结编辑层（Snipaste 式选区原地编辑），然后关闭覆盖层。
 ///
 /// # 参数
 /// - `path`: 覆盖层临时整屏图
 /// - `x/y/width/height`: 选区的图像像素矩形（自动 clamp 到图像边界）
+///
+/// 覆盖层窗口铺满目标显示器、左上角对齐显示器物理原点，因此裁剪后的选区
+/// 在全局屏幕中的绝对物理坐标 = 覆盖层窗口位置 + 裁剪原点。
 #[tauri::command]
 pub async fn confirm_overlay_capture(
+    window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     path: String,
     x: i64,
@@ -418,11 +443,12 @@ pub async fn confirm_overlay_capture(
     if width == 0 || height == 0 {
         return Err("选区为空".into());
     }
-    let result = crop_captured(&app, &path, x, y, width, height).await?;
-    let (editor_w, editor_h) = (result.width, result.height);
-    let editor_path = result.path.clone();
-    open_editor_window(&app, &editor_path, editor_w, editor_h)?;
-    log::info!("截图编辑器已打开，关闭覆盖层");
+    let (result, cx, cy) = crop_captured(&app, &path, x, y, width, height).await?;
+    let origin = window.outer_position().map_err(|e| e.to_string())?;
+    let abs_x = origin.x.saturating_add(cx as i32);
+    let abs_y = origin.y.saturating_add(cy as i32);
+    open_frozen_overlay_inner(&app, &result.path, abs_x, abs_y, result.width, result.height)?;
+    log::info!("截图原位冻结编辑层已打开，关闭覆盖层");
     close_overlay_windows(&app);
     let _ = app.emit("capture-overlay-finished", serde_json::json!({ "ok": true }));
     Ok(result)
@@ -469,6 +495,8 @@ fn clamp_crop_rect(sw: u32, sh: u32, x: i64, y: i64, w: u64, h: u64) -> Option<(
 }
 
 /// 从整屏临时图裁剪选区到 `~/.fasty/screenshots/`，并异步写历史 + 自动复制。
+///
+/// 返回裁剪结果与裁剪原点 `(result, cx, cy)`，供原位冻结编辑层定位。
 async fn crop_captured(
     app: &tauri::AppHandle,
     source: &str,
@@ -476,7 +504,7 @@ async fn crop_captured(
     y: i64,
     width: u64,
     height: u64,
-) -> Result<CaptureResult, String> {
+) -> Result<(CaptureResult, u32, u32), String> {
     let src = PathBuf::from(source);
     let (sw, sh) = image::image_dimensions(&src).map_err(|e| e.to_string())?;
     let (cx, cy, cw, ch) =
@@ -494,11 +522,15 @@ async fn crop_captured(
     let result_str = result.to_string_lossy().into_owned();
     let (width, height) = image::image_dimensions(&result_str).map_err(|e| e.to_string())?;
     queue_history(app.clone(), result_str.clone());
-    Ok(CaptureResult {
-        path: result_str,
-        width,
-        height,
-    })
+    Ok((
+        CaptureResult {
+            path: result_str,
+            width,
+            height,
+        },
+        cx,
+        cy,
+    ))
 }
 
 /// 关闭所有存活覆盖层窗口。
@@ -628,6 +660,107 @@ pub fn open_editor_window(
             Ok(label)
         }
         Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
+    }
+}
+
+/// 悬浮编辑栏高度（逻辑像素）
+const OVERLAY_TOOLBAR_H: f64 = 64.0;
+
+/// 定位包含指定物理坐标点的显示器（与 `monitor_under_cursor` 相同的物理坐标判定逻辑）
+fn monitor_at(app: &tauri::AppHandle, px: i32, py: i32) -> Option<(i32, i32, f64)> {
+    let monitors = app.available_monitors().ok()?;
+    if monitors.is_empty() {
+        let mon = app.primary_monitor().ok().flatten()?;
+        return Some((mon.position().x, mon.position().y, mon.scale_factor()));
+    }
+    for mon in monitors {
+        let pos = mon.position();
+        let size = mon.size();
+        if point_in_monitor(px, py, pos.x, pos.y, size.width, size.height) {
+            return Some((pos.x, pos.y, mon.scale_factor()));
+        }
+    }
+    let mon = app.primary_monitor().ok().flatten()?;
+    Some((mon.position().x, mon.position().y, mon.scale_factor()))
+}
+
+/// 打开原位冻结编辑层窗口，固定在选区物理坐标处（含下方悬浮编辑栏高度）。
+///
+/// 与 `open_editor_window` 类似，但窗口被放置在选区原位而非屏幕中央。
+#[tauri::command]
+pub async fn open_frozen_overlay(
+    app: tauri::AppHandle,
+    path: String,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || open_frozen_overlay_inner(&app, &path, x, y, width, height))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// 内部：创建原位冻结编辑层 WebviewWindow
+pub fn open_frozen_overlay_inner(
+    app: &tauri::AppHandle,
+    path: &str,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Result<String, String> {
+    app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
+    if width == 0 || height == 0 {
+        return Err("非法冻结区域 / Invalid overlay bounds".into());
+    }
+    let (mon_x, mon_y, sf) = monitor_at(app, x + (width / 2) as i32, y + (height / 2) as i32)
+        .ok_or("未找到显示器 / No monitor found")?;
+
+    let label = format!(
+        "screenshot-overlay-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+    );
+    // 窗口宽度至少容纳悬浮编辑栏，窄选区时向右扩展透明区域承载编辑栏
+    let overlay_w = (width as f64 / sf).max(320.0);
+    let overlay_h = height as f64 / sf;
+    let total_h = overlay_h + OVERLAY_TOOLBAR_H;
+    let encoded = urlencoding::encode(path);
+    let url = format!("/#/screenshot-overlay?file={encoded}&w={overlay_w}&h={overlay_h}");
+
+    let logical_x = (x - mon_x) as f64 / sf;
+    let logical_y = (y - mon_y) as f64 / sf;
+
+    match tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
+        .title("Screenshot Overlay")
+        .inner_size(overlay_w.round(), total_h.round())
+        .min_inner_size(120.0, 120.0)
+        .decorations(false)
+        .transparent(true)
+        .resizable(false)
+        .shadow(false)
+        .visible(false)
+        .focused(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .build()
+    {
+        Ok(window) => {
+            let position = tauri::PhysicalPosition::new(
+                mon_x + (logical_x * sf).round() as i32,
+                mon_y + (logical_y * sf).round() as i32,
+            );
+            if let Err(error) = window.set_position(position) {
+                let _ = window.destroy();
+                return Err(error.to_string());
+            }
+            log::info!("原位冻结编辑层已创建，等待首帧: {label} ({overlay_w}x{total_h})");
+            Ok(label)
+        }
+        Err(e) => Err(format!("创建冻结编辑层窗口失败: {e}")),
     }
 }
 

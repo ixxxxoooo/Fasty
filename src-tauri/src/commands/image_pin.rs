@@ -113,7 +113,10 @@ pub async fn open_image_pin(
 ) -> Result<String, String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "fs.read")?;
     validate(&options)?;
-    if options.anchor.is_some() && !window.label().starts_with("screenshot-editor-") {
+    if options.anchor.is_some()
+        && !window.label().starts_with("screenshot-editor-")
+        && !window.label().starts_with("screenshot-overlay-")
+    {
         return Err("Only the screenshot editor can anchor a pin to its canvas".into());
     }
     let _ = APP.set(app.clone());
