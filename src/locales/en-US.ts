@@ -650,6 +650,24 @@ export default {
       save: 'Save',
       close: 'Close',
       clearAll: 'Clear All',
+      delete: 'Delete selected (Del)',
+      bringForward: 'Bring forward',
+      sendBackward: 'Send backward',
+    },
+    props: {
+      fill: 'Fill',
+      filled: 'Filled',
+      none: 'None',
+      fillAlpha: 'Fill opacity',
+      arrowSize: 'Arrow size',
+      fontSize: 'Font size',
+      fontFamily: 'Font',
+      textBackground: 'Text background',
+      on: 'On',
+      off: 'Off',
+      highlightAlpha: 'Highlight opacity',
+      mosaicMode: 'Mode',
+      mosaicSize: 'Size',
     },
     lineWidth: 'Line Width',
     textPlaceholder: 'Enter text...',
@@ -669,6 +687,15 @@ export default {
     ocrNoText: 'No text found',
     ocrClickHint: 'Click a highlighted block to copy its text',
     ocrResizeHint: 'Drag to resize',
+  },
+
+  // ─── Capture Overlay ───
+  captureOverlay: {
+    confirm: 'Confirm (Enter)',
+    cancel: 'Cancel (Esc)',
+    toggleCrosshair: 'Crosshair guides',
+    toggleMagnifier: 'Magnifier',
+    windowModeHint: 'Click a window to select, or drag to draw a region',
   },
 
   // ─── JSON Formatter ───
@@ -1573,6 +1600,11 @@ export default {
     ocrNoText: 'No text found',
     reEditImage: 'Re-edit',
     closeHint: 'Close (Esc)',
+    alwaysTop: 'Always on top',
+    pin: 'Always on top',
+    unpin: 'Disable always on top',
+    pinOn: 'Always on top',
+    pinOff: 'Always on top off',
   },
 
   // ─── Calendar ───

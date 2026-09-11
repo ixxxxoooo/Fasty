@@ -6,6 +6,7 @@ import { ref } from 'vue';
 import { useRoute } from 'vue-router';
 import OcrPanel from './components/OcrPanel.vue';
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue';
+import ShapePropertyPanel from './components/ShapePropertyPanel.vue';
 import { useScreenshotCanvas } from './composables/useScreenshotCanvas';
 import { useScreenshotEditorHost } from './composables/useScreenshotEditorHost';
 import { useScreenshotOcr } from './composables/useScreenshotOcr';
@@ -23,18 +24,27 @@ const isSaving = ref(false);
 
 const shapesApi = useScreenshotShapes({ editImage, imgW, imgH, dpr });
 const canvas = useScreenshotCanvas({ shapesApi, editImage, imgW, imgH, dpr });
-const { canvasRef, wrapRef, textInputRef } = canvas;
+const { canvasRef, wrapRef, textInputRef, selectOverShape, selectCursor } = canvas;
 
 const {
   currentTool,
   currentColor,
   currentLineWidth,
   currentFontSize,
+  currentFill,
+  currentFillAlpha,
+  currentArrowSize,
+  currentFontFamily,
+  currentTextBackground,
+  currentHighlightAlpha,
+  currentMosaicMode,
+  currentMosaicBlockSize,
   tools,
   undoStack,
   redoStack,
   shapes,
   lineWidthOptions,
+  selectedShape,
 } = shapesApi;
 
 const {
@@ -115,6 +125,7 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       :undo-stack-length="undoStack.length"
       :redo-stack-length="redoStack.length"
       :shapes-length="shapes.length"
+      :has-selection="selectedShape !== null"
       :line-width-options="lineWidthOptions"
       :view-scale="view.scale"
       :zoom-percent="zoomPercent"
@@ -123,6 +134,9 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       :is-ocr-busy="isOcrBusy"
       @undo="host.handleUndo"
       @redo="host.handleRedo"
+      @delete="host.handleDelete"
+      @bring-forward="host.handleBringForward"
+      @send-backward="host.handleSendBackward"
       @clear-all="host.handleClearAll"
       @zoom-out="canvas.setZoom(view.scale - 0.1)"
       @zoom-in="canvas.setZoom(view.scale + 0.1)"
@@ -130,6 +144,20 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       @copy="host.copyToClipboard"
       @save="host.saveFile"
       @ocr="runOcr"
+    />
+
+    <ShapePropertyPanel
+      v-model:current-tool="currentTool"
+      v-model:current-color="currentColor"
+      v-model:current-fill="currentFill"
+      v-model:current-fill-alpha="currentFillAlpha"
+      v-model:current-arrow-size="currentArrowSize"
+      v-model:current-font-size="currentFontSize"
+      v-model:current-font-family="currentFontFamily"
+      v-model:current-text-background="currentTextBackground"
+      v-model:current-highlight-alpha="currentHighlightAlpha"
+      v-model:current-mosaic-mode="currentMosaicMode"
+      v-model:current-mosaic-block-size="currentMosaicBlockSize"
     />
 
     <p v-if="loadFailed" class="image-load-error" role="alert">
@@ -149,7 +177,8 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
             ref="canvasRef"
             class="canvas"
             :class="{ crosshair: currentTool !== 'select' && !spaceDown }"
-            :data-tauri-drag-region="currentTool === 'select' && !spaceDown ? '' : undefined"
+            :style="{ cursor: selectCursor() ?? (currentTool !== 'select' || spaceDown ? 'crosshair' : 'default') }"
+            :data-tauri-drag-region="currentTool === 'select' && !spaceDown && !selectOverShape ? '' : undefined"
             @pointerdown="canvas.onMouseDown"
             @pointermove="canvas.onMouseMove"
             @pointerup="canvas.onMouseUp"

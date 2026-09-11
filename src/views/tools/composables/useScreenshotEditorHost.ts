@@ -123,6 +123,21 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     canvas.redrawCanvas();
   }
 
+  function handleDelete() {
+    shapes.deleteSelected();
+    canvas.redrawCanvas();
+  }
+
+  function handleBringForward() {
+    shapes.bringForward();
+    canvas.redrawCanvas();
+  }
+
+  function handleSendBackward() {
+    shapes.sendBackward();
+    canvas.redrawCanvas();
+  }
+
   async function exportedImagePath(): Promise<string> {
     if (!shapes.shapes.value.length)
       return editFilePath.value;
@@ -178,6 +193,11 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     }
     if ((e.metaKey || e.ctrlKey) && e.key === 'c')
       void copyToClipboard();
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (canvas.textInputVisible.value)
+        return;
+      handleDelete();
+    }
     if ((e.metaKey || e.ctrlKey) && e.key === 's') {
       e.preventDefault();
       void saveFile();
@@ -225,6 +245,9 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     handleUndo,
     handleRedo,
     handleClearAll,
+    handleDelete,
+    handleBringForward,
+    handleSendBackward,
     copyToClipboard,
     saveFile,
     setupLifecycle,

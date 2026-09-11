@@ -61,7 +61,10 @@
     [self.window makeKeyWindow];
     [self.window makeFirstResponder:self];
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    // 双击关闭（无 OCR 选区时）
+    if (event.clickCount == 2 && ![self selectionEnabled]) { [self.window close]; return; }
     if ([self selectionEnabled]) {
+        point = [self unflipPoint:point];
         _selecting = YES; _selectionStart = point; _selectionRect = NSZeroRect;
         if (!(event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagShift))) [self.owner.selected removeAllIndexes];
         self.needsDisplay = YES; return;
@@ -70,7 +73,7 @@
 }
 - (void)mouseDragged:(NSEvent *)event {
     if (!_selecting) { [super mouseDragged:event]; return; }
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSPoint point = [self unflipPoint:[self convertPoint:event.locationInWindow fromView:nil]];
     _selectionRect = NSMakeRect(MIN(_selectionStart.x, point.x), MIN(_selectionStart.y, point.y), fabs(point.x - _selectionStart.x), fabs(point.y - _selectionStart.y));
     [self.owner.selected removeAllIndexes];
     [self.owner.blocks enumerateObjectsUsingBlock:^(NSDictionary *block, NSUInteger index, BOOL *stop) {
@@ -81,7 +84,7 @@
 }
 - (void)mouseUp:(NSEvent *)event {
     if (!_selecting) { [super mouseUp:event]; return; }
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSPoint point = [self unflipPoint:[self convertPoint:event.locationInWindow fromView:nil]];
     // 位移很小视为单击：选中点击到的文字块（支持 Cmd/Shift 多选）。
     if (fabs(point.x - _selectionStart.x) < 3 && fabs(point.y - _selectionStart.y) < 3) {
         for (NSUInteger index = 0; index < self.owner.blocks.count; index++) {
@@ -103,9 +106,47 @@
     NSPoint point = [self.window convertPointToScreen:event.locationInWindow];
     NSRect next = NSMakeRect(point.x - (point.x - frame.origin.x) * factor, point.y - (point.y - frame.origin.y) * factor, frame.size.width * factor, frame.size.height * factor);
     [self.window setFrame:next display:YES animate:NO];
+    [self.owner flashHint:[NSString stringWithFormat:@"%d%%", (int)llround(target / self.owner.baseWidth * 100)]];
+}
+// 翻转后把事件坐标映射回视图坐标，保证 OCR 文字块命中一致。
+- (NSPoint)unflipPoint:(NSPoint)point {
+    NSSize view = self.bounds.size;
+    NSPoint out = point;
+    if (self.owner.flipX) out.x = view.width - out.x;
+    if (self.owner.flipY) out.y = view.height - out.y;
+    return out;
+}
+- (void)applyFlip {
+    self.wantsLayer = YES;
+    CATransform3D transform = CATransform3DIdentity;
+    if (self.owner.flipX) transform = CATransform3DScale(transform, -1, 1, 1);
+    if (self.owner.flipY) transform = CATransform3DScale(transform, 1, -1, 1);
+    self.layer.transform = transform;
+    self.needsDisplay = YES;
 }
 - (void)scrollWheel:(NSEvent *)event {
     if (self.owner.panelOpen) return;
+    NSEventModifierFlags flags = event.modifierFlags;
+    // Ctrl + 滚轮 → 透明度
+    if (flags & NSEventModifierFlagControl) {
+        CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY;
+        if (fabs(dy) < 0.1) return;
+        CGFloat step = dy > 0 ? 0.05 : -0.05;
+        CGFloat alpha = self.window.alphaValue;
+        alpha = fmax(0.2, fmin(1.0, alpha + step));
+        self.window.alphaValue = alpha;
+        [self.owner flashHint:[NSString stringWithFormat:@"透明度 %d%%", (int)llround(alpha * 100)]];
+        return;
+    }
+    // Shift + 滚轮 → 水平/垂直翻转
+    if (flags & NSEventModifierFlagShift) {
+        CGFloat dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.deltaX;
+        CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY;
+        if (fabs(dx) > 1.0) self.owner.flipX = !self.owner.flipX;
+        if (fabs(dy) > 1.0) self.owner.flipY = !self.owner.flipY;
+        if (fabs(dx) > 1.0 || fabs(dy) > 1.0) [self applyFlip];
+        return;
+    }
     [self resizeBy:exp(-event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.002 : 0.035)) event:event];
 }
 - (void)magnifyWithEvent:(NSEvent *)event {

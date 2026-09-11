@@ -26,6 +26,7 @@ import { networkApi, networkSdkMethods } from './categories/network';
 import { pluginApi, pluginSdkMethods } from './categories/plugin';
 import { pluginPerfApi, pluginPerfSdkMethods } from './categories/pluginPerf';
 import { screenApi, screenSdkMethods } from './categories/screen';
+import { screenshotApi, screenshotSdkMethods } from './categories/screenshot';
 import { shellApi, shellNotificationSdkMethods, shellSdkMethods } from './categories/shell';
 import { shortcutsApi, shortcutsSdkMethods } from './categories/shortcuts';
 import { streamApi, streamSdkMethods } from './categories/stream';
@@ -47,6 +48,7 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
   ...windowApi,
   ...inputApi,
   ...screenApi,
+  ...screenshotApi,
   ...fsApi,
   ...networkApi,
   ...pluginApi,
@@ -72,6 +74,7 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   ...windowSdkMethods,
   ...inputSdkMethods,
   ...screenSdkMethods,
+  ...screenshotSdkMethods,
   ...fsSdkMethods,
   ...networkSdkMethods,
   ...pluginSdkMethods,

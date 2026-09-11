@@ -1,8 +1,22 @@
 <!-- @author ixxxxoooo -->
-<!-- 截图编辑器 — 固定工具栏 -->
+<!-- 截图编辑器 — 固定工具栏：绘图 | 标记 | 编辑操作 | 输出操作 -->
 <script setup lang="ts">
 import type { Tool } from '../types';
-import { Check, Copy, Download, Eraser, Redo2, ScanText, Undo2, ZoomIn, ZoomOut } from 'lucide-vue-next';
+import {
+  BringToFront,
+  Check,
+  Copy,
+  Download,
+  Eraser,
+  Redo2,
+  ScanText,
+  SendToBack,
+  Trash2,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-vue-next';
+import { computed } from 'vue';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { SCREENSHOT_COLORS } from '../composables/useScreenshotShapes';
 
@@ -12,11 +26,12 @@ interface ToolItem {
   label: string
 }
 
-defineProps<{
+const props = defineProps<{
   tools: ToolItem[]
   undoStackLength: number
   redoStackLength: number
   shapesLength: number
+  hasSelection: boolean
   lineWidthOptions: { value: number, label: string }[]
   viewScale: number
   zoomPercent: number
@@ -29,6 +44,9 @@ const emit = defineEmits<{
   undo: []
   redo: []
   clearAll: []
+  delete: []
+  bringForward: []
+  sendBackward: []
   zoomOut: []
   zoomIn: []
   resetZoom: []
@@ -40,13 +58,21 @@ const emit = defineEmits<{
 const currentTool = defineModel<Tool>('currentTool', { required: true });
 const currentColor = defineModel<string>('currentColor', { required: true });
 const currentLineWidth = defineModel<number>('currentLineWidth', { required: true });
+
+/** 绘图工具组 */
+const drawTools = computed(() =>
+  props.tools.filter(t => ['select', 'rect', 'circle', 'arrow', 'line', 'pen'].includes(t.key)),
+);
+/** 标记工具组 */
+const markTools = computed(() => props.tools.filter(t => ['text', 'highlight', 'mosaic', 'step'].includes(t.key)));
 </script>
 
 <template>
   <div class="toolbar">
+    <!-- 绘图工具 -->
     <div class="tool-group">
       <button
-        v-for="tool in tools"
+        v-for="tool in drawTools"
         :key="tool.key"
         class="t-btn"
         :class="[{ active: currentTool === tool.key }]"
@@ -65,6 +91,29 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
 
     <div class="sep" />
 
+    <!-- 标记工具 -->
+    <div class="tool-group">
+      <button
+        v-for="tool in markTools"
+        :key="tool.key"
+        class="t-btn"
+        :class="[{ active: currentTool === tool.key }]"
+        :title="tool.label"
+        @click="currentTool = tool.key"
+      >
+        <component :is="tool.icon" v-if="tool.icon" :size="13" />
+        <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <text x="12" y="16" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor" stroke="none">
+            1
+          </text>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sep" />
+
+    <!-- 编辑操作 -->
     <button
       class="t-btn"
       :disabled="!undoStackLength"
@@ -80,6 +129,30 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
       @click="emit('redo')"
     >
       <Redo2 :size="13" />
+    </button>
+    <button
+      class="t-btn"
+      :disabled="!hasSelection"
+      :title="$t('screenshotEditor.actions.delete')"
+      @click="emit('delete')"
+    >
+      <Trash2 :size="13" />
+    </button>
+    <button
+      class="t-btn"
+      :disabled="!hasSelection"
+      :title="$t('screenshotEditor.actions.bringForward')"
+      @click="emit('bringForward')"
+    >
+      <BringToFront :size="13" />
+    </button>
+    <button
+      class="t-btn"
+      :disabled="!hasSelection"
+      :title="$t('screenshotEditor.actions.sendBackward')"
+      @click="emit('sendBackward')"
+    >
+      <SendToBack :size="13" />
     </button>
     <button
       class="t-btn"

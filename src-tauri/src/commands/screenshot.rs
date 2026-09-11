@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use crate::services::screenshot_capture::{self, CaptureMode};
 
 use crate::commands::db::{db_list_sync, db_put_sync, db_remove_sync};
@@ -28,6 +29,35 @@ pub struct CaptureResult {
     pub path: String,
     pub width: u32,
     pub height: u32,
+}
+
+/// 覆盖层捕获会话信息（供前端定位与换算像素坐标）
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct CaptureOverlayInfo {
+    pub path: String,
+    pub width: u32,
+    pub height: u32,
+    pub scale_factor: f64,
+    pub display_id: u32,
+    pub origin_x: i32,
+    pub origin_y: i32,
+}
+
+/// 窗口帧（物理像素、左上角原点，相对目标显示器）
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct WindowFrame {
+    pub app: String,
+    pub title: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// 存活的覆盖层窗口标签，用于确认/取消时统一关闭
+static OVERLAY_WINDOWS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+fn overlay_windows() -> &'static Mutex<Vec<String>> {
+    OVERLAY_WINDOWS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
 /// 截图历史记录
@@ -285,6 +315,206 @@ pub fn delete_screenshot(id: String) -> Result<(), String> {
     db_remove_sync(None, PLUGIN_ID.to_string(), key)
 }
 
+/// 启动交互式截图覆盖层：SCK 捕获整屏 → 创建覆盖层窗口。
+///
+/// # 参数
+/// - `mode`: `area`（自定义框选）或 `window`（覆盖层内点击选窗）
+///
+/// # 返回值
+/// 覆盖层会话信息（临时图路径、原始像素尺寸、缩放因子、显示器 ID）
+#[tauri::command]
+pub async fn start_interactive_capture(
+    app: tauri::AppHandle,
+    mode: String,
+    plugin_id: Option<String>,
+) -> Result<CaptureOverlayInfo, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    if !matches!(mode.as_str(), "area" | "window") {
+        return Err("Unsupported capture mode".into());
+    }
+    let mon = monitor_under_cursor(&app).ok_or("找不到光标所在显示器")?;
+    let scale_factor = mon.scale_factor();
+    let mon_size = mon.size().to_logical::<f64>(scale_factor);
+    let mon_pos = mon.position();
+    let display_id = screenshot_capture::display_id_under_cursor();
+
+    // 捕获光标所在显示器整屏（临时文件，不写入历史）
+    let path = screenshot_capture::unique_image_path(&std::env::temp_dir());
+    let captured = screenshot_capture::capture_display(display_id, path.clone()).await?;
+    let (width, height) = image::image_dimensions(&captured).map_err(|e| e.to_string())?;
+    let path_str = captured.to_string_lossy().into_owned();
+    app.asset_protocol_scope().allow_file(&captured).map_err(|e| e.to_string())?;
+
+    let label = format!(
+        "capture-overlay-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+    );
+    let encoded = urlencoding::encode(&path_str);
+    let url = format!("/#/capture-overlay?file={encoded}&mode={mode}&sf={scale_factor}&displayId={display_id}");
+
+    let window = tauri::WebviewWindowBuilder::new(
+        &app,
+        &label,
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title("Capture Overlay")
+    .decorations(false)
+    .transparent(false)
+    .shadow(false)
+    .always_on_top(true)
+    .resizable(false)
+    .skip_taskbar(true)
+    .visible(false)
+    .focused(false)
+    .build()
+    .map_err(|e| format!("创建截图覆盖层失败: {e}"))?;
+
+    // 手动 set_size/set_position 铺满目标显示器，避免 maximized 落到主屏或进入独立 Space
+    if let Err(error) = window
+        .set_size(tauri::LogicalSize::new(mon_size.width, mon_size.height))
+        .and_then(|_| window.set_position(tauri::PhysicalPosition::new(mon_pos.x, mon_pos.y)))
+    {
+        let _ = window.destroy();
+        return Err(error.to_string());
+    }
+
+    overlay_windows()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(label.clone());
+    log::info!("截图覆盖层已创建: {label} ({mode})");
+    let _ = app.emit("capture-overlay-started", ());
+
+    Ok(CaptureOverlayInfo {
+        path: path_str,
+        width,
+        height,
+        scale_factor,
+        display_id,
+        origin_x: mon_pos.x,
+        origin_y: mon_pos.y,
+    })
+}
+
+/// 裁剪选区并进入编辑器，然后关闭覆盖层。
+///
+/// # 参数
+/// - `path`: 覆盖层临时整屏图
+/// - `x/y/width/height`: 选区的图像像素矩形（自动 clamp 到图像边界）
+#[tauri::command]
+pub async fn confirm_overlay_capture(
+    app: tauri::AppHandle,
+    path: String,
+    x: i64,
+    y: i64,
+    width: u64,
+    height: u64,
+    plugin_id: Option<String>,
+) -> Result<CaptureResult, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    if width == 0 || height == 0 {
+        return Err("选区为空".into());
+    }
+    let result = crop_captured(&app, &path, x, y, width, height).await?;
+    let (editor_w, editor_h) = (result.width, result.height);
+    let editor_path = result.path.clone();
+    open_editor_window(&app, &editor_path, editor_w, editor_h)?;
+    log::info!("截图编辑器已打开，关闭覆盖层");
+    close_overlay_windows(&app);
+    let _ = app.emit("capture-overlay-finished", serde_json::json!({ "ok": true }));
+    Ok(result)
+}
+
+/// 取消截图，关闭覆盖层并通知插件。
+#[tauri::command]
+pub fn cancel_overlay_capture(app: tauri::AppHandle) -> Result<(), String> {
+    close_overlay_windows(&app);
+    let _ = app.emit("capture-overlay-finished", serde_json::json!({ "ok": false }));
+    Ok(())
+}
+
+/// 获取目标显示器上可见窗口帧列表（供吸附与点击选窗）。
+#[tauri::command]
+pub async fn get_window_frames(
+    display_id: u32,
+    plugin_id: Option<String>,
+) -> Result<Vec<WindowFrame>, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    let tmp = screenshot_capture::unique_image_path(&std::env::temp_dir());
+    let tmp_str = tmp.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        screenshot_capture::window_frames(display_id, &tmp_str)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let data = fs::read_to_string(&tmp).unwrap_or_default();
+    let _ = fs::remove_file(&tmp);
+    Ok(serde_json::from_str(&data).unwrap_or_default())
+}
+
+/// 将请求的裁剪矩形 clamp 到图像边界内；返回 `(x, y, w, h)`。
+fn clamp_crop_rect(sw: u32, sh: u32, x: i64, y: i64, w: u64, h: u64) -> Option<(u32, u32, u32, u32)> {
+    let cx = x.clamp(0, sw as i64 - 1) as u32;
+    let cy = y.clamp(0, sh as i64 - 1) as u32;
+    let cw = (w as u32).min(sw - cx);
+    let ch = (h as u32).min(sh - cy);
+    if cw == 0 || ch == 0 {
+        None
+    } else {
+        Some((cx, cy, cw, ch))
+    }
+}
+
+/// 从整屏临时图裁剪选区到 `~/.fasty/screenshots/`，并异步写历史 + 自动复制。
+async fn crop_captured(
+    app: &tauri::AppHandle,
+    source: &str,
+    x: i64,
+    y: i64,
+    width: u64,
+    height: u64,
+) -> Result<CaptureResult, String> {
+    let src = PathBuf::from(source);
+    let (sw, sh) = image::image_dimensions(&src).map_err(|e| e.to_string())?;
+    let (cx, cy, cw, ch) =
+        clamp_crop_rect(sw, sh, x, y, width, height).ok_or("裁剪区域无效")?;
+    let dest = new_screenshot_path()?;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut img = image::open(&src).map_err(|e| e.to_string())?;
+        let cropped = image::imageops::crop(&mut img, cx, cy, cw, ch).to_image();
+        cropped.save(&dest).map_err(|e| e.to_string())?;
+        Ok::<PathBuf, String>(dest)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let result_str = result.to_string_lossy().into_owned();
+    let (width, height) = image::image_dimensions(&result_str).map_err(|e| e.to_string())?;
+    queue_history(app.clone(), result_str.clone());
+    Ok(CaptureResult {
+        path: result_str,
+        width,
+        height,
+    })
+}
+
+/// 关闭所有存活覆盖层窗口。
+fn close_overlay_windows(app: &tauri::AppHandle) {
+    let labels = overlay_windows()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain(..)
+        .collect::<Vec<_>>();
+    for label in labels {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.destroy();
+        }
+    }
+}
+
 /// 打开截图编辑器窗口（唯一权威路径，供 mainHide 与插件 UI 共用）
 ///
 /// # 参数
@@ -398,5 +628,33 @@ pub fn open_editor_window(
             Ok(label)
         }
         Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamps_crop_rect_to_image_bounds() {
+        // 完全在图像内
+        assert_eq!(clamp_crop_rect(1920, 1080, 10, 20, 100, 50), Some((10, 20, 100, 50)));
+        // 超出右下边界 → 截断
+        assert_eq!(clamp_crop_rect(1920, 1080, 1900, 1060, 100, 100), Some((1900, 1060, 20, 20)));
+        // 负坐标 → clamp 到 0
+        assert_eq!(clamp_crop_rect(1920, 1080, -50, -20, 100, 50), Some((0, 0, 100, 50)));
+        // 空选区 → None
+        assert_eq!(clamp_crop_rect(1920, 1080, 0, 0, 0, 50), None);
+        // 完全在图像外 → clamp 到最右下角，退化为 1×1 有效选区
+        assert_eq!(clamp_crop_rect(1920, 1080, 2000, 2000, 10, 10), Some((1919, 1079, 1, 1)));
+    }
+
+    #[test]
+    fn window_frame_deserializes_from_json() {
+        let json = r#"[{"app":"Safari","title":"Fasty","x":10.5,"y":20.0,"w":800.0,"h":600.0}]"#;
+        let frames: Vec<WindowFrame> = serde_json::from_str(json).unwrap();
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].app, "Safari");
+        assert_eq!(frames[0].w, 800.0);
     }
 }

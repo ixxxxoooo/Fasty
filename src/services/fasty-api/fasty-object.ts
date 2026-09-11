@@ -104,6 +104,24 @@ export const fasty = {
   screenCapture: api('screenCapture'),
   screenColorPick: api('screenColorPick'),
 
+  // 截图
+  screenshot: {
+    captureArea: api('captureArea'),
+    captureFullscreen: api('captureFullscreen'),
+    captureWindow: api('captureWindow'),
+    startInteractiveCapture: api('startInteractiveCapture'),
+    confirmOverlayCapture: api('confirmOverlayCapture'),
+    cancelOverlayCapture: api('cancelOverlayCapture'),
+    getWindowFrames: api('getWindowFrames'),
+    getImageDimensions: api('getImageDimensions'),
+    readImageAsBase64: api('readImageAsBase64'),
+    saveBase64Image: api('saveBase64Image'),
+    copyImageToClipboard: api('copyImageToClipboard'),
+    getScreenshotHistory: api('getScreenshotHistory'),
+    deleteScreenshot: api('deleteScreenshot'),
+    openScreenshotEditor: api('openScreenshotEditor'),
+  },
+
   // 文件系统（嵌套对象）
   fs: {
     readFile: api('fs.readFile'),

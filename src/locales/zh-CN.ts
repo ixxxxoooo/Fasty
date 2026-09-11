@@ -646,6 +646,24 @@ export default {
       save: '保存',
       close: '关闭',
       clearAll: '清除全部',
+      delete: '删除选中 (Delete)',
+      bringForward: '上移一层',
+      sendBackward: '下移一层',
+    },
+    props: {
+      fill: '填充',
+      filled: '已填充',
+      none: '无',
+      fillAlpha: '填充透明度',
+      arrowSize: '箭头大小',
+      fontSize: '字号',
+      fontFamily: '字体',
+      textBackground: '文字背景',
+      on: '开',
+      off: '关',
+      highlightAlpha: '高亮透明度',
+      mosaicMode: '模式',
+      mosaicSize: '大小',
     },
     pinToDesktop: '钉住到桌面（钉住后编辑器自动关闭）',
     closeEsc: '关闭 ESC / ⌘W',
@@ -665,6 +683,15 @@ export default {
     ocrNoText: '未识别到文字',
     ocrClickHint: '点击高亮文字块可复制该块文字',
     ocrResizeHint: '拖拽调整宽度',
+  },
+
+  // ─── 截图覆盖层 ───
+  captureOverlay: {
+    confirm: '确认截图 (Enter)',
+    cancel: '取消 (Esc)',
+    toggleCrosshair: '十字辅助线',
+    toggleMagnifier: '放大镜',
+    windowModeHint: '点击窗口即可选中，或拖拽手动框选',
   },
 
   // ─── JSON 格式化 ───
@@ -1587,6 +1614,11 @@ console.log(greeting);
     ocrNoText: '未识别到文字',
     reEditImage: '重新编辑',
     closeHint: '关闭 (ESC)',
+    alwaysTop: '置顶',
+    pin: '置顶',
+    unpin: '取消置顶',
+    pinOn: '已置顶',
+    pinOff: '已取消置顶',
   },
 
   // ─── 日历 ───

@@ -16,11 +16,15 @@ typedef void (*FastyPinCallback)(const char *identifier, const char *action);
 @property NSButton *editButton;
 @property NSButton *dismissTextButton;
 @property NSButton *textCopyButton;
+@property NSTextField *hintLabel;
 @property NSArray<NSDictionary *> *blocks;
 @property NSMutableIndexSet *selected;
 @property BOOL recognizing;
 @property BOOL editing;
 @property BOOL panelOpen;
+@property BOOL alwaysOnTop;
+@property BOOL flipX;
+@property BOOL flipY;
 @property CGFloat baseWidth;
 @property CGFloat panelWidth;
 @property NSSize imageAspectSize;
@@ -30,9 +34,13 @@ typedef void (*FastyPinCallback)(const char *identifier, const char *action);
 - (void)refreshToolbarAppearance;
 - (void)setOcrPanelOpen:(BOOL)open;
 - (NSMenu *)contextMenu;
+- (void)toggleAlwaysOnTop;
+- (void)flashHint:(NSString *)text;
 @end
 @interface FastyPinImageView : NSImageView
 @property(weak) FastyPinController *owner;
 - (NSRect)rectForBlock:(NSDictionary *)block;
+- (void)applyFlip;
+- (NSPoint)unflipPoint:(NSPoint)point;
 @end
 extern NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;

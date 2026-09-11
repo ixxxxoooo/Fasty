@@ -106,12 +106,32 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 }
 - (NSMenu *)contextMenu {
     NSMenu *menu = [NSMenu new];
-    for (NSString *action in @[@"copy", @"edit", @"ocr", @"close"]) {
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:self.labels[action] ?: @"" action:@selector(menuAction:) keyEquivalent:@""];
+    for (NSString *action in @[@"copy", @"edit", @"ocr", @"alwaysTop", @"close"]) {
+        NSString *title = self.labels[action] ?: @"";
+        if ([action isEqualToString:@"alwaysTop"])
+            title = self.alwaysOnTop ? (self.labels[@"unpin"] ?: @"") : (self.labels[@"pin"] ?: @"");
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(menuAction:) keyEquivalent:@""];
         item.representedObject = action; item.target = self; [menu addItem:item];
     }
     return menu;
 }
+- (void)toggleAlwaysOnTop {
+    self.alwaysOnTop = !self.alwaysOnTop;
+    self.window.level = self.alwaysOnTop ? NSFloatingWindowLevel : NSNormalWindowLevel;
+    [self flashHint:self.alwaysOnTop ? (self.labels[@"pinOn"] ?: @"") : (self.labels[@"pinOff"] ?: @"")];
+}
+- (void)flashHint:(NSString *)text {
+    if (!self.hintLabel) return;
+    self.hintLabel.stringValue = text ?: @"";
+    [self.hintLabel sizeToFit];
+    NSSize size = self.window.contentView.bounds.size;
+    CGFloat imageWidth = self.panelOpen ? MAX(64, size.width - self.panelWidth) : size.width;
+    self.hintLabel.frame = NSMakeRect((imageWidth - self.hintLabel.frame.size.width - 16) / 2.0, size.height - 46, self.hintLabel.frame.size.width + 16, 22);
+    self.hintLabel.hidden = NO;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideHint) object:nil];
+    [self performSelector:@selector(hideHint) withObject:nil afterDelay:0.9];
+}
+- (void)hideHint { self.hintLabel.hidden = YES; }
 - (void)menuAction:(NSMenuItem *)item {
     NSButton *sender = [NSButton new]; sender.identifier = item.representedObject; [self performAction:sender];
 }
@@ -119,6 +139,7 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
     NSString *action = sender.identifier;
     if ([action isEqualToString:@"close"]) { [self.window close]; return; }
     if ([action isEqualToString:@"dismiss"]) { [self setOcrPanelOpen:NO]; return; }
+    if ([action isEqualToString:@"alwaysTop"]) { [self toggleAlwaysOnTop]; return; }
     if ([action isEqualToString:@"copy"]) {
         NSPasteboard *board = NSPasteboard.generalPasteboard;
         [board clearContents]; [board writeObjects:@[self.imageView.image]]; return;
@@ -330,6 +351,22 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             view.owner = owner; view.image = nsImage; view.imageScaling = NSImageScaleProportionallyUpOrDown;
             view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
             [container addSubview:view]; owner.imageView = view;
+
+            // 缩放/透明度/置顶状态提示浮层
+            NSTextField *hint = [NSTextField labelWithString:@""];
+            hint.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold];
+            hint.textColor = NSColor.whiteColor;
+            hint.alignment = NSTextAlignmentCenter;
+            hint.wantsLayer = YES;
+            hint.layer.cornerRadius = 11;
+            hint.layer.backgroundColor = [NSColor colorWithWhite:0.0 alpha:0.62].CGColor;
+            hint.hidden = YES;
+            hint.autoresizingMask = NSViewMinYMargin;
+            [container addSubview:hint]; owner.hintLabel = hint;
+
+            owner.alwaysOnTop = YES;
+            owner.flipX = NO;
+            owner.flipY = NO;
 
             owner.toolbar = [NSStackView new]; owner.toolbar.hidden = YES; owner.toolbar.orientation = NSUserInterfaceLayoutOrientationHorizontal; owner.toolbar.spacing = 5;
             for (NSArray *item in @[@[@"copy", @"doc.on.doc"], @[@"edit", @"pencil"], @[@"ocr", @"text.viewfinder"], @[@"close", @"xmark"]]) {

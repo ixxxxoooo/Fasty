@@ -3,6 +3,7 @@
 
 import type { CaptureResult, ScreenshotRecord } from '../types';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -16,6 +17,20 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
   const { loadHistory } = options;
   const isCapturing = ref(false);
 
+  async function hideUntilInvisible(
+    win: ReturnType<(typeof import('@tauri-apps/api/webviewWindow'))['getCurrentWebviewWindow']>,
+  ): Promise<void> {
+    await win.hide();
+    // 等待窗口真正不可见（最多 500ms），避免固定延迟竞态
+    const deadline = Date.now() + 500;
+    while (Date.now() < deadline) {
+      const visible = await win.isVisible().catch(() => false);
+      if (!visible)
+        break;
+      await new Promise(r => setTimeout(r, 16));
+    }
+  }
+
   async function doCapture(mode: 'area' | 'fullscreen' | 'window'): Promise<void> {
     if (isCapturing.value)
       return;
@@ -23,19 +38,32 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
     try {
       const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const win = getCurrentWebviewWindow();
-      await win.hide();
-      // 等待窗口真正不可见（最多 500ms），避免固定延迟竞态
-      const deadline = Date.now() + 500;
-      while (Date.now() < deadline) {
-        const visible = await win.isVisible().catch(() => false);
-        if (!visible)
-          break;
-        await new Promise(r => setTimeout(r, 16));
+      await hideUntilInvisible(win);
+
+      if (mode === 'fullscreen') {
+        // 全屏截图保持 SCK 直通，无需覆盖层
+        const res = await invoke<CaptureResult>('capture_fullscreen');
+        await openEditorWindow(res.path, res.width, res.height);
+        return;
       }
 
-      const cmd = mode === 'area' ? 'capture_area' : mode === 'fullscreen' ? 'capture_fullscreen' : 'capture_window';
-      const res = await invoke<CaptureResult>(cmd);
-      await openEditorWindow(res.path, res.width, res.height);
+      // 区域/窗口截图：进入自定义覆盖层，等待确认或取消
+      let finishedOk = false;
+      const finished = new Promise<void>((resolve) => {
+        void listen<{ ok: boolean }>('capture-overlay-finished', (event) => {
+          finishedOk = event.payload.ok;
+          resolve();
+        }).catch((error: unknown) => {
+          logger.warn('screenshot', '监听覆盖层完成事件失败', error);
+          resolve();
+        });
+      });
+      await invoke('start_interactive_capture', { mode });
+      await finished;
+      await loadHistory();
+      // 取消时恢复插件窗口；确认后由 Rust 打开编辑器，保持隐藏
+      if (!finishedOk)
+        await win.show();
     }
     catch (e: unknown) {
       if (!String(e).includes('取消'))

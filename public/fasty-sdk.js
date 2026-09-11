@@ -302,6 +302,26 @@
     getCursorPosition: function () { return callApi('getCursorPosition', []); },
     screenCapture: function (savePath) { return callApi('screenCapture', [savePath]); },
     screenColorPick: function () { return callApi('screenColorPick', []); },
+    // ─── 其他 ───
+    captureArea: function () { return callApi('captureArea', []); },
+    // ─── 屏幕 ───
+    captureFullscreen: function () { return callApi('captureFullscreen', []); },
+    // ─── 窗口 ───
+    captureWindow: function () { return callApi('captureWindow', []); },
+    // ─── 其他 ───
+    startInteractiveCapture: function (mode) { return callApi('startInteractiveCapture', [mode]); },
+    confirmOverlayCapture: function (path, x, y, width, height) { return callApi('confirmOverlayCapture', [path, x, y, width, height]); },
+    cancelOverlayCapture: function () { return callApi('cancelOverlayCapture', []); },
+    // ─── 窗口 ───
+    getWindowFrames: function (displayId) { return callApi('getWindowFrames', [displayId]); },
+    // ─── 其他 ───
+    getImageDimensions: function (path) { return callApi('getImageDimensions', [path]); },
+    readImageAsBase64: function (path) { return callApi('readImageAsBase64', [path]); },
+    saveBase64Image: function (data, path) { return callApi('saveBase64Image', [data, path]); },
+    copyImageToClipboard: function (data) { return callApi('copyImageToClipboard', [data]); },
+    getScreenshotHistory: function (limit) { return callApi('getScreenshotHistory', [limit]); },
+    deleteScreenshot: function (id) { return callApi('deleteScreenshot', [id]); },
+    openScreenshotEditor: function (path, width, height) { return callApi('openScreenshotEditor', [path, width, height]); },
     // ─── 拖拽 ───
     startDrag: function (paths) { return callApi('startDrag', [paths]); },
     // ─── HTTP / 进程 ───
