@@ -1,4 +1,4 @@
-   Compiling fasty v0.1.0 (/Users/liwenjiao/Fasty/src-tauri)
+   Compiling fasty v0.1.0 (./src-tauri)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 22.06s
 warning: the following packages contain code that will be rejected by a future version of Rust: nom v1.2.4
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

@@ -4,7 +4,7 @@ Author: ixxxxoooo
 
 Captured: 2026-09-10, macOS arm64
 
-Archived text output has trailing whitespace and redundant EOF blank lines normalized; observations and assertions are unchanged.
+Archived text output has trailing whitespace and redundant EOF blank lines normalized, and machine-absolute repository paths rewritten to repo-relative (`.`); observations and assertions are unchanged. Keep captured evidence repo-relative when adding or regenerating it.
 
 These artifacts describe the working tree at the time of the [all-plugin audit](../2026-09-10-all-plugins.md). They are a baseline for repair, not a certification that the current defects are acceptable.
 
