@@ -6,6 +6,7 @@ import { Activity, ArrowUpDown, Bell, Cpu, Loader2, MemoryStick, RefreshCw, XCir
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
+import { DEFAULT_POLL_INTERVAL_MS } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
@@ -254,7 +255,7 @@ onMounted(async () => {
   }
 
   await loadProcesses(true);
-  refreshTimer = setInterval(tickRefresh, 8000);
+  refreshTimer = setInterval(tickRefresh, DEFAULT_POLL_INTERVAL_MS);
 });
 
 onUnmounted(() => {
