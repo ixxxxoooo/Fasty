@@ -285,10 +285,21 @@
 
 .editor-footer {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 8px 12px;
   border-top: 1px solid var(--color-border-light);
   flex-shrink: 0;
+}
+
+.apply-error {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--color-error);
 }
 
 .btn {

@@ -1,6 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- Hosts 切换 — 管理多套 hosts 方案，一键切换 -->
 <script setup lang="ts">
+import type { CommandResult } from '@/types';
 import { ChevronDown, ChevronRight, Play, Plus, Save, Trash2 } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -26,6 +27,7 @@ const editName = ref('');
 const editContent = ref('');
 const showSystemPreview = ref(false);
 const isApplying = ref(false);
+const applyError = ref('');
 
 /** 默认 hosts 模板 */
 const defaultContent = computed(() => t('hosts.defaultContent'));
@@ -62,22 +64,28 @@ async function readSystemHosts(): Promise<string> {
   }
 }
 
-/** 写入系统 /etc/hosts — 需要 sudo，使用 osascript 提权 */
-async function writeSystemHosts(content: string) {
-  const escaped = content.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  const script = `do shell script "echo \\"${escaped}\\" > /etc/hosts" with administrator privileges`;
-  await fasty.execCommand('osascript', ['-e', script]);
+/** UTF-8 安全的 base64 — 避免内容中的引号/换行/中文破坏 AppleScript 与 shell */
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
-/** 刷新 DNS 缓存 */
-async function flushDns() {
-  try {
-    const script
-      = 'do shell script "dscacheutil -flushcache && killall -HUP mDNSResponder 2>/dev/null || true" with administrator privileges';
-    await fasty.execCommand('osascript', ['-e', script]);
-  }
-  catch (e: unknown) {
-    logger.debug('hosts-switch', '刷新 DNS 缓存失败', e);
+/**
+ * 写入 /etc/hosts 并刷新 DNS —— 合并为「单次提权」，只弹一次密码框
+ * 内容经 base64 传递，彻底规避引号、换行、中文带来的转义问题
+ */
+async function applyToSystem(content: string): Promise<void> {
+  const b64 = toBase64(content);
+  const shell
+    = `echo '${b64}' | openssl base64 -d -A > /etc/hosts`
+      + ' && dscacheutil -flushcache'
+      + '; killall -HUP mDNSResponder 2>/dev/null; true';
+  const script = `do shell script "${shell}" with administrator privileges`;
+  const result = (await fasty.execCommand('osascript', ['-e', script])) as CommandResult;
+  if (result.exit_code !== 0) {
+    throw new Error(result.stderr.trim() || `osascript 退出码 ${result.exit_code}`);
   }
 }
 
@@ -159,20 +167,24 @@ async function applySchemes() {
     .filter(s => s.enabled)
     .map(s => `# === ${s.name} ===\n${s.content}\n`)
     .join('\n');
-  await writeSystemHosts(base + enabledContent);
-  await flushDns();
+  await applyToSystem(base + enabledContent);
   currentHosts.value = await readSystemHosts();
 }
 
-/** 保存并应用到系统 */
+/** 保存并应用到系统（自动启用当前方案，否则会被 enabled 过滤掉） */
 async function saveAndApply() {
   syncEditToScheme();
+  const scheme = selectedScheme.value;
+  if (scheme)
+    scheme.enabled = true;
   saveData();
   isApplying.value = true;
+  applyError.value = '';
   try {
     await applySchemes();
   }
-  catch (e) {
+  catch (e: unknown) {
+    applyError.value = e instanceof Error ? e.message : String(e);
     logger.error('hosts-switch', '应用失败', e);
   }
   finally {
@@ -264,6 +276,7 @@ onMounted(async () => {
           :placeholder="$t('hosts.contentPlaceholder')"
         />
         <div class="editor-footer">
+          <span v-if="applyError" class="apply-error">{{ applyError }}</span>
           <button class="btn" @click="saveCurrentScheme">
             <Save :size="13" /> {{ $t('common.save') }}
           </button>
