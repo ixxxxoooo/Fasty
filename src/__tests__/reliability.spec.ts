@@ -159,7 +159,7 @@ describe('reliability regressions', () => {
   });
   it('reports unsaved state when both durable storage paths fail', async () => {
     const failure = new Error('synthetic storage unavailable');
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw failure;
     });
     mock.invoke.mockRejectedValue(failure);
