@@ -94,6 +94,7 @@ afterEach(() => {
   wrappers.splice(0).forEach(w => w.unmount());
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('reliability regressions', () => {
@@ -159,8 +160,15 @@ describe('reliability regressions', () => {
   });
   it('reports unsaved state when both durable storage paths fail', async () => {
     const failure = new Error('synthetic storage unavailable');
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw failure;
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn().mockReturnValue(null),
+      setItem: vi.fn().mockImplementation(() => {
+        throw failure;
+      }),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+      key: vi.fn(),
+      length: 0,
     });
     mock.invoke.mockRejectedValue(failure);
     mock.databasePut.mockRejectedValue(failure);
