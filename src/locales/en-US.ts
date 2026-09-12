@@ -1423,8 +1423,26 @@ export default {
     moodHappy: 'Happy ♡',
     moodSleep: 'Zzz…',
     moodWave: 'Hi~',
+    moodDance: 'Dancing~',
+    moodLook: 'Looking around',
+    moodJump: 'Hop!',
     moodIdle: 'Daydreaming~',
-    defaultName: 'Momo',
+    defaultName: 'Wally',
+    // Random quirky lines the pet says on its own
+    speechLines: [
+      'I scanned your desktop... it is a little messy~',
+      'Beep—boop— (no need to understand)',
+      'I wonder: is the edge of the universe a tread track?',
+      '0.02% of my battery is thinking about you.',
+      'System notice: time to drink some water!',
+      'Wanna touch my antenna?',
+      'That wobble was not me — the Earth moved.',
+      'Psst... I actually cannot swim.',
+      'Is the moon round today, or square?',
+      'Charging... just kidding, I am spacing out.',
+      'If you unplug me, will I have nightmares?',
+      'Your keyboard is way louder than me.',
+    ],
   },
 
   // ─── Flip Clock ───

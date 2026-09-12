@@ -3,9 +3,9 @@
   "name": "桌面宠物",
   "main": "DesktopPet.vue",
   "logo": "logo.png",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "ixxxxoooo",
-  "description": "猫耳萌宠女孩，透明异形桌面挂件",
+  "description": "瓦力风格小机器人，透明异形桌面挂件",
   "category": "utility",
   "permissions": [],
   "pluginSetting": {
@@ -23,9 +23,9 @@
   "features": [
     {
       "code": "open",
-      "explain": "召唤猫耳萌宠女孩",
-      "icon": "paw-print",
-      "cmds": ["桌面宠物", "宠物", "桌宠", "pet", "挂件", "桌面", "萌宠", "女孩"]
+      "explain": "召唤瓦力风格小机器人",
+      "icon": "bot",
+      "cmds": ["桌面宠物", "宠物", "桌宠", "pet", "挂件", "桌面", "萌宠", "机器人", "瓦力", "小瓦"]
     }
   ]
 }

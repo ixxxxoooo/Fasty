@@ -69,234 +69,181 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.92);
   font-size: 10px;
-  color: #e85d8a;
+  line-height: 1.35;
+  color: #2f7fbf;
+  max-width: 130px;
+  text-align: center;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   pointer-events: none;
   z-index: 2;
 }
+.bubble.speaking {
+  animation: bubblePop 0.28s ease;
+}
 
-/* ─── 萌宠本体 ─── */
-.girl {
+/* ─── 机器人本体 ─── */
+.robot {
   position: relative;
-  width: 120px;
-  height: 130px;
+  width: 132px;
+  height: 150px;
+  transform-origin: 50% 100%;
   animation: breathe 3s ease-in-out infinite;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.18));
 }
-.mood-happy .girl {
+.robot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* 挥手时手臂会略微伸出 viewBox，允许溢出避免被裁切 */
+  overflow: visible;
+}
+.mood-happy .robot {
   animation: bounce 0.5s ease;
 }
-.mood-wave .girl {
+.mood-wave .robot {
   animation: tilt 0.6s ease;
 }
-.mood-sleep .girl {
+.mood-dance .robot {
+  animation: dance 0.5s ease-in-out 5;
+}
+.mood-jump .robot {
+  animation: jump 0.45s ease 2;
+}
+.mood-sleep .robot {
   animation: none;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14)) brightness(0.96);
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14)) brightness(0.95);
 }
 
-/* 猫耳 */
-.ear {
-  position: absolute;
-  top: 6px;
-  width: 26px;
-  height: 30px;
-  background: linear-gradient(160deg, #ffc0cb, #ff9eb8);
-  z-index: 0;
+/* ─── SVG 配色（角色插画色，非主题色） ─── */
+.shadow {
+  fill: rgba(0, 0, 0, 0.16);
 }
-.ear.left {
-  left: 18px;
-  border-radius: 3px 50% 0 50%;
-  transform: rotate(-15deg);
+.tread {
+  fill: #2f2f33;
+  stroke: #1f1f22;
+  stroke-width: 1.5;
 }
-.ear.right {
-  right: 18px;
-  border-radius: 50% 3px 50% 0;
-  transform: rotate(15deg);
+.tread-inner {
+  fill: #45454b;
 }
-.ear::after {
-  content: '';
-  position: absolute;
-  inset: 5px 5px 8px;
-  background: #ffe4ec;
-  border-radius: inherit;
+.wheel {
+  fill: #7a7a80;
 }
-
-/* 头发 */
-.hair-left,
-.hair-right {
-  position: absolute;
-  top: 28px;
-  width: 18px;
-  height: 50px;
-  background: linear-gradient(180deg, #7a5230, #5a3520);
-  border-radius: 0 0 50% 50%;
-  z-index: 3;
+.body-main {
+  fill: #f3e7cf;
+  stroke: #cdb389;
+  stroke-width: 2;
 }
-.hair-left {
-  left: 10px;
+.body-panel {
+  fill: #ece0c4;
+  stroke: #d3bc95;
+  stroke-width: 1.5;
 }
-.hair-right {
-  right: 10px;
+.indicator {
+  fill: #e08b4a;
 }
-
-/* 头 */
-.head {
-  position: absolute;
-  left: 50%;
-  top: 18px;
-  transform: translateX(-50%);
-  width: 80px;
-  height: 72px;
-  border-radius: 50% 50% 44% 44%;
-  background: radial-gradient(circle at 40% 30%, #ffe8d6 0%, #ffd4b8 50%, #f5c4a0 100%);
-  z-index: 2;
+.vent {
+  stroke: #cbb287;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
-
-/* 刘海 */
-.head::before {
-  content: '';
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 82px;
-  height: 28px;
-  background: linear-gradient(180deg, #6a4225, #8a5c38);
-  border-radius: 50% 50% 20% 20%;
-  z-index: 5;
+.bolt {
+  fill: #b9a075;
 }
-
-/* 眼睛 */
-.eye {
-  position: absolute;
-  top: 30px;
-  width: 14px;
-  height: 16px;
-  background: #fff;
-  border-radius: 50%;
-  border: 1.5px solid #3a2a22;
-  z-index: 6;
-  overflow: hidden;
+.neck {
+  fill: #dfcdaa;
+  stroke: #c9b184;
+  stroke-width: 1.5;
 }
-.eye.left {
-  left: 18px;
+.head-bar {
+  fill: #f3e7cf;
+  stroke: #cdb389;
+  stroke-width: 2;
 }
-.eye.right {
-  right: 18px;
+.eye-rim {
+  fill: #33333a;
 }
-.pupil {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 8px;
-  height: 9px;
-  background: radial-gradient(circle at 40% 35%, #6a3520, #2a1510);
-  border-radius: 50%;
+.eye-lens {
+  fill: #bfe3ff;
 }
-.shine {
-  position: absolute;
-  left: 3px;
-  top: 3px;
-  width: 4px;
-  height: 4px;
-  background: #fff;
-  border-radius: 50%;
+.eye-pupil {
+  fill: #16324a;
 }
-.eye.blink {
-  height: 2px;
-  top: 36px;
-  border-radius: 2px;
-  overflow: visible;
-  border: none;
-  background: #3a2a22;
+.eye-glint {
+  fill: #ffffff;
 }
-.eye.blink .pupil,
-.eye.blink .shine {
-  display: none;
+.arm-limb {
+  fill: #e2cda5;
+  stroke: #b89a6a;
+  stroke-width: 1.5;
+}
+.arm-joint {
+  fill: #c3a878;
+}
+.arm-claw {
+  fill: #3f3f45;
+}
+.stem {
+  fill: none;
+  stroke: #5a8f3d;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.leaf {
+  fill: #6fb04a;
 }
 
-/* 腮红 */
-.blush {
-  position: absolute;
-  top: 44px;
-  width: 12px;
-  height: 7px;
-  background: rgba(255, 130, 160, 0.4);
-  border-radius: 50%;
-  filter: blur(1px);
-  z-index: 6;
+/* ─── 眼睛状态（睁眼 / 开心眯眼 / 睡觉闭眼） ─── */
+.eye-open,
+.eye-happy,
+.eye-sleep {
+  transition: opacity 0.12s ease;
 }
-.blush.left {
-  left: 10px;
+.eye-happy,
+.eye-sleep {
+  opacity: 0;
+  fill: none;
+  stroke: #22384a;
+  stroke-width: 3;
+  stroke-linecap: round;
 }
-.blush.right {
-  right: 10px;
+.mood-happy .eye-open,
+.mood-sleep .eye-open {
+  opacity: 0;
 }
-
-/* 嘴巴 */
-.mouth {
-  position: absolute;
-  left: 50%;
-  top: 50px;
-  width: 10px;
-  height: 5px;
-  border: 1.5px solid #d4766a;
-  border-top: none;
-  border-radius: 0 0 10px 10px;
-  transform: translateX(-50%);
-  z-index: 6;
+.mood-happy .eye-happy {
+  opacity: 1;
 }
-.mouth.happy,
-.mouth.wave {
-  width: 14px;
-  height: 7px;
-  background: #d4766a;
-  border: none;
-  border-radius: 0 0 10px 10px;
-}
-.mouth.sleep {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  border: none;
-  background: #d4766a;
+.mood-sleep .eye-sleep {
+  opacity: 1;
 }
 
-/* 身体 + 裙子 */
-.body {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 56px;
-  height: 46px;
-  background: #ffd4b8;
-  border-radius: 12px 12px 0 0;
-  z-index: 1;
+/* 空闲时的自然眨眼 */
+.eye-open {
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.dress {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 68px;
-  height: 34px;
-  background: linear-gradient(180deg, #ff8faf, #ff6b96);
-  border-radius: 6px 6px 50% 50%;
-  box-shadow: 0 2px 6px rgba(255, 107, 150, 0.3);
+.mood-idle .eye-open {
+  animation: blink 5.4s infinite;
 }
-.dress::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 12px;
-  height: 8px;
-  background: #fff;
-  border-radius: 0 0 6px 6px;
-  opacity: 0.6;
+
+/* 东张西望：瞳孔与高光左右移动 */
+.mood-look .eye-pupil,
+.mood-look .eye-glint {
+  animation: look 2.6s ease-in-out;
+}
+
+/* 嫩芽轻摆 */
+.sprout {
+  transform-origin: 94px 24px;
+  animation: sway 4s ease-in-out infinite;
+}
+
+/* 挥手：左臂绕肩部抬起摆动 */
+.mood-wave .arm-left {
+  transform-box: view-box;
+  transform-origin: 20px 76px;
+  animation: waveArm 0.7s ease-in-out;
 }
 
 @keyframes breathe {
@@ -329,5 +276,83 @@
   }
   60% {
     transform: rotate(6deg);
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes waveArm {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(132deg);
+  }
+  40% {
+    transform: rotate(100deg);
+  }
+  60% {
+    transform: rotate(132deg);
+  }
+  80% {
+    transform: rotate(100deg);
+  }
+}
+@keyframes blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes look {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@keyframes dance {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-2px);
+  }
+}
+@keyframes jump {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-18px);
+  }
+  60% {
+    transform: translateY(-13px);
+  }
+}
+@keyframes bubblePop {
+  0% {
+    transform: scale(0.86);
+  }
+  100% {
+    transform: scale(1);
   }
 }
