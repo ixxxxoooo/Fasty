@@ -79,11 +79,13 @@ function positionMenu() {
 
   // 按最长选项估算内容宽度（中文按全角近似），并与触发器取较大值
   const longest = props.options.reduce((max, o) => Math.max(max, String(o.label).length), 0);
-  const contentWidth = Math.ceil(longest * (isSm.value ? 7.5 : 8.5) + 48);
-  const minAdaptive = isSm.value ? 64 : 120;
-  const width = props.menuWidth
-    ? props.menuWidth
-    : Math.min(Math.max(rect.width, contentWidth, minAdaptive), Math.max(120, window.innerWidth - 16));
+  const contentWidth = Math.ceil(longest * (isSm.value ? 8 : 9) + 56);
+  const minAdaptive = isSm.value ? 72 : 120;
+  // menuWidth 视为最小宽度，避免勾选图标挤掉文案
+  const width = Math.min(
+    Math.max(props.menuWidth ?? 0, rect.width, contentWidth, minAdaptive),
+    Math.max(120, window.innerWidth - 16),
+  );
 
   let top = rect.bottom + 4;
   if (top + estHeight > window.innerHeight - 8 && rect.top > estHeight + 8) {
