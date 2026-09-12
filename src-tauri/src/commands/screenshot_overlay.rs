@@ -1,5 +1,5 @@
 // @author ixxxxoooo
-//! 截图 Quick Access 浮层：捕获后右下角缩略图，空格/点击进入编辑器。
+//! 截图 Quick Access 浮层：捕获后左下角缩略图，空格/点击进入编辑器。
 
 use serde_json::json;
 use std::{
@@ -124,6 +124,9 @@ pub async fn dismiss_all_overlays(app: &tauri::AppHandle) -> Result<(), String> 
 
 /// 展示截图 Quick Access 浮层（主线程 AppKit）。
 /// CleanShot 逻辑：多张并存竖向队列，不替换上一次。
+///
+/// `fly_from_edit`：从编辑器缩回时，飞入起点用「编辑器目标矩形」（居中/原位），
+/// 而不是截图选区。
 pub async fn show_screenshot_overlay(
     app: &tauri::AppHandle,
     path: &str,
@@ -133,6 +136,7 @@ pub async fn show_screenshot_overlay(
     origin_y: Option<f64>,
     origin_w: Option<f64>,
     origin_h: Option<f64>,
+    fly_from_edit: bool,
 ) -> Result<(), String> {
     let _ = APP.set(app.clone());
     clear_pending_collapse();
@@ -169,10 +173,23 @@ pub async fn show_screenshot_overlay(
     .await
     .map_err(|e| e.to_string())??;
 
-    let payload = json!({
+    let placement = super::screenshot::editor_placement_for_overlay();
+    let mut payload = json!({
         "id": id,
         "labels": overlay_labels(),
+        "placement": placement,
+        "flyFromEdit": fly_from_edit,
     });
+    // 截图选区（Cocoa）；原位模式与飞出终点计算用
+    if let (Some(x), Some(y), Some(w), Some(h)) = (origin_x, origin_y, origin_w, origin_h) {
+        payload["fromX"] = json!(x);
+        payload["fromY"] = json!(y);
+        payload["fromW"] = json!(w);
+        payload["fromH"] = json!(h);
+    }
+    log::info!(
+        "[FastyOverlay] show 准备 id={id} placement={placement} flyFromEdit={fly_from_edit}"
+    );
     let json = CString::new(payload.to_string()).map_err(|e| e.to_string())?;
     let id_for_thread = id.clone();
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -204,7 +221,7 @@ pub async fn show_screenshot_overlay(
         .map_err(|_| "Overlay creation timed out".to_string())?
         .map_err(|e| e.to_string())??;
 
-    log::info!("Screenshot overlay displayed: {id}");
+    log::info!("[FastyOverlay] show 成功 id={id} path={path} size={width}x{height}");
     Ok(())
 }
 
@@ -266,7 +283,7 @@ pub async fn collapse_screenshot_editor_to_overlay(
     }
 
     show_screenshot_overlay(
-        &app, &path, width, height, origin_x, origin_y, origin_w, origin_h,
+        &app, &path, width, height, origin_x, origin_y, origin_w, origin_h, true,
     )
     .await
 }
@@ -284,27 +301,35 @@ extern "C" fn overlay_action(id: *const c_char, action: *const c_char) {
         let action = unsafe { CStr::from_ptr(action) }
             .to_string_lossy()
             .into_owned();
+        log::info!("[FastyOverlay] callback action={action} id={id}");
         if action == "closed" {
-            let _ = take_overlay(&id);
+            let removed = take_overlay(&id).is_some();
+            log::info!("[FastyOverlay] closed 清理状态 id={id} hadState={removed}");
             return;
         }
         let Some(app) = APP.get().cloned() else {
+            log::warn!("[FastyOverlay] callback 无 AppHandle，丢弃 action={action} id={id}");
             return;
         };
         tauri::async_runtime::spawn(async move {
             match action.as_str() {
                 "edit" => {
                     let Some(state) = take_overlay(&id) else {
+                        log::warn!("[FastyOverlay] edit 找不到状态 id={id}（可能已关闭）");
                         return;
                     };
                     // 保留会话，便于无操作时空格缩回浮层
                     set_pending_collapse(state.clone());
                     let path = state.path.to_string_lossy().into_owned();
                     let anchor = resolve_anchor(&state);
-                    let _ = app.run_on_main_thread({
-                        let id = id.clone();
-                        move || close_native(&id)
-                    });
+                    log::info!(
+                        "[FastyOverlay] edit 开编辑器 id={id} path={} size={}x{} anchor={}",
+                        path,
+                        state.width,
+                        state.height,
+                        anchor.is_some()
+                    );
+                    // 原生侧自行飞出后关闭；这里立刻开编辑器与动画并行
                     if let Err(e) = super::screenshot::open_editor_window_ex(
                         &app,
                         &path,
@@ -314,15 +339,23 @@ extern "C" fn overlay_action(id: *const c_char, action: *const c_char) {
                         true,
                     ) {
                         clear_pending_collapse();
-                        log::warn!("Overlay edit failed: {e}");
+                        log::warn!("[FastyOverlay] edit 失败 id={id}: {e}");
+                        let _ = app.run_on_main_thread({
+                            let id = id.clone();
+                            move || close_native(&id)
+                        });
+                    } else {
+                        log::info!("[FastyOverlay] edit 成功 id={id}");
                     }
                 }
                 "pin" => {
                     clear_pending_collapse();
                     let Some(state) = take_overlay(&id) else {
+                        log::warn!("[FastyOverlay] pin 找不到状态 id={id}");
                         return;
                     };
                     let path = state.path.to_string_lossy().into_owned();
+                    log::info!("[FastyOverlay] pin id={id} path={path}");
                     let _ = app.run_on_main_thread({
                         let id = id.clone();
                         move || close_native(&id)
@@ -330,19 +363,21 @@ extern "C" fn overlay_action(id: *const c_char, action: *const c_char) {
                     if let Err(e) =
                         super::image_pin::open_image_pin_standalone(app.clone(), path).await
                     {
-                        log::warn!("Overlay pin failed: {e}");
+                        log::warn!("[FastyOverlay] pin 失败 id={id}: {e}");
                     }
                 }
                 "close" => {
                     clear_pending_collapse();
+                    let removed = take_overlay(&id).is_some();
+                    log::info!("[FastyOverlay] close id={id} hadState={removed}");
                     let _ = app.run_on_main_thread(move || close_native(&id));
                 }
-                _ => log::debug!("Unknown overlay action: {action}"),
+                _ => log::debug!("[FastyOverlay] 未知 action={action} id={id}"),
             }
         });
     });
     if result.is_err() {
-        log::error!("Screenshot overlay callback panicked");
+        log::error!("[FastyOverlay] callback panicked");
     }
 }
 

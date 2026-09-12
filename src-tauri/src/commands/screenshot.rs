@@ -75,6 +75,14 @@ fn load_editor_placement() -> EditorPlacement {
     parse_editor_placement(raw.as_deref())
 }
 
+/// 供浮层动画读取：`center` / `inplace`
+pub fn editor_placement_for_overlay() -> &'static str {
+    match load_editor_placement() {
+        EditorPlacement::InPlace => "inplace",
+        EditorPlacement::Center => "center",
+    }
+}
+
 fn content_anchor_from_capture(
     captured: &screenshot_capture::CapturedImage,
 ) -> Option<crate::services::editor_geometry::ContentAnchor> {
@@ -139,6 +147,7 @@ async fn present_capture(
                 captured.anchor.map(|a| a.y),
                 captured.anchor.map(|a| a.width),
                 captured.anchor.map(|a| a.height),
+                false,
             )
             .await
             {

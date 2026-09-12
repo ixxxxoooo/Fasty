@@ -8,7 +8,7 @@ extern "C" {
 
 typedef void (*FastyOverlayCallback)(const char *identifier, const char *action);
 
-/// 在主线程显示右下角浮层；成功返回 0。owns rawImage。
+/// 在主线程显示左下角浮层；成功返回 0。owns rawImage。
 int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback callback);
 
 /// 关闭指定浮层（须主线程）

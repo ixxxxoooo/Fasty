@@ -123,11 +123,19 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
   }
 
   async function collapseToOverlay() {
-    if (!fromOverlay?.value || hasInteracted.value || collapsingToOverlay)
+    if (!fromOverlay?.value || hasInteracted.value || collapsingToOverlay) {
+      logger.info('screenshot-editor', '跳过缩回浮层', {
+        fromOverlay: fromOverlay?.value,
+        hasInteracted: hasInteracted.value,
+        collapsingToOverlay,
+      });
       return;
+    }
     collapsingToOverlay = true;
+    logger.info('screenshot-editor', '开始缩回浮层');
     try {
       await invoke('collapse_screenshot_editor_to_overlay');
+      logger.info('screenshot-editor', '缩回浮层成功');
     }
     catch (e: unknown) {
       collapsingToOverlay = false;
@@ -256,6 +264,10 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       // 从浮层进入且尚未操作：再按空格缩回 Quick Access
       if (fromOverlay?.value && !hasInteracted.value && !canvas.textInputVisible.value) {
         e.preventDefault();
+        logger.info('screenshot-editor', '空格缩回浮层', {
+          fromOverlay: fromOverlay.value,
+          hasInteracted: hasInteracted.value,
+        });
         void collapseToOverlay();
         return;
       }
