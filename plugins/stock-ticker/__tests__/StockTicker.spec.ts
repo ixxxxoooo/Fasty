@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
 import StockTicker from '../StockTicker.vue';
 
-vi.mock('@tauri-apps/api/webviewWindow', () => ({
-  getCurrentWebviewWindow: () => ({
+vi.mock('@/composables/usePluginWindow', () => ({
+  getCurrent: () => ({
     label: 'launcher',
     setAlwaysOnTop: vi.fn().mockResolvedValue(undefined),
     destroy: vi.fn().mockResolvedValue(undefined),
@@ -18,6 +18,7 @@ vi.mock('@/services/fasty-api', () => ({
     setSubInputValue: vi.fn(),
     removeSubInput: vi.fn(),
     httpRequest: vi.fn().mockResolvedValue({ status: 200, body: '{}' }),
+    emitFastyEvent: vi.fn().mockResolvedValue(undefined),
   },
 }));
 

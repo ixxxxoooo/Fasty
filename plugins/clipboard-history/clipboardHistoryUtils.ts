@@ -2,7 +2,7 @@
 // 剪贴板历史 — 纯函数工具（内容类型判断、路径解析、时间格式化等）
 
 import type { ClipboardEntry } from '@/types';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 
 /** 判断是否为落盘图片路径条目 */
 export function isImageFileEntry(entry: ClipboardEntry): boolean {
@@ -29,7 +29,7 @@ export function imagePreviewSrc(entry: ClipboardEntry): string {
   if (c.startsWith('data:image/') || c.startsWith('http'))
     return c;
   if (c.startsWith('/'))
-    return convertFileSrc(c);
+    return fasty.convertFileSrc(c);
   return c;
 }
 

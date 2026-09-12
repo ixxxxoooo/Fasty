@@ -39,6 +39,18 @@ export const toolsApi: Record<string, ApiDefinition> = {
     invoke: 'convert_all',
     mapArgs: (category: string, from: string, value: number) => ({ category, from, value }),
   },
+  'tools.minifyJson': {
+    invoke: 'minify_json',
+    mapArgs: (input: string) => ({ input }),
+  },
+  'tools.calculate': {
+    invoke: 'calculate',
+    mapArgs: (expression: string) => ({ expression }),
+  },
+  'tools.translateText': {
+    invoke: 'translate_text',
+    mapArgs: (text: string, from: string, to: string) => ({ text, from, to }),
+  },
 };
 
 export const toolsSdkMethods: SdkMethodMeta[] = [
@@ -51,4 +63,7 @@ export const toolsSdkMethods: SdkMethodMeta[] = [
   { method: 'tools.convertUnits', path: 'tools.convertUnits', params: ['text'] },
   { method: 'tools.unitCatalog', path: 'tools.unitCatalog', params: [] },
   { method: 'tools.convertAll', path: 'tools.convertAll', params: ['category', 'from', 'value'] },
+  { method: 'tools.minifyJson', path: 'tools.minifyJson', params: ['input'] },
+  { method: 'tools.calculate', path: 'tools.calculate', params: ['expression'] },
+  { method: 'tools.translateText', path: 'tools.translateText', params: ['text', 'from', 'to'] },
 ];

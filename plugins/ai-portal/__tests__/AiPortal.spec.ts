@@ -26,14 +26,6 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
 }));
 
-vi.mock('@/services/tauri', () => ({
-  hideWindow: () => mockHideWindow(),
-}));
-
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn().mockResolvedValue(() => {}),
-}));
-
 const {
   mockBrowserOpen,
   mockBrowserShow,
@@ -70,7 +62,8 @@ vi.mock('@/services/fasty-api', () => {
   return {
     createPluginDatabase: () => ({ get: vi.fn().mockResolvedValue(null), put: mockDbPut }),
     fasty: {
-      hideWindow: () => mockHideWindow(),
+      hideMainWindow: () => mockHideWindow(),
+      onFastyEvent: vi.fn().mockResolvedValue(() => {}),
       shellOpenUrl: (...args: unknown[]) => mockShellOpenUrl(...args),
       browser,
       db: {

@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- 端口查询器 — 查询端口占用、扫描端口范围、显示监听端口 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { Activity, AlertTriangle, Check, Loader2, Search } from 'lucide-vue-next';
 import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -51,7 +50,7 @@ async function queryPort() {
     if (rangeMatch) {
       const start = parseInt(rangeMatch[1]);
       const end = parseInt(rangeMatch[2]);
-      queryResults.value = await invoke<PortInfo[]>('scan_ports', { start, end });
+      queryResults.value = (await fasty.sysmon.scanPorts(start, end)) as PortInfo[];
     }
     else {
       const port = parseInt(input);
@@ -59,7 +58,7 @@ async function queryPort() {
         logger.warn('port-scanner', `无效端口号: ${input}`);
         return;
       }
-      queryResults.value = await invoke<PortInfo[]>('query_port', { port });
+      queryResults.value = (await fasty.sysmon.queryPort(port)) as PortInfo[];
     }
   }
   catch (e) {
@@ -74,7 +73,7 @@ async function queryPort() {
 async function loadListening() {
   isLoadingAll.value = true;
   try {
-    listeningPorts.value = await invoke<PortInfo[]>('get_listening_ports');
+    listeningPorts.value = (await fasty.sysmon.getListeningPorts()) as PortInfo[];
   }
   catch (e) {
     logger.error('port-scanner', '获取监听端口失败', e);

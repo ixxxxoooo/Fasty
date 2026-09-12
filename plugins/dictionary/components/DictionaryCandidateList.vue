@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 词典候选词列表 -->
 <script setup lang="ts">
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from '../types';
 import { getFirstLineSummary } from '../dictionaryParseUtils';
 
 defineProps<{

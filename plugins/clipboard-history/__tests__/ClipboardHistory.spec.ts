@@ -1,11 +1,19 @@
 /* eslint-disable ts/no-explicit-any -- 测试文件中 mock 数据允许使用 any */
 import { flushPromises, mount } from '@vue/test-utils';
-import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
-import { getClipboardFavorites, getClipboardHistory } from '@/services/tauri';
 import ClipboardHistory from '../ClipboardHistory.vue';
+
+const { mockGetHistory, mockGetFavorites, mockClipboardWrite, mockHideMainWindow, mockSimulatePaste } = vi.hoisted(
+  () => ({
+    mockGetHistory: vi.fn().mockResolvedValue([]),
+    mockGetFavorites: vi.fn().mockResolvedValue([]),
+    mockClipboardWrite: vi.fn().mockResolvedValue(true),
+    mockHideMainWindow: vi.fn().mockResolvedValue(undefined),
+    mockSimulatePaste: vi.fn().mockResolvedValue(undefined),
+  }),
+);
 
 // ── Mock 宿主与插件 API ──
 vi.mock('@/services/fasty-api', () => ({
@@ -13,27 +21,31 @@ vi.mock('@/services/fasty-api', () => ({
     setSubInput: vi.fn(async () => () => {}),
     setSubInputValue: vi.fn(),
     removeSubInput: vi.fn(),
+    onWindowShown: vi.fn(async () => () => {}),
+    onSettingChanged: vi.fn(async () => () => {}),
+    settings: {
+      get: vi.fn(async () => null),
+      set: vi.fn(async () => {}),
+    },
+    hideMainWindow: (...args: unknown[]) => mockHideMainWindow(...args),
+    simulatePaste: (...args: unknown[]) => mockSimulatePaste(...args),
+    getAccessibilityStatus: vi.fn().mockResolvedValue({ trusted: true }),
+    requestAccessibilityPermission: vi.fn().mockResolvedValue(undefined),
+    convertFileSrc: (path: string) => path,
     clipboard: {
+      getHistory: (...args: unknown[]) => mockGetHistory(...args),
+      getFavorites: (...args: unknown[]) => mockGetFavorites(...args),
+      search: vi.fn().mockResolvedValue([]),
       readImage: vi.fn(),
+      write: (...args: unknown[]) => mockClipboardWrite(...args),
       onClipboardChange: vi.fn(async () => () => {}),
+      remove: vi.fn(),
+      clear: vi.fn(),
+      toggleFavorite: vi.fn(),
+      copyImageData: vi.fn(),
+      writeImageFile: vi.fn(),
     },
   },
-}));
-
-vi.mock('@/services/tauri', () => ({
-  getClipboardHistory: vi.fn(),
-  getClipboardFavorites: vi.fn(),
-  searchClipboard: vi.fn(),
-  deleteClipboardEntry: vi.fn(),
-  clearClipboardHistory: vi.fn(),
-  toggleClipboardPin: vi.fn(),
-  toggleClipboardFavorite: vi.fn(),
-  writeToClipboard: vi.fn(),
-  writeImageFileToClipboard: vi.fn(),
-  hideWindow: vi.fn(),
-  simulatePaste: vi.fn(),
-  checkAccessibilityPermission: vi.fn().mockResolvedValue(true),
-  requestAccessibilityPermission: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/composables/useKeyboard', () => ({
@@ -55,11 +67,8 @@ const entry = {
 };
 
 function mountWith(options: { command?: string, pluginData?: Record<string, any> } = {}) {
-  const pinia = createPinia();
-  setActivePinia(pinia);
   return mount(ClipboardHistory, {
     global: {
-      plugins: [pinia],
       provide: {
         pluginData: options.pluginData ?? ref<Record<string, any>>({}),
         initialCommand: ref<string>(options.command ?? ''),
@@ -73,17 +82,17 @@ describe('clipboardHistory 收藏分类', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (fasty.setSubInput as any).mockImplementation(async () => () => {});
-    (getClipboardHistory as any).mockResolvedValue([]);
-    (getClipboardFavorites as any).mockResolvedValue([]);
+    mockGetHistory.mockResolvedValue([]);
+    mockGetFavorites.mockResolvedValue([]);
   });
 
   it('指令直达 favorites 时自动切到收藏分类并加载收藏', async () => {
-    (getClipboardFavorites as any).mockResolvedValue([entry]);
+    mockGetFavorites.mockResolvedValue([entry]);
 
     const wrapper = mountWith({ command: 'favorites' });
     await flushPromises();
 
-    expect(getClipboardFavorites).toHaveBeenCalledTimes(1);
+    expect(mockGetFavorites).toHaveBeenCalledTimes(1);
     // 收藏 tab 处于激活态（分类顺序 all/text/image/favorites → 索引 3）
     const tabs = wrapper.findAll('.category-tab');
     expect(tabs[3].classes()).toContain('active');
@@ -96,23 +105,23 @@ describe('clipboardHistory 收藏分类', () => {
     const wrapper = mountWith({ command: '' });
     await flushPromises();
 
-    expect(getClipboardHistory).toHaveBeenCalledTimes(1);
-    expect(getClipboardFavorites).not.toHaveBeenCalled();
+    expect(mockGetHistory).toHaveBeenCalledTimes(1);
+    expect(mockGetFavorites).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
   it('点击收藏 tab 手动切换到收藏分类', async () => {
-    (getClipboardFavorites as any).mockResolvedValue([entry]);
+    mockGetFavorites.mockResolvedValue([entry]);
 
     const wrapper = mountWith({ command: '' });
     await flushPromises();
-    expect(getClipboardFavorites).not.toHaveBeenCalled();
+    expect(mockGetFavorites).not.toHaveBeenCalled();
 
     const tabs = wrapper.findAll('.category-tab');
     await tabs[3].trigger('click');
     await flushPromises();
 
-    expect(getClipboardFavorites).toHaveBeenCalledTimes(1);
+    expect(mockGetFavorites).toHaveBeenCalledTimes(1);
     expect(tabs[3].classes()).toContain('active');
     expect(wrapper.text()).toContain('hello fasty');
     wrapper.unmount();
@@ -123,8 +132,8 @@ describe('clipboardHistory 双击填充', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     (fasty.setSubInput as any).mockImplementation(async () => () => {});
-    (getClipboardHistory as any).mockResolvedValue([entry]);
-    (getClipboardFavorites as any).mockResolvedValue([]);
+    mockGetHistory.mockResolvedValue([entry]);
+    mockGetFavorites.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -132,10 +141,9 @@ describe('clipboardHistory 双击填充', () => {
   });
 
   it('双击应取消单击复制并触发粘贴填充', async () => {
-    const { writeToClipboard, hideWindow, simulatePaste } = await import('@/services/tauri');
-    (writeToClipboard as any).mockResolvedValue(undefined);
-    (hideWindow as any).mockResolvedValue(undefined);
-    (simulatePaste as any).mockResolvedValue(undefined);
+    mockClipboardWrite.mockResolvedValue(true);
+    mockHideMainWindow.mockResolvedValue(undefined);
+    mockSimulatePaste.mockResolvedValue(undefined);
 
     const wrapper = mountWith();
     await flushPromises();
@@ -152,18 +160,17 @@ describe('clipboardHistory 双击填充', () => {
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
 
-    expect(writeToClipboard).toHaveBeenCalledWith('hello fasty');
-    expect(hideWindow).toHaveBeenCalled();
-    expect(simulatePaste).toHaveBeenCalledWith(250);
+    expect(mockClipboardWrite).toHaveBeenCalledWith('hello fasty');
+    expect(mockHideMainWindow).toHaveBeenCalled();
+    expect(mockSimulatePaste).toHaveBeenCalledWith(250);
     // 不应因延迟单击再多写一次（总共仅 paste 路径那一次）
-    expect(writeToClipboard).toHaveBeenCalledTimes(1);
+    expect(mockClipboardWrite).toHaveBeenCalledTimes(1);
 
     wrapper.unmount();
   });
 
   it('单击延迟后应只复制不粘贴', async () => {
-    const { writeToClipboard, hideWindow, simulatePaste } = await import('@/services/tauri');
-    (writeToClipboard as any).mockResolvedValue(undefined);
+    mockClipboardWrite.mockResolvedValue(true);
 
     const wrapper = mountWith();
     await flushPromises();
@@ -173,15 +180,15 @@ describe('clipboardHistory 双击填充', () => {
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
 
-    expect(writeToClipboard).toHaveBeenCalledWith('hello fasty');
-    expect(hideWindow).not.toHaveBeenCalled();
-    expect(simulatePaste).not.toHaveBeenCalled();
+    expect(mockClipboardWrite).toHaveBeenCalledWith('hello fasty');
+    expect(mockHideMainWindow).not.toHaveBeenCalled();
+    expect(mockSimulatePaste).not.toHaveBeenCalled();
 
     wrapper.unmount();
   });
 
   it('条目含有 source_app 时应正常渲染来源应用徽标', async () => {
-    (getClipboardHistory as any).mockResolvedValue([{ ...entry, source_app: 'Google Chrome' }]);
+    mockGetHistory.mockResolvedValue([{ ...entry, source_app: 'Google Chrome' }]);
 
     const wrapper = mountWith();
     await flushPromises();
@@ -195,7 +202,7 @@ describe('clipboardHistory 双击填充', () => {
   it('刚复制的条目（SQLite 或 ISO 格式）应正确显示为刚刚，无 8 小时偏差', async () => {
     // 模拟 SQLite UTC 时间字符串（与当前时间一致）
     const nowUtc = new Date().toISOString();
-    (getClipboardHistory as any).mockResolvedValue([{ ...entry, created_at: nowUtc }]);
+    mockGetHistory.mockResolvedValue([{ ...entry, created_at: nowUtc }]);
 
     const wrapper = mountWith();
     await flushPromises();
@@ -211,8 +218,8 @@ describe('clipboardHistory 唤醒与子输入框行为', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (fasty.setSubInput as any).mockImplementation(async () => () => {});
-    (getClipboardHistory as any).mockResolvedValue([entry]);
-    (getClipboardFavorites as any).mockResolvedValue([]);
+    mockGetHistory.mockResolvedValue([entry]);
+    mockGetFavorites.mockResolvedValue([]);
   });
 
   it('挂载时即使注入的 pluginData 包含 content，也不填入子输入框，子输入框保持为空', async () => {
@@ -227,7 +234,7 @@ describe('clipboardHistory 唤醒与子输入框行为', () => {
     // pluginData.content 脏数据被清除
     expect(pluginDataObj.content).toBeUndefined();
     // 列表依然加载完整历史
-    expect(getClipboardHistory).toHaveBeenCalled();
+    expect(mockGetHistory).toHaveBeenCalled();
     expect(wrapper.text()).toContain('hello fasty');
     wrapper.unmount();
   });

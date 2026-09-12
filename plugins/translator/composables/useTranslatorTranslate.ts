@@ -3,8 +3,8 @@
 
 import type { ComputedRef, Ref } from 'vue';
 import type { AiStyle, EngineMode } from '../types';
-import { invoke } from '@tauri-apps/api/core';
 import { onUnmounted, ref, watch } from 'vue';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 const TRANSLATE_DEBOUNCE_MS = 400;
@@ -86,7 +86,7 @@ export function useTranslatorTranslate(options: UseTranslatorTranslateOptions): 
       promptInstruction = `Translate the following text into ${targetName} using natural, colloquial, everyday conversational style.`;
     }
 
-    const reply = await invoke<{ role: string, content: string | null }>('ai_chat', {
+    const reply = (await fasty.ai.chat({
       messages: [
         {
           role: 'system',
@@ -94,7 +94,7 @@ export function useTranslatorTranslate(options: UseTranslatorTranslateOptions): 
         },
         { role: 'user', content: text },
       ],
-    });
+    })) as { role: string, content: string | null };
 
     if (reply?.content) {
       return reply.content.trim();
@@ -105,11 +105,11 @@ export function useTranslatorTranslate(options: UseTranslatorTranslateOptions): 
   async function doFreeTranslate(text: string, reqId?: number): Promise<void> {
     isTranslating.value = true;
     try {
-      const translated = await invoke<string>('translate_text', {
+      const translated = (await fasty.tools.translateText(
         text,
-        from: effectiveSource.value,
-        to: effectiveTarget.value,
-      });
+        effectiveSource.value,
+        effectiveTarget.value,
+      )) as string;
       if (reqId && reqId !== currentRequestId)
         return;
       result.value = translated;
@@ -159,11 +159,11 @@ export function useTranslatorTranslate(options: UseTranslatorTranslateOptions): 
   async function doCompareTranslate(text: string, reqId?: number): Promise<void> {
     isTranslating.value = true;
     try {
-      const freePromise = invoke<string>('translate_text', {
+      const freePromise = fasty.tools.translateText(
         text,
-        from: effectiveSource.value,
-        to: effectiveTarget.value,
-      });
+        effectiveSource.value,
+        effectiveTarget.value,
+      ) as Promise<string>;
 
       const aiPromise = aiAvailable.value
         ? requestAiTranslation(text, aiStyle.value)

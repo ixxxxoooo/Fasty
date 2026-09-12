@@ -2,16 +2,21 @@ import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
 // 计算稿纸组件测试
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fasty } from '@/services/fasty-api';
 import { mountWithI18n } from '@/utils/testUtils';
 import Calculator from '../Calculator.vue';
 
-/** Mock Tauri calculate 接口 */
-vi.mock('@/services/tauri', () => ({
-  calculate: vi.fn().mockResolvedValue({
-    success: true,
-    data: '42',
-    error: null,
-  }),
+vi.mock('@/services/fasty-api', () => ({
+  fasty: {
+    tools: {
+      calculate: vi.fn().mockResolvedValue({
+        success: true,
+        data: '42',
+        error: null,
+      }),
+    },
+    clipboard: { write: vi.fn().mockResolvedValue(true) },
+  },
 }));
 
 /** Mock vue-router */
@@ -42,14 +47,13 @@ describe('calculator (CalcPad)', () => {
 
   /** 测试输入后自动计算 */
   it('输入表达式后应自动显示结果', async () => {
-    const { calculate } = await import('@/services/tauri');
     const wrapper = mountWithI18n(Calculator);
 
     await wrapper.find('.calc-textarea').setValue('2 + 3 * 4');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
 
-    expect(calculate).toHaveBeenCalled();
+    expect(fasty.tools.calculate).toHaveBeenCalled();
     expect(wrapper.find('.result-value').text()).toContain('42');
   });
 

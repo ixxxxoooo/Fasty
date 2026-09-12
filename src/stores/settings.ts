@@ -1,10 +1,13 @@
 // @author ixxxxoooo
 import { invoke } from '@tauri-apps/api/core';
-import { emit } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setLauncherShortcut, setSetting } from '@/services/tauri';
 import { logger } from '@/utils/logger';
+
+/** 是否已订阅 setting-changed（避免重复 listen） */
+let settingChangedBound = false;
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -67,6 +70,19 @@ export const useSettingsStore = defineStore('settings', () => {
   const isLoading = ref(false);
   const isLoaded = ref(false);
 
+  /** 订阅插件/其他窗口写入的设置变更，保持宿主 Store 同步 */
+  function bindSettingChangedListener(): void {
+    if (settingChangedBound)
+      return;
+    settingChangedBound = true;
+    void listen<{ key: string, value: string }>('setting-changed', (event) => {
+      applySetting(event.payload.key, event.payload.value);
+    }).catch((e: unknown) => {
+      settingChangedBound = false;
+      logger.warn('settings', '订阅 setting-changed 失败', e);
+    });
+  }
+
   /** 从后端加载所有设置 */
   async function loadSettings() {
     if (isLoaded.value)
@@ -78,6 +94,7 @@ export const useSettingsStore = defineStore('settings', () => {
         applySetting(item.key, item.value);
       }
       isLoaded.value = true;
+      bindSettingChangedListener();
     }
     catch (e) {
       logger.error('settings', '加载设置失败', e);

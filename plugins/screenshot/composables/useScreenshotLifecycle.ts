@@ -2,8 +2,8 @@
 // 截图插件生命周期：挂载初始化与键盘监听清理
 
 import type { Ref } from 'vue';
-import { listen } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { createResourceScope } from '@/utils/resourceScope';
 
@@ -24,7 +24,7 @@ export function useScreenshotLifecycle(options: UseScreenshotLifecycleOptions) {
   onMounted(async () => {
     try {
       resources.add(
-        await listen('screenshot-history-updated', () => {
+        await fasty.onScreenshotHistoryUpdated(() => {
           if (!resources.disposed)
             void loadHistory();
         }),

@@ -6,7 +6,6 @@ import { FileText, Image, ListFilter, Star } from 'lucide-vue-next';
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
-import { getClipboardFavorites, getClipboardHistory, searchClipboard } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 
 export function useClipboardHistoryData() {
@@ -74,10 +73,11 @@ export function useClipboardHistoryData() {
     try {
       let loaded: ClipboardEntry[];
       if (query)
-        loaded = await searchClipboard(query);
+        loaded = (await fasty.clipboard.search(query)) as ClipboardEntry[];
       else if (category === 'favorites')
-        loaded = await getClipboardFavorites();
-      else loaded = await getClipboardHistory(100, category === 'all' ? undefined : category);
+        loaded = (await fasty.clipboard.getFavorites()) as ClipboardEntry[];
+      else
+        loaded = (await fasty.clipboard.getHistory(100, category === 'all' ? undefined : category)) as ClipboardEntry[];
       if (disposed || seq !== requestSeq || category !== activeCategory.value || query !== searchQuery.value.trim())
         return;
       entries.value = loaded;

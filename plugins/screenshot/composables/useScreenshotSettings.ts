@@ -3,9 +3,9 @@
 
 import type { Ref } from 'vue';
 import type { AfterCaptureMode, EditorPlacement, ScreenshotRecord } from '../types';
-import { invoke } from '@tauri-apps/api/core';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { createPluginDatabase, fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import {
   AFTER_CAPTURE_DEFAULT,
@@ -15,6 +15,8 @@ import {
   parseAfterCaptureMode,
   parseEditorPlacement,
 } from '../types';
+
+const database = createPluginDatabase('screenshot');
 
 export interface UseScreenshotSettingsOptions {
   history: Ref<ScreenshotRecord[]>
@@ -43,40 +45,34 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
 
   async function loadSettings(): Promise<void> {
     try {
-      const days = await invoke<string | null>('db_get', { pluginId: 'screenshot', key: 'history_days' });
+      const days = (await database.get('history_days')) as string | null;
       if (days)
         historyDays.value = Number.parseInt(days, 10) || 30;
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.warn('screenshot', '加载历史保留天数设置失败', e);
     }
     try {
-      const mode = await invoke<string | null>('db_get', {
-        pluginId: 'screenshot',
-        key: AFTER_CAPTURE_KEY,
-      });
+      const mode = (await database.get(AFTER_CAPTURE_KEY)) as string | null;
       afterCapture.value = parseAfterCaptureMode(mode);
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.warn('screenshot', '加载截图后行为设置失败', e);
     }
     try {
-      const placement = await invoke<string | null>('db_get', {
-        pluginId: 'screenshot',
-        key: EDITOR_PLACEMENT_KEY,
-      });
+      const placement = (await database.get(EDITOR_PLACEMENT_KEY)) as string | null;
       editorPlacement.value = parseEditorPlacement(placement);
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.warn('screenshot', '加载编辑器位置设置失败', e);
     }
   }
 
   async function saveHistoryDays(): Promise<void> {
     try {
-      await invoke('db_put', { pluginId: 'screenshot', key: 'history_days', value: String(historyDays.value) });
+      await database.put('history_days', String(historyDays.value));
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.warn('screenshot', '保存历史保留天数设置失败', e);
     }
   }
@@ -85,13 +81,9 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
     if (typeof value === 'string')
       afterCapture.value = parseAfterCaptureMode(value);
     try {
-      await invoke('db_put', {
-        pluginId: 'screenshot',
-        key: AFTER_CAPTURE_KEY,
-        value: afterCapture.value,
-      });
+      await database.put(AFTER_CAPTURE_KEY, afterCapture.value);
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.warn('screenshot', '保存截图后行为设置失败', e);
     }
   }
@@ -100,13 +92,9 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
     if (typeof value === 'string')
       editorPlacement.value = parseEditorPlacement(value);
     try {
-      await invoke('db_put', {
-        pluginId: 'screenshot',
-        key: EDITOR_PLACEMENT_KEY,
-        value: editorPlacement.value,
-      });
+      await database.put(EDITOR_PLACEMENT_KEY, editorPlacement.value);
     }
-    catch (e) {
+    catch (e: unknown) {
       logger.warn('screenshot', '保存编辑器位置设置失败', e);
     }
   }
@@ -114,9 +102,9 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
   async function clearHistory(): Promise<void> {
     for (const r of history.value) {
       try {
-        await invoke('delete_screenshot', { id: r.id });
+        await fasty.screenshot.delete(r.id);
       }
-      catch (e) {
+      catch (e: unknown) {
         logger.warn('screenshot', '删除截图记录失败', e);
       }
     }

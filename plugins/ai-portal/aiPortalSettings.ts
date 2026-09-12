@@ -1,17 +1,15 @@
 // @author ixxxxoooo
 // AI 聚合入口：本地设置持久化与窗口尺寸记忆
 
-import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { AiPortalSettings, BrowserResizedPayload } from './types';
-import { listen } from '@tauri-apps/api/event';
-import { createPluginDatabase } from '@/services/fasty-api';
+import { createPluginDatabase, fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { AI_PROVIDERS, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from './providers';
 
 const database = createPluginDatabase('ai-portal');
 
 /** 窗口尺寸变更监听（模块单例，避免重复订阅） */
-let resizeUnlisten: UnlistenFn | null = null;
+let resizeUnlisten: (() => void) | null = null;
 /** 尺寸写入防抖定时器 */
 let resizeSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -91,8 +89,7 @@ export async function ensureWindowSizeListener(): Promise<void> {
     return;
 
   try {
-    resizeUnlisten = await listen<BrowserResizedPayload>('browser-resized', (event) => {
-      const payload = event.payload;
+    resizeUnlisten = await fasty.onFastyEvent<BrowserResizedPayload>('browser-resized', (payload) => {
       if (!payload?.id || !payload.width || !payload.height)
         return;
 

@@ -26,13 +26,23 @@ vi.mock('@/services/fasty-api', () => ({
       write: vi.fn().mockResolvedValue(true),
     },
     showOpenDialog: vi.fn(),
+    screenshot: {
+      captureArea: vi.fn(),
+    },
+    image: {
+      getDimensions: vi.fn().mockResolvedValue([100, 100]),
+    },
+    convertFileSrc: (path: string) => path,
+    emitFastyEvent: vi.fn(),
   },
 }));
 
-// Mock Tauri core
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(),
-  convertFileSrc: (path: string) => path,
+vi.mock('@/composables/usePluginWindow', () => ({
+  getCurrent: () => ({
+    label: 'ocr',
+    hide: vi.fn(),
+    show: vi.fn(),
+  }),
 }));
 
 let mockRouteQuery: Record<string, string> = {};

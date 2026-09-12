@@ -8,17 +8,26 @@
 
 import type { PluginDatabase } from './database';
 import type { NativeImagePinOptions } from '@/types/nativeImagePin';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { api } from './api-caller';
 import { aiChatStream, registerTool } from './fasty-ai';
 import {
+  emitFastyEvent,
   onClipboardChange,
+  onFastyEvent,
+  onNotificationClick,
   onPluginDetach,
   onPluginEnter,
   onPluginOut,
   onPluginRedirect,
+  onScreenshotHistoryUpdated,
+  onSettingChanged,
+  onSpeedTestProgress,
   onThemeChanged,
+  onWindowShown,
 } from './fasty-events';
 import { onMainPush, setSubInput } from './fasty-input';
+import { getSetting, setSetting } from './fasty-settings';
 
 /**
  * Fasty 统一插件 API 对象
@@ -72,6 +81,8 @@ export const fasty = {
   pasteFile: api('pasteFile'),
   typeString: api('typeString'),
   simulatePaste: api('simulatePaste'),
+  getAccessibilityStatus: api('getAccessibilityStatus'),
+  requestAccessibilityPermission: api('requestAccessibilityPermission'),
 
   // 数据存储（嵌套对象）
   db: {
@@ -94,6 +105,8 @@ export const fasty = {
     togglePin: api('clipboard.togglePin'),
     toggleFavorite: api('clipboard.toggleFavorite'),
     readImage: api('clipboard.readImage'),
+    copyImageData: api('clipboard.copyImageData'),
+    writeImageFile: api('clipboard.writeImageFile'),
     onClipboardChange,
   },
 
@@ -143,9 +156,51 @@ export const fasty = {
     base64Encode: api('tools.base64Encode'),
     base64Decode: api('tools.base64Decode'),
     computeHash: api('tools.computeHash'),
+    dictLookup: api('tools.dictLookup'),
+    dictSearch: api('tools.dictSearch'),
+    minifyJson: api('tools.minifyJson'),
+    calculate: api('tools.calculate'),
+    translateText: api('tools.translateText'),
     convertUnits: api('tools.convertUnits'),
     unitCatalog: api('tools.unitCatalog'),
     convertAll: api('tools.convertAll'),
+  },
+
+  sysmon: {
+    getSystemInfo: api('sysmon.getSystemInfo'),
+    getProcesses: api('sysmon.getProcesses'),
+    scanPorts: api('sysmon.scanPorts'),
+    queryPort: api('sysmon.queryPort'),
+    getListeningPorts: api('sysmon.getListeningPorts'),
+    getLocalIps: api('sysmon.getLocalIps'),
+    queryPublicIp: api('sysmon.queryPublicIp'),
+    queryIp: api('sysmon.queryIp'),
+  },
+
+  screenshot: {
+    captureArea: api('screenshot.captureArea'),
+    captureFullscreen: api('screenshot.captureFullscreen'),
+    captureWindow: api('screenshot.captureWindow'),
+    getHistory: api('screenshot.getHistory'),
+    delete: api('screenshot.delete'),
+    openEditor: api('screenshot.openEditor'),
+  },
+
+  webQuick: {
+    sync: api('webQuick.sync'),
+    run: api('webQuick.run'),
+  },
+
+  systemControl: {
+    sync: api('systemControl.sync'),
+    openAutomationSettings: api('systemControl.openAutomationSettings'),
+  },
+
+  executeMainHide: api('plugin.executeMainHide'),
+
+  settings: {
+    get: getSetting,
+    set: setSetting,
   },
 
   // ─── v11 新增底层能力 ───
@@ -219,6 +274,7 @@ export const fasty = {
     adjust: api('image.adjust'),
     blur: api('image.blur'),
     grayscale: api('image.grayscale'),
+    getDimensions: api('image.getDimensions'),
   },
 
   // 内置浏览器（Fasty Browser）
@@ -278,4 +334,14 @@ export const fasty = {
   onThemeChanged,
   onClipboardChange,
   onPluginRedirect,
+  onNotificationClick,
+  onSpeedTestProgress,
+  onWindowShown,
+  onSettingChanged,
+  onScreenshotHistoryUpdated,
+  onFastyEvent,
+  emitFastyEvent,
+
+  /** 将本地文件路径转为 Webview 可加载的 asset URL */
+  convertFileSrc: (path: string): string => convertFileSrc(path),
 };

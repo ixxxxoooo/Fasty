@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { CopiedField } from '../composables/useDictionaryClipboard';
 import type { TtsLang } from '../composables/useDictionaryTts';
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from '../types';
 import { Check, Copy, Volume2 } from 'lucide-vue-next';
 
 defineProps<{

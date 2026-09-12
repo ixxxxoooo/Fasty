@@ -2,11 +2,9 @@
 // OCR 识别：截图/粘贴/选图与结果处理
 
 import type { OcrResult } from '@/types';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { emitTo } from '@tauri-apps/api/event';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { computed, onUnmounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { getCurrent } from '@/composables/usePluginWindow';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
@@ -66,7 +64,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
     isCapturing.value = true;
     errorMsg.value = '';
     try {
-      const win = getCurrentWebviewWindow();
+      const win = getCurrent();
       await win.hide();
       const deadline = Date.now() + 500;
       while (Date.now() < deadline) {
@@ -75,7 +73,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
           break;
         await new Promise(r => setTimeout(r, 16));
       }
-      const res = await invoke<{ path: string, width: number, height: number }>('capture_area');
+      const res = (await fasty.screenshot.captureArea()) as { path: string, width: number, height: number };
       if (disposed || input !== inputSeq)
         return;
       await win.show();
@@ -90,7 +88,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
         logger.error('ocr', '截图识别失败', e);
       }
       try {
-        await getCurrentWebviewWindow().show();
+        await getCurrent().show();
       }
       catch (restoreErr) {
         logger.warn('ocr', '恢复窗口显示失败', restoreErr);
@@ -142,7 +140,8 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
       if (disposed || input !== inputSeq || !result || result.length === 0)
         return;
       const filePath = result[0];
-      const [w, h] = await invoke<[number, number]>('get_image_dimensions', { path: filePath });
+      const dims = (await fasty.image.getDimensions(filePath)) as [number, number];
+      const [w, h] = dims;
       if (!disposed && input === inputSeq)
         await setImageAndRecognize(filePath, w, h);
     }
@@ -156,7 +155,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
     if (disposed)
       return;
     imagePath.value = path;
-    imagePreviewSrc.value = convertFileSrc(path);
+    imagePreviewSrc.value = fasty.convertFileSrc(path);
     imageWidth.value = width;
     imageHeight.value = height;
     await doRecognize();
@@ -226,7 +225,7 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
     if (!fullText.value)
       return;
     try {
-      await emitTo('launcher', 'super-panel-navigate', {
+      await fasty.emitFastyEvent('super-panel-navigate', {
         pluginId: 'translator',
         query: { text: selectedText, from: 'ocr' },
       });

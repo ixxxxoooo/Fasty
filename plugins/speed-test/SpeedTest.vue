@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- 测网速 — 国内+国外同测；过程中实时刷新数值（参考 LibreSpeed / Speedtest 仪表风格） -->
 <script setup lang="ts">
-import { listen } from '@tauri-apps/api/event';
 import { Activity, Download, Globe2, MapPin, Play, RotateCcw, Upload } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -40,14 +39,15 @@ let unlistenProgress: (() => void) | null = null;
 
 onMounted(async () => {
   // 监听 Rust 流式测速进度，实时刷新速度表
-  unlistenProgress = await listen<{
-    phase: string
-    mbps: number
-    bytes: number
-    elapsed_ms: number
-  }>('speed-test-progress', (e) => {
-    if (e.payload.phase === 'download' || e.payload.phase === 'upload') {
-      setLiveSpeed(e.payload.mbps);
+  unlistenProgress = await fasty.onSpeedTestProgress((payload) => {
+    const e = payload as {
+      phase: string
+      mbps: number
+      bytes: number
+      elapsed_ms: number
+    };
+    if (e.phase === 'download' || e.phase === 'upload') {
+      setLiveSpeed(e.mbps);
     }
   });
 });

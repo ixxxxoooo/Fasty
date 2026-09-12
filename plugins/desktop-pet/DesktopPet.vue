@@ -1,10 +1,10 @@
 <!-- @author ixxxxoooo -->
 <!-- 桌面宠物 — 瓦力风格原创小机器人，透明异形，全区域可拖动 -->
 <script setup lang="ts">
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Pin, PinOff, X } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { getCurrent, setAlwaysOnTop } from '@/composables/usePluginWindow';
 import { logger } from '@/utils/logger';
 
 const { t, tm } = useI18n();
@@ -161,9 +161,8 @@ function onPetLeave() {
 
 async function togglePin() {
   try {
-    const win = getCurrentWebviewWindow();
     pinned.value = !pinned.value;
-    await win.setAlwaysOnTop(pinned.value);
+    await setAlwaysOnTop(pinned.value);
   }
   catch (e) {
     logger.error('desktop-pet', '置顶失败', e);
@@ -172,7 +171,7 @@ async function togglePin() {
 
 async function closePet() {
   try {
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     if (win.label !== 'launcher')
       await win.destroy();
   }
@@ -186,10 +185,10 @@ onMounted(async () => {
   if (!petName.value)
     petName.value = t('desktopPet.defaultName');
   try {
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     if (win.label !== 'launcher') {
       pinned.value = true;
-      await win.setAlwaysOnTop(true);
+      await setAlwaysOnTop(true);
     }
   }
   catch (e) {

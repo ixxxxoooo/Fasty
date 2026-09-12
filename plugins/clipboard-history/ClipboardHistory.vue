@@ -54,7 +54,8 @@ const {
   cleanupActionTimers,
 } = actions;
 
-const { showSettingsPanel, historyLimitOptions } = useClipboardHistorySettings();
+const { showSettingsPanel, historyLimitOptions, clipboardEnabled, clipboardRetention, clipboardLimit, updateSetting }
+  = useClipboardHistorySettings();
 
 useClipboardHistoryKeyboard({
   selectedIndex,
@@ -101,7 +102,11 @@ function setItemRef(index: number, el: HTMLElement | null) {
     <ClipboardSettingsPanel
       :visible="showSettingsPanel"
       :history-limit-options="historyLimitOptions"
+      :clipboard-enabled="clipboardEnabled"
+      :clipboard-retention="clipboardRetention"
+      :clipboard-limit="clipboardLimit"
       @close="showSettingsPanel = false"
+      @update-setting="(key, value) => void updateSetting(key, value)"
     />
 
     <ClipboardCategoryBar

@@ -2,9 +2,9 @@
 <!-- AI 助手 — 左侧会话列表 + 绘画缩略图 -->
 <script setup lang="ts">
 import type { AiChatData, AiChatSession, AiDrawRecord } from '../aiChatStore';
-import { convertFileSrc } from '@tauri-apps/api/core';
 import { Bot, Image as ImageIcon, MessageSquare, Palette, Plus, Trash2 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { fasty } from '@/services/fasty-api';
 import { formatRelativeTime, sortedSessions, truncateText } from '../aiChatStore';
 
 const props = defineProps<{
@@ -28,7 +28,7 @@ const sessions = computed<AiChatSession[]>(() => sortedSessions(props.data));
 const drawRecords = computed<AiDrawRecord[]>(() => props.data.drawRecords);
 
 function assetUrl(path: string): string {
-  return convertFileSrc(path);
+  return fasty.convertFileSrc(path);
 }
 </script>
 

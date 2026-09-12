@@ -15,31 +15,34 @@ vi.mock('@/composables/useKeyboard', () => ({
   useKeyboard: vi.fn(),
 }));
 
+const formatJsonMock = vi.fn().mockImplementation(async (input: string, indent: number = 2) => {
+  try {
+    const parsed = JSON.parse(input);
+    return { success: true, data: JSON.stringify(parsed, null, indent) };
+  }
+  catch {
+    return { success: false, error: 'Invalid JSON' };
+  }
+});
+
+const minifyJsonMock = vi.fn().mockImplementation(async (input: string) => {
+  try {
+    const parsed = JSON.parse(input);
+    return { success: true, data: JSON.stringify(parsed) };
+  }
+  catch {
+    return { success: false, error: 'Invalid JSON' };
+  }
+});
+
 vi.mock('@/services/fasty-api', () => ({
   fasty: {
     clipboard: { write: vi.fn().mockResolvedValue(true) },
+    tools: {
+      formatJson: (...args: unknown[]) => formatJsonMock(...args),
+      minifyJson: (...args: unknown[]) => minifyJsonMock(...args),
+    },
   },
-}));
-
-vi.mock('@/services/tauri', () => ({
-  formatJson: vi.fn().mockImplementation(async (input: string, indent: number = 2) => {
-    try {
-      const parsed = JSON.parse(input);
-      return { success: true, data: JSON.stringify(parsed, null, indent) };
-    }
-    catch {
-      return { success: false, error: 'Invalid JSON' };
-    }
-  }),
-  minifyJson: vi.fn().mockImplementation(async (input: string) => {
-    try {
-      const parsed = JSON.parse(input);
-      return { success: true, data: JSON.stringify(parsed) };
-    }
-    catch {
-      return { success: false, error: 'Invalid JSON' };
-    }
-  }),
 }));
 
 vi.mock('@/components/editor/CodeEditor.vue', () => ({

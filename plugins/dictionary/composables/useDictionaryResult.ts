@@ -3,7 +3,7 @@
 
 import type { Ref } from 'vue';
 import type { ParsedDefinition } from '../dictionaryParseUtils';
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from '../types';
 import { computed } from 'vue';
 import { computeLemmaTip, extractExamples, isChineseQuery, parseDefinitions } from '../dictionaryParseUtils';
 

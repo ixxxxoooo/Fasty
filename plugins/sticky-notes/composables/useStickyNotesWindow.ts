@@ -3,9 +3,9 @@
 
 import type { ComputedRef, Ref } from 'vue';
 import type { StickyNoteItem, StickyNoteSettings } from '../constants';
-import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { createWebview, Effect, EffectState, getCurrent } from '@/composables/usePluginWindow';
 import { logger } from '@/utils/logger';
 import { getNextRandomColor } from '../constants';
 
@@ -27,8 +27,7 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
   const isStandalone = ref(false);
 
   async function createStickyWindow(url: string) {
-    const { Effect, EffectState } = await import('@tauri-apps/api/window');
-    const curWin = getCurrentWebviewWindow();
+    const curWin = getCurrent();
     const sf = await curWin.scaleFactor();
     const pos = await curWin.outerPosition();
     const logicalX = Math.round(pos.x / sf) + 26;
@@ -36,7 +35,7 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
 
     const label = `plugin-sticky-notes-${Date.now()}`;
 
-    const win = new WebviewWindow(label, {
+    const win = createWebview(label, {
       url,
       title: t('stickyNotes.title'),
       width: 320,
@@ -123,7 +122,7 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
   async function togglePin() {
     isPinned.value = !isPinned.value;
     try {
-      const win = getCurrentWebviewWindow();
+      const win = getCurrent();
       await win.setAlwaysOnTop(isPinned.value);
     }
     catch (e: unknown) {
@@ -133,7 +132,7 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
 
   async function closeWindow() {
     try {
-      const win = getCurrentWebviewWindow();
+      const win = getCurrent();
       await win.close();
     }
     catch (e: unknown) {
@@ -143,7 +142,7 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
 
   async function initStandaloneWindow() {
     try {
-      const win = getCurrentWebviewWindow();
+      const win = getCurrent();
       isStandalone.value = win.label !== 'launcher';
       if (isStandalone.value && settings.value.defaultAlwaysOnTop) {
         isPinned.value = true;

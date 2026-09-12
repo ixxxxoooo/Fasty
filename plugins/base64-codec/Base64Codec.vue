@@ -7,7 +7,6 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
-import { base64Decode, base64Encode } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 
 const route = useRoute();
@@ -49,7 +48,11 @@ async function handleEncode() {
     return;
 
   try {
-    const result = await base64Encode(content.value);
+    const result = (await fasty.tools.base64Encode(content.value)) as {
+      success: boolean
+      data: string
+      error?: string
+    };
     if (result.success) {
       content.value = result.data;
     }
@@ -70,7 +73,11 @@ async function handleDecode() {
     return;
 
   try {
-    const result = await base64Decode(content.value);
+    const result = (await fasty.tools.base64Decode(content.value)) as {
+      success: boolean
+      data: string
+      error?: string
+    };
     if (result.success) {
       content.value = result.data;
     }

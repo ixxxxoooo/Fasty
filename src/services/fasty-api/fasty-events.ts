@@ -6,7 +6,7 @@
 import type { UnlistenFn } from './fasty-input';
 import type { ClipboardEntry, PluginEnterAction } from '@/types';
 
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 
 /**
  * 监听插件进入事件
@@ -56,4 +56,63 @@ export async function onPluginRedirect(
   return listen<{ pluginId: string, payload?: unknown }>('plugin-redirect', (event) => {
     callback(event.payload);
   });
+}
+
+/** 监听系统通知点击事件 */
+export async function onNotificationClick(
+  callback: (payload: { notificationId: string }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ notificationId: string }>('notification-click', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听网络测速进度事件 */
+export async function onSpeedTestProgress(callback: (payload: unknown) => void): Promise<UnlistenFn> {
+  return listen('speed-test-progress', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听主窗口再次显示（唤醒）事件 */
+export async function onWindowShown(callback: () => void): Promise<UnlistenFn> {
+  return listen('fasty:window-shown', () => {
+    callback();
+  });
+}
+
+/** 监听全局设置变更 */
+export async function onSettingChanged(
+  callback: (payload: { key: string, value: string }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ key: string, value: string }>('setting-changed', (event) => {
+    callback(event.payload);
+  });
+}
+
+/** 监听截图历史列表更新 */
+export async function onScreenshotHistoryUpdated(callback: () => void): Promise<UnlistenFn> {
+  return listen('screenshot-history-updated', () => {
+    callback();
+  });
+}
+
+/**
+ * 通用 Tauri 事件订阅（内置插件用，不限制事件白名单）
+ * @param event 事件名
+ * @param callback 回调
+ */
+export async function onFastyEvent<T>(event: string, callback: (payload: T) => void): Promise<UnlistenFn> {
+  return listen<T>(event, (e) => {
+    callback(e.payload);
+  });
+}
+
+/**
+ * 向前端广播 Tauri 事件（业务插件可通过桥接触发）
+ * @param event 事件名
+ * @param payload 载荷
+ */
+export async function emitFastyEvent(event: string, payload?: unknown): Promise<void> {
+  await emit(event, payload);
 }

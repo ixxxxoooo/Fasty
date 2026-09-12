@@ -13,26 +13,18 @@ vi.mock('vue-i18n', () => ({
 
 const mockSetSize = vi.fn().mockResolvedValue(undefined);
 const mockSetAlwaysOnTop = vi.fn().mockResolvedValue(undefined);
+const mockWin = {
+  label: 'detached-flip-clock',
+  setSize: mockSetSize,
+  setAlwaysOnTop: mockSetAlwaysOnTop,
+  destroy: vi.fn(),
+  startDragging: vi.fn(),
+};
 
-vi.mock('@tauri-apps/api/webviewWindow', () => ({
-  getCurrentWebviewWindow: () => ({
-    label: 'detached-flip-clock',
-    setSize: mockSetSize,
-    setAlwaysOnTop: mockSetAlwaysOnTop,
-    destroy: vi.fn(),
-    startDragging: vi.fn(),
-  }),
-}));
-
-vi.mock('@tauri-apps/api/dpi', () => ({
-  LogicalSize: class {
-    width: number;
-    height: number;
-    constructor(w: number, h: number) {
-      this.width = w;
-      this.height = h;
-    }
-  },
+vi.mock('@/composables/usePluginWindow', () => ({
+  getCurrent: () => mockWin,
+  setSize: (...args: unknown[]) => mockSetSize(...args),
+  setAlwaysOnTop: (...args: unknown[]) => mockSetAlwaysOnTop(...args),
 }));
 
 describe('flip-clock timeUtils', () => {

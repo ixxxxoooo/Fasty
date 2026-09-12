@@ -80,6 +80,10 @@ export const imageApi: Record<string, ApiDefinition> = {
     invoke: 'image_grayscale',
     mapArgs: (inputPath: string, outputPath: string) => ({ inputPath, outputPath }),
   },
+  'image.getDimensions': {
+    invoke: 'get_image_dimensions',
+    mapArgs: (path: string) => ({ path }),
+  },
 };
 
 export const imageSdkMethods: SdkMethodMeta[] = [
@@ -104,4 +108,5 @@ export const imageSdkMethods: SdkMethodMeta[] = [
   { method: 'image.adjust', path: 'image.adjust', params: ['inputPath', 'outputPath', 'brightness', 'contrast'] },
   { method: 'image.blur', path: 'image.blur', params: ['inputPath', 'outputPath', 'sigma'] },
   { method: 'image.grayscale', path: 'image.grayscale', params: ['inputPath', 'outputPath'] },
+  { method: 'image.getDimensions', path: 'image.getDimensions', params: ['path'] },
 ];

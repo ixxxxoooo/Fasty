@@ -11,6 +11,7 @@ vi.mock('@/services/fasty-api', () => ({
       download: vi.fn().mockResolvedValue({ bytesPerSecond: 0 }),
       upload: vi.fn().mockResolvedValue({ bytesPerSecond: 0 }),
     },
+    onSpeedTestProgress: vi.fn().mockResolvedValue(() => {}),
   },
 }));
 

@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 // 简明英汉词典 — 释义解析工具
 
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from './types';
 
 /** 结构化释义条目 */
 export interface ParsedDefinition {

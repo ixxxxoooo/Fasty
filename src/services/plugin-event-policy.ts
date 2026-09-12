@@ -20,8 +20,10 @@ const STREAM_EVENTS = new Set([
   'speed-test-progress',
 ]);
 
+const GLOBAL_BROADCAST_EVENTS = new Set(['fasty:window-shown', 'setting-changed', 'screenshot-history-updated']);
+
 export async function canForwardPluginEvent(pluginId: string, event: string, payload: unknown): Promise<boolean> {
-  if (event === 'theme-changed')
+  if (event === 'theme-changed' || GLOBAL_BROADCAST_EVENTS.has(event))
     return true;
   if (event === 'clipboard-change')
     return invoke<boolean>('check_plugin_permission', { pluginId, permission: 'clipboard.read' });

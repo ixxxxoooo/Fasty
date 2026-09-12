@@ -10,12 +10,8 @@ import TodoList from '../TodoList.vue';
 vi.mock('@/services/fasty-api', () => ({
   fasty: {
     showNotificationWithId: vi.fn().mockResolvedValue(undefined),
+    onNotificationClick: vi.fn().mockResolvedValue(() => {}),
   },
-}));
-
-/** Mock Tauri 事件（listen 返回取消函数） */
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn().mockResolvedValue(() => {}),
 }));
 
 /** 挂载组件并提供 pluginData（与 PluginView 一致的 reactive 对象） */

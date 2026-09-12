@@ -2,9 +2,9 @@
 // 简明英汉词典 — 搜索与输入处理
 
 import type { Ref } from 'vue';
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from '../types';
 import { onUnmounted, ref } from 'vue';
-import { dictSearch } from '@/services/tauri';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { SEARCH_DEBOUNCE_MS } from '../constants';
 
@@ -46,7 +46,7 @@ export function useDictionarySearch(options: UseDictionarySearchOptions): UseDic
 
     hasSearched.value = true;
     try {
-      const list = await dictSearch(q, 30);
+      const list = (await fasty.tools.dictSearch(q, 30)) as WordDefinition[];
       searchResults.value = list;
       selectedIndex.value = 0;
 

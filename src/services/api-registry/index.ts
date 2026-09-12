@@ -26,10 +26,15 @@ import { networkApi, networkSdkMethods } from './categories/network';
 import { pluginApi, pluginSdkMethods } from './categories/plugin';
 import { pluginPerfApi, pluginPerfSdkMethods } from './categories/pluginPerf';
 import { screenApi, screenSdkMethods } from './categories/screen';
+import { screenshotApi, screenshotSdkMethods } from './categories/screenshot';
+import { settingsApi, settingsSdkMethods } from './categories/settings';
 import { shellApi, shellNotificationSdkMethods, shellSdkMethods } from './categories/shell';
 import { shortcutsApi, shortcutsSdkMethods } from './categories/shortcuts';
 import { streamApi, streamSdkMethods } from './categories/stream';
+import { sysmonApi, sysmonSdkMethods } from './categories/sysmon';
+import { systemControlApi, systemControlSdkMethods } from './categories/systemControl';
 import { toolsApi, toolsSdkMethods } from './categories/tools';
+import { webQuickApi, webQuickSdkMethods } from './categories/webQuick';
 import { windowApi, windowSdkMethods } from './categories/window';
 
 export { FORWARDED_EVENTS } from './events';
@@ -59,6 +64,11 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
   ...browserApi,
   ...pluginPerfApi,
   ...aiApi,
+  ...sysmonApi,
+  ...screenshotApi,
+  ...webQuickApi,
+  ...systemControlApi,
+  ...settingsApi,
 };
 
 /**
@@ -87,4 +97,9 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   ...browserSdkMethods,
   ...pluginPerfSdkMethods,
   ...aiSdkMethods,
+  ...sysmonSdkMethods,
+  ...screenshotSdkMethods,
+  ...webQuickSdkMethods,
+  ...systemControlSdkMethods,
+  ...settingsSdkMethods,
 ];

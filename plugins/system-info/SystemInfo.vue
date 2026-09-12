@@ -2,7 +2,6 @@
 <!-- 系统信息 — CPU/内存/磁盘/网络/操作系统实时监控 -->
 <script setup lang="ts">
 import type { BatteryInfo } from '@/types';
-import { invoke } from '@tauri-apps/api/core';
 import { Battery, Clock, Cpu, HardDrive, Loader2, MemoryStick, Monitor, Network, RefreshCw } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -74,7 +73,7 @@ const tabs = computed(() => [
 
 async function loadInfo() {
   try {
-    sysInfo.value = await invoke<FullSystemInfo>('get_system_info');
+    sysInfo.value = (await fasty.sysmon.getSystemInfo()) as FullSystemInfo;
     // 获取电池信息
     try {
       batteryInfo.value = await fasty.getBatteryInfo();

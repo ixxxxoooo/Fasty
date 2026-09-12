@@ -22,6 +22,14 @@ export const inputApi: Record<string, ApiDefinition> = {
     permission: 'input.simulate',
     mapArgs: (delayMs?: number) => ({ delay_ms: delayMs }),
   },
+  getAccessibilityStatus: {
+    invoke: 'get_accessibility_status',
+    mapArgs: () => ({}),
+  },
+  requestAccessibilityPermission: {
+    invoke: 'request_accessibility_permission',
+    mapArgs: () => ({}),
+  },
 };
 
 export const inputSdkMethods: SdkMethodMeta[] = [
@@ -29,4 +37,6 @@ export const inputSdkMethods: SdkMethodMeta[] = [
   { method: 'pasteFile', path: 'pasteFile', params: ['path'] },
   { method: 'typeString', path: 'typeString', params: ['text'] },
   { method: 'simulatePaste', path: 'simulatePaste', params: ['delayMs'] },
+  { method: 'getAccessibilityStatus', path: 'getAccessibilityStatus', params: [] },
+  { method: 'requestAccessibilityPermission', path: 'requestAccessibilityPermission', params: [] },
 ];

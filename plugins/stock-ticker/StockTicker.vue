@@ -2,10 +2,9 @@
 <!-- 股票盯盘插件 — 管理模式（主窗口）+ 迷你模式（分离小窗） -->
 <script setup lang="ts">
 import type { StockItem } from './types';
-import { emit } from '@tauri-apps/api/event';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { inject, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { getCurrent } from '@/composables/usePluginWindow';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import StockTickerManageView from './components/StockTickerManageView.vue';
@@ -75,9 +74,9 @@ const { searchQuery, searchResults, onSearchInput, clearSearch, cleanupSearchTim
 /** 从迷你小窗返回主窗口的插件页面 */
 async function returnToMainWindow(): Promise<void> {
   try {
-    await emit('navigate', 'plugin:stock-ticker?manage=1');
+    await fasty.emitFastyEvent('navigate', 'plugin:stock-ticker?manage=1');
     await fasty.showMainWindow();
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     await win.close();
   }
   catch (e: unknown) {
@@ -92,7 +91,7 @@ function handleSelectSearch(item: Parameters<typeof addStock>[0]): void {
 onMounted(async () => {
   isMounted.value = true;
   try {
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     isStandalone.value = win.label !== 'launcher';
   }
   catch (e: unknown) {

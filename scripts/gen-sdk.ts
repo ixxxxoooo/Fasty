@@ -138,7 +138,9 @@ function inferCategory(method: string): string {
  * @param eventName 事件名（kebab-case）
  */
 function eventToListenerName(eventName: string): string {
-  const camel = eventName
+  // 带命名空间的事件（如 fasty:window-shown）仅取冒号后的片段生成方法名
+  const baseName = eventName.includes(':') ? eventName.split(':').pop()! : eventName;
+  const camel = baseName
     .split('-')
     .map(part => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');

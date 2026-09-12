@@ -3,19 +3,9 @@
 
 import type { ClipboardHistoryData } from './useClipboardHistoryData';
 import type { ClipboardEntry } from '@/types';
-import { invoke } from '@tauri-apps/api/core';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty, storeImageDataUrl } from '@/services/fasty-api';
-import {
-  clearClipboardHistory,
-  deleteClipboardEntry,
-  hideWindow,
-  simulatePaste,
-  toggleClipboardFavorite,
-  writeImageFileToClipboard,
-  writeToClipboard,
-} from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import { createPreparedWindow } from '@/utils/windowPresentation';
 import { isImageContent, isImageFileEntry } from '../clipboardHistoryUtils';
@@ -35,13 +25,13 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   async function copyEntry(entry: ClipboardEntry, opts?: { silent?: boolean }): Promise<boolean> {
     try {
       if (isImageFileEntry(entry)) {
-        await writeImageFileToClipboard(entry.content.trim());
+        await fasty.clipboard.writeImageFile(entry.content.trim());
       }
       else if (entry.content.startsWith('data:image/')) {
-        await invoke('copy_image_to_clipboard', { data: entry.content });
+        await fasty.clipboard.copyImageData(entry.content);
       }
       else {
-        await writeToClipboard(entry.content);
+        await fasty.clipboard.write(entry.content);
       }
       if (!opts?.silent) {
         copiedId.value = entry.id;
@@ -83,11 +73,10 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   async function pasteAndFill(entry: ClipboardEntry) {
     try {
       try {
-        const { getAccessibilityStatus, requestAccessibilityPermission } = await import('@/services/tauri');
-        const status = await getAccessibilityStatus();
+        const status = (await fasty.getAccessibilityStatus()) as { trusted: boolean, hint?: string };
         if (!status.trusted) {
-          logger.warn('clipboard', status.hint);
-          await requestAccessibilityPermission();
+          logger.warn('clipboard', status.hint ?? '需要辅助功能权限');
+          await fasty.requestAccessibilityPermission();
         }
       }
       catch (e: unknown) {
@@ -97,8 +86,8 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
       const ok = await copyEntry(entry, { silent: true });
       if (!ok)
         return;
-      await hideWindow();
-      await simulatePaste(250);
+      await fasty.hideMainWindow();
+      await fasty.simulatePaste(250);
       logger.info('clipboard', `已自动填充: ${entry.content.slice(0, 30)}...`);
     }
     catch (e) {
@@ -109,7 +98,7 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   /** 删除条目 */
   async function deleteEntry(id: number) {
     try {
-      await deleteClipboardEntry(id);
+      await fasty.clipboard.remove(id);
       entries.value = entries.value.filter(e => e.id !== id);
       if (selectedIndex.value >= entries.value.length) {
         selectedIndex.value = Math.max(0, entries.value.length - 1);
@@ -123,7 +112,7 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   /** 清空全部历史 */
   async function clearAll() {
     try {
-      await clearClipboardHistory();
+      await fasty.clipboard.clear();
       await loadEntries();
     }
     catch (e) {
@@ -134,7 +123,7 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   /** 切换收藏 */
   async function toggleFavorite(id: number) {
     try {
-      await toggleClipboardFavorite(id);
+      await fasty.clipboard.toggleFavorite(id);
       if (activeCategory.value === 'favorites') {
         entries.value = entries.value.filter(e => e.id !== id);
       }

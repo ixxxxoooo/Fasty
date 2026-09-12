@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { mountWithI18n } from '@/utils/testUtils';
 import DesktopPet from '../DesktopPet.vue';
 
-vi.mock('@tauri-apps/api/webviewWindow', () => ({
-  getCurrentWebviewWindow: () => ({
+vi.mock('@/composables/usePluginWindow', () => ({
+  getCurrent: () => ({
     label: 'desktop-pet',
     setAlwaysOnTop: vi.fn().mockResolvedValue(undefined),
     destroy: vi.fn().mockResolvedValue(undefined),
+    startDragging: vi.fn().mockResolvedValue(undefined),
   }),
+  setAlwaysOnTop: vi.fn().mockResolvedValue(undefined),
 }));
 
 function mountPet() {

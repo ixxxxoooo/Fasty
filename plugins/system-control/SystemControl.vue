@@ -1,9 +1,9 @@
 <!-- @author ixxxxoooo -->
 <!-- 系统控制管理页：命令开关 + 自动化权限引导 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { ExternalLink, Play } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref } from 'vue';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { SYSTEM_CONTROL_COMMANDS } from './constants';
 
@@ -39,7 +39,7 @@ async function persist() {
   pluginData.disabledCommands = rows.value.filter(r => !r.enabled).map(r => r.code);
   syncing.value = true;
   try {
-    await invoke('sync_system_control_features');
+    await fasty.systemControl.sync();
   }
   catch (e) {
     logger.error('system-control', '同步搜索索引失败', e);
@@ -56,7 +56,7 @@ async function toggleEnabled(row: CommandRow, enabled: boolean) {
 
 async function openAutomationSettings() {
   try {
-    await invoke('open_automation_settings');
+    await fasty.systemControl.openAutomationSettings();
   }
   catch (e) {
     logger.error('system-control', '打开自动化设置失败', e);
@@ -68,10 +68,7 @@ async function tryRun(row: CommandRow) {
   if (!row.enabled)
     return;
   try {
-    await invoke('execute_main_hide_command', {
-      pluginId: 'system-control',
-      commandName: row.code,
-    });
+    await fasty.executeMainHide(row.code);
   }
   catch (e) {
     logger.error('system-control', `试运行失败: ${row.code}`, e);

@@ -3,10 +3,9 @@
 
 import type { Ref } from 'vue';
 import type { AiStyle, EngineMode } from '../types';
-import { invoke } from '@tauri-apps/api/core';
-import { emit } from '@tauri-apps/api/event';
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 export interface UseTranslatorEngineReturn {
@@ -29,12 +28,12 @@ export function useTranslatorEngine(): UseTranslatorEngineReturn {
 
   async function checkAiAvailability(): Promise<void> {
     try {
-      const config = await invoke<{
+      const config = (await fasty.ai.getConfig()) as {
         has_api_key?: boolean
         api_key_masked?: string
         provider?: string
         enabled?: boolean
-      }>('ai_get_config');
+      };
       aiAvailable.value = Boolean(config?.has_api_key && config?.enabled !== false);
     }
     catch (e: unknown) {
@@ -54,7 +53,7 @@ export function useTranslatorEngine(): UseTranslatorEngineReturn {
   async function goToSettings(): Promise<void> {
     showAiConfigDialog.value = false;
     try {
-      await emit('super-panel-navigate', { pluginId: 'settings', query: { tab: 'ai' } });
+      await fasty.emitFastyEvent('super-panel-navigate', { pluginId: 'settings', query: { tab: 'ai' } });
       await router.push('/settings');
     }
     catch (e: unknown) {

@@ -3,8 +3,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue';
 import type { DateDisplay } from './timeUtils';
-import { LogicalSize } from '@tauri-apps/api/dpi';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
   Clock,
   Maximize2,
@@ -17,6 +15,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { getCurrent, setAlwaysOnTop, setSize } from '@/composables/usePluginWindow';
 import { logger } from '@/utils/logger';
 import FlipCard from './components/FlipCard.vue';
 import { formatDisplayDate, formatTimeDigits } from './timeUtils';
@@ -140,7 +139,7 @@ watch([showSeconds, hour12, showDate, miniMode, soundEnabled, theme], saveSettin
  */
 async function updateWindowSize() {
   try {
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     if (win.label === 'launcher')
       return;
 
@@ -160,7 +159,7 @@ async function updateWindowSize() {
         targetW += 36;
     }
 
-    await win.setSize(new LogicalSize(targetW, targetH));
+    await setSize(targetW, targetH);
   }
   catch (e: unknown) {
     logger.debug('flip-clock', '调整窗口尺寸失败（非 Tauri 环境可忽略）', e);
@@ -175,9 +174,8 @@ watch([showSeconds, miniMode, hour12, showDate], () => {
 // ─── 窗口控制与置顶 ───
 async function togglePin() {
   try {
-    const win = getCurrentWebviewWindow();
     pinned.value = !pinned.value;
-    await win.setAlwaysOnTop(pinned.value);
+    await setAlwaysOnTop(pinned.value);
   }
   catch (e) {
     logger.warn('flip-clock', '置顶切换失败', e);
@@ -186,7 +184,7 @@ async function togglePin() {
 
 async function closeClock() {
   try {
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     if (win.label !== 'launcher') {
       await win.destroy();
     }
@@ -216,10 +214,10 @@ onMounted(async () => {
   }, 500);
 
   try {
-    const win = getCurrentWebviewWindow();
+    const win = getCurrent();
     if (win.label !== 'launcher') {
       pinned.value = true;
-      await win.setAlwaysOnTop(true);
+      await setAlwaysOnTop(true);
     }
   }
   catch (e) {

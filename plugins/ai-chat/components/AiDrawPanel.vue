@@ -2,7 +2,6 @@
 <!-- AI 助手 — 绘画面板 -->
 <script setup lang="ts">
 import type { AiChatData, AiDrawRecord } from '../aiChatStore';
-import { convertFileSrc } from '@tauri-apps/api/core';
 import { Check, Copy, FolderOpen, Image as ImageIcon, Loader2, Palette, Sparkles, Trash2 } from 'lucide-vue-next';
 import { computed, onUnmounted, ref } from 'vue';
 import AppSelect from '@/components/common/AppSelect.vue';
@@ -41,7 +40,7 @@ const selectedImage = computed<AiDrawRecord | null>(() => {
 });
 
 function assetUrl(path: string): string {
-  return convertFileSrc(path);
+  return fasty.convertFileSrc(path);
 }
 
 /** 输入框自动增高 */

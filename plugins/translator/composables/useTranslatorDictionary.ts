@@ -4,6 +4,7 @@
 import type { Ref } from 'vue';
 import type { DictEntry } from '../types';
 import { ref } from 'vue';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 interface DictionaryApiMeaning {
@@ -46,12 +47,16 @@ export function useTranslatorDictionary(): UseTranslatorDictionaryReturn {
     isDictLoading.value = true;
     try {
       const cleanWord = word.trim().toLowerCase();
-      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`);
-      if (!res.ok) {
+      const url = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`;
+      const httpRes = (await fasty.httpRequest({ url, method: 'GET', timeout: 8000 })) as {
+        status: number
+        body: string
+      };
+      if (!httpRes || httpRes.status < 200 || httpRes.status >= 300) {
         dictEntry.value = null;
         return;
       }
-      const data = (await res.json()) as DictionaryApiEntry[];
+      const data = JSON.parse(httpRes.body) as DictionaryApiEntry[];
       if (Array.isArray(data) && data[0]) {
         const item = data[0];
         let ukAudio = '';

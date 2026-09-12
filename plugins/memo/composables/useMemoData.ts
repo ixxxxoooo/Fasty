@@ -2,7 +2,6 @@
 // 备忘数据：列表 CRUD、三级持久化、自动保存与 TTS 朗读
 
 import type { MemoNote, MemoSaveStatus } from '../types';
-import { invoke } from '@tauri-apps/api/core';
 import { computed, inject, ref, watch } from 'vue';
 import { createPluginDatabase, fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -94,7 +93,7 @@ export function useMemoData(options: UseMemoDataOptions) {
     }
 
     try {
-      const raw = await invoke<string | null>('db_get', { pluginId: 'memo', key: 'data' });
+      const raw = (await database.get('data')) as string | null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.notes) && parsed.notes.length > 0) {
@@ -148,19 +147,13 @@ export function useMemoData(options: UseMemoDataOptions) {
     try {
       const write = writeQueue
         .catch(() => undefined)
-        .then(() => invoke('db_put', { pluginId: 'memo', key: 'data', value: JSON.stringify({ notes: payload }) }));
+        .then(() => database.put('data', JSON.stringify({ notes: payload })));
       writeQueue = write;
       await write;
       durable = true;
     }
     catch (e: unknown) {
-      try {
-        await database.put('data', JSON.stringify({ notes: payload }));
-        durable = true;
-      }
-      catch (fallbackErr: unknown) {
-        logger.warn('memo', 'SQLite 保存失败', fallbackErr);
-      }
+      logger.warn('memo', 'SQLite 保存失败', e);
     }
 
     if (sequence !== saveSequence || revision !== editRevision)

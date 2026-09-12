@@ -3,7 +3,6 @@
 
 import type { Ref } from 'vue';
 import type { TodoItem } from '../types';
-import { listen } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -57,8 +56,8 @@ export function useTodoReminders(options: UseTodoRemindersOptions) {
     void checkReminders();
 
     // 监听通知点击事件 — 标记对应待办为已完成
-    notifyUnlisten = await listen<{ notificationId: string }>('notification-click', (event) => {
-      const nid = event.payload.notificationId;
+    notifyUnlisten = await fasty.onNotificationClick((payload) => {
+      const nid = (payload as { notificationId: string }).notificationId;
       if (nid.startsWith('todo-')) {
         const todoId = nid.replace('todo-', '');
         const item = items.value.find(i => i.id === todoId);

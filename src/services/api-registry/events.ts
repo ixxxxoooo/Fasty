@@ -18,4 +18,7 @@ export const FORWARDED_EVENTS = [
   'stream-command',
   'download-progress',
   'speed-test-progress',
+  'fasty:window-shown',
+  'setting-changed',
+  'screenshot-history-updated',
 ] as const;

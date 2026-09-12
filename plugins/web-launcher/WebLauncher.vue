@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- 网页快开 — 搜索引擎模板 + 直达链接；支持快捷键读剪贴板关键字搜索 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { ExternalLink, Link2, Plus, Save, Search, Trash2, X, Zap } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -87,7 +86,7 @@ const filtered = computed(() => {
 async function persist() {
   pluginData.features = features.value;
   try {
-    await invoke('sync_web_quick_features');
+    await fasty.webQuick.sync();
   }
   catch (e) {
     logger.error('web-launcher', '同步搜索索引失败', e);
@@ -119,10 +118,7 @@ function loadData() {
 /** 用可选关键字打开 */
 async function runFeature(f: WebQuickFeature, text?: string) {
   try {
-    await invoke('web_quick_run', {
-      featureId: f.id,
-      query: text?.trim() || null,
-    });
+    await fasty.webQuick.run(f.id, text?.trim() || null);
   }
   catch (e) {
     logger.error('web-launcher', '打开失败', e);

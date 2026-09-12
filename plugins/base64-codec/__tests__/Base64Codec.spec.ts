@@ -12,12 +12,11 @@ vi.mock('vue-router', () => ({
 vi.mock('@/services/fasty-api', () => ({
   fasty: {
     clipboard: { write: vi.fn().mockResolvedValue(true) },
+    tools: {
+      base64Encode: vi.fn().mockResolvedValue({ success: true, data: 'encoded' }),
+      base64Decode: vi.fn().mockResolvedValue({ success: true, data: 'decoded' }),
+    },
   },
-}));
-
-vi.mock('@/services/tauri', () => ({
-  base64Encode: vi.fn().mockResolvedValue('encoded'),
-  base64Decode: vi.fn().mockResolvedValue('decoded'),
 }));
 
 describe('base64Codec.vue', () => {

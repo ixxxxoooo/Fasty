@@ -1,6 +1,5 @@
 import type { BookSourceConfig } from '../types';
 import { Buffer } from 'node:buffer';
-import { invoke } from '@tauri-apps/api/core';
 // @author ixxxxoooo
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -15,8 +14,14 @@ import {
   searchOnlineBooks,
 } from '../sources/sourceManager';
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(),
+const { mockHttpRequest } = vi.hoisted(() => ({
+  mockHttpRequest: vi.fn(),
+}));
+
+vi.mock('@/services/fasty-api', () => ({
+  fasty: {
+    httpRequest: (...args: unknown[]) => mockHttpRequest(...args),
+  },
 }));
 
 /** base64 编码 UTF-8 文本（测试构造站点混淆片段用） */
@@ -126,7 +131,7 @@ describe('sourceManager 书源解析与抓取', () => {
 
   describe('searchOnlineBooks', () => {
     it('modern 源搜索应 POST search.html 并按标题相关性过滤解析 div.item', async () => {
-      vi.mocked(invoke).mockResolvedValueOnce({
+      vi.mocked(mockHttpRequest).mockResolvedValueOnce({
         status: 200,
         headers: {},
         body: buildModernSearchHtml(),
@@ -141,12 +146,11 @@ describe('sourceManager 书源解析与抓取', () => {
       expect(results[0].sourceId).toBe('biqug');
 
       // 校验 POST 请求体字段
-      const call = vi.mocked(invoke).mock.calls[0];
-      expect(call[0]).toBe('http_request');
-      const payload = call[1] as { options: { method: string, url: string, body: string } };
-      expect(payload.options.method).toBe('POST');
-      expect(payload.options.url).toBe('https://www.biqug.com/search.html');
-      expect(payload.options.body).toBe(`s=${encodeURIComponent('斗破苍穹')}`);
+      const call = vi.mocked(mockHttpRequest).mock.calls[0];
+      const options = call[0] as { method: string, url: string, body: string };
+      expect(options.method).toBe('POST');
+      expect(options.url).toBe('https://www.biqug.com/search.html');
+      expect(options.body).toBe(`s=${encodeURIComponent('斗破苍穹')}`);
     });
 
     it('legacy 源搜索应 GET waps.php 并解析表格结果', async () => {
@@ -159,7 +163,7 @@ describe('sourceManager 书源解析与抓取', () => {
           </tr>
         </table>
       `;
-      vi.mocked(invoke).mockResolvedValueOnce({ status: 200, headers: {}, body: mockHtml });
+      vi.mocked(mockHttpRequest).mockResolvedValueOnce({ status: 200, headers: {}, body: mockHtml });
 
       const results = await searchOnlineBooks('biquge', '斗破苍穹');
       expect(results.length).toBe(1);
@@ -171,20 +175,20 @@ describe('sourceManager 书源解析与抓取', () => {
     it('空关键字时应返回空列表，不发起请求', async () => {
       const results = await searchOnlineBooks('biqug', '   ');
       expect(results).toEqual([]);
-      expect(invoke).not.toHaveBeenCalled();
+      expect(mockHttpRequest).not.toHaveBeenCalled();
     });
 
     it('未注册书源时应返回空列表，不发起请求', async () => {
       const results = await searchOnlineBooks('unknown-source', '斗破苍穹');
       expect(results).toEqual([]);
-      expect(invoke).not.toHaveBeenCalled();
+      expect(mockHttpRequest).not.toHaveBeenCalled();
     });
   });
 
   describe('searchBooksAcrossSources 跨源搜索', () => {
     it('应遍历所有启用源并合并、去重、错误隔离', async () => {
-      vi.mocked(invoke).mockImplementation(async (_cmd: string, payload: unknown) => {
-        const url = (payload as { options?: { url?: string } })?.options?.url || '';
+      vi.mocked(mockHttpRequest).mockImplementation(async (payload: unknown) => {
+        const url = (payload as { url?: string })?.url || '';
         if (url.includes('search.html')) {
           // modern：仅一条命中
           return { status: 200, headers: {}, body: buildModernSearchHtml() };
@@ -222,8 +226,8 @@ describe('sourceManager 书源解析与抓取', () => {
         <a href="/book/1052/mulu_1.html" title="全部章节目录"><dt>全部章节目录</dt></a>
       `;
 
-      vi.mocked(invoke).mockImplementation(async (_cmd: string, payload: unknown) => {
-        const url = (payload as { options?: { url?: string } })?.options?.url || '';
+      vi.mocked(mockHttpRequest).mockImplementation(async (payload: unknown) => {
+        const url = (payload as { url?: string })?.url || '';
         if (url.includes('mulu_2.html'))
           return { status: 200, headers: {}, body: buildMuluHtml(101, 5) };
         if (url.includes('mulu_1.html'))
@@ -241,7 +245,7 @@ describe('sourceManager 书源解析与抓取', () => {
 
     it('modern 源获取章节正文应解码 base64 混淆并清洗', async () => {
       const mockChapterHtml = buildObfuscatedChapterHtml(['斗之力，三段！', '少年面无表情，唇角泛起自嘲。']);
-      vi.mocked(invoke).mockResolvedValueOnce({ status: 200, headers: {}, body: mockChapterHtml });
+      vi.mocked(mockHttpRequest).mockResolvedValueOnce({ status: 200, headers: {}, body: mockChapterHtml });
 
       const content = await fetchOnlineChapter('biqug', 'https://www.biqug.com/read/1052/300001.html');
       expect(content).toContain('斗之力，三段！');
@@ -257,7 +261,7 @@ describe('sourceManager 书源解析与抓取', () => {
           &nbsp;&nbsp;&nbsp;&nbsp;少年面无表情。
         </div>
       `;
-      vi.mocked(invoke).mockResolvedValueOnce({ status: 200, headers: {}, body: mockChapterHtml });
+      vi.mocked(mockHttpRequest).mockResolvedValueOnce({ status: 200, headers: {}, body: mockChapterHtml });
 
       const content = await fetchOnlineChapter('biquge', 'https://www.xbiquge.la/7/7877/1.html');
       expect(content).toContain('斗之力，三段！');
@@ -267,7 +271,7 @@ describe('sourceManager 书源解析与抓取', () => {
     it('未注册书源获取章节时应返回书源失效提示', async () => {
       const content = await fetchOnlineChapter('dead-source', 'https://any.invalid/1.html');
       expect(content).toContain('失效');
-      expect(invoke).not.toHaveBeenCalled();
+      expect(mockHttpRequest).not.toHaveBeenCalled();
     });
   });
 });

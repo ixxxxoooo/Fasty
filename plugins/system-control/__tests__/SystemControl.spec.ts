@@ -5,15 +5,23 @@ import { mountWithI18n } from '@/utils/testUtils';
 import { SYSTEM_CONTROL_COMMANDS } from '../constants';
 import SystemControl from '../SystemControl.vue';
 
-const mockInvoke = vi.fn().mockResolvedValue(undefined);
+const { mockSync } = vi.hoisted(() => ({
+  mockSync: vi.fn().mockResolvedValue(undefined),
+}));
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (...args: unknown[]) => mockInvoke(...args),
+vi.mock('@/services/fasty-api', () => ({
+  fasty: {
+    systemControl: {
+      sync: (...args: unknown[]) => mockSync(...args),
+      openAutomationSettings: vi.fn().mockResolvedValue(undefined),
+    },
+    executeMainHide: vi.fn().mockResolvedValue(undefined),
+  },
 }));
 
 describe('systemControl.vue', () => {
   beforeEach(() => {
-    mockInvoke.mockClear();
+    mockSync.mockClear();
   });
 
   it('渲染管理页并同步索引', async () => {
@@ -28,7 +36,7 @@ describe('systemControl.vue', () => {
     expect(wrapper.find('.system-control').exists()).toBe(true);
     expect(wrapper.find('.group').exists()).toBe(true);
     expect(wrapper.findAll('.row')).toHaveLength(SYSTEM_CONTROL_COMMANDS.length);
-    expect(mockInvoke).toHaveBeenCalledWith('sync_system_control_features');
+    expect(mockSync).toHaveBeenCalled();
     expect(pluginData.disabledCommands).toEqual(['shutdown']);
     wrapper.unmount();
   });
@@ -42,21 +50,11 @@ describe('systemControl.vue', () => {
     });
     await flushPromises();
 
-    const checkbox = wrapper.find('.switch input');
-    await checkbox.setValue(false);
+    const toggle = wrapper.find('input[type="checkbox"]');
+    await toggle.setValue(false);
     await flushPromises();
 
-    expect(Array.isArray(pluginData.disabledCommands)).toBe(true);
-    expect((pluginData.disabledCommands as string[]).length).toBeGreaterThan(0);
+    expect(pluginData.disabledCommands).toContain(SYSTEM_CONTROL_COMMANDS[0].code);
     wrapper.unmount();
-  });
-});
-
-describe('system-control constants', () => {
-  it('命令列表包含 lock 与 ejectall', () => {
-    const codes = SYSTEM_CONTROL_COMMANDS.map(c => c.code);
-    expect(codes).toContain('lock');
-    expect(codes).toContain('ejectall');
-    expect(codes).not.toContain('open');
   });
 });

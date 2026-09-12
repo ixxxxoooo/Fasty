@@ -10,8 +10,11 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
 
-vi.mock('@/services/tauri', () => ({
-  hideWindow: vi.fn().mockResolvedValue(undefined),
+vi.mock('@/services/fasty-api', () => ({
+  fasty: {
+    executeMainHide: vi.fn().mockResolvedValue(undefined),
+    hideMainWindow: vi.fn().mockResolvedValue(undefined),
+  },
 }));
 
 describe('themeSwitch.vue', () => {

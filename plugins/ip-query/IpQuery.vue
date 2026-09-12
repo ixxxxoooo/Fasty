@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- IP 查询助手 — 查询本机/公网 IP、任意 IP/域名地理位置信息 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { Building2, Check, Clock, Copy, Globe, Loader2, MapPin, Navigation, Wifi } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -55,7 +54,7 @@ const locationText = computed(() => {
 /** 获取本机 IP */
 async function loadLocalIps() {
   try {
-    localIps.value = await invoke<string[]>('get_local_ips');
+    localIps.value = (await fasty.sysmon.getLocalIps()) as string[];
   }
   catch (e) {
     logger.error('ip-query', '获取本机 IP 失败', e);
@@ -66,7 +65,7 @@ async function loadLocalIps() {
 async function loadPublicIp() {
   isLoadingPublic.value = true;
   try {
-    publicIp.value = await invoke<IpResult>('query_public_ip');
+    publicIp.value = (await fasty.sysmon.queryPublicIp()) as IpResult;
   }
   catch (e) {
     logger.error('ip-query', '获取公网 IP 失败', e);
@@ -84,7 +83,7 @@ async function queryIp() {
   isLoadingQuery.value = true;
   queryResult.value = null;
   try {
-    queryResult.value = await invoke<IpResult>('query_ip', { ip: input });
+    queryResult.value = (await fasty.sysmon.queryIp(input)) as IpResult;
     logger.info('ip-query', `查询完成: ${input}`);
   }
   catch (e: unknown) {

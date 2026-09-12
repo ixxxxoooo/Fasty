@@ -11,67 +11,74 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-vi.mock('@/services/tauri', () => ({
-  dictLookup: vi.fn(async (word: string) => {
-    if (word.toLowerCase() === 'hello') {
-      return {
+const { dictSearchMock } = vi.hoisted(() => ({
+  dictSearchMock: vi.fn(),
+}));
+
+async function dictSearchImpl(query: string) {
+  const q = query.trim().toLowerCase();
+  if (q === 'hello') {
+    return [
+      {
         word: 'hello',
         phonetic: 'həˈləʊ',
         definition: 'int. 喂，你好\nn. 问候',
-      };
-    }
-    return null;
+      },
+    ];
+  }
+  if (q === 'ran') {
+    return [
+      {
+        word: 'run',
+        phonetic: 'rʌn',
+        definition: 'v. 跑，奔跑\nn. 跑步',
+      },
+    ];
+  }
+  if (q === 'prog') {
+    return [
+      {
+        word: 'program',
+        phonetic: 'ˈprəʊɡræm',
+        definition: 'n. 程序，节目\nv. 编程',
+      },
+      {
+        word: 'progress',
+        phonetic: 'ˈprəʊɡres',
+        definition: 'n. 进步，发展\nv. 前进',
+      },
+    ];
+  }
+  if (q === '苹果') {
+    return [
+      {
+        word: 'apple',
+        phonetic: 'ˈæpl',
+        definition: 'n. 苹果, 家伙',
+      },
+      {
+        word: 'cider',
+        phonetic: 'ˈsaɪdə',
+        definition: 'n. 苹果汁, 苹果酒',
+      },
+    ];
+  }
+  return [];
+}
+
+dictSearchMock.mockImplementation(dictSearchImpl);
+
+vi.mock('@/services/fasty-api', () => ({
+  createPluginDatabase: () => ({
+    get: vi.fn().mockResolvedValue(null),
+    put: vi.fn().mockResolvedValue(undefined),
+    remove: vi.fn().mockResolvedValue(undefined),
   }),
-  dictSearch: vi.fn(async (query: string) => {
-    const q = query.trim().toLowerCase();
-    if (q === 'hello') {
-      return [
-        {
-          word: 'hello',
-          phonetic: 'həˈləʊ',
-          definition: 'int. 喂，你好\nn. 问候',
-        },
-      ];
-    }
-    if (q === 'ran') {
-      return [
-        {
-          word: 'run',
-          phonetic: 'rʌn',
-          definition: 'v. 跑，奔跑\nn. 跑步',
-        },
-      ];
-    }
-    if (q === 'prog') {
-      return [
-        {
-          word: 'program',
-          phonetic: 'ˈprəʊɡræm',
-          definition: 'n. 程序，节目\nv. 编程',
-        },
-        {
-          word: 'progress',
-          phonetic: 'ˈprəʊɡres',
-          definition: 'n. 进步，发展\nv. 前进',
-        },
-      ];
-    }
-    if (q === '苹果') {
-      return [
-        {
-          word: 'apple',
-          phonetic: 'ˈæpl',
-          definition: 'n. 苹果, 家伙',
-        },
-        {
-          word: 'cider',
-          phonetic: 'ˈsaɪdə',
-          definition: 'n. 苹果汁, 苹果酒',
-        },
-      ];
-    }
-    return [];
-  }),
+  fasty: {
+    tools: {
+      dictSearch: (...args: unknown[]) => dictSearchMock(...args),
+    },
+  },
 }));
 
 describe('dictionary.vue', () => {

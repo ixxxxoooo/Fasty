@@ -6,7 +6,6 @@ import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
-import { calculate } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
@@ -82,7 +81,7 @@ async function evaluateLine(line: string, index: number, version: number) {
     const varName = assignMatch[1];
     const expr = substituteVariables(assignMatch[2]);
     try {
-      const res = await calculate(expr);
+      const res = (await fasty.tools.calculate(expr)) as { success: boolean, data: string, error?: string };
       // 过期计算不写入变量，避免污染最新计算
       if (version !== computeVersion)
         return;
@@ -105,7 +104,7 @@ async function evaluateLine(line: string, index: number, version: number) {
   // 普通表达式
   const expr = substituteVariables(trimmed);
   try {
-    const res = await calculate(expr);
+    const res = (await fasty.tools.calculate(expr)) as { success: boolean, data: string, error?: string };
     if (res.success) {
       updateLineResult(index, trimmed, res.data, null, version);
       addToHistory(trimmed, res.data);

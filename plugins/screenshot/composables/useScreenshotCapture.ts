@@ -2,9 +2,8 @@
 // 截图捕获、编辑器窗口与钉住操作
 
 import type { CaptureResult, ScreenshotRecord } from '../types';
-import { invoke } from '@tauri-apps/api/core';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { ref } from 'vue';
+import { getCurrent } from '@/composables/usePluginWindow';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { waitForPreparedWindow } from '@/utils/windowPresentation';
@@ -22,7 +21,7 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
       return;
     isCapturing.value = true;
     try {
-      const win = getCurrentWebviewWindow();
+      const win = getCurrent();
       await win.hide();
       // 等待窗口真正不可见（最多 500ms），避免固定延迟竞态
       const deadline = Date.now() + 500;
@@ -33,16 +32,21 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
         await new Promise(r => setTimeout(r, 16));
       }
 
-      const cmd = mode === 'area' ? 'capture_area' : mode === 'fullscreen' ? 'capture_fullscreen' : 'capture_window';
+      const capture
+        = mode === 'area'
+          ? fasty.screenshot.captureArea
+          : mode === 'fullscreen'
+            ? fasty.screenshot.captureFullscreen
+            : fasty.screenshot.captureWindow;
       // present: 立即复制 + Quick Access 浮层（空格/点击再进编辑器）
-      await invoke<CaptureResult>(cmd, { present: true });
+      (await capture(true)) as CaptureResult;
       await loadHistory();
     }
     catch (e: unknown) {
       if (!String(e).includes('取消'))
         logger.error('screenshot', `${mode}截图失败`, e);
       try {
-        await getCurrentWebviewWindow().show();
+        await getCurrent().show();
       }
       catch (restoreErr) {
         logger.warn('screenshot', '恢复窗口显示失败', restoreErr);
@@ -61,16 +65,17 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
     origin?: { origin_x?: number, origin_y?: number, origin_w?: number, origin_h?: number },
   ): Promise<void> {
     try {
-      await waitForPreparedWindow(() =>
-        invoke<string>('open_screenshot_editor', {
-          path: filePath,
-          width: imgWidth ?? 0,
-          height: imgHeight ?? 0,
-          originX: origin?.origin_x ?? null,
-          originY: origin?.origin_y ?? null,
-          originW: origin?.origin_w ?? null,
-          originH: origin?.origin_h ?? null,
-        }),
+      await waitForPreparedWindow(
+        () =>
+          fasty.screenshot.openEditor(
+            filePath,
+            imgWidth ?? 0,
+            imgHeight ?? 0,
+            origin?.origin_x ?? undefined,
+            origin?.origin_y ?? undefined,
+            origin?.origin_w ?? undefined,
+            origin?.origin_h ?? undefined,
+          ) as Promise<string>,
       );
     }
     catch (e) {

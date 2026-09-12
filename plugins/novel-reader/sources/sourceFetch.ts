@@ -2,7 +2,7 @@
 // 小说阅读器：书源网络请求、搜索、目录与批量离线下载
 
 import type { Book, BookSource, BookSourceConfig, Chapter, SearchBookResult } from '../types';
-import { invoke } from '@tauri-apps/api/core';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { saveChapterContent } from '../storage/chapterDb';
 import { cleanNovelContent, decodeObfuscatedContent, extractContentInner, normalizeUrl } from './sourceContentUtils';
@@ -29,19 +29,16 @@ const SOURCE_EXPIRED_TEXT = '该书源已失效或未启用，请删除本书后
 
 /** 发送 HTTP GET 请求（复用 tauri http_request，鉴权由插件 network 权限把控） */
 async function requestPage(cfg: BookSourceConfig, url: string): Promise<string> {
-  const res = await invoke<{ status: number, body: string }>('http_request', {
-    options: {
-      url,
-      method: 'GET',
-      headers: {
-        'User-Agent': BROWSER_USER_AGENT,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Referer': `${cfg.baseUrl}/`,
-      },
-      timeout: 12000,
+  const res = (await fasty.httpRequest({
+    url,
+    method: 'GET',
+    headers: {
+      'User-Agent': BROWSER_USER_AGENT,
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Referer': `${cfg.baseUrl}/`,
     },
-    pluginId: 'novel-reader',
-  });
+    timeout: 12000,
+  })) as { status: number, body: string };
 
   return res && res.status === 200 && res.body ? res.body : '';
 }
@@ -81,16 +78,13 @@ async function searchPage(cfg: BookSourceConfig, keyword: string): Promise<strin
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
   }
 
-  const res = await invoke<{ status: number, body: string }>('http_request', {
-    options: {
-      url,
-      method,
-      body,
-      headers,
-      timeout: 12000,
-    },
-    pluginId: 'novel-reader',
-  });
+  const res = (await fasty.httpRequest({
+    url,
+    method,
+    body,
+    headers,
+    timeout: 12000,
+  })) as { status: number, body: string };
 
   return res && res.status === 200 && res.body ? res.body : '';
 }

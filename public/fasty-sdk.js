@@ -139,6 +139,8 @@
       clear: function () { return callApi('clipboard.clear', []); },
       togglePin: function (id) { return callApi('clipboard.togglePin', [id]); },
       toggleFavorite: function (id) { return callApi('clipboard.toggleFavorite', [id]); },
+      copyImageData: function (data) { return callApi('clipboard.copyImageData', [data]); },
+      writeImageFile: function (path) { return callApi('clipboard.writeImageFile', [path]); },
       readImage: function () { return callApi('clipboard.readImage', []); },
     },
 
@@ -167,6 +169,9 @@
       convertUnits: function (text) { return callApi('tools.convertUnits', [text]); },
       unitCatalog: function () { return callApi('tools.unitCatalog', []); },
       convertAll: function (category, from, value) { return callApi('tools.convertAll', [category, from, value]); },
+      minifyJson: function (input) { return callApi('tools.minifyJson', [input]); },
+      calculate: function (expression) { return callApi('tools.calculate', [expression]); },
+      translateText: function (text, from, to) { return callApi('tools.translateText', [text, from, to]); },
     },
 
     // ─── tts ───
@@ -223,6 +228,7 @@
       adjust: function (inputPath, outputPath, brightness, contrast) { return callApi('image.adjust', [inputPath, outputPath, brightness, contrast]); },
       blur: function (inputPath, outputPath, sigma) { return callApi('image.blur', [inputPath, outputPath, sigma]); },
       grayscale: function (inputPath, outputPath) { return callApi('image.grayscale', [inputPath, outputPath]); },
+      getDimensions: function (path) { return callApi('image.getDimensions', [path]); },
     },
 
     // ─── browser ───
@@ -252,6 +258,46 @@
       getConfig: function () { return callApi('ai.getConfig', []); },
       abort: function (requestId) { return callApi('ai.abort', [requestId]); },
       imageGenerate: function (prompt, size) { return callApi('ai.imageGenerate', [prompt, size]); },
+    },
+
+    // ─── sysmon ───
+    sysmon: {
+      getSystemInfo: function () { return callApi('sysmon.getSystemInfo', []); },
+      getProcesses: function (sortBy, limit) { return callApi('sysmon.getProcesses', [sortBy, limit]); },
+      scanPorts: function (start, end) { return callApi('sysmon.scanPorts', [start, end]); },
+      queryPort: function (port) { return callApi('sysmon.queryPort', [port]); },
+      getListeningPorts: function () { return callApi('sysmon.getListeningPorts', []); },
+      getLocalIps: function () { return callApi('sysmon.getLocalIps', []); },
+      queryPublicIp: function () { return callApi('sysmon.queryPublicIp', []); },
+      queryIp: function (ip) { return callApi('sysmon.queryIp', [ip]); },
+    },
+
+    // ─── screenshot ───
+    screenshot: {
+      captureArea: function (present) { return callApi('screenshot.captureArea', [present]); },
+      captureFullscreen: function (present) { return callApi('screenshot.captureFullscreen', [present]); },
+      captureWindow: function (present) { return callApi('screenshot.captureWindow', [present]); },
+      getHistory: function (limit) { return callApi('screenshot.getHistory', [limit]); },
+      delete: function (id) { return callApi('screenshot.delete', [id]); },
+      openEditor: function (path, width, height, originX, originY, originW, originH) { return callApi('screenshot.openEditor', [path, width, height, originX, originY, originW, originH]); },
+    },
+
+    // ─── webQuick ───
+    webQuick: {
+      sync: function () { return callApi('webQuick.sync', []); },
+      run: function (featureId, query) { return callApi('webQuick.run', [featureId, query]); },
+    },
+
+    // ─── systemControl ───
+    systemControl: {
+      sync: function () { return callApi('systemControl.sync', []); },
+      openAutomationSettings: function () { return callApi('systemControl.openAutomationSettings', []); },
+    },
+
+    // ─── settings ───
+    settings: {
+      get: function (key) { return callApi('settings.get', [key]); },
+      set: function (key, value) { return callApi('settings.set', [key, value]); },
     },
 
     // ─── Shell / 系统 ───
@@ -286,6 +332,8 @@
     typeString: function (text) { return callApi('typeString', [text]); },
     // ─── 其他 ───
     simulatePaste: function (delayMs) { return callApi('simulatePaste', [delayMs]); },
+    getAccessibilityStatus: function () { return callApi('getAccessibilityStatus', []); },
+    requestAccessibilityPermission: function () { return callApi('requestAccessibilityPermission', []); },
     // ─── 屏幕 ───
     getPrimaryDisplay: function () { return callApi('getPrimaryDisplay', []); },
     getAllDisplays: function () { return callApi('getAllDisplays', []); },
@@ -321,6 +369,8 @@
     unregisterGlobalShortcut: function (shortcut) { return callApi('unregisterGlobalShortcut', [shortcut]); },
     streamCommand: function (cmd, args) { return callApi('streamCommand', [cmd, args]); },
     streamCommandKill: function (id) { return callApi('streamCommandKill', [id]); },
+    // ─── HTTP / 进程 ───
+    executeMainHide: function (commandName) { return callApi('plugin.executeMainHide', [commandName]); },
 
     // ─── 子输入框特殊方法（setSubInput 需 callApi + addEventListener） ───
     setSubInput: function (onChange, placeholder, isFocus) {
@@ -377,6 +427,9 @@
     onStreamCommand: function (callback) { return addEventListener('stream-command', callback); },
     onDownloadProgress: function (callback) { return addEventListener('download-progress', callback); },
     onSpeedTestProgress: function (callback) { return addEventListener('speed-test-progress', callback); },
+    onWindowShown: function (callback) { return addEventListener('fasty:window-shown', callback); },
+    onSettingChanged: function (callback) { return addEventListener('setting-changed', callback); },
+    onScreenshotHistoryUpdated: function (callback) { return addEventListener('screenshot-history-updated', callback); },
   };
 
   // 将 AI chatStream 挂载到 ai 命名空间（覆盖自动生成的占位）

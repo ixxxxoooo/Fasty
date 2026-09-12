@@ -53,6 +53,16 @@ export const clipboardApi: Record<string, ApiDefinition> = {
     permission: 'clipboard.read',
     mapArgs: () => ({}),
   },
+  'clipboard.copyImageData': {
+    invoke: 'copy_image_to_clipboard',
+    permission: 'clipboard.write',
+    mapArgs: (data: string) => ({ data }),
+  },
+  'clipboard.writeImageFile': {
+    invoke: 'write_image_file_to_clipboard',
+    permission: 'clipboard.write',
+    mapArgs: (path: string) => ({ path }),
+  },
 };
 
 export const clipboardSdkMethods: SdkMethodMeta[] = [
@@ -65,6 +75,8 @@ export const clipboardSdkMethods: SdkMethodMeta[] = [
   { method: 'clipboard.clear', path: 'clipboard.clear', params: [] },
   { method: 'clipboard.togglePin', path: 'clipboard.togglePin', params: ['id'] },
   { method: 'clipboard.toggleFavorite', path: 'clipboard.toggleFavorite', params: ['id'] },
+  { method: 'clipboard.copyImageData', path: 'clipboard.copyImageData', params: ['data'] },
+  { method: 'clipboard.writeImageFile', path: 'clipboard.writeImageFile', params: ['path'] },
 ];
 
 /** 剪贴板增强 API 的 SDK 元数据（在 fs 增强之后注册） */

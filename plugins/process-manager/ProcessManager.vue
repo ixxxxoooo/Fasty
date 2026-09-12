@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- 进程管理 — 查看/搜索/排序/终止系统进程 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { Activity, ArrowUpDown, Bell, Cpu, Loader2, MemoryStick, RefreshCw, XCircle } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -101,9 +100,7 @@ async function loadProcesses(isFirst = false) {
   if (isFirst)
     isInitialLoading.value = true;
   try {
-    processes.value = await invoke<ProcessInfo[]>('get_processes', {
-      limit: 1000,
-    });
+    processes.value = (await fasty.sysmon.getProcesses(undefined, 1000)) as ProcessInfo[];
     // 检查高 CPU 进程告警
     checkCpuAlerts();
   }

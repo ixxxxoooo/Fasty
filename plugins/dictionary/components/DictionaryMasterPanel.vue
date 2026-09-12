@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 词典左侧主列表面板 -->
 <script setup lang="ts">
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from '../types';
 import { BookOpen } from 'lucide-vue-next';
 import DictionaryCandidateList from './DictionaryCandidateList.vue';
 import DictionaryHistoryPanel from './DictionaryHistoryPanel.vue';

@@ -1,26 +1,22 @@
 <!-- @author ixxxxoooo -->
 <!-- 主题切换兜底：正常走 mainHide；误入时执行切换并返回 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { hideWindow } from '@/services/tauri';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 const router = useRouter();
 
 onMounted(async () => {
   try {
-    await invoke('execute_main_hide_command', {
-      pluginId: 'theme-switch',
-      commandName: 'toggle',
-    });
+    await fasty.executeMainHide('toggle');
   }
   catch (e) {
     logger.error('theme-switch', '切换失败', e);
   }
   try {
-    await hideWindow();
+    await fasty.hideMainWindow();
   }
   catch (e) {
     logger.warn('theme-switch', '隐藏窗口失败', e);

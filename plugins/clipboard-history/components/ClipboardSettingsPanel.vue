@@ -4,18 +4,19 @@
 import type { AppSelectOption } from '@/components/common/AppSelect.vue';
 import { ClipboardList, Settings, X } from 'lucide-vue-next';
 import AppSelect from '@/components/common/AppSelect.vue';
-import { useSettingsStore } from '@/stores/settings';
 
 defineProps<{
   visible: boolean
   historyLimitOptions: AppSelectOption[]
+  clipboardEnabled: boolean
+  clipboardRetention: 'count' | 'days'
+  clipboardLimit: number
 }>();
 
 const emit = defineEmits<{
   close: []
+  updateSetting: [key: string, value: string]
 }>();
-
-const settingsStore = useSettingsStore();
 </script>
 
 <template>
@@ -43,9 +44,10 @@ const settingsStore = useSettingsStore();
             <label class="toggle">
               <input
                 type="checkbox"
-                :checked="settingsStore.clipboardEnabled"
+                :checked="clipboardEnabled"
                 @change="
-                  settingsStore.updateSetting(
+                  emit(
+                    'updateSetting',
                     'clipboard_enabled',
                     ($event.target as HTMLInputElement).checked ? 'true' : 'false',
                   )
@@ -68,8 +70,8 @@ const settingsStore = useSettingsStore();
                 <input
                   type="radio"
                   name="clip-retention"
-                  :checked="settingsStore.clipboardRetention === 'count'"
-                  @change="settingsStore.updateSetting('clipboard_retention', 'count')"
+                  :checked="clipboardRetention === 'count'"
+                  @change="emit('updateSetting', 'clipboard_retention', 'count')"
                 >
                 {{ $t('clipboard.settingsPanel.countLimit') }}
               </label>
@@ -77,15 +79,15 @@ const settingsStore = useSettingsStore();
                 <input
                   type="radio"
                   name="clip-retention"
-                  :checked="settingsStore.clipboardRetention === 'days'"
-                  @change="settingsStore.updateSetting('clipboard_retention', 'days')"
+                  :checked="clipboardRetention === 'days'"
+                  @change="emit('updateSetting', 'clipboard_retention', 'days')"
                 >
                 {{ $t('clipboard.settingsPanel.last30DaysShort') }}
               </label>
             </div>
           </div>
 
-          <div v-if="settingsStore.clipboardRetention === 'count'" class="setting-row">
+          <div v-if="clipboardRetention === 'count'" class="setting-row">
             <div class="setting-info">
               <Settings :size="16" class="setting-row-icon" />
               <div>
@@ -94,9 +96,9 @@ const settingsStore = useSettingsStore();
               </div>
             </div>
             <AppSelect
-              :model-value="settingsStore.clipboardLimit"
+              :model-value="clipboardLimit"
               :options="historyLimitOptions"
-              @change="settingsStore.updateSetting('clipboard_limit', String($event))"
+              @change="emit('updateSetting', 'clipboard_limit', String($event))"
             />
           </div>
 

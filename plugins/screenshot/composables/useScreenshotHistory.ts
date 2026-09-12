@@ -3,8 +3,8 @@
 
 import type { Ref } from 'vue';
 import type { ScreenshotRecord } from '../types';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { nextTick, onUnmounted, ref, shallowRef } from 'vue';
+import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
 export function useScreenshotHistory() {
@@ -27,7 +27,7 @@ export function useScreenshotHistory() {
   async function loadHistory(): Promise<void> {
     const request = ++historySequence;
     try {
-      const records = await invoke<ScreenshotRecord[]>('get_screenshot_history', { limit: 50 });
+      const records = (await fasty.screenshot.getHistory(50)) as ScreenshotRecord[];
       if (!disposed && request === historySequence)
         history.value = records;
     }
@@ -39,7 +39,7 @@ export function useScreenshotHistory() {
   async function deleteRecord(id: string, e: Event): Promise<void> {
     e.stopPropagation();
     try {
-      await invoke('delete_screenshot', { id });
+      await fasty.screenshot.delete(id);
       history.value = history.value.filter(r => r.id !== id);
       if (previewRecord.value?.id === id) {
         previewSequence++;
@@ -59,7 +59,7 @@ export function useScreenshotHistory() {
     previewRecord.value = record;
     isLoadingPreview.value = true;
     try {
-      const url = convertFileSrc(record.path);
+      const url = fasty.convertFileSrc(record.path);
       const image = new Image();
       image.src = url;
       await image.decode();

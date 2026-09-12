@@ -10,27 +10,15 @@ import type {
   WeatherData,
 } from './types';
 import { fasty } from '@/services/fasty-api';
-import { logger } from '@/utils/logger';
 import { evaluateAqi, getWeatherCodeMeta, getWindDirectionText } from './weatherMetaUtils';
 
-/**
- * 发送 HTTP 请求（优先使用 fasty.httpRequest，降级 fetch）
- */
+/** 发送 HTTP 请求（走 fasty.httpRequest） */
 export async function sendRequest(url: string): Promise<Record<string, unknown>> {
-  try {
-    const res = await fasty.httpRequest({ url, timeout: 8000 });
-    if (res && res.status >= 200 && res.status < 300) {
-      return JSON.parse(res.body) as Record<string, unknown>;
-    }
+  const res = (await fasty.httpRequest({ url, timeout: 8000 })) as { status: number, body: string };
+  if (res && res.status >= 200 && res.status < 300) {
+    return JSON.parse(res.body) as Record<string, unknown>;
   }
-  catch (e: unknown) {
-    logger.debug('weather', 'fasty.httpRequest 失败，降级使用 Web fetch', e);
-  }
-  const fallbackRes = await fetch(url);
-  if (!fallbackRes.ok) {
-    throw new Error(`HTTP 请求失败: ${fallbackRes.status}`);
-  }
-  return (await fallbackRes.json()) as Record<string, unknown>;
+  throw new Error(`HTTP 请求失败: ${res?.status ?? 'unknown'}`);
 }
 
 /**

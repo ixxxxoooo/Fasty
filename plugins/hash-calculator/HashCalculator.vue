@@ -1,7 +1,6 @@
 <!-- @author ixxxxoooo -->
 <!-- Hash 计算器 — 支持 MD5/SHA-1/SHA-256/SHA-512 -->
 <script setup lang="ts">
-import { invoke } from '@tauri-apps/api/core';
 import { Check, Copy, Hash, Loader2 } from 'lucide-vue-next';
 import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
@@ -46,10 +45,7 @@ async function computeAll() {
   try {
     const res: HashResult[] = [];
     for (const alg of algorithms) {
-      const r = await invoke<{ success: boolean, data: string }>('compute_hash', {
-        input: text,
-        algorithm: alg.key,
-      });
+      const r = (await fasty.tools.computeHash(text, alg.key)) as { success: boolean, data: string };
       if (r.success)
         res.push({ algorithm: alg.key, label: alg.label, value: r.data });
     }

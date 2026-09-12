@@ -6,7 +6,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { fasty } from '@/services/fasty-api';
-import { hideWindow } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 import {
   checkAllWindowsActive,
@@ -77,7 +76,7 @@ async function launchProviderAndHide(providerId: AiProviderId) {
   }
   try {
     await router?.replace('/');
-    await hideWindow();
+    await fasty.hideMainWindow();
   }
   catch (e: unknown) {
     logger.debug('ai-portal', '隐藏启动器失败', e);
@@ -97,7 +96,7 @@ async function handleOpenProvider(providerId: AiProviderId) {
     activeMap.value = { ...activeMap.value, [providerId]: true };
     showFeedback(t('aiPortal.openedProvider', { name: getProvider(providerId)?.name || providerId }));
     await router?.replace('/');
-    await hideWindow();
+    await fasty.hideMainWindow();
   }
   catch (e) {
     logger.error('ai-portal', '打开失败', e);

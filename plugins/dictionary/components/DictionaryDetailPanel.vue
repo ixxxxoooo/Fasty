@@ -4,7 +4,7 @@
 import type { CopiedField } from '../composables/useDictionaryClipboard';
 import type { TtsLang } from '../composables/useDictionaryTts';
 import type { ParsedDefinition } from '../dictionaryParseUtils';
-import type { WordDefinition } from '@/services/tauri';
+import type { WordDefinition } from '../types';
 import DictionaryDefinitionsSection from './DictionaryDefinitionsSection.vue';
 import DictionaryNotFoundState from './DictionaryNotFoundState.vue';
 import DictionaryWelcomeState from './DictionaryWelcomeState.vue';

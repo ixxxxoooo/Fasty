@@ -1,4 +1,3 @@
-import { invoke } from '@tauri-apps/api/core';
 import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,17 +9,22 @@ vi.mock('@/services/fasty-api', () => ({
     setSubInput: vi.fn().mockResolvedValue(() => {}),
     setSubInputValue: vi.fn(),
     removeSubInput: vi.fn(),
-    httpRequest: vi.fn().mockResolvedValue({ status: 200, body: '{}' }),
+    clipboard: { write: vi.fn() },
+    sysmon: {
+      getLocalIps: vi.fn().mockResolvedValue(['127.0.0.1']),
+      queryPublicIp: vi.fn().mockResolvedValue(null),
+      queryIp: vi.fn().mockResolvedValue(null),
+    },
   },
+}));
+
+vi.mock('@/composables/useKeyboard', () => ({
+  useKeyboard: vi.fn(),
 }));
 
 describe('ipQuery.vue', () => {
   beforeEach(() => {
-    (invoke as ReturnType<typeof vi.fn>).mockImplementation(async (cmd: string) => {
-      if (cmd === 'get_local_ips')
-        return [];
-      return undefined;
-    });
+    vi.clearAllMocks();
   });
 
   it('组件能正常渲染', async () => {

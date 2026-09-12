@@ -3,7 +3,6 @@
 
 import type { ComputedRef, Ref } from 'vue';
 import type { ClipboardCategory } from '@/types';
-import { listen } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -86,7 +85,7 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
 
       try {
         scope.add(
-          await listen('fasty:window-shown', () => {
+          await fasty.onWindowShown(() => {
             if (searchQuery.value) {
               searchQuery.value = '';
               void fasty.setSubInputValue('');
@@ -96,7 +95,7 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
         );
       }
       catch (e: unknown) {
-        logger.debug('clipboard', '监听剪贴板事件失败（非 Tauri 环境可忽略）', e);
+        logger.debug('clipboard', '监听窗口显示事件失败（非 Tauri 环境可忽略）', e);
       }
     }
     catch (error: unknown) {

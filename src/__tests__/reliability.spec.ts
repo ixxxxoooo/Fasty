@@ -44,6 +44,16 @@ vi.mock('@/services/fasty-api', () => ({
     ocr: { recognize: mock.recognize },
     ai: { chatStream: mock.chatStream },
     setSubInputValue: vi.fn().mockResolvedValue(undefined),
+    onFastyEvent: vi.fn(async (name: string, callback: (payload: unknown) => void) => {
+      mock.handlers.set(name, (event: { payload: unknown }) => callback(event.payload));
+      return () => mock.handlers.delete(name);
+    }),
+    emitFastyEvent: vi.fn().mockResolvedValue(undefined),
+    clipboard: {
+      getHistory: mock.history,
+      search: vi.fn().mockResolvedValue([]),
+      getFavorites: vi.fn().mockResolvedValue([]),
+    },
   },
 }));
 vi.mock('@/services/tauri', () => ({

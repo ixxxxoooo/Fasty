@@ -9,7 +9,6 @@ import AppSelect from '@/components/common/AppSelect.vue';
 import CodeEditor from '@/components/editor/CodeEditor.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
-import { formatJson, minifyJson } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 
 const route = useRoute();
@@ -93,7 +92,11 @@ async function handleFormat() {
     return;
 
   try {
-    const result = await formatJson(content.value, indent.value);
+    const result = (await fasty.tools.formatJson(content.value, indent.value)) as {
+      success: boolean
+      data: string
+      error?: string
+    };
     if (result.success) {
       if (content.value !== result.data) {
         isFormatting = true;
@@ -134,7 +137,7 @@ async function handleMinify() {
     return;
 
   try {
-    const result = await minifyJson(content.value);
+    const result = (await fasty.tools.minifyJson(content.value)) as { success: boolean, data: string, error?: string };
     if (result.success) {
       if (content.value !== result.data) {
         isFormatting = true;

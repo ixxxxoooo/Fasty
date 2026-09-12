@@ -1,4 +1,3 @@
-import { invoke } from '@tauri-apps/api/core';
 import { flushPromises } from '@vue/test-utils';
 // @author ixxxxoooo
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,17 +9,22 @@ vi.mock('@/services/fasty-api', () => ({
     setSubInput: vi.fn().mockResolvedValue(() => {}),
     setSubInputValue: vi.fn(),
     removeSubInput: vi.fn(),
-    clipboard: { write: vi.fn().mockResolvedValue(true) },
+    clipboard: { write: vi.fn() },
+    sysmon: {
+      scanPorts: vi.fn().mockResolvedValue([]),
+      queryPort: vi.fn().mockResolvedValue([]),
+      getListeningPorts: vi.fn().mockResolvedValue([]),
+    },
   },
+}));
+
+vi.mock('@/composables/useKeyboard', () => ({
+  useKeyboard: vi.fn(),
 }));
 
 describe('portScanner.vue', () => {
   beforeEach(() => {
-    (invoke as ReturnType<typeof vi.fn>).mockImplementation(async (cmd: string) => {
-      if (cmd === 'get_listening_ports')
-        return [];
-      return undefined;
-    });
+    vi.clearAllMocks();
   });
 
   it('组件能正常渲染', async () => {
