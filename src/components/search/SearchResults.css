@@ -87,7 +87,6 @@
   padding: 7px 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background 0.1s ease;
 }
 
 /* 只有键盘选中才高亮，不跟随鼠标 hover */
@@ -218,7 +217,6 @@
   padding: 7px 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background 0.1s ease;
 }
 
 .file-item:hover {
