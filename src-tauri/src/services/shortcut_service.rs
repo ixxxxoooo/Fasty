@@ -165,21 +165,17 @@ fn is_ai_portal_provider_command(plugin_id: &str, command: &str) -> bool {
 
 /// 查找插件或命令对应的独立 WebviewWindow（若存在）
 ///
-/// 1. AI Portal 各 Provider 独立窗口（如 ubrowser_ai_deepseek）
+/// 1. AI Portal 各 Provider 独立窗口（如 fbrowser_ai_deepseek）
 /// 2. 插件分离窗口（如 plugin-calc-pad 或 plugin-calc-pad-123456）
 fn find_target_standalone_window(
     app: &AppHandle,
     plugin_id: &str,
     command: &str,
 ) -> Option<tauri::WebviewWindow> {
-    // 1. AI Portal 的各模型独立官网窗口（支持新 fbrowser_ai 前缀与旧 ubrowser_ai 兼容）
+    // 1. AI Portal 的各模型独立官网窗口
     if is_ai_portal_provider_command(plugin_id, command) {
         let win_id = format!("fbrowser_ai_{command}");
         if let Some(win) = app.get_webview_window(&win_id) {
-            return Some(win);
-        }
-        let legacy_win_id = format!("ubrowser_ai_{command}");
-        if let Some(win) = app.get_webview_window(&legacy_win_id) {
             return Some(win);
         }
     }

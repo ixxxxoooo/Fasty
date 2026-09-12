@@ -73,7 +73,6 @@ vi.mock('@/services/fasty-api', () => {
       hideWindow: () => mockHideWindow(),
       shellOpenUrl: (...args: unknown[]) => mockShellOpenUrl(...args),
       browser,
-      ubrowser: browser,
       db: {
         get: vi.fn().mockResolvedValue(null),
         put: (...args: unknown[]) => mockDbPut(...args),

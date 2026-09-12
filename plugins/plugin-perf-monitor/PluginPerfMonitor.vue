@@ -88,7 +88,6 @@ function kindLabel(kind: string): string {
     'launcher': t('pluginPerf.kindLauncher'),
     'detach': t('pluginPerf.kindDetach'),
     'browser': t('pluginPerf.kindBrowser'),
-    'ubrowser': t('pluginPerf.kindBrowser'),
     'oauth': t('pluginPerf.kindOauth'),
     'popup': t('pluginPerf.kindPopup'),
     'super-panel': t('pluginPerf.kindSuperPanel'),
@@ -208,9 +207,7 @@ onUnmounted(() => {
             <span>{{ $t('pluginPerf.windows') }}</span>
           </div>
           <strong>{{ snapshot.host.visible_window_count }}/{{ snapshot.host.window_count }}</strong>
-          <small>{{
-            $t('pluginPerf.browserCount', { n: snapshot.host.browser_count ?? snapshot.host.ubrowser_count ?? 0 })
-          }}</small>
+          <small>{{ $t('pluginPerf.browserCount', { n: snapshot.host.browser_count ?? 0 }) }}</small>
         </article>
         <article class="stat-card">
           <div class="stat-top">
@@ -300,8 +297,7 @@ onUnmounted(() => {
                 <td>
                   <span v-if="totalOpenWindows(row) > 0">
                     {{ totalOpenWindows(row) }}
-                    <small v-if="row.browser_window_count || row.ubrowser_window_count">({{ $t('pluginPerf.browserShort') }}
-                      {{ row.browser_window_count ?? row.ubrowser_window_count }})</small>
+                    <small v-if="row.browser_window_count">({{ $t('pluginPerf.browserShort') }} {{ row.browser_window_count }})</small>
                   </span>
                   <span v-else class="muted">0</span>
                 </td>

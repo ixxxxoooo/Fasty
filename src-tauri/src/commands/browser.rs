@@ -312,9 +312,7 @@ pub async fn browser_open(
                         "width": width,
                         "height": height,
                     });
-                    // 同时发出新旧两种事件名，保障向前/后兼容
-                    let _ = app_resize.emit("browser-resized", payload.clone());
-                    let _ = app_resize.emit("ubrowser-resized", payload);
+                    let _ = app_resize.emit("browser-resized", payload);
                 }
                 _ => {}
             }
@@ -362,21 +360,9 @@ pub fn destroy_browser_window(id: &str, app: &tauri::AppHandle) -> Result<(), St
     Ok(())
 }
 
-/// 兼容别名
-#[allow(dead_code)]
-pub fn destroy_ubrowser_window(id: &str, app: &tauri::AppHandle) -> Result<(), String> {
-    destroy_browser_window(id, app)
-}
-
 /// 查询浏览器窗口当前 URL（若在注册表中）
 pub fn lookup_browser_url(id: &str) -> Option<String> {
     BROWSER_WINDOWS.lock().ok()?.get(id).cloned()
-}
-
-/// 兼容别名
-#[allow(dead_code)]
-pub fn lookup_ubrowser_url(id: &str) -> Option<String> {
-    lookup_browser_url(id)
 }
 
 /// 关闭浏览器窗口
