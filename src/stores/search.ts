@@ -159,8 +159,8 @@ export const useSearchStore = defineStore('search', () => {
             subtitle: cleanSubtitle,
             item_type: 'push',
             icon: 'book-open',
-            // 显式查词置顶（score: 1000）；隐式单词输入赋予适度分值（score: 85），不抢占高频本地应用回车
-            score: isExplicit ? 1000 : 85,
+            // 显式查词 score 1000；隐式查到释义同样置顶（score 900），即时答案优先于普通应用/插件结果
+            score: isExplicit ? 1000 : 900,
             keywords: [def.word],
             plugin_id: null,
           });

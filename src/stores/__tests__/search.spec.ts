@@ -222,8 +222,8 @@ describe('useSearchStore', () => {
     expect(store.pushResults.some(item => item.id.startsWith('__clip_'))).toBe(false);
   });
 
-  /** 测试输入英文单词时 push 词典结果 */
-  it('输入英文单词时应将词典定义 push 到 pushResults（适度分值不抢占应用）', async () => {
+  /** 测试输入英文单词时 push 词典结果并置顶 */
+  it('输入英文单词并查到释义时应将词典定义置顶 push 到 pushResults', async () => {
     const { searchItems, dictLookup } = await import('@/services/tauri');
     (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     (dictLookup as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -243,7 +243,8 @@ describe('useSearchStore', () => {
     expect(store.pushResults[0].title).toContain('apple');
     expect(store.pushResults[0].title).toContain('/ˈæpl/');
     expect(store.pushResults[0].subtitle).toBe('n. 苹果');
-    expect(store.pushResults[0].score).toBe(85);
+    // >= 500，展示层（useLauncherDisplay）会将高分 push 置于关键词结果之前
+    expect(store.pushResults[0].score).toBeGreaterThanOrEqual(500);
   });
 
   /** 测试普通中文输入时不应自动 push 词典结果 */
