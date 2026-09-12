@@ -29,6 +29,8 @@ function setup() {
     currentLineWidth: ref(2),
     currentFontSize: ref(16),
     currentArrowStyle: ref('tapered'),
+    currentSticker: ref(''),
+    currentStickerSize: ref(48),
     shapes: ref([]),
     isDrawing: ref(false),
     currentShape: ref(null),
