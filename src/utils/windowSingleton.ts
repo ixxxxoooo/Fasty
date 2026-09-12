@@ -3,7 +3,7 @@
  * 插件独立窗口单例管理工具
  * 负责检测并激活已存在的插件独立窗口，避免重复打开多个悬浮窗
  */
-import type { WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
 
@@ -45,7 +45,6 @@ export async function findExistingPluginWindow(pluginId: string): Promise<Webvie
   if (!pluginId)
     return null;
   try {
-    const { WebviewWindow, getAllWebviewWindows } = await import('@tauri-apps/api/webviewWindow');
     // 1. 优先根据确定性单例 label 快速点查
     const exact = await WebviewWindow.getByLabel(`plugin-window-${pluginId}`);
     if (exact)

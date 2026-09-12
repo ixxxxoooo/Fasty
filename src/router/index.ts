@@ -1,6 +1,9 @@
 // @author ixxxxoooo
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { useSearchStore } from '@/stores/search';
 import { logger } from '@/utils/logger';
+import { showRouteCover } from '@/utils/routeCover';
 // Launcher / Plugin 同步导入：避免进入插件时异步 chunk 未到导致中间空帧闪白
 import LauncherView from '@/views/launcher/LauncherView.vue';
 import PluginView from '@/views/plugins/PluginView.vue';
@@ -44,7 +47,6 @@ const router = createRouter({
 // 路由守卫：强制超级面板独立窗口永远只渲染 /super-panel，阻止任何跨页面跳转
 router.beforeEach(async (to, from, next) => {
   try {
-    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
     const win = getCurrentWebviewWindow();
     if (win.label === 'super-panel' && to.path !== '/super-panel') {
       next(false);
@@ -63,13 +65,11 @@ router.beforeEach(async (to, from, next) => {
   const switchingBetweenPlugins
     = toPlugin && fromPlugin && String(to.params.pluginId ?? '') !== String(from.params.pluginId ?? '');
   if (switchingIntoPlugin || switchingToLauncher || switchingBetweenPlugins) {
-    const { showRouteCover } = await import('@/utils/routeCover');
     showRouteCover();
   }
 
   // 从插件退出返回 Launcher 时，在路由切换首帧立即清空搜索状态
   if (switchingToLauncher) {
-    const { useSearchStore } = await import('@/stores/search');
     const searchStore = useSearchStore();
     searchStore.clearSearch();
   }

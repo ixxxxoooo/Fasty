@@ -3,6 +3,7 @@
 
 import type { Router } from 'vue-router';
 import type { FileResult, SearchItem } from '@/types';
+import { invoke } from '@tauri-apps/api/core';
 import { hideWindow, openApp } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
@@ -69,7 +70,6 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
     // mainPush 推送结果 — 复制到剪贴板
     if (item.item_type === 'push') {
       try {
-        const { invoke } = await import('@tauri-apps/api/core');
         let text = item.title;
         if (item.id === '__calc_result__') {
           text = item.title.replace(/^=\s*/, '');
@@ -121,7 +121,6 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
 
       await handleHideWindow();
       try {
-        const { invoke } = await import('@tauri-apps/api/core');
         await invoke('web_quick_run', {
           featureId,
           query: payload || null,
@@ -141,7 +140,6 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
       if (feature?.mainHide) {
         await handleHideWindow();
         try {
-          const { invoke } = await import('@tauri-apps/api/core');
           await invoke('execute_main_hide_command', {
             pluginId: item.plugin_id,
             commandName,
@@ -171,7 +169,6 @@ export function useLauncherActivation(options: UseLauncherActivationOptions) {
   async function activateFile(file: FileResult) {
     logger.info('launcher', `打开文件: ${file.path}`);
     try {
-      const { invoke } = await import('@tauri-apps/api/core');
       await invoke('shell_open_path', { path: file.path });
       await handleHideWindow();
     }

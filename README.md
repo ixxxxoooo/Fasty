@@ -410,11 +410,22 @@ cd src-tauri && cargo test
 # 安装依赖
 pnpm install
 
-# 开发模式（前端 + Tauri）
-pnpm tauri dev
+# 开发模式（前端 + Tauri）— 使用独立身份「Fasty Dev」
+# Bundle ID: com.ixxxxoooo.fasty.dev，可与正式版 Fasty 同时授权辅助功能
+pnpm tauri:dev
+
+# 等价于（勿省略 --config，否则会与正式版同名冲突）
+# pnpm tauri dev --config src-tauri/tauri.dev.conf.json
 
 # 仅前端（http://localhost:1420）
 pnpm dev
+
+# 正式版打包（Fasty / com.ixxxxoooo.fasty）
+# 完成后会把「如果无法打开，请双击这里.command」写入 DMG，便于移除隔离属性
+pnpm tauri:build
+
+# 仅打 DMG + app
+pnpm tauri:build:dmg
 
 # 类型检查 + 构建
 pnpm build

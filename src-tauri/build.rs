@@ -1,15 +1,19 @@
 // @author ixxxxoooo
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        // 与 tauri.conf.json bundle.macOS.minimumSystemVersion 对齐，避免 Vision/AppKit 可用性告警
+        const MACOS_MIN: &str = "10.15";
         println!("cargo:rerun-if-changed=native-ocr.m");
         cc::Build::new()
             .file("native-ocr.m")
             .flag("-fobjc-arc")
+            .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_ocr");
         println!("cargo:rerun-if-changed=native/screenshot.m");
         cc::Build::new()
             .file("native/screenshot.m")
             .flag("-fobjc-arc")
+            .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_screenshot");
         for file in [
             "native/image-pin.h",
@@ -21,6 +25,7 @@ fn main() {
         cc::Build::new()
             .files(["native/image-pin.m", "native/image-pin-view.m"])
             .flag("-fobjc-arc")
+            .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_pin");
         println!("cargo:rustc-link-lib=framework=QuartzCore");
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
@@ -30,6 +35,7 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=Vision");
         println!("cargo:rustc-link-lib=framework=AppKit");
         println!("cargo:rustc-link-lib=framework=Foundation");
+        println!("cargo:rustc-env=MACOSX_DEPLOYMENT_TARGET={MACOS_MIN}");
     }
     tauri_build::build()
 }

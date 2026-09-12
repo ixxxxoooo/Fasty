@@ -3,6 +3,7 @@
 
 import type { ComputedRef, Ref } from 'vue';
 import type { ClipboardCategory } from '@/types';
+import { listen } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -84,7 +85,6 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
       }, 3000);
 
       try {
-        const { listen } = await import('@tauri-apps/api/event');
         scope.add(
           await listen('fasty:window-shown', () => {
             if (searchQuery.value) {

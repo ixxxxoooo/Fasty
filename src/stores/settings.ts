@@ -1,5 +1,6 @@
 // @author ixxxxoooo
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setLauncherShortcut, setSetting } from '@/services/tauri';
@@ -219,7 +220,6 @@ export const useSettingsStore = defineStore('settings', () => {
     await setSetting(key, value);
     applySetting(key, value);
     try {
-      const { emit } = await import('@tauri-apps/api/event');
       await emit('setting-changed', { key, value });
     }
     catch (e) {

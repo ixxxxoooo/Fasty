@@ -216,8 +216,8 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
 - (void)applyBackgroundLuminance:(CGFloat)luminance {
     _lightBackground = luminance > 0.6;
     _frost.material = _lightBackground ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialPopover;
-    _tint.layer.backgroundColor = (_lightBackground ? [NSColor colorWithWhite:0.0 alpha:0.5] : [NSColor colorWithWhite:1.0 alpha:0.72]).CGColor;
     _icon.contentTintColor = _lightBackground ? NSColor.whiteColor : [NSColor colorWithWhite:0.12 alpha:1.0];
+    _tint.layer.backgroundColor = (_lightBackground ? [NSColor colorWithWhite:0.0 alpha:0.5] : [NSColor colorWithWhite:1.0 alpha:0.72]).CGColor;
     [self updateAppearance];
 }
 // 忽略子视图命中，保证点击落在按钮本身触发 action。

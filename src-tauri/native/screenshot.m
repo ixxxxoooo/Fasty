@@ -95,15 +95,11 @@ void fasty_selection_tracker_stop(void) {
     gSelectionHaveUp = NO;
 }
 
-/// 将 NSWindow 放到内容锚点上方（Cocoa 点坐标）。chromeTop 为标题栏+工具栏高度。
-void fasty_position_window_over_content(void *nswindow, double contentX, double contentY, double contentW, double contentH, double winW, double winH, double chromeTop) {
-    if (!nswindow || winW < 1 || winH < 1 || contentW < 1 || contentH < 1) return;
+/// 将 NSWindow 设置到指定 Cocoa 屏幕 frame（点坐标）。
+void fasty_set_window_frame(void *nswindow, double x, double y, double w, double h) {
+    if (!nswindow || w < 1 || h < 1) return;
     NSWindow *window = (__bridge NSWindow *)nswindow;
-    CGFloat bodyH = MAX(1.0, winH - chromeTop);
-    CGFloat offsetX = MAX(0.0, (winW - contentW) / 2.0);
-    CGFloat offsetY = MAX(0.0, (bodyH - contentH) / 2.0);
-    NSRect frame = NSMakeRect(contentX - offsetX, contentY - offsetY, winW, winH);
-    [window setFrame:frame display:NO];
+    [window setFrame:NSMakeRect(x, y, w, h) display:NO];
 }
 
 int fasty_capture_display(const char *outputPath) {

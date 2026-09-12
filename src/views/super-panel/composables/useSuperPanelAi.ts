@@ -5,6 +5,7 @@ import type { ComputedRef, Ref } from 'vue';
 import type { ComposerTranslation } from 'vue-i18n';
 import type { InlineActionResult } from '@/composables/super-panel/useSuperPanelActions';
 import { invoke } from '@tauri-apps/api/core';
+import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { logger } from '@/utils/logger';
 
@@ -146,7 +147,6 @@ export function useSuperPanelAi(options: UseSuperPanelAiOptions) {
 
   async function navigateToAiSettings() {
     await getCurrentWindow().hide();
-    const { emitTo } = await import('@tauri-apps/api/event');
     await emitTo('launcher', 'super-panel-navigate', {
       pluginId: 'settings',
       query: { tab: 'ai', from: 'super-panel' },

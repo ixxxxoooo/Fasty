@@ -418,7 +418,7 @@ pub fn run() {
             // macOS 通知库默认会查找 "use_default" 应用并弹出选应用对话框；启动时绑定真实 Bundle ID
             #[cfg(target_os = "macos")]
             {
-                if let Err(e) = notify_rust::set_application("com.ixxxxoooo.fasty") {
+                if let Err(e) = notify_rust::set_application(&crate::services::accessibility::current_bundle_id()) {
                     log::warn!("设置通知 Bundle ID 失败（可忽略若已设置）: {e}");
                 }
             }

@@ -1,6 +1,6 @@
 // @author ixxxxoooo
 //! 截图执行统一放在阻塞工作线程；交互仍交给 macOS，禁止并发框选。
-use crate::services::editor_geometry::ContentAnchor;
+use crate::services::editor_geometry::{anchor_from_drag, ContentAnchor};
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -114,12 +114,8 @@ fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnch
             fasty_selection_tracker_stop();
         }
         if ok {
-            Some(ContentAnchor {
-                x,
-                y,
-                width: w,
-                height: h,
-            })
+            // 追踪器给出的是规范化矩形；经 anchor_from_drag 再校验最小尺寸
+            anchor_from_drag((x, y), (x + w, y + h))
         } else {
             None
         }

@@ -6,6 +6,7 @@ import type { Router } from 'vue-router';
 import type { PastedImageData } from '@/components/search/SearchInput.vue';
 import type SearchInput from '@/components/search/SearchInput.vue';
 import type { ContentMatchResult, SearchItem } from '@/types';
+import { invoke } from '@tauri-apps/api/core';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty, storeImageDataUrl } from '@/services/fasty-api';
@@ -229,7 +230,6 @@ export function useLauncherImagePaste(options: UseLauncherImagePasteOptions) {
           filters: [{ name: 'PNG Image', extensions: ['png'] }],
         });
         if (savePath) {
-          const { invoke } = await import('@tauri-apps/api/core');
           await invoke('save_base64_image', {
             data: currentImg.dataUrl,
             path: savePath,

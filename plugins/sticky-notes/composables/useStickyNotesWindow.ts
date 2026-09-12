@@ -3,6 +3,7 @@
 
 import type { ComputedRef, Ref } from 'vue';
 import type { StickyNoteItem, StickyNoteSettings } from '../constants';
+import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { logger } from '@/utils/logger';
@@ -26,7 +27,6 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
   const isStandalone = ref(false);
 
   async function createStickyWindow(url: string) {
-    const { getCurrentWebviewWindow, WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
     const { Effect, EffectState } = await import('@tauri-apps/api/window');
     const curWin = getCurrentWebviewWindow();
     const sf = await curWin.scaleFactor();
@@ -123,7 +123,6 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
   async function togglePin() {
     isPinned.value = !isPinned.value;
     try {
-      const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const win = getCurrentWebviewWindow();
       await win.setAlwaysOnTop(isPinned.value);
     }
@@ -134,7 +133,6 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
 
   async function closeWindow() {
     try {
-      const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const win = getCurrentWebviewWindow();
       await win.close();
     }
@@ -145,7 +143,6 @@ export function useStickyNotesWindow(options: UseStickyNotesWindowOptions) {
 
   async function initStandaloneWindow() {
     try {
-      const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const win = getCurrentWebviewWindow();
       isStandalone.value = win.label !== 'launcher';
       if (isStandalone.value && settings.value.defaultAlwaysOnTop) {

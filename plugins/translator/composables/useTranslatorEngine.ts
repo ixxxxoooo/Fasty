@@ -4,6 +4,7 @@
 import type { Ref } from 'vue';
 import type { AiStyle, EngineMode } from '../types';
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { logger } from '@/utils/logger';
@@ -53,7 +54,6 @@ export function useTranslatorEngine(): UseTranslatorEngineReturn {
   async function goToSettings(): Promise<void> {
     showAiConfigDialog.value = false;
     try {
-      const { emit } = await import('@tauri-apps/api/event');
       await emit('super-panel-navigate', { pluginId: 'settings', query: { tab: 'ai' } });
       await router.push('/settings');
     }

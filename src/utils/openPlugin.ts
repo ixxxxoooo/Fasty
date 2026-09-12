@@ -3,6 +3,7 @@
  * 进入插件的统一导航 — 先预热 chunk 再跳转，避免路由切换时空一帧闪白
  */
 import type { RouteLocationRaw, Router } from 'vue-router';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { logger } from '@/utils/logger';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
 import { focusPluginWindowIfOpen } from '@/utils/windowSingleton';
@@ -26,7 +27,6 @@ export async function openPluginPage(
     const focused = await focusPluginWindowIfOpen(pluginId);
     if (focused) {
       try {
-        const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
         const mainWin = getCurrentWebviewWindow();
         if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main' || mainWin.label === 'test')) {
           await mainWin.hide();

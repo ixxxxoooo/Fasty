@@ -2,6 +2,7 @@
 // 便签数据持久化：三级存储（pluginData + localStorage + fasty.db）与跨窗口同步
 
 import type { StickyNoteItem, StickyNoteSettings } from '../constants';
+import { emit, listen } from '@tauri-apps/api/event';
 import { computed, inject, onUnmounted, ref, watch } from 'vue';
 import { createPluginDatabase } from '@/services/fasty-api';
 import { STORAGE_SAVE_DEBOUNCE_MS } from '@/utils/constants';
@@ -55,7 +56,6 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
 
   async function broadcastSync() {
     try {
-      const { emit } = await import('@tauri-apps/api/event');
       await emit('sticky-notes:sync', { lastActiveId: currentNoteId.value });
     }
     catch (e: unknown) {
@@ -282,7 +282,6 @@ export function useStickyNotesData(options: UseStickyNotesDataOptions) {
 
   async function setupSyncListener() {
     try {
-      const { listen } = await import('@tauri-apps/api/event');
       const unlisten = await listen('sticky-notes:sync', () => {
         if (syncResources.disposed)
           return;

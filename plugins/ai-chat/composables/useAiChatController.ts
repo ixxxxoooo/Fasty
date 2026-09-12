@@ -4,6 +4,7 @@
 import type { ComposerTranslation } from 'vue-i18n';
 import type { AiChatData, AiChatMessage, AiDrawRecord } from '../aiChatStore';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -251,7 +252,6 @@ export function useAiChatController() {
     }
 
     try {
-      const { listen } = await import('@tauri-apps/api/event');
       const unlisten = await listen<{ key: string, value: string }>('setting-changed', (event) => {
         if (event.payload.key === 'ai_reasoning_enabled') {
           reasoningEnabled.value = event.payload.value !== 'false';

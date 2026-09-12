@@ -3,6 +3,8 @@
 
 import type { OcrResult } from '@/types';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { emitTo } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { computed, onUnmounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -64,7 +66,6 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
     isCapturing.value = true;
     errorMsg.value = '';
     try {
-      const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const win = getCurrentWebviewWindow();
       await win.hide();
       const deadline = Date.now() + 500;
@@ -89,7 +90,6 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
         logger.error('ocr', '截图识别失败', e);
       }
       try {
-        const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
         await getCurrentWebviewWindow().show();
       }
       catch (restoreErr) {
@@ -226,7 +226,6 @@ export function useOcrRecognition(options: UseOcrRecognitionOptions = {}) {
     if (!fullText.value)
       return;
     try {
-      const { emitTo } = await import('@tauri-apps/api/event');
       await emitTo('launcher', 'super-panel-navigate', {
         pluginId: 'translator',
         query: { text: selectedText, from: 'ocr' },

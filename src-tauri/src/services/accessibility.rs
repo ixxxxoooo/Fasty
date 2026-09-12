@@ -1,10 +1,16 @@
 //! macOS 辅助功能权限诊断
 //!
-//! TCC 按「代码签名身份」记录授权。开发版 `target/debug/fasty` 与
-//! `/Applications/Fasty.app` 签名哈希不同，勾选其中一个不会自动覆盖另一个。
+//! TCC 按「代码签名身份 + Bundle ID」记录授权。
+//! 开发请用 `pnpm tauri:dev`（Fasty Dev / com.ixxxxoooo.fasty.dev），
+//! 正式版为 Fasty / com.ixxxxoooo.fasty，二者在辅助功能列表中分列，可同时勾选。
 //! @author ixxxxoooo
 
 use serde::Serialize;
+
+/// 正式版 Bundle ID
+pub const BUNDLE_ID_RELEASE: &str = "com.ixxxxoooo.fasty";
+/// 开发版 Bundle ID（与 tauri.dev.conf.json 一致）
+pub const BUNDLE_ID_DEV: &str = "com.ixxxxoooo.fasty.dev";
 
 /// 辅助功能权限诊断结果
 #[derive(Debug, Clone, Serialize)]
@@ -21,6 +27,17 @@ pub struct AccessibilityStatus {
     pub hint: String,
 }
 
+/// 当前进程用于通知等系统能力的 Bundle ID（优先读 Info.plist）
+pub fn current_bundle_id() -> String {
+    read_bundle_id().unwrap_or_else(|| {
+        if cfg!(debug_assertions) {
+            BUNDLE_ID_DEV.to_string()
+        } else {
+            BUNDLE_ID_RELEASE.to_string()
+        }
+    })
+}
+
 /// 查询当前进程的辅助功能授权与运行身份
 pub fn get_accessibility_status() -> AccessibilityStatus {
     #[cfg(target_os = "macos")]
@@ -31,23 +48,32 @@ pub fn get_accessibility_status() -> AccessibilityStatus {
             .unwrap_or_else(|_| "(unknown)".into());
         let is_app_bundle = executable_path.contains(".app/Contents/MacOS/");
         let bundle_id = read_bundle_id();
+        let display_name = match bundle_id.as_deref() {
+            Some(BUNDLE_ID_DEV) => "Fasty Dev",
+            Some(BUNDLE_ID_RELEASE) => "Fasty",
+            _ if executable_path.contains("Fasty Dev") || executable_path.contains("fasty.dev") => {
+                "Fasty Dev"
+            }
+            _ => "Fasty",
+        };
 
         let hint = if trusted {
-            "当前进程已获得辅助功能授权。".into()
+            format!("当前进程（{display_name}）已获得辅助功能授权。")
         } else if is_app_bundle {
             format!(
-                "当前运行的是 App 包内二进制：{executable_path}。\
-请在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 Fasty；\
-若已勾选仍无效，请先关掉开关再打开，或移除后重新添加，然后完全退出 Fasty 再启动。"
+                "当前运行的是 App 包：{display_name}\n{executable_path}\n\
+请在「系统设置 → 隐私与安全性 → 辅助功能」中勾选「{display_name}」。\
+开发版与正式版名称不同，可同时勾选，互不影响。\
+若已勾选仍无效，请先关掉再打开，或移除后重新添加，并完全退出后重启。"
             )
         } else {
             format!(
-                "当前运行的是开发版二进制（非 .app）：\n{executable_path}\n\n\
-macOS 按「代码签名身份」分别授权。你在设置里勾选的若是 /Applications/Fasty.app，\
-与当前进程不是同一个身份，因此检测为未授权。\n\n\
+                "当前运行的是开发二进制（非 .app）：\n{executable_path}\n\n\
+建议使用：pnpm tauri:dev（显示名为 Fasty Dev，Bundle ID 为 {BUNDLE_ID_DEV}），\
+与正式版 Fasty（{BUNDLE_ID_RELEASE}）在辅助功能列表中分列，可同时授权。\n\n\
 解决办法：\n\
-1. 在辅助功能列表中「+」添加上面的 debug/fasty 路径并勾选；或\n\
-2. 使用安装版 /Applications/Fasty.app 运行（与设置中勾选的一致）。"
+1. 在辅助功能列表中「+」添加上面的路径并勾选；或\n\
+2. 使用 /Applications/Fasty.app 运行正式版。"
             )
         };
 
@@ -79,7 +105,6 @@ macOS 按「代码签名身份」分别授权。你在设置里勾选的若是 /
 /// 尝试读取主 Bundle Identifier
 #[cfg(target_os = "macos")]
 fn read_bundle_id() -> Option<String> {
-    // 优先环境 / Info：通过 mdls 或 defaults 不一定可靠；用 CFBundle
     // 简化：从路径推断 .app 后读 Info.plist 的 CFBundleIdentifier
     let exe = std::env::current_exe().ok()?;
     let exe_str = exe.to_string_lossy();
@@ -99,6 +124,11 @@ fn read_bundle_id() -> Option<String> {
     } else {
         Some(id)
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn read_bundle_id() -> Option<String> {
+    None
 }
 
 /// 打开系统「辅助功能」设置页

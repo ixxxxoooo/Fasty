@@ -6,6 +6,7 @@ import type { ComposerTranslation } from 'vue-i18n';
 import type { RecentUsageItem } from '@/components/super-panel/SuperPanelDockView.vue';
 import type { ContentMatchResult } from '@/types';
 import { invoke } from '@tauri-apps/api/core';
+import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getClipboardHistory, pasteAndReplaceText } from '@/services/tauri';
 import { logger } from '@/utils/logger';
@@ -96,7 +97,6 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
     }
 
     await getCurrentWindow().hide();
-    const { emitTo } = await import('@tauri-apps/api/event');
     await emitTo('launcher', 'super-panel-navigate', {
       pluginId: result.plugin_id,
       query,
@@ -111,7 +111,6 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
 
   async function launchQuickTool(pluginId: string, extraQuery?: Record<string, string>) {
     await getCurrentWindow().hide();
-    const { emitTo } = await import('@tauri-apps/api/event');
     const query: Record<string, string> = { from: 'super-panel', ...extraQuery };
     if (query.text && !query.initialContent) {
       query.initialContent = query.text;
@@ -130,7 +129,6 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
 
   async function openSettings() {
     await getCurrentWindow().hide();
-    const { emitTo } = await import('@tauri-apps/api/event');
     await emitTo('launcher', 'super-panel-navigate', {
       pluginId: 'settings',
       query: { tab: 'super-panel', from: 'super-panel' },

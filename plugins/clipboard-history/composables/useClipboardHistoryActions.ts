@@ -3,6 +3,7 @@
 
 import type { ClipboardHistoryData } from './useClipboardHistoryData';
 import type { ClipboardEntry } from '@/types';
+import { invoke } from '@tauri-apps/api/core';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty, storeImageDataUrl } from '@/services/fasty-api';
@@ -37,7 +38,6 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
         await writeImageFileToClipboard(entry.content.trim());
       }
       else if (entry.content.startsWith('data:image/')) {
-        const { invoke } = await import('@tauri-apps/api/core');
         await invoke('copy_image_to_clipboard', { data: entry.content });
       }
       else {

@@ -499,27 +499,16 @@ fn position_editor_over_content(
 ) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
+        use crate::services::editor_geometry::editor_frame_over_content;
+        let (x, y, w, h) = editor_frame_over_content(anchor, target_w, target_h, chrome_h);
         let ns = window.ns_window().map_err(|e| e.to_string())? as usize;
-        let content_x = anchor.x;
-        let content_y = anchor.y;
-        let content_w = anchor.width;
-        let content_h = anchor.height;
         // setFrame 必须在主线程；spawn_blocking 场景下切回主线程执行。
         let (tx, rx) = std::sync::mpsc::channel();
         window
             .app_handle()
             .run_on_main_thread(move || {
                 unsafe {
-                    fasty_position_window_over_content(
-                        ns as *mut std::ffi::c_void,
-                        content_x,
-                        content_y,
-                        content_w,
-                        content_h,
-                        target_w,
-                        target_h,
-                        chrome_h,
-                    );
+                    fasty_set_window_frame(ns as *mut std::ffi::c_void, x, y, w, h);
                 }
                 let _ = tx.send(());
             })
@@ -538,14 +527,11 @@ fn position_editor_over_content(
 
 #[cfg(target_os = "macos")]
 extern "C" {
-    fn fasty_position_window_over_content(
+    fn fasty_set_window_frame(
         nswindow: *mut std::ffi::c_void,
-        content_x: f64,
-        content_y: f64,
-        content_w: f64,
-        content_h: f64,
-        win_w: f64,
-        win_h: f64,
-        chrome_top: f64,
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
     );
 }

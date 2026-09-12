@@ -38,20 +38,21 @@
 - (BOOL)selectionEnabled { return self.owner.blocks.count > 0 && !self.owner.recognizing; }
 - (void)drawRect:(NSRect)rect {
     [super drawRect:rect];
+    NSColor *accent = NSColor.controlAccentColor;
     if (self.owner.blocks.count) {
         [self.owner.blocks enumerateObjectsUsingBlock:^(NSDictionary *block, NSUInteger index, BOOL *stop) {
             (void)stop;
             NSBezierPath *outline = [NSBezierPath bezierPathWithRect:[self rectForBlock:block]];
             if ([self.owner.selected containsIndex:index]) {
-                [[NSColor.controlAccentColor colorWithAlphaComponent:0.25] setFill]; [outline fill];
+                [[accent colorWithAlphaComponent:0.25] setFill]; [outline fill];
             }
-            [NSColor.controlAccentColor setStroke]; [outline stroke];
+            [accent setStroke]; [outline stroke];
         }];
     }
     if (_selecting && _selectionRect.size.width >= 1 && _selectionRect.size.height >= 1) {
         NSBezierPath *marquee = [NSBezierPath bezierPathWithRect:_selectionRect];
-        [[NSColor.controlAccentColor colorWithAlphaComponent:0.15] setFill]; [marquee fill];
-        [NSColor.controlAccentColor setStroke];
+        [[accent colorWithAlphaComponent:0.15] setFill]; [marquee fill];
+        [accent setStroke];
         CGFloat dash[2] = {4.0, 2.0};
         [marquee setLineDash:dash count:2 phase:0];
         [marquee stroke];

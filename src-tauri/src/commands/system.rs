@@ -94,7 +94,7 @@ fn ensure_notification_application() {
     #[cfg(target_os = "macos")]
     {
         // notify-rust / mac-notification-sys 默认会查找名为 use_default 的 App，触发选应用对话框
-        let _ = notify_rust::set_application("com.ixxxxoooo.fasty");
+        let _ = notify_rust::set_application(&crate::services::accessibility::current_bundle_id());
     }
 }
 

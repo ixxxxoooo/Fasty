@@ -1,6 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 主题切换兜底：正常走 mainHide；误入时执行切换并返回 -->
 <script setup lang="ts">
+import { invoke } from '@tauri-apps/api/core';
 import { onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { hideWindow } from '@/services/tauri';
@@ -10,7 +11,6 @@ const router = useRouter();
 
 onMounted(async () => {
   try {
-    const { invoke } = await import('@tauri-apps/api/core');
     await invoke('execute_main_hide_command', {
       pluginId: 'theme-switch',
       commandName: 'toggle',

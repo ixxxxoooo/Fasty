@@ -3,6 +3,7 @@
 
 import type { CaptureResult, ScreenshotRecord } from '../types';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -21,7 +22,6 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
       return;
     isCapturing.value = true;
     try {
-      const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
       const win = getCurrentWebviewWindow();
       await win.hide();
       // 等待窗口真正不可见（最多 500ms），避免固定延迟竞态
@@ -46,7 +46,6 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
       if (!String(e).includes('取消'))
         logger.error('screenshot', `${mode}截图失败`, e);
       try {
-        const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
         await getCurrentWebviewWindow().show();
       }
       catch (restoreErr) {
