@@ -164,6 +164,9 @@
       computeHash: function (input, algorithm) { return callApi('tools.computeHash', [input, algorithm]); },
       dictLookup: function (word) { return callApi('tools.dictLookup', [word]); },
       dictSearch: function (query, limit) { return callApi('tools.dictSearch', [query, limit]); },
+      convertUnits: function (text) { return callApi('tools.convertUnits', [text]); },
+      unitCatalog: function () { return callApi('tools.unitCatalog', []); },
+      convertAll: function (category, from, value) { return callApi('tools.convertAll', [category, from, value]); },
     },
 
     // ─── tts ───

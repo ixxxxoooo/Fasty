@@ -54,6 +54,49 @@ pub async fn calculate(expression: String) -> ToolResult {
         .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
+/// 后台刷新汇率，失败可忽略（不阻塞即时换算）
+fn spawn_rates_refresh() {
+    tauri::async_runtime::spawn(async {
+        let _ = crate::services::exchange_rates::ensure().await;
+    });
+}
+
+/// 单位 / 温度 / 货币换算（Launcher 即时答案）
+///
+/// 使用缓存/静态汇率立即返回，避免联网超时导致搜索防抖丢弃结果。
+#[tauri::command]
+pub async fn convert_units(text: String) -> Option<crate::services::unit_convert::ConvertOutcome> {
+    spawn_rates_refresh();
+    let rates = crate::services::exchange_rates::cached_or_static();
+    crate::services::unit_convert::convert(&text, &rates)
+}
+
+/// 单位分类目录（供插件 UI 渲染分类与单位选择）
+#[tauri::command]
+pub async fn unit_catalog() -> Vec<crate::services::unit_convert::UnitCategory> {
+    crate::services::unit_convert::catalog()
+}
+
+/// 分类内「一个值 → 全部单位」换算（供插件 UI）
+///
+/// 非货币：即时返回；货币：优先实时汇率（ensure），失败仍有静态回退。
+#[tauri::command]
+pub async fn convert_all(
+    category: String,
+    from: String,
+    value: f64,
+) -> Option<crate::services::unit_convert::ConvertAllResult> {
+    let rates = if category == "currency" {
+        crate::services::exchange_rates::ensure().await
+    }
+    else {
+        spawn_rates_refresh();
+        crate::services::exchange_rates::cached_or_static()
+    };
+    let (live, updated_at) = crate::services::exchange_rates::meta();
+    crate::services::unit_convert::convert_all(&category, &from, value, &rates, live, updated_at)
+}
+
 /// Base64 编码
 #[tauri::command]
 pub async fn base64_encode(input: String) -> ToolResult {

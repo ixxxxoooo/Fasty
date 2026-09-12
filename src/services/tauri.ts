@@ -65,11 +65,13 @@ export {
   triggerSuperPanel,
 } from './tauri/tauri-super-panel';
 
+export type { UnitConvertResult } from './tauri/tauri-tools';
 export {
   base64Decode,
   base64Encode,
   calculate,
   computeHash,
+  convertUnits,
   formatJson,
   minifyJson,
   translateText,

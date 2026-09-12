@@ -51,8 +51,9 @@ use commands::system::{
     show_notification_with_id,
 };
 use commands::tools::{
-    base64_decode, base64_encode, calculate, compute_hash, date_to_timestamp, dict_lookup,
-    dict_search, format_json, get_current_timestamp, minify_json, timestamp_to_date, translate_text,
+    base64_decode, base64_encode, calculate, compute_hash, convert_all, convert_units,
+    date_to_timestamp, dict_lookup, dict_search, format_json, get_current_timestamp, minify_json,
+    timestamp_to_date, translate_text, unit_catalog,
 };
 use commands::window::{
     get_window_type, is_dark_mode, notify_launcher_ui_ready, set_expend_height, set_window_always_on_top, set_window_size,
@@ -592,6 +593,9 @@ pub fn run() {
             date_to_timestamp,
             get_current_timestamp,
             calculate,
+            convert_units,
+            convert_all,
+            unit_catalog,
             base64_encode,
             base64_decode,
             // ═══ 窗口管理 (10) ═══

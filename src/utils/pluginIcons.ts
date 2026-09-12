@@ -5,6 +5,7 @@ import type { Component, PropType } from 'vue';
 import {
   Activity,
   AppWindow,
+  ArrowRightLeft,
   Binary,
   BookOpen,
   Bot,
@@ -104,6 +105,7 @@ export const pluginIconMap: Record<string, Component> = {
   'braces': Braces,
   'clock': Clock,
   'calculator': Calculator,
+  'arrow-right-left': ArrowRightLeft,
   'clipboard': Clipboard,
   'clipboard-list': ClipboardList,
   'binary': Binary,

@@ -833,6 +833,23 @@ export default {
     emptyHint: 'Click Generate to create UUIDs',
   },
 
+  // ─── Unit Convert ───
+  unitConvert: {
+    title: 'Unit Convert',
+    amountPlaceholder: 'Amount',
+    from: 'From',
+    to: 'To',
+    swap: 'Swap units',
+    live: 'Live rate',
+    estimated: 'Estimated rate',
+    copy: 'Copy',
+    copyHint: 'Click to copy',
+    allUnits: 'All units',
+    favorite: 'Favorite',
+    setAsTarget: 'Set as target',
+    noMatch: 'No result',
+  },
+
   // ─── Color Compare ───
   colorCompare: {
     title: 'Color Compare',

@@ -19,6 +19,19 @@ export async function calculate(expression: string): Promise<ToolResult> {
   return invoke('calculate', { expression });
 }
 
+/** 单位 / 温度 / 货币换算结果 */
+export interface UnitConvertResult {
+  input: string
+  from_val: number
+  from_unit: string
+  results: string[]
+}
+
+/** 单位 / 温度 / 货币换算 */
+export async function convertUnits(text: string): Promise<UnitConvertResult | null> {
+  return invoke('convert_units', { text });
+}
+
 /** Base64 编码 */
 export async function base64Encode(input: string): Promise<ToolResult> {
   return invoke('base64_encode', { input });

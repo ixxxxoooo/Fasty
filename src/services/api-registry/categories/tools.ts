@@ -27,6 +27,18 @@ export const toolsApi: Record<string, ApiDefinition> = {
     invoke: 'dict_search',
     mapArgs: (query: string, limit?: number) => ({ query, limit }),
   },
+  'tools.convertUnits': {
+    invoke: 'convert_units',
+    mapArgs: (text: string) => ({ text }),
+  },
+  'tools.unitCatalog': {
+    invoke: 'unit_catalog',
+    mapArgs: () => ({}),
+  },
+  'tools.convertAll': {
+    invoke: 'convert_all',
+    mapArgs: (category: string, from: string, value: number) => ({ category, from, value }),
+  },
 };
 
 export const toolsSdkMethods: SdkMethodMeta[] = [
@@ -36,4 +48,7 @@ export const toolsSdkMethods: SdkMethodMeta[] = [
   { method: 'tools.computeHash', path: 'tools.computeHash', params: ['input', 'algorithm'] },
   { method: 'tools.dictLookup', path: 'tools.dictLookup', params: ['word'] },
   { method: 'tools.dictSearch', path: 'tools.dictSearch', params: ['query', 'limit'] },
+  { method: 'tools.convertUnits', path: 'tools.convertUnits', params: ['text'] },
+  { method: 'tools.unitCatalog', path: 'tools.unitCatalog', params: [] },
+  { method: 'tools.convertAll', path: 'tools.convertAll', params: ['category', 'from', 'value'] },
 ];

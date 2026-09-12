@@ -829,6 +829,23 @@ export default {
     emptyHint: '点击生成按钮创建 UUID',
   },
 
+  // ─── 单位换算 ───
+  unitConvert: {
+    title: '单位换算',
+    amountPlaceholder: '数值',
+    from: '从',
+    to: '到',
+    swap: '交换单位',
+    live: '实时汇率',
+    estimated: '估算汇率',
+    copy: '复制',
+    copyHint: '点击复制',
+    allUnits: '全部换算',
+    favorite: '收藏',
+    setAsTarget: '设为目标单位',
+    noMatch: '无换算结果',
+  },
+
   // ─── 颜色对比 ───
   colorCompare: {
     title: '颜色对比',

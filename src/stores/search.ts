@@ -3,7 +3,7 @@ import type { SearchItem } from '@/types';
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { getPluginRtSetting } from '@/composables/usePluginRuntimeSettings';
-import { calculate, dictLookup, matchContentAll, searchItems } from '@/services/tauri';
+import { calculate, convertUnits, dictLookup, matchContentAll, searchItems } from '@/services/tauri';
 import { logger } from '@/utils/logger';
 
 /**
@@ -17,6 +17,15 @@ function looksLikeMathExpr(q: string): boolean {
   if (!q.trim())
     return false;
   return /^[\d\s()+\-*/%.^]+$/.test(q.trim()) && /[+\-*/^%]/.test(q);
+}
+
+/** 判断输入是否像单位 / 温度 / 货币换算（可选货币符号 + 数字 + 单位/中文） */
+function looksLikeConversion(q: string): boolean {
+  const s = q.trim();
+  if (!s)
+    return false;
+  // 需有数字，且数字后出现单位暗示：拉丁字母、温度符号、货币符号或中文
+  return /^[$¥€£]?\s*\d/.test(s) && /[a-z°$¥€£\u4E00-\u9FFF]/i.test(s);
 }
 
 export const useSearchStore = defineStore('search', () => {
@@ -113,6 +122,30 @@ export const useSearchStore = defineStore('search', () => {
       }
       catch (e: unknown) {
         logger.debug('search', '计算器推送失败（可忽略）', e);
+      }
+    }
+
+    // 单位 / 温度 / 货币换算：内联即时答案（对标 Spotlight）
+    if (looksLikeConversion(q)) {
+      try {
+        const conv = await convertUnits(q.trim());
+        if (seq !== requestSeq)
+          return; // 已过期，丢弃
+        if (conv && conv.results.length > 0) {
+          items.push({
+            id: '__convert_result__',
+            title: conv.results[0],
+            subtitle: conv.results.length > 1 ? conv.results.slice(1).join(' · ') : conv.input,
+            item_type: 'push',
+            icon: 'arrow-right-left',
+            score: 998,
+            keywords: [],
+            plugin_id: null,
+          });
+        }
+      }
+      catch (e: unknown) {
+        logger.debug('search', '换算推送失败（可忽略）', e);
       }
     }
 

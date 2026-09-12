@@ -1,0 +1,22 @@
+{
+  "id": "unit-convert",
+  "name": "单位换算",
+  "main": "UnitConvert.vue",
+  "version": "1.0.0",
+  "author": "ixxxxoooo",
+  "description": "单位、温度与货币换算，支持实时汇率与常见单位",
+  "category": "utility",
+  "icon": "arrow-right-left",
+  "permissions": ["clipboard.write"],
+  "pluginSetting": {
+    "height": 460
+  },
+  "features": [
+    {
+      "code": "convert",
+      "explain": "单位 / 温度 / 货币换算",
+      "icon": "arrow-right-left",
+      "cmds": ["单位换算", "换算", "单位", "货币换算", "汇率", "温度换算", "convert", "unit", "unit converter"]
+    }
+  ]
+}

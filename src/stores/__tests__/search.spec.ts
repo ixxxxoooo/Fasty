@@ -8,6 +8,7 @@ vi.mock('@/services/tauri', () => ({
   searchItems: vi.fn(),
   matchContentAll: vi.fn().mockResolvedValue([]),
   calculate: vi.fn().mockResolvedValue({ success: false }),
+  convertUnits: vi.fn().mockResolvedValue(null),
   dictLookup: vi.fn().mockResolvedValue(null),
 }));
 
@@ -280,5 +281,26 @@ describe('useSearchStore', () => {
     expect(store.pushResults).toHaveLength(1);
     expect(store.pushResults[0].score).toBe(1000);
     expect(store.pushResults[0].subtitle).toBe('n. 苹果');
+  });
+
+  /** 测试中文单位换算也应触发 convertUnits */
+  it('输入中文单位换算时应触发 convertUnits', async () => {
+    const { searchItems, convertUnits } = await import('@/services/tauri');
+    (searchItems as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (convertUnits as ReturnType<typeof vi.fn>).mockResolvedValue({
+      input: '10公里',
+      from_val: 10,
+      from_unit: '千米',
+      results: ['6.213712 英里'],
+    });
+
+    const store = useSearchStore();
+    store.query = '10公里';
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(convertUnits).toHaveBeenCalledWith('10公里');
+    const item = store.pushResults.find(i => i.id === '__convert_result__');
+    expect(item).toBeTruthy();
+    expect(item!.title).toContain('英里');
   });
 });

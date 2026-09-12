@@ -44,8 +44,3 @@ pub(crate) static RE_PHONE_CN: LazyLock<Regex> = LazyLock::new(|| {
 pub(crate) static RE_URL_ENCODED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(%[0-9a-fA-F]{2}){1,}").unwrap()
 });
-
-/// 常见单位与货币提取正则
-pub(crate) static RE_UNIT_CONVERT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?i)([$¥€£])?\s*(\d+(?:\.\d+)?)\s*(mb|gb|tb|kb|kg|g|lb|oz|km|m|cm|mm|°c|°f|c|f|usd|cny|eur|jpy|gbp)?$").unwrap()
-});

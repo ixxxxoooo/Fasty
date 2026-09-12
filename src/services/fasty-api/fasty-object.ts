@@ -143,6 +143,9 @@ export const fasty = {
     base64Encode: api('tools.base64Encode'),
     base64Decode: api('tools.base64Decode'),
     computeHash: api('tools.computeHash'),
+    convertUnits: api('tools.convertUnits'),
+    unitCatalog: api('tools.unitCatalog'),
+    convertAll: api('tools.convertAll'),
   },
 
   // ─── v11 新增底层能力 ───
