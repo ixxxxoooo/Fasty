@@ -1,5 +1,9 @@
 # Fasty
 
+[![Website](https://img.shields.io/badge/Website-fasty--website-0A84FF?logo=vitepress&logoColor=white)](https://ixxxxoooo.github.io/fasty-website/)
+[![Docs](https://img.shields.io/badge/Docs-%E6%8F%92%E4%BB%B6%E4%B8%8E%E5%BC%80%E5%8F%91%E6%96%87%E6%A1%A3-4D6BFE)](https://ixxxxoooo.github.io/fasty-website/dev/)
+[![Release](https://img.shields.io/github/v/release/ixxxxoooo/Fasty?color=0A84FF&logo=github)](https://github.com/ixxxxoooo/Fasty/releases/latest)
+
 > macOS 效率工具平台 / Launcher / Plugin Runtime
 > 技术栈：Tauri 2 + Vue 3 + TypeScript + Rust + SQLite
 > @author ixxxxoooo
