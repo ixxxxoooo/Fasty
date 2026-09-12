@@ -642,6 +642,7 @@ export default {
     title: 'Screenshot Editor',
     tools: {
       select: 'Select',
+      crop: 'Crop',
       rect: 'Rectangle',
       ellipse: 'Ellipse',
       arrow: 'Arrow',
@@ -653,6 +654,7 @@ export default {
       mosaic: 'Mosaic',
       eraser: 'Eraser',
       step: 'Step',
+      sticker: 'Sticker',
     },
     arrowStyle: 'Arrow style',
     arrowStyles: {

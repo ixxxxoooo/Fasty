@@ -84,6 +84,7 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
   const { t } = useI18n();
   const presentation = usePreparedWindow();
   let isPinning = false;
+  let isCropping = false;
   let resizeObserver: ResizeObserver | null = null;
   let editObjectUrl: string | null = null;
   let collapsingToOverlay = false;
@@ -200,6 +201,71 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     }
   }
 
+  async function applyCrop(rect: { x: number, y: number, width: number, height: number }): Promise<void> {
+    if (isCropping || !editImage.value)
+      return;
+    markInteracted();
+    isCropping = true;
+    try {
+      const patches = getTranslatePatches?.() ?? [];
+      const fullBlob = await shapes.exportImageBlob(patches);
+      const fullUrl = URL.createObjectURL(fullBlob);
+      let fullImg: HTMLImageElement;
+      try {
+        fullImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('Crop source decode failed'));
+          img.src = fullUrl;
+        });
+      }
+      finally {
+        URL.revokeObjectURL(fullUrl);
+      }
+
+      const c = document.createElement('canvas');
+      c.width = rect.width;
+      c.height = rect.height;
+      const ctx = c.getContext('2d');
+      if (!ctx)
+        throw new Error('Crop canvas unavailable');
+      ctx.drawImage(fullImg, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+
+      const croppedBlob = await new Promise<Blob>((resolve, reject) => {
+        c.toBlob((blob) => {
+          if (blob && blob.size > 0)
+            resolve(blob);
+          else reject(new Error('Crop encode failed'));
+        }, 'image/png');
+      });
+
+      // 写入新文件路径，触发 OCR/翻译 watch 清理，并作为后续保存默认路径
+      const newPath = await storeImageBlob(croppedBlob);
+      revokeEditObjectUrl();
+      const loaded = await loadEditableImage(newPath);
+      editObjectUrl = loaded.objectUrl;
+      editFilePath.value = newPath;
+      editImage.value = loaded.img;
+      imgW.value = loaded.img.naturalWidth;
+      imgH.value = loaded.img.naturalHeight;
+      shapes.resetShapes();
+      shapes.currentTool.value = 'select';
+      await nextTick();
+      canvas.initFitScale();
+      canvas.view.scale = 1;
+      canvas.view.offsetX = 0;
+      canvas.view.offsetY = 0;
+      canvas.flushCanvas();
+      logger.info('screenshot-editor', `裁剪完成 ${rect.width}x${rect.height}`);
+    }
+    catch (e: unknown) {
+      logger.error('screenshot-editor', '裁剪失败', e);
+    }
+    finally {
+      isCropping = false;
+    }
+  }
+
   function handleUndo() {
     markInteracted();
     shapes.undo();
@@ -275,9 +341,15 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       e.preventDefault();
     }
     if (e.key === 'Escape') {
-      if (canvas.textInputVisible.value)
+      if (canvas.textInputVisible.value) {
         canvas.textInputVisible.value = false;
-      else void closeEditor();
+      }
+      else if (canvas.cancelCropDraft()) {
+        // 裁剪框选中：Esc 仅取消选区
+      }
+      else {
+        void closeEditor();
+      }
     }
     if ((e.metaKey || e.ctrlKey) && e.key === 'w') {
       e.preventDefault();
@@ -339,6 +411,7 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     handleClearAll,
     copyToClipboard,
     saveFile,
+    applyCrop,
     setupLifecycle,
     markInteracted,
     hasInteracted,

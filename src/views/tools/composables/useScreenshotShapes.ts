@@ -7,6 +7,7 @@ import type { ArrowStyle, DrawShape, Tool } from '../types';
 import {
   ArrowRight,
   Circle,
+  Crop,
   Eraser,
   Grid3x3,
   Highlighter,
@@ -77,6 +78,7 @@ export function useScreenshotShapes(options: UseScreenshotShapesOptions) {
 
   const tools = computed(() => [
     { key: 'select' as Tool, icon: MousePointer, label: t('screenshotEditor.tools.select') },
+    { key: 'crop' as Tool, icon: Crop, label: t('screenshotEditor.tools.crop') },
     { key: 'rect' as Tool, icon: Square, label: t('screenshotEditor.tools.rect') },
     { key: 'circle' as Tool, icon: Circle, label: t('screenshotEditor.tools.ellipse') },
     { key: 'arrow' as Tool, icon: ArrowRight, label: t('screenshotEditor.tools.arrow') },
@@ -287,6 +289,8 @@ export function useScreenshotShapes(options: UseScreenshotShapesOptions) {
   /** 将标注按序绘到层上（橡皮打孔） */
   function paintShapesToContext(ctx: CanvasRenderingContext2D, list: DrawShape[], compensate: number): void {
     for (const shape of list) {
+      if (shape.type === 'crop' || shape.type === 'select')
+        continue;
       if (shape.type === 'eraser') {
         ctx.save();
         ctx.globalCompositeOperation = 'destination-out';

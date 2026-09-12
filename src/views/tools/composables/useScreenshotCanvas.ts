@@ -5,6 +5,7 @@ import type { Ref } from 'vue';
 import type { TranslatePatch } from '../screenshotTranslateUtils';
 import type { ArrowStyle, DrawShape, Tool } from '../types';
 import { computed, nextTick, onUnmounted, reactive, ref } from 'vue';
+import { normalizeCropRect } from '../screenshotCropUtils';
 import { hitTestSticker, hitTestText, measureStickerBounds, measureTextBounds } from '../screenshotDrawUtils';
 import { drawTranslatePatches } from '../screenshotTranslateUtils';
 import { DEFAULT_STICKER_SIZE } from '../types';
@@ -35,6 +36,8 @@ export interface UseScreenshotCanvasOptions {
   dpr: Ref<number>
   /** 微信风格译文覆盖块（绘入画布，复制/钉图一并带走） */
   translatePatches?: Ref<TranslatePatch[]>
+  /** 裁剪确认：原图像素矩形 */
+  onCropConfirm?: (rect: { x: number, y: number, width: number, height: number }) => void | Promise<void>
 }
 
 type DragMode = 'none' | 'move-text' | 'resize-text' | 'move-sticker' | 'resize-sticker';
@@ -44,7 +47,7 @@ type DragMode = 'none' | 'move-text' | 'resize-text' | 'move-sticker' | 'resize-
  * 负责画布渲染、坐标转换、缩放平移、鼠标绘制交互
  */
 export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
-  const { shapesApi, editImage, imgW, imgH, dpr, translatePatches } = options;
+  const { shapesApi, editImage, imgW, imgH, dpr, translatePatches, onCropConfirm } = options;
   const {
     currentTool,
     currentColor,
@@ -195,7 +198,9 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     const renderScaleX = w / imgW.value;
     const renderScaleY = h / imgH.value;
     const compensate = 1 / Math.min(renderScaleX, renderScaleY);
-    const list = currentShape.value ? [...shapes.value, currentShape.value] : shapes.value;
+    // 裁剪预览不当作标注层绘制
+    const list
+      = currentShape.value && currentShape.value.type !== 'crop' ? [...shapes.value, currentShape.value] : shapes.value;
 
     if (!layerCanvas)
       layerCanvas = document.createElement('canvas');
@@ -227,6 +232,32 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     const sel = selectedShapeIndex.value;
     if (sel >= 0 && (shapes.value[sel]?.type === 'text' || shapes.value[sel]?.type === 'sticker'))
       drawTextSelection(ctx, shapes.value[sel], compensate);
+    // 裁剪选区：压暗外部 + 白边
+    if (currentShape.value?.type === 'crop') {
+      const crop = normalizeCropRect(
+        currentShape.value.x,
+        currentShape.value.y,
+        currentShape.value.x2 ?? currentShape.value.x,
+        currentShape.value.y2 ?? currentShape.value.y,
+        imgW.value,
+        imgH.value,
+      );
+      const rx = crop?.x ?? Math.min(currentShape.value.x, currentShape.value.x2 ?? currentShape.value.x);
+      const ry = crop?.y ?? Math.min(currentShape.value.y, currentShape.value.y2 ?? currentShape.value.y);
+      const rw = crop?.width ?? Math.abs((currentShape.value.x2 ?? currentShape.value.x) - currentShape.value.x);
+      const rh = crop?.height ?? Math.abs((currentShape.value.y2 ?? currentShape.value.y) - currentShape.value.y);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.rect(0, 0, imgW.value, imgH.value);
+      ctx.rect(rx, ry, rw, rh);
+      ctx.fill('evenodd');
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = Math.max(1, 1 * compensate);
+      ctx.setLineDash([6 * compensate, 4 * compensate]);
+      ctx.strokeRect(rx + 0.5, ry + 0.5, Math.max(0, rw - 1), Math.max(0, rh - 1));
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -458,11 +489,41 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     }
     if (!isDrawing.value || !currentShape.value)
       return;
+
+    // 裁剪：松开即确认选区（不写入标注栈）
+    if (currentShape.value.type === 'crop') {
+      isDrawing.value = false;
+      const draft = currentShape.value;
+      currentShape.value = null;
+      const rect = normalizeCropRect(
+        draft.x,
+        draft.y,
+        draft.x2 ?? draft.x,
+        draft.y2 ?? draft.y,
+        imgW.value,
+        imgH.value,
+      );
+      redrawCanvas();
+      if (rect && onCropConfirm)
+        void Promise.resolve(onCropConfirm(rect));
+      return;
+    }
+
     isDrawing.value = false;
     pushUndo();
     shapes.value.push(currentShape.value);
     currentShape.value = null;
     redrawCanvas();
+  }
+
+  /** 取消进行中的裁剪框选 */
+  function cancelCropDraft(): boolean {
+    if (currentShape.value?.type !== 'crop' && !(isDrawing.value && currentTool.value === 'crop'))
+      return false;
+    isDrawing.value = false;
+    currentShape.value = null;
+    redrawCanvas();
+    return true;
   }
 
   function confirmText() {
@@ -515,5 +576,6 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
     onMouseMove,
     onMouseUp,
     confirmText,
+    cancelCropDraft,
   };
 }

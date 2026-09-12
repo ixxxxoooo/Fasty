@@ -638,6 +638,7 @@ export default {
     title: '截图编辑器',
     tools: {
       select: '选择',
+      crop: '裁剪',
       rect: '矩形',
       ellipse: '椭圆',
       arrow: '箭头',
@@ -649,6 +650,7 @@ export default {
       mosaic: '马赛克',
       eraser: '橡皮擦',
       step: '步骤',
+      sticker: '表情',
     },
     arrowStyle: '箭头样式',
     arrowStyles: {

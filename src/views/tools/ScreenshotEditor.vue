@@ -41,6 +41,7 @@ const canvas = useScreenshotCanvas({
   imgH,
   dpr,
   translatePatches,
+  onCropConfirm: rect => hostBridge.applyCrop(rect),
 });
 redrawBridge.run = () => canvas.redrawCanvas();
 const { canvasRef, wrapRef, textInputRef } = canvas;
@@ -96,6 +97,8 @@ const {
   toggleOcrSelect,
 } = ocr;
 
+const hostBridge = { applyCrop: async (_rect: { x: number, y: number, width: number, height: number }) => {} };
+
 const host = useScreenshotEditorHost({
   editFilePath,
   editImage,
@@ -112,6 +115,7 @@ const host = useScreenshotEditorHost({
   getTranslatePatches: () => translatePatches.value,
   fromOverlay,
 });
+hostBridge.applyCrop = rect => host.applyCrop(rect);
 
 const { loadFailed, markInteracted } = host;
 

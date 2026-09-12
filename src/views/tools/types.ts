@@ -4,6 +4,7 @@
 /** 标注工具类型 */
 export type Tool
   = | 'select'
+    | 'crop'
     | 'rect'
     | 'circle'
     | 'arrow'
