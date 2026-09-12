@@ -28,7 +28,7 @@
           "type": "regex",
           "label": "查询英文单词",
           "match": "^[a-zA-Z\\s'-]{1,50}$",
-          "minLength": 1,
+          "minLength": 3,
           "maxLength": 50
         },
         {

@@ -207,4 +207,15 @@ mod tests {
         assert!(matches_content("hi", &matcher));
         assert!(!matches_content("hello world is long", &matcher));
     }
+
+    #[test]
+    fn test_regex_min_length_rejects_short_latin_word() {
+        // 词典「查询英文单词」内容匹配：单/双字母输入不应触发内容推荐，避免抢占应用/插件关键词结果
+        let mut matcher = make_matcher("regex", r"^[a-zA-Z\s'-]{1,50}$");
+        matcher.min_length = Some(3);
+        matcher.max_length = Some(50);
+        assert!(!matches_content("d", &matcher));
+        assert!(!matches_content("do", &matcher));
+        assert!(matches_content("dog", &matcher));
+    }
 }
