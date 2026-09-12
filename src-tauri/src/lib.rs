@@ -730,6 +730,8 @@ pub fn run() {
             commands::screenshot::get_screenshot_history,
             commands::screenshot::delete_screenshot,
             commands::screenshot::open_screenshot_editor,
+            commands::screenshot_overlay::collapse_screenshot_editor_to_overlay,
+            commands::screenshot_overlay::clear_screenshot_overlay_collapse,
             // ═══ 系统增强 (3) ═══
             show_notification_with_id,
             get_disk_info,
@@ -775,16 +777,6 @@ pub fn run() {
             commands::browser::browser_hide,
             commands::browser::browser_list,
             commands::browser::browser_set_always_on_top,
-            // 兼容旧版命令
-            commands::browser::ubrowser_open,
-            commands::browser::ubrowser_navigate,
-            commands::browser::ubrowser_close,
-            commands::browser::ubrowser_set_size,
-            commands::browser::ubrowser_eval,
-            commands::browser::ubrowser_show,
-            commands::browser::ubrowser_hide,
-            commands::browser::ubrowser_list,
-            commands::browser::ubrowser_set_always_on_top,
             // ═══ AI (6) ═══
             commands::ai::ai_chat,
             commands::ai::ai_chat_stream,

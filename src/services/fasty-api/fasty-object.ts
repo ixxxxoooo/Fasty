@@ -231,19 +231,6 @@ export const fasty = {
     setAlwaysOnTop: api('browser.setAlwaysOnTop'),
   },
 
-  // 兼容旧版 ubrowser 别名
-  ubrowser: {
-    open: api('browser.open'),
-    navigate: api('browser.navigate'),
-    close: api('browser.close'),
-    setSize: api('browser.setSize'),
-    eval: api('browser.eval'),
-    show: api('browser.show'),
-    hide: api('browser.hide'),
-    list: api('browser.list'),
-    setAlwaysOnTop: api('browser.setAlwaysOnTop'),
-  },
-
   // 插件性能监控
   pluginPerf: {
     getSnapshot: api('pluginPerf.getSnapshot'),

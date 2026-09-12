@@ -235,19 +235,6 @@
       setAlwaysOnTop: function (id, flag) { return callApi('browser.setAlwaysOnTop', [id, flag]); },
     },
 
-    // ─── ubrowser ───
-    ubrowser: {
-      open: function (url, options) { return callApi('ubrowser.open', [url, options]); },
-      navigate: function (id, url) { return callApi('ubrowser.navigate', [id, url]); },
-      close: function (id) { return callApi('ubrowser.close', [id]); },
-      setSize: function (id, width, height) { return callApi('ubrowser.setSize', [id, width, height]); },
-      eval: function (id, script) { return callApi('ubrowser.eval', [id, script]); },
-      show: function (id) { return callApi('ubrowser.show', [id]); },
-      hide: function (id) { return callApi('ubrowser.hide', [id]); },
-      list: function () { return callApi('ubrowser.list', []); },
-      setAlwaysOnTop: function (id, flag) { return callApi('ubrowser.setAlwaysOnTop', [id, flag]); },
-    },
-
     // ─── pluginPerf ───
     pluginPerf: {
       getSnapshot: function () { return callApi('pluginPerf.getSnapshot', []); },
