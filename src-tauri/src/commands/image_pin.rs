@@ -104,6 +104,74 @@ impl Drop for DecodedImage {
     }
 }
 
+fn default_pin_labels() -> HashMap<String, String> {
+    let zh = crate::services::settings_service::get_setting("language")
+        .as_deref()
+        .map(|v| v.starts_with("zh"))
+        .unwrap_or(true);
+    if zh {
+        HashMap::from([
+            ("title".into(), "钉图".into()),
+            ("copy".into(), "复制".into()),
+            ("edit".into(), "重新编辑".into()),
+            ("ocr".into(), "OCR 识别".into()),
+            ("close".into(), "关闭 (ESC)".into()),
+            ("dismiss".into(), "关闭".into()),
+            ("busy".into(), "正在识别…".into()),
+            ("empty".into(), "未识别到文字".into()),
+            ("error".into(), "操作失败".into()),
+            ("editError".into(), "无法打开图片编辑器，请重试。".into()),
+        ])
+    } else {
+        HashMap::from([
+            ("title".into(), "Pinned Image".into()),
+            ("copy".into(), "Copy".into()),
+            ("edit".into(), "Re-edit".into()),
+            ("ocr".into(), "OCR".into()),
+            ("close".into(), "Close (Esc)".into()),
+            ("dismiss".into(), "Close".into()),
+            ("busy".into(), "Recognizing…".into()),
+            ("empty".into(), "No text found".into()),
+            ("error".into(), "Operation failed".into()),
+            ("editError".into(), "Could not open the image editor. Please try again.".into()),
+        ])
+    }
+}
+
+/// 无 Webview 源窗口时钉住（快捷键 / Quick Access 浮层）。
+pub async fn open_image_pin_standalone(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<String, String> {
+    let options = PinOptions {
+        path,
+        anchor: None,
+        labels: default_pin_labels(),
+    };
+    validate(&options)?;
+    let _ = APP.set(app.clone());
+    let id = format!("native-pin-{}", uuid::Uuid::new_v4());
+    {
+        let mut states = pins().lock().unwrap_or_else(|e| e.into_inner());
+        if states.len() >= 32 {
+            return Err("Too many image pins".into());
+        }
+        states.insert(
+            id.clone(),
+            PinState {
+                path: PathBuf::new(),
+                source: "screenshot-overlay".into(),
+                plugin_id: Some("screenshot".into()),
+            },
+        );
+    }
+    let result = open_pin_inner(&app, None, &id, options).await;
+    if result.is_err() {
+        remove_pin(&id);
+    }
+    result.map(|()| id)
+}
+
 #[tauri::command]
 pub async fn open_image_pin(
     app: tauri::AppHandle,
@@ -132,7 +200,7 @@ pub async fn open_image_pin(
             },
         );
     }
-    let result = open_pin_inner(&app, window, &id, options).await;
+    let result = open_pin_inner(&app, Some(window), &id, options).await;
     if result.is_err() {
         remove_pin(&id);
     }
@@ -141,7 +209,7 @@ pub async fn open_image_pin(
 
 async fn open_pin_inner(
     app: &tauri::AppHandle,
-    window: tauri::WebviewWindow,
+    window: Option<tauri::WebviewWindow>,
     id: &str,
     options: PinOptions,
 ) -> Result<(), String> {
@@ -172,21 +240,26 @@ async fn open_pin_inner(
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.run_on_main_thread(move || {
         #[cfg(target_os = "macos")]
-        let result = window
-            .ns_window()
-            .map_err(|e| e.to_string())
-            .and_then(|source| {
-                let raw = decoded.0 as *mut c_void;
-                std::mem::forget(decoded);
-                let status = unsafe { fasty_pin_show(json.as_ptr(), raw, source, native_action) };
-                if status == 0 {
-                    Ok(())
-                } else {
-                    Err("Native pin creation failed".into())
-                }
-            });
+        let result: Result<(), String> = {
+            let raw = decoded.0 as *mut c_void;
+            std::mem::forget(decoded);
+            let source = window
+                .as_ref()
+                .and_then(|w| w.ns_window().ok())
+                .map(|p| p as *mut c_void)
+                .unwrap_or(std::ptr::null_mut());
+            let status = unsafe { fasty_pin_show(json.as_ptr(), raw, source, native_action) };
+            if status == 0 {
+                Ok(())
+            } else {
+                Err("Native pin creation failed".into())
+            }
+        };
         #[cfg(not(target_os = "macos"))]
-        let result: Result<(), String> = Err("Native pins require macOS".into());
+        let result: Result<(), String> = {
+            let _ = window;
+            Err("Native pins require macOS".into())
+        };
         // 调用方已经退出时，晚创建的窗口也必须释放。
         if tx.send(result).is_err() {
             close_native(&id);

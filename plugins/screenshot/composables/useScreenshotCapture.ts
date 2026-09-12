@@ -34,13 +34,9 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
       }
 
       const cmd = mode === 'area' ? 'capture_area' : mode === 'fullscreen' ? 'capture_fullscreen' : 'capture_window';
-      const res = await invoke<CaptureResult>(cmd);
-      await openEditorWindow(res.path, res.width, res.height, {
-        origin_x: res.origin_x,
-        origin_y: res.origin_y,
-        origin_w: res.origin_w,
-        origin_h: res.origin_h,
-      });
+      // present: 立即复制 + Quick Access 浮层（空格/点击再进编辑器）
+      await invoke<CaptureResult>(cmd, { present: true });
+      await loadHistory();
     }
     catch (e: unknown) {
       if (!String(e).includes('取消'))

@@ -2,7 +2,7 @@
 <!-- 独立截图编辑器 — 固定工具栏 + 标注绑定缩放 + 原位精准钉住 + 钉住后关闭 -->
 <script setup lang="ts">
 import { Check, Pin, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import OcrPanel from './components/OcrPanel.vue';
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue';
@@ -10,8 +10,10 @@ import { useScreenshotCanvas } from './composables/useScreenshotCanvas';
 import { useScreenshotEditorHost } from './composables/useScreenshotEditorHost';
 import { useScreenshotOcr } from './composables/useScreenshotOcr';
 import { useScreenshotShapes } from './composables/useScreenshotShapes';
+import { useScreenshotTranslate } from './composables/useScreenshotTranslate';
 
 const route = useRoute();
+const fromOverlay = computed(() => route.query.fromOverlay === '1' || route.query.fromOverlay === 'true');
 
 const editFilePath = ref('');
 const editImage = ref<HTMLImageElement | null>(null);
@@ -22,7 +24,25 @@ const copiedField = ref('');
 const isSaving = ref(false);
 
 const shapesApi = useScreenshotShapes({ editImage, imgW, imgH, dpr });
-const canvas = useScreenshotCanvas({ shapesApi, editImage, imgW, imgH, dpr });
+
+// translate ↔ canvas 互相引用：先占位，再回填 redraw
+const redrawBridge = { run: () => {} };
+const translate = useScreenshotTranslate({
+  editFilePath,
+  editImage,
+  onUpdated: () => redrawBridge.run(),
+});
+const { isTranslateBusy, translateActive, translatePatches, translateError, runTranslate } = translate;
+
+const canvas = useScreenshotCanvas({
+  shapesApi,
+  editImage,
+  imgW,
+  imgH,
+  dpr,
+  translatePatches,
+});
+redrawBridge.run = () => canvas.redrawCanvas();
 const { canvasRef, wrapRef, textInputRef } = canvas;
 
 const {
@@ -30,11 +50,13 @@ const {
   currentColor,
   currentLineWidth,
   currentFontSize,
+  currentArrowStyle,
   tools,
   undoStack,
   redoStack,
   shapes,
   lineWidthOptions,
+  arrowStyleOptions,
 } = shapesApi;
 
 const {
@@ -60,12 +82,17 @@ const {
   isOcrBusy,
   ocrPanelOpen,
   ocrText,
+  ocrDisplayText,
   ocrBlocks,
   ocrSelected,
   ocrPanelWidth,
+  isOcrTranslateBusy,
+  ocrShowTranslated,
+  ocrTranslateError,
   onOcrResizeStart,
   runOcr,
   copyOcrText,
+  translateOcrPanel,
   toggleOcrSelect,
 } = ocr;
 
@@ -82,9 +109,34 @@ const host = useScreenshotEditorHost({
   canvasRef,
   wrapRef,
   showCopied,
+  getTranslatePatches: () => translatePatches.value,
+  fromOverlay,
 });
 
-const { loadFailed } = host;
+const { loadFailed, markInteracted } = host;
+
+// 任意标注 / 换工具 / OCR / 翻译 都视为已操作，空格不再缩回浮层
+watch(
+  shapes,
+  () => {
+    if (shapes.value.length)
+      markInteracted();
+  },
+  { deep: true },
+);
+watch(currentTool, (tool) => {
+  if (tool !== 'select')
+    markInteracted();
+});
+watch(ocrPanelOpen, (open) => {
+  if (open)
+    markInteracted();
+});
+watch(translateActive, (active) => {
+  if (active)
+    markInteracted();
+});
+
 const f = route.query.file;
 host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
 </script>
@@ -111,16 +163,20 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       v-model:current-tool="currentTool"
       v-model:current-color="currentColor"
       v-model:current-line-width="currentLineWidth"
+      v-model:current-arrow-style="currentArrowStyle"
       :tools="tools"
       :undo-stack-length="undoStack.length"
       :redo-stack-length="redoStack.length"
       :shapes-length="shapes.length"
       :line-width-options="lineWidthOptions"
+      :arrow-style-options="arrowStyleOptions"
       :view-scale="view.scale"
       :zoom-percent="zoomPercent"
       :copied-field="copiedField"
       :is-saving="isSaving"
       :is-ocr-busy="isOcrBusy"
+      :is-translate-busy="isTranslateBusy"
+      :translate-active="translateActive"
       @undo="host.handleUndo"
       @redo="host.handleRedo"
       @clear-all="host.handleClearAll"
@@ -130,10 +186,14 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
       @copy="host.copyToClipboard"
       @save="host.saveFile"
       @ocr="runOcr"
+      @translate="runTranslate"
     />
 
     <p v-if="loadFailed" class="image-load-error" role="alert">
       {{ $t('common.imageLoadFailed') }}
+    </p>
+    <p v-else-if="translateError" class="image-load-error" role="status">
+      {{ translateError }}
     </p>
     <div class="editor-body">
       <div ref="wrapRef" class="canvas-wrap" :class="{ panning: spaceDown || isPanning }" @wheel="canvas.onCanvasWheel">
@@ -196,11 +256,16 @@ host.setupLifecycle(typeof f === 'string' && f ? f : undefined);
         v-model:open="ocrPanelOpen"
         :panel-width="ocrPanelWidth"
         :ocr-text="ocrText"
+        :display-text="ocrDisplayText"
         :is-ocr-busy="isOcrBusy"
+        :is-translate-busy="isOcrTranslateBusy"
+        :show-translated="ocrShowTranslated"
+        :translate-error="ocrTranslateError"
         :has-blocks="ocrBlocks.length > 0"
         :copied-field="copiedField"
         @resize-start="onOcrResizeStart"
-        @copy-all="copyOcrText(ocrText)"
+        @copy-all="copyOcrText(ocrDisplayText)"
+        @translate="translateOcrPanel"
       />
     </div>
   </div>

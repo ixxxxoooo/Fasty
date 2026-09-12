@@ -317,8 +317,10 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             owner.window = panel; owner.baseWidth = frame.size.width; panel.delegate = owner;
             panel.title = owner.labels[@"title"] ?: @""; panel.releasedWhenClosed = NO;
             panel.opaque = NO; panel.backgroundColor = NSColor.clearColor; panel.hasShadow = YES;
-            panel.level = NSFloatingWindowLevel; panel.hidesOnDeactivate = NO;
-            panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+            // 始终置顶：高于 App 内 alwaysOnTop / 浮动窗（NSFloatingWindowLevel=3），避免被截图工具页盖住
+            panel.level = NSStatusWindowLevel;
+            panel.hidesOnDeactivate = NO;
+            panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary;
             panel.contentAspectRatio = frame.size; panel.contentMinSize = NSMakeSize(64, 64 * frame.size.height / frame.size.width);
             owner.imageAspectSize = frame.size;
 
@@ -373,6 +375,9 @@ int fasty_pin_show(const char *json, void *rawImage, void *sourceWindow, FastyPi
             if (!FastyPins) FastyPins = [NSMutableDictionary new];
             FastyPins[owner.identifier] = owner;
             [panel orderFrontRegardless]; [container displayIfNeeded]; [CATransaction flush];
+            // 再抬一次，防止随后激活的 alwaysOnTop 插件窗把它压下去
+            panel.level = NSStatusWindowLevel;
+            [panel orderFrontRegardless];
             return 0;
         } @catch (NSException *exception) {
             if (image) CGImageRelease(image);

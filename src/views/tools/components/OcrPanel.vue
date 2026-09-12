@@ -1,12 +1,16 @@
 <!-- @author ixxxxoooo -->
 <!-- 截图编辑器 — OCR 结果面板 -->
 <script setup lang="ts">
-import { Check, ScanText } from 'lucide-vue-next';
+import { Check, Languages, ScanText } from 'lucide-vue-next';
 
 defineProps<{
   panelWidth: number
   ocrText: string
+  displayText: string
   isOcrBusy: boolean
+  isTranslateBusy: boolean
+  showTranslated: boolean
+  translateError: string
   hasBlocks: boolean
   copiedField: string
 }>();
@@ -14,6 +18,7 @@ defineProps<{
 const emit = defineEmits<{
   resizeStart: [event: MouseEvent]
   copyAll: []
+  translate: []
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
@@ -25,9 +30,25 @@ const open = defineModel<boolean>('open', { required: true });
     <div class="ocr-header">
       <span class="ocr-title">
         <ScanText :size="11" />
-        {{ $t('screenshotEditor.ocrResult') }}
+        {{ showTranslated ? $t('screenshotEditor.ocrTranslated') : $t('screenshotEditor.ocrResult') }}
       </span>
-      <button class="ocr-copy" :disabled="!ocrText || isOcrBusy" @click="emit('copyAll')">
+      <button
+        class="ocr-copy"
+        :class="{ active: showTranslated }"
+        :disabled="!ocrText || isOcrBusy || isTranslateBusy"
+        :title="showTranslated ? $t('screenshotEditor.ocrShowOriginal') : $t('screenshotEditor.ocrTranslate')"
+        @click="emit('translate')"
+      >
+        <Languages :size="11" />
+        {{
+          isTranslateBusy
+            ? $t('screenshotEditor.ocrTranslating')
+            : showTranslated
+              ? $t('screenshotEditor.ocrShowOriginal')
+              : $t('screenshotEditor.ocrTranslate')
+        }}
+      </button>
+      <button class="ocr-copy" :disabled="!displayText || isOcrBusy" @click="emit('copyAll')">
         <Check v-if="copiedField === 'ocr'" :size="11" class="ok" />{{ $t('common.copy') }}
       </button>
       <button class="ocr-close" :title="$t('common.close')" @click="open = false">
@@ -37,11 +58,23 @@ const open = defineModel<boolean>('open', { required: true });
     <div v-if="isOcrBusy" class="ocr-status">
       {{ $t('screenshotEditor.ocrRecognizing') }}
     </div>
+    <div v-else-if="isTranslateBusy" class="ocr-status">
+      {{ $t('screenshotEditor.ocrTranslating') }}
+    </div>
+    <div v-else-if="translateError" class="ocr-status ocr-error">
+      {{ translateError }}
+    </div>
     <div v-else-if="!ocrText" class="ocr-status">
       {{ $t('screenshotEditor.ocrNoText') }}
     </div>
-    <textarea v-else class="ocr-text" readonly :value="ocrText" :placeholder="$t('screenshotEditor.ocrClickHint')" />
-    <div v-if="hasBlocks" class="ocr-hint">
+    <textarea
+      v-else
+      class="ocr-text"
+      readonly
+      :value="displayText"
+      :placeholder="$t('screenshotEditor.ocrClickHint')"
+    />
+    <div v-if="hasBlocks && !showTranslated" class="ocr-hint">
       {{ $t('screenshotEditor.ocrClickHint') }}
     </div>
   </div>

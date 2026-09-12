@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use crate::services::screenshot_capture::{self, CaptureMode};
 
-use crate::commands::db::{db_list_sync, db_put_sync, db_remove_sync};
+use crate::commands::db::{db_get_sync, db_list_sync, db_put_sync, db_remove_sync};
 
 /// 插件 ID
 const PLUGIN_ID: &str = "screenshot";
@@ -19,8 +19,137 @@ const PLUGIN_ID: &str = "screenshot";
 /// 历史记录键前缀
 const HISTORY_PREFIX: &str = "history:";
 
+/// 截图完成后行为（插件设置 `after_capture`）
+const AFTER_CAPTURE_KEY: &str = "after_capture";
+
+/// 打开编辑器时的窗口位置（插件设置 `editor_placement`）
+const EDITOR_PLACEMENT_KEY: &str = "editor_placement";
+
 /// 缩略图最大边长（像素）
 const THUMBNAIL_MAX_SIZE: u32 = 200;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AfterCaptureMode {
+    /// 立即复制 + 右下角 Quick Access 浮层（默认）
+    Overlay,
+    /// 立即复制 + 打开编辑器
+    Editor,
+    /// 仅立即复制，不弹 UI
+    Clipboard,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EditorPlacement {
+    /// 屏幕居中（默认）
+    Center,
+    /// 叠在截图内容锚点上
+    InPlace,
+}
+
+fn parse_after_capture_mode(raw: Option<&str>) -> AfterCaptureMode {
+    match raw {
+        Some("editor") => AfterCaptureMode::Editor,
+        Some("clipboard") => AfterCaptureMode::Clipboard,
+        _ => AfterCaptureMode::Overlay,
+    }
+}
+
+fn parse_editor_placement(raw: Option<&str>) -> EditorPlacement {
+    match raw {
+        Some("inplace") => EditorPlacement::InPlace,
+        _ => EditorPlacement::Center,
+    }
+}
+
+fn load_after_capture_mode() -> AfterCaptureMode {
+    let raw = db_get_sync(None, PLUGIN_ID.to_string(), AFTER_CAPTURE_KEY.to_string())
+        .ok()
+        .flatten();
+    parse_after_capture_mode(raw.as_deref())
+}
+
+fn load_editor_placement() -> EditorPlacement {
+    let raw = db_get_sync(None, PLUGIN_ID.to_string(), EDITOR_PLACEMENT_KEY.to_string())
+        .ok()
+        .flatten();
+    parse_editor_placement(raw.as_deref())
+}
+
+fn content_anchor_from_capture(
+    captured: &screenshot_capture::CapturedImage,
+) -> Option<crate::services::editor_geometry::ContentAnchor> {
+    match (
+        captured.anchor.map(|a| a.x),
+        captured.anchor.map(|a| a.y),
+        captured.anchor.map(|a| a.width),
+        captured.anchor.map(|a| a.height),
+    ) {
+        (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
+            Some(crate::services::editor_geometry::ContentAnchor {
+                x,
+                y,
+                width: w,
+                height: h,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// 按「编辑器位置」设置决定是否使用内容锚点；居中时返回 None。
+pub fn resolve_editor_anchor(
+    candidate: Option<crate::services::editor_geometry::ContentAnchor>,
+) -> Option<crate::services::editor_geometry::ContentAnchor> {
+    match load_editor_placement() {
+        EditorPlacement::Center => None,
+        EditorPlacement::InPlace => candidate,
+    }
+}
+
+/// 按用户设置呈现截图结果（始终先尝试复制）。
+async fn present_capture(
+    app: &tauri::AppHandle,
+    path: &str,
+    width: u32,
+    height: u32,
+    captured: &screenshot_capture::CapturedImage,
+) {
+    if let Err(e) = copy_capture_file_to_clipboard(path) {
+        log::warn!("立即复制截图失败: {e}");
+    }
+
+    let mode = load_after_capture_mode();
+    let anchor = resolve_editor_anchor(content_anchor_from_capture(captured));
+    match mode {
+        AfterCaptureMode::Clipboard => {
+            log::info!("截图后行为=仅复制，跳过浮层/编辑器");
+        }
+        AfterCaptureMode::Editor => {
+            if let Err(e) = open_editor_window(app, path, width, height, anchor) {
+                log::error!("打开截图编辑器失败: {e}");
+            }
+        }
+        AfterCaptureMode::Overlay => {
+            if let Err(e) = crate::commands::screenshot_overlay::show_screenshot_overlay(
+                app,
+                path,
+                width,
+                height,
+                captured.anchor.map(|a| a.x),
+                captured.anchor.map(|a| a.y),
+                captured.anchor.map(|a| a.width),
+                captured.anchor.map(|a| a.height),
+            )
+            .await
+            {
+                log::warn!("展示截图浮层失败，回退打开编辑器: {e}");
+                if let Err(edit_err) = open_editor_window(app, path, width, height, anchor) {
+                    log::error!("回退打开编辑器也失败: {edit_err}");
+                }
+            }
+        }
+    }
+}
 
 /// 截图结果（含文件路径与原始尺寸；可选内容锚点供编辑窗原位打开）
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -100,22 +229,21 @@ fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> Result<(),
     Ok(())
 }
 
-/// 截图完成后写入历史记录、自动复制到剪贴板并返回原始尺寸
-fn save_history_record(path: &str, clipboard_version: isize) -> Result<(u32, u32), String> {
+/// 捕获成功后立即写入剪贴板（不依赖历史队列）。
+fn copy_capture_file_to_clipboard(path: &str) -> Result<(), String> {
     let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
     let width = img.width();
     let height = img.height();
+    copy_rgba_to_clipboard(width, height, img.to_rgba8().into_raw())?;
+    log::info!("截图已立即复制到系统剪贴板: {path}");
+    Ok(())
+}
 
-    // 自动将截图复制到系统剪贴板，方便立即 ⌘V 粘贴
-    if crate::services::window_detector::get_pasteboard_change_count() == clipboard_version {
-    let rgba = img.to_rgba8();
-    if let Err(e) = copy_rgba_to_clipboard(width, height, rgba.into_raw()) {
-        log::warn!("自动复制截图到系统剪贴板失败: {e}");
-    } else {
-        log::info!("截图已成功自动复制到系统剪贴板: {path}");
-    }
-
-    }
+/// 截图完成后写入历史记录并返回原始尺寸（剪贴板由捕获出口立即处理）
+fn save_history_record(path: &str) -> Result<(u32, u32), String> {
+    let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
+    let width = img.width();
+    let height = img.height();
 
     let thumb = img.thumbnail(THUMBNAIL_MAX_SIZE, THUMBNAIL_MAX_SIZE);
     let mut png_bytes = Vec::new();
@@ -150,13 +278,13 @@ fn save_history_record(path: &str, clipboard_version: isize) -> Result<(u32, u32
 
 /// 有界串行队列避免连续截图并行解码多张大图，失败不阻塞截图展示。
 fn queue_history(app: tauri::AppHandle, path: String) {
-    type HistoryJob = (tauri::AppHandle, String, isize);
+    type HistoryJob = (tauri::AppHandle, String);
     static QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HistoryJob>> = std::sync::OnceLock::new();
     let queue = QUEUE.get_or_init(|| {
         let (sender, receiver) = std::sync::mpsc::sync_channel::<HistoryJob>(8);
         std::thread::spawn(move || {
-            for (app, path, version) in receiver {
-                match save_history_record(&path, version) {
+            for (app, path) in receiver {
+                match save_history_record(&path) {
                     Ok(_) => { let _ = app.emit("screenshot-history-updated", ()); },
                     Err(error) => log::warn!("Screenshot history failed: {error}"),
                 }
@@ -164,16 +292,26 @@ fn queue_history(app: tauri::AppHandle, path: String) {
         });
         sender
     });
-    if queue.try_send((app, path, crate::services::window_detector::get_pasteboard_change_count())).is_err() { log::warn!("Screenshot history queue is full; captured file remains available"); }
+    if queue.try_send((app, path)).is_err() {
+        log::warn!("Screenshot history queue is full; captured file remains available");
+    }
 }
 
-/// 系统捕获完成即返回，历史和缩略图在独立队列中处理，不阻塞展示。
-async fn capture_and_record(app: tauri::AppHandle, mode: CaptureMode) -> Result<CaptureResult, String> {
+/// 系统捕获完成即返回；`present` 时按设置立即复制并展示浮层/编辑器。
+async fn capture_and_record(
+    app: tauri::AppHandle,
+    mode: CaptureMode,
+    present: bool,
+) -> Result<CaptureResult, String> {
     let captured = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
     let (width, height) = image::image_dimensions(&captured.path).map_err(|e| e.to_string())?;
     let path_str = captured.path.to_string_lossy().into_owned();
-    let background_path = path_str.clone();
-    queue_history(app, background_path);
+
+    if present {
+        present_capture(&app, &path_str, width, height, &captured).await;
+    }
+
+    queue_history(app, path_str.clone());
 
     Ok(CaptureResult {
         path: path_str,
@@ -187,21 +325,33 @@ async fn capture_and_record(app: tauri::AppHandle, mode: CaptureMode) -> Result<
 }
 
 #[tauri::command]
-pub async fn capture_area(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
+pub async fn capture_area(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+    present: Option<bool>,
+) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
-    capture_and_record(app, CaptureMode::Area).await
+    capture_and_record(app, CaptureMode::Area, present.unwrap_or(false)).await
 }
 
 #[tauri::command]
-pub async fn capture_fullscreen(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
+pub async fn capture_fullscreen(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+    present: Option<bool>,
+) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
-    capture_and_record(app, CaptureMode::Fullscreen).await
+    capture_and_record(app, CaptureMode::Fullscreen, present.unwrap_or(false)).await
 }
 
 #[tauri::command]
-pub async fn capture_window(app: tauri::AppHandle, plugin_id: Option<String>) -> Result<CaptureResult, String> {
+pub async fn capture_window(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+    present: Option<bool>,
+) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
-    capture_and_record(app, CaptureMode::Window).await
+    capture_and_record(app, CaptureMode::Window, present.unwrap_or(false)).await
 }
 
 /// 获取指定图片的原始宽高 (width, height)
@@ -380,6 +530,18 @@ pub fn open_editor_window(
     height: u32,
     content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
 ) -> Result<String, String> {
+    open_editor_window_ex(app, path, width, height, content_anchor, false)
+}
+
+/// `from_overlay`：从 Quick Access 空格/点击进入，允许无操作时再按空格缩回浮层
+pub fn open_editor_window_ex(
+    app: &tauri::AppHandle,
+    path: &str,
+    width: u32,
+    height: u32,
+    content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
+    from_overlay: bool,
+) -> Result<String, String> {
     app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
     let label = format!(
         "screenshot-editor-{}",
@@ -389,7 +551,11 @@ pub fn open_editor_window(
             .as_millis()
     );
     let encoded = urlencoding::encode(path);
-    let url = format!("/#/screenshot-editor?file={encoded}");
+    let url = if from_overlay {
+        format!("/#/screenshot-editor?file={encoded}&fromOverlay=1")
+    } else {
+        format!("/#/screenshot-editor?file={encoded}")
+    };
 
     let (mon_w, mon_h, sf, mon_x, mon_y) = if let Some(mon) = monitor_under_cursor(app) {
         let sf = mon.scale_factor();
@@ -534,4 +700,53 @@ extern "C" {
         w: f64,
         h: f64,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        parse_after_capture_mode, parse_editor_placement, AfterCaptureMode, EditorPlacement,
+    };
+
+    #[test]
+    fn after_capture_defaults_to_overlay() {
+        assert_eq!(parse_after_capture_mode(None), AfterCaptureMode::Overlay);
+        assert_eq!(
+            parse_after_capture_mode(Some("unknown")),
+            AfterCaptureMode::Overlay
+        );
+        assert_eq!(
+            parse_after_capture_mode(Some("overlay")),
+            AfterCaptureMode::Overlay
+        );
+    }
+
+    #[test]
+    fn after_capture_parses_editor_and_clipboard() {
+        assert_eq!(
+            parse_after_capture_mode(Some("editor")),
+            AfterCaptureMode::Editor
+        );
+        assert_eq!(
+            parse_after_capture_mode(Some("clipboard")),
+            AfterCaptureMode::Clipboard
+        );
+    }
+
+    #[test]
+    fn editor_placement_defaults_to_center() {
+        assert_eq!(parse_editor_placement(None), EditorPlacement::Center);
+        assert_eq!(
+            parse_editor_placement(Some("unknown")),
+            EditorPlacement::Center
+        );
+        assert_eq!(
+            parse_editor_placement(Some("center")),
+            EditorPlacement::Center
+        );
+        assert_eq!(
+            parse_editor_placement(Some("inplace")),
+            EditorPlacement::InPlace
+        );
+    }
 }

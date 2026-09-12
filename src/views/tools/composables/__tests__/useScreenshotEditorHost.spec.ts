@@ -78,4 +78,26 @@ describe('native pin handoff', () => {
     expect(mock.close).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+
+  it('rejects empty annotation exports before pinning', async () => {
+    const encode = vi.fn().mockResolvedValue(new Blob([]));
+    let host!: ReturnType<typeof useScreenshotEditorHost>;
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          host = useScreenshotEditorHost({
+            editFilePath: ref('/tmp/original.png'),
+            editImage: ref({}),
+            shapes: { shapes: ref([{}]), exportImageBlob: encode },
+            canvasRef: ref({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 10, height: 10 }) }),
+          } as unknown as UseScreenshotEditorHostOptions);
+          return () => null;
+        },
+      }),
+    );
+    await host.pinInPlace();
+    expect(mock.pin).not.toHaveBeenCalled();
+    expect(mock.store).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
 });

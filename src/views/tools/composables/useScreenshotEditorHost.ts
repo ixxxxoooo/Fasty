@@ -6,7 +6,7 @@ import type { useScreenshotCanvas } from './useScreenshotCanvas';
 import type { useScreenshotShapes } from './useScreenshotShapes';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { nextTick, onMounted, onUnmounted } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePreparedWindow } from '@/composables/usePreparedWindow';
 import { fasty, storeImageBlob } from '@/services/fasty-api';
@@ -28,6 +28,36 @@ export interface UseScreenshotEditorHostOptions {
   canvasRef: Ref<HTMLCanvasElement | null>
   wrapRef: Ref<HTMLDivElement | null>
   showCopied: (field: string) => void
+  /** 导出时一并烘焙的译文覆盖块 */
+  getTranslatePatches?: () => import('../screenshotTranslateUtils').TranslatePatch[]
+  /** 从 Quick Access 空格进入：无操作再按空格可缩回浮层 */
+  fromOverlay?: Ref<boolean>
+}
+
+/**
+ * 通过 fetch + blob URL 加载本地图，避免 asset 协议直链污染 canvas，
+ * 否则有标注时 toBlob / 钉图导出必然失败。
+ */
+async function loadEditableImage(filePath: string): Promise<{ img: HTMLImageElement, objectUrl: string }> {
+  const assetUrl = convertFileSrc(filePath);
+  const response = await fetch(assetUrl);
+  if (!response.ok)
+    throw new Error(`Failed to fetch image: ${response.status}`);
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const img = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Image decode failed'));
+      img.src = objectUrl;
+    });
+  }
+  catch (error) {
+    URL.revokeObjectURL(objectUrl);
+    throw error;
+  }
+  return { img, objectUrl };
 }
 
 /**
@@ -35,15 +65,54 @@ export interface UseScreenshotEditorHostOptions {
  * 负责窗口尺寸、图片加载、钉住、复制保存与键盘快捷键
  */
 export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions) {
-  const { editFilePath, editImage, imgW, imgH, dpr, isSaving, shapes, canvas, canvasRef, wrapRef, showCopied }
-    = options;
+  const {
+    editFilePath,
+    editImage,
+    imgW,
+    imgH,
+    dpr,
+    isSaving,
+    shapes,
+    canvas,
+    canvasRef,
+    wrapRef,
+    showCopied,
+    getTranslatePatches,
+    fromOverlay,
+  } = options;
 
   const { t } = useI18n();
   const presentation = usePreparedWindow();
   let isPinning = false;
   let resizeObserver: ResizeObserver | null = null;
+  let editObjectUrl: string | null = null;
+  let collapsingToOverlay = false;
+  const hasInteracted = ref(false);
+
+  function markInteracted() {
+    if (hasInteracted.value)
+      return;
+    hasInteracted.value = true;
+    if (fromOverlay?.value) {
+      void invoke('clear_screenshot_overlay_collapse').catch((e: unknown) => {
+        logger.debug('screenshot-editor', '清除浮层缩回会话失败', e);
+      });
+    }
+  }
+
+  function revokeEditObjectUrl() {
+    if (editObjectUrl) {
+      URL.revokeObjectURL(editObjectUrl);
+      editObjectUrl = null;
+    }
+  }
 
   async function closeEditor() {
+    if (!collapsingToOverlay && fromOverlay?.value) {
+      void invoke('clear_screenshot_overlay_collapse').catch((e: unknown) => {
+        logger.debug('screenshot-editor', '关闭时清除浮层缩回会话失败', e);
+      });
+    }
     try {
       await getCurrentWebviewWindow().close();
     }
@@ -53,9 +122,23 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     }
   }
 
+  async function collapseToOverlay() {
+    if (!fromOverlay?.value || hasInteracted.value || collapsingToOverlay)
+      return;
+    collapsingToOverlay = true;
+    try {
+      await invoke('collapse_screenshot_editor_to_overlay');
+    }
+    catch (e: unknown) {
+      collapsingToOverlay = false;
+      logger.warn('screenshot-editor', '缩回 Quick Access 失败', e);
+    }
+  }
+
   async function pinInPlace() {
     if (isPinning || !canvasRef.value || !editImage.value)
       return;
+    markInteracted();
     isPinning = true;
     try {
       // 无标注直接使用原文件；有标注才异步编码一次。
@@ -84,14 +167,14 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
   async function openEditor(filePath: string): Promise<void> {
     editFilePath.value = filePath;
     try {
-      const img = new Image();
-      img.src = convertFileSrc(filePath);
-      await img.decode();
+      revokeEditObjectUrl();
+      const loaded = await loadEditableImage(filePath);
+      editObjectUrl = loaded.objectUrl;
       presentation.signal.throwIfAborted();
       dpr.value = await getCurrentWebviewWindow().scaleFactor();
-      editImage.value = img;
-      imgW.value = img.naturalWidth;
-      imgH.value = img.naturalHeight;
+      editImage.value = loaded.img;
+      imgW.value = loaded.img.naturalWidth;
+      imgH.value = loaded.img.naturalHeight;
       // 尺寸与居中统一由 Rust 在隐藏状态下决定，前端不再二次改窗。
       await nextTick();
       canvas.initFitScale();
@@ -104,32 +187,41 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       await presentation.present();
     }
     catch (e: unknown) {
+      revokeEditObjectUrl();
       await presentation.fail(e);
     }
   }
 
   function handleUndo() {
+    markInteracted();
     shapes.undo();
     canvas.redrawCanvas();
   }
 
   function handleRedo() {
+    markInteracted();
     shapes.redo();
     canvas.redrawCanvas();
   }
 
   function handleClearAll() {
+    markInteracted();
     shapes.clearAll();
     canvas.redrawCanvas();
   }
 
   async function exportedImagePath(): Promise<string> {
-    if (!shapes.shapes.value.length)
+    const patches = getTranslatePatches?.() ?? [];
+    if (!shapes.shapes.value.length && !patches.length)
       return editFilePath.value;
-    return storeImageBlob(await shapes.exportImageBlob());
+    const blob = await shapes.exportImageBlob(patches);
+    if (!blob || blob.size <= 0)
+      throw new Error('Annotated image export produced an empty blob');
+    return storeImageBlob(blob);
   }
 
   async function copyToClipboard() {
+    markInteracted();
     try {
       await fasty.image.copyFile(await exportedImagePath());
       showCopied('copy');
@@ -140,6 +232,7 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
   }
 
   async function saveFile() {
+    markInteracted();
     isSaving.value = true;
     try {
       const r = await invoke<string | null>('show_save_dialog', {
@@ -160,6 +253,12 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === ' ') {
+      // 从浮层进入且尚未操作：再按空格缩回 Quick Access
+      if (fromOverlay?.value && !hasInteracted.value && !canvas.textInputVisible.value) {
+        e.preventDefault();
+        void collapseToOverlay();
+        return;
+      }
       canvas.spaceDown.value = true;
       e.preventDefault();
     }
@@ -214,6 +313,7 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       document.removeEventListener('keyup', onKeyUp);
       if (resizeObserver)
         resizeObserver.disconnect();
+      revokeEditObjectUrl();
     });
   }
 
@@ -228,5 +328,7 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
     copyToClipboard,
     saveFile,
     setupLifecycle,
+    markInteracted,
+    hasInteracted,
   };
 }

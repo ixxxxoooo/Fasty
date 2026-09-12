@@ -1,8 +1,8 @@
 <!-- @author ixxxxoooo -->
 <!-- 截图编辑器 — 固定工具栏 -->
 <script setup lang="ts">
-import type { Tool } from '../types';
-import { Check, Copy, Download, Eraser, Redo2, ScanText, Undo2, ZoomIn, ZoomOut } from 'lucide-vue-next';
+import type { ArrowStyle, Tool } from '../types';
+import { Check, Copy, Download, Languages, Redo2, ScanText, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-vue-next';
 import AppSelect from '@/components/common/AppSelect.vue';
 import { SCREENSHOT_COLORS } from '../composables/useScreenshotShapes';
 
@@ -18,11 +18,14 @@ defineProps<{
   redoStackLength: number
   shapesLength: number
   lineWidthOptions: { value: number, label: string }[]
+  arrowStyleOptions: { value: ArrowStyle, label: string }[]
   viewScale: number
   zoomPercent: number
   copiedField: string
   isSaving: boolean
   isOcrBusy: boolean
+  isTranslateBusy: boolean
+  translateActive: boolean
 }>();
 
 const emit = defineEmits<{
@@ -35,11 +38,13 @@ const emit = defineEmits<{
   copy: []
   save: []
   ocr: []
+  translate: []
 }>();
 
 const currentTool = defineModel<Tool>('currentTool', { required: true });
 const currentColor = defineModel<string>('currentColor', { required: true });
 const currentLineWidth = defineModel<number>('currentLineWidth', { required: true });
+const currentArrowStyle = defineModel<ArrowStyle>('currentArrowStyle', { required: true });
 </script>
 
 <template>
@@ -87,7 +92,7 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
       :title="$t('screenshotEditor.actions.clearAll')"
       @click="emit('clearAll')"
     >
-      <Eraser :size="13" />
+      <Trash2 :size="13" />
     </button>
 
     <div class="sep" />
@@ -110,8 +115,17 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
       class="line-width-select"
       :options="lineWidthOptions"
       size="sm"
-      :menu-width="60"
       :title="$t('screenshotEditor.lineWidth')"
+    />
+
+    <AppSelect
+      v-if="currentTool === 'arrow'"
+      v-model="currentArrowStyle"
+      class="arrow-style-select"
+      :options="arrowStyleOptions"
+      size="sm"
+      :menu-width="140"
+      :title="$t('screenshotEditor.arrowStyle')"
     />
 
     <div class="sep" />
@@ -139,6 +153,14 @@ const currentLineWidth = defineModel<number>('currentLineWidth', { required: tru
       @click="emit('ocr')"
     >
       <ScanText :size="13" />
+    </button>
+    <button
+      class="t-btn act"
+      :title="$t('screenshotEditor.translateInPlace')"
+      :class="{ busy: isTranslateBusy, active: translateActive }"
+      @click="emit('translate')"
+    >
+      <Languages :size="13" />
     </button>
   </div>
 </template>

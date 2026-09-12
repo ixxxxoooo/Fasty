@@ -135,6 +135,10 @@
   background: color-mix(in srgb, var(--color-accent, #007aff) 10%, transparent);
   animation: ocr-pulse 1.2s ease-in-out infinite;
 }
+.t-btn.act.active {
+  color: var(--color-accent, #007aff);
+  background: color-mix(in srgb, var(--color-accent, #007aff) 18%, transparent);
+}
 @keyframes ocr-pulse {
   0%,
   100% {
@@ -151,15 +155,25 @@
   margin: 0 3px;
   flex-shrink: 0;
 }
-/* 线宽选择器：紧凑固定宽，避免 3px 被截成省略号 */
+/* 线宽触发器保持紧凑；下拉浮层由 AppSelect 按文案自适应，避免 3px+勾选被截断 */
 .line-width-select {
   flex-shrink: 0;
-  width: 52px;
+  width: 48px;
 }
 .line-width-select :deep(.app-select__trigger) {
   min-width: 0 !important;
-  width: 52px;
-  max-width: 52px;
+  width: 48px;
+  max-width: 48px;
+  padding: 4px 4px;
+}
+.arrow-style-select {
+  flex-shrink: 0;
+  width: 88px;
+}
+.arrow-style-select :deep(.app-select__trigger) {
+  min-width: 0 !important;
+  width: 88px;
+  max-width: 88px;
   padding: 4px 6px;
 }
 .color-row {
@@ -347,6 +361,10 @@
   background: var(--color-bg-tertiary, #eee);
   color: var(--color-text-primary, #333);
 }
+.ocr-copy.active {
+  background: color-mix(in srgb, var(--color-accent, #007aff) 16%, transparent);
+  color: var(--color-accent, #007aff);
+}
 .ocr-copy:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -369,6 +387,9 @@
   font-size: 11px;
   color: var(--color-text-tertiary, #999);
 }
+.ocr-status.ocr-error {
+  color: var(--color-error, #ff3b30);
+}
 .ocr-text {
   flex: 1;
   min-height: 0;
@@ -379,8 +400,8 @@
   background: var(--color-bg-primary, #fff);
   color: var(--color-text-primary, #333);
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
 }
 .ocr-hint {
   padding: 4px 12px 6px;

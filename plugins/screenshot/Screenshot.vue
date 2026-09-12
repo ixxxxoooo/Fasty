@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { inject } from 'vue';
+import AppSelect from '@/components/common/AppSelect.vue';
 import { useScreenshotCapture } from './composables/useScreenshotCapture';
 import { useScreenshotHistory } from './composables/useScreenshotHistory';
 import { useScreenshotKeyboard } from './composables/useScreenshotKeyboard';
@@ -52,7 +53,19 @@ const {
   onOcrResizeStart,
 } = useScreenshotOcr();
 
-const { showSettings, historyDays, saveHistoryDays, clearHistory, loadSettings } = useScreenshotSettings({
+const {
+  showSettings,
+  historyDays,
+  afterCapture,
+  afterCaptureOptions,
+  editorPlacement,
+  editorPlacementOptions,
+  saveHistoryDays,
+  saveAfterCapture,
+  saveEditorPlacement,
+  clearHistory,
+  loadSettings,
+} = useScreenshotSettings({
   history,
   previewRecord,
   selectedIdx,
@@ -109,6 +122,26 @@ useScreenshotLifecycle({
         </div>
 
         <div v-if="showSettings" class="settings-panel">
+          <div class="s-row s-row-stack">
+            <span>{{ $t('screenshot.afterCapture') }}</span>
+            <AppSelect
+              v-model="afterCapture"
+              :options="afterCaptureOptions"
+              size="sm"
+              :menu-width="220"
+              @change="saveAfterCapture"
+            />
+          </div>
+          <div class="s-row s-row-stack">
+            <span>{{ $t('screenshot.editorPlacement') }}</span>
+            <AppSelect
+              v-model="editorPlacement"
+              :options="editorPlacementOptions"
+              size="sm"
+              :menu-width="220"
+              @change="saveEditorPlacement"
+            />
+          </div>
           <div class="s-row">
             <span>{{ $t('screenshot.retentionDays') }}</span><input
               v-model.number="historyDays"

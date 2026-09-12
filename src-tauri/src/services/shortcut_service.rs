@@ -207,31 +207,21 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         let app_clone = app.clone();
         std::thread::spawn(move || {
             let result = match cmd.as_str() {
-                "area" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_area(app_clone.clone(), None)),
-                "fullscreen" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None)),
-                "window" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_window(app_clone.clone(), None)),
+                "area" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_area(
+                    app_clone.clone(),
+                    None,
+                    Some(true),
+                )),
+                "fullscreen" => tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None, Some(true)),
+                ),
+                "window" => tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_window(app_clone.clone(), None, Some(true)),
+                ),
                 _ => return,
             };
-            if let Ok(res) = result {
-                if let Err(e) = crate::commands::screenshot::open_editor_window(
-                    &app_clone,
-                    &res.path,
-                    res.width,
-                    res.height,
-                    match (res.origin_x, res.origin_y, res.origin_w, res.origin_h) {
-                        (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
-                            Some(crate::services::editor_geometry::ContentAnchor {
-                                x,
-                                y,
-                                width: w,
-                                height: h,
-                            })
-                        }
-                        _ => None,
-                    },
-                ) {
-                    log::error!("{e}");
-                }
+            if let Err(e) = result {
+                log::error!("[screenshot] 快捷键截图失败: {e}");
             }
         });
         return;

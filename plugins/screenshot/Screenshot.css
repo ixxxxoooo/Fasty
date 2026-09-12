@@ -115,6 +115,11 @@
   padding: 3px 0;
   font-size: 10px;
   color: var(--color-text-secondary);
+  gap: var(--space-2);
+}
+.s-row-stack {
+  flex-direction: column;
+  align-items: stretch;
 }
 .s-input {
   width: 50px;

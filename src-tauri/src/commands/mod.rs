@@ -29,3 +29,4 @@ pub mod window;
 
 pub mod image_assets;
 pub mod image_pin;
+pub mod screenshot_overlay;

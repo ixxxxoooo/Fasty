@@ -3,10 +3,12 @@
 
 import type { Ref } from 'vue';
 import type { OcrBlock } from '@/types';
-import { onUnmounted, ref, shallowRef, watch } from 'vue';
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { translateTextToChinese } from '../screenshotBatchTranslate';
+import { isMostlyChinese } from '../screenshotTranslateUtils';
 
 export interface UseScreenshotOcrOptions {
   editFilePath: Ref<string>
@@ -15,12 +17,13 @@ export interface UseScreenshotOcrOptions {
 
 /**
  * OCR composable
- * 负责文字识别、结果面板、文字块高亮选中与复制
+ * 负责文字识别、结果面板、文字块高亮选中与复制、面板内快速翻译
  */
 export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
   const { editFilePath, showCopied } = options;
   const { t } = useI18n();
   let sequence = 0;
+  let translateSeq = 0;
   let disposed = false;
 
   const isOcrBusy = ref(false);
@@ -28,15 +31,29 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
   const ocrText = ref('');
   const ocrBlocks = shallowRef<OcrBlock[]>([]);
   const ocrSelected = ref<number[]>([]);
+  const isOcrTranslateBusy = ref(false);
+  const ocrTranslatedText = ref('');
+  const ocrShowTranslated = ref(false);
+  const ocrTranslateError = ref('');
+
+  /** 面板当前展示的文本（原文或译文） */
+  const ocrDisplayText = computed(() =>
+    ocrShowTranslated.value && ocrTranslatedText.value ? ocrTranslatedText.value : ocrText.value,
+  );
 
   watch(
     editFilePath,
     () => {
       sequence++;
+      translateSeq++;
       isOcrBusy.value = false;
       ocrPanelOpen.value = false;
       ocrText.value = '';
       ocrBlocks.value = [];
+      isOcrTranslateBusy.value = false;
+      ocrTranslatedText.value = '';
+      ocrShowTranslated.value = false;
+      ocrTranslateError.value = '';
     },
     { flush: 'sync' },
   );
@@ -80,6 +97,9 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
     ocrText.value = '';
     ocrBlocks.value = [];
     ocrSelected.value = [];
+    ocrTranslatedText.value = '';
+    ocrShowTranslated.value = false;
+    ocrTranslateError.value = '';
     try {
       const result = await fasty.ocr.recognize(editFilePath.value, ['zh-Hans', 'en']);
       if (disposed || request !== sequence)
@@ -113,6 +133,47 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
     }
   }
 
+  /** OCR 面板快速译中文；再点切回原文 */
+  async function translateOcrPanel(): Promise<void> {
+    const source = ocrText.value.trim();
+    if (!source || isOcrBusy.value || isOcrTranslateBusy.value)
+      return;
+
+    // 已有译文时切换原文/译文
+    if (ocrTranslatedText.value) {
+      ocrShowTranslated.value = !ocrShowTranslated.value;
+      ocrTranslateError.value = '';
+      return;
+    }
+
+    if (isMostlyChinese(source)) {
+      ocrTranslatedText.value = source;
+      ocrShowTranslated.value = true;
+      return;
+    }
+
+    const request = ++translateSeq;
+    isOcrTranslateBusy.value = true;
+    ocrTranslateError.value = '';
+    try {
+      const translated = await translateTextToChinese(source);
+      if (disposed || request !== translateSeq)
+        return;
+      ocrTranslatedText.value = (translated || source).trim();
+      ocrShowTranslated.value = true;
+    }
+    catch (e: unknown) {
+      if (disposed || request !== translateSeq)
+        return;
+      ocrTranslateError.value = t('screenshotEditor.translateFailed');
+      logger.error('screenshot-editor', 'OCR 面板翻译失败', e);
+    }
+    finally {
+      if (!disposed && request === translateSeq)
+        isOcrTranslateBusy.value = false;
+    }
+  }
+
   function copySelectedOcr() {
     const text = ocrSelected.value
       .map(idx => ocrBlocks.value[idx]?.text)
@@ -138,6 +199,7 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
   onUnmounted(() => {
     disposed = true;
     sequence++;
+    translateSeq++;
     onOcrResizeEnd();
   });
 
@@ -145,12 +207,17 @@ export function useScreenshotOcr(options: UseScreenshotOcrOptions) {
     isOcrBusy,
     ocrPanelOpen,
     ocrText,
+    ocrDisplayText,
     ocrBlocks,
     ocrSelected,
     ocrPanelWidth,
+    isOcrTranslateBusy,
+    ocrShowTranslated,
+    ocrTranslateError,
     onOcrResizeStart,
     runOcr,
     copyOcrText,
+    translateOcrPanel,
     toggleOcrSelect,
   };
 }

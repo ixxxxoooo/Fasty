@@ -28,12 +28,15 @@ function setup() {
     currentColor: ref('red'),
     currentLineWidth: ref(2),
     currentFontSize: ref(16),
+    currentArrowStyle: ref('tapered'),
     shapes: ref([]),
     isDrawing: ref(false),
     currentShape: ref(null),
     stepCounter: ref(0),
+    selectedShapeIndex: ref(-1),
     pushUndo: vi.fn(),
     drawShape: vi.fn(),
+    paintShapesToContext: vi.fn(),
   };
   const wrapper = mount(
     defineComponent({
@@ -67,13 +70,15 @@ function setup() {
 
 describe('screenshot canvas rendering', () => {
   it('coalesces pointer updates without reallocating an unchanged canvas', () => {
-    const { api, wrapper, context, setWidth, setHeight } = setup();
+    const { api, wrapper, context, setWidth, setHeight, shapes } = setup();
     api.redrawCanvas();
     api.redrawCanvas();
     api.redrawCanvas();
     expect(context.drawImage).not.toHaveBeenCalled();
     paint();
+    // jsdom 无离屏 2d：仅绘制原图一次，标注走降级直绘
     expect(context.drawImage).toHaveBeenCalledOnce();
+    expect(shapes.paintShapesToContext).toHaveBeenCalled();
     api.redrawCanvas();
     paint();
     expect(context.drawImage).toHaveBeenCalledTimes(2);
