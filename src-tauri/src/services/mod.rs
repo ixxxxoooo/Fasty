@@ -29,5 +29,6 @@ pub mod ocr_service;
 
 pub mod editor_geometry;
 pub mod exchange_rates;
+pub mod reminder_service;
 pub mod screenshot_capture;
 pub mod unit_convert;

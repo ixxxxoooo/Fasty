@@ -52,5 +52,9 @@ meval = "0.2"
 macos-accessibility-client = "0.0.2"
 core-foundation = "0.9"
 
+# macOS 通知需直接设置 app_icon（_identityImage），notify-rust 未暴露该能力
+[target.'cfg(target_os = "macos")'.dependencies]
+mac-notification-sys = "0.6"
+
 [dev-dependencies]
 tempfile = "3"

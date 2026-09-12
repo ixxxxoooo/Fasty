@@ -98,17 +98,105 @@ fn ensure_notification_application() {
     }
 }
 
+/// 解析 Fasty 应用图标路径（用于系统通知左侧 identity 图标）
+///
+/// 开发态从终端拉起时，系统会把通知归属到 Terminal，标题旁显示终端图标；
+/// 通过 mac-notification-sys 的 `app_icon`（ObjC `_identityImage`）覆盖为 Fasty 图标。
+fn resolve_app_notification_icon() -> Option<String> {
+    use std::path::PathBuf;
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    // 开发编译：src-tauri/icons/
+    candidates.push(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/icons/icon.icns"
+    )));
+    candidates.push(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/icons/icon.png"
+    )));
+
+    // 打包态：.app/Contents/Resources/
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(macos_dir) = exe.parent() {
+            if macos_dir.file_name().and_then(|n| n.to_str()) == Some("MacOS") {
+                if let Some(contents) = macos_dir.parent() {
+                    let resources = contents.join("Resources");
+                    candidates.push(resources.join("icon.icns"));
+                    candidates.push(resources.join("icons/icon.icns"));
+                    candidates.push(resources.join("icon.png"));
+                }
+            }
+            candidates.push(macos_dir.join("icons/icon.icns"));
+            candidates.push(macos_dir.join("icon.icns"));
+        }
+    }
+
+    candidates
+        .into_iter()
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// 尝试解析插件 logo（作为通知右侧 contentImage；文件不存在则忽略）
+fn resolve_plugin_notification_image(plugin_id: Option<&str>) -> Option<String> {
+    let plugin_id = plugin_id?;
+    if plugin_id.is_empty() {
+        return None;
+    }
+
+    use crate::services::plugin_manager::PluginManager;
+    use std::path::PathBuf;
+
+    let dirs = [
+        PluginManager::user_plugins_dir().join(plugin_id),
+        PluginManager::builtin_plugins_dir().join(plugin_id),
+    ];
+
+    for dir in dirs {
+        for name in ["logo.png", "logo.jpg", "icon.png", "icon.icns"] {
+            let path: PathBuf = dir.join(name);
+            if path.is_file() {
+                return Some(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
+}
+
 /// 弹出系统通知
 #[tauri::command]
 pub fn show_notification(title: String, body: String) -> Result<(), String> {
     ensure_notification_application();
-    notify_rust::Notification::new()
-        .summary(&title)
-        .body(&body)
-        .appname("Fasty")
-        .show()
-        .map_err(|e| format!("发送通知失败: {e}"))?;
-    Ok(())
+
+    #[cfg(target_os = "macos")]
+    {
+        let icon = resolve_app_notification_icon();
+        let mut notification = mac_notification_sys::Notification::new();
+        notification
+            .title(&title)
+            .message(&body)
+            .asynchronous(true);
+        if let Some(ref path) = icon {
+            notification.app_icon(path);
+        }
+        notification
+            .send()
+            .map_err(|e| format!("发送通知失败: {e}"))?;
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        notify_rust::Notification::new()
+            .summary(&title)
+            .body(&body)
+            .appname("Fasty")
+            .show()
+            .map_err(|e| format!("发送通知失败: {e}"))?;
+        Ok(())
+    }
 }
 
 /// 获取特殊目录路径
@@ -423,34 +511,84 @@ pub fn show_notification_with_id(
 ) -> Result<(), String> {
     use tauri::Emitter;
     let nid = notification_id.clone();
+    let pid = plugin_id.clone();
     let app2 = app.clone();
 
-    // macOS 通知（notify-rust 支持回调有限，使用 osascript 的方案或简化处理）
-    // 简化方案：发送通知并立即设置一个超时检测
     ensure_notification_application();
-    notify_rust::Notification::new()
-        .summary(&title)
-        .body(&body)
-        .appname("Fasty")
-        .action("click", "打开")
-        .show()
-        .map_err(|e| format!("发送通知失败: {e}"))
-        .map(|handle| {
-            // 在单独线程等待通知交互
-            std::thread::spawn(move || {
-                handle.wait_for_action(|action| {
-                    match action {
-                        "click" | "__closed" | "default" => {
-                            let _ = app2.emit("notification-click", serde_json::json!({
-                                "id": nid,
-                                "pluginId": plugin_id,
-                                "action": action,
-                            }));
+
+    #[cfg(target_os = "macos")]
+    {
+        let app_icon = resolve_app_notification_icon();
+        let plugin_image = resolve_plugin_notification_image(plugin_id.as_deref());
+
+        // 在单独线程等待用户交互，避免阻塞主线程
+        std::thread::spawn(move || {
+            let mut notification = mac_notification_sys::Notification::new();
+            notification
+                .title(&title)
+                .message(&body)
+                .main_button(mac_notification_sys::MainButton::SingleAction("打开"))
+                .wait_for_click(true);
+            if let Some(ref path) = app_icon {
+                notification.app_icon(path);
+            }
+            // 有插件 logo 时放到右侧缩略图，与左侧应用图标区分
+            if let Some(ref path) = plugin_image {
+                notification.content_image(path);
+            }
+
+            let action = match notification.send() {
+                Ok(mac_notification_sys::NotificationResponse::Click) => "default",
+                Ok(mac_notification_sys::NotificationResponse::ActionButton(_)) => "click",
+                Ok(mac_notification_sys::NotificationResponse::CloseButton(_))
+                | Ok(mac_notification_sys::NotificationResponse::None)
+                | Ok(mac_notification_sys::NotificationResponse::Reply(_)) => "__closed",
+                Err(e) => {
+                    log::warn!("等待通知交互失败: {e}");
+                    return;
+                }
+            };
+
+            let _ = app2.emit(
+                "notification-click",
+                serde_json::json!({
+                    "notificationId": nid,
+                    "pluginId": pid,
+                    "action": action,
+                }),
+            );
+        });
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        notify_rust::Notification::new()
+            .summary(&title)
+            .body(&body)
+            .appname("Fasty")
+            .action("click", "打开")
+            .show()
+            .map_err(|e| format!("发送通知失败: {e}"))
+            .map(|handle| {
+                std::thread::spawn(move || {
+                    handle.wait_for_action(|action| {
+                        match action {
+                            "click" | "__closed" | "default" => {
+                                let _ = app2.emit(
+                                    "notification-click",
+                                    serde_json::json!({
+                                        "notificationId": nid,
+                                        "pluginId": pid,
+                                        "action": action,
+                                    }),
+                                );
+                            }
+                            _ => {}
                         }
-                        _ => {}
-                    }
+                    });
                 });
-            });
-        })?;
-    Ok(())
+            })?;
+        Ok(())
+    }
 }

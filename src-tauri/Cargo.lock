@@ -1470,6 +1470,7 @@ dependencies = [
  "global-hotkey",
  "image",
  "log",
+ "mac-notification-sys",
  "macos-accessibility-client",
  "meval",
  "notify",

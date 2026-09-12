@@ -20,6 +20,7 @@ import {
   onPluginEnter,
   onPluginOut,
   onPluginRedirect,
+  onReminderFired,
   onScreenshotHistoryUpdated,
   onSettingChanged,
   onSpeedTestProgress,
@@ -149,6 +150,13 @@ export const fasty = {
   registerBackgroundTask: api('registerBackgroundTask'),
   startBackgroundTasks: api('startBackgroundTasks'),
   stopBackgroundTasks: api('stopBackgroundTasks'),
+
+  // 通用定时提醒（插件注册，宿主到点通知）
+  reminders: {
+    schedule: api('reminders.schedule'),
+    cancel: api('reminders.cancel'),
+    list: api('reminders.list'),
+  },
 
   // 工具 API
   tools: {
@@ -335,6 +343,7 @@ export const fasty = {
   onClipboardChange,
   onPluginRedirect,
   onNotificationClick,
+  onReminderFired,
   onSpeedTestProgress,
   onWindowShown,
   onSettingChanged,

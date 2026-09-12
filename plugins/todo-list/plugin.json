@@ -3,20 +3,21 @@
   "name": "ToDo 待办",
   "main": "TodoList.vue",
   "logo": "logo.png",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "ixxxxoooo",
-  "description": "轻量待办清单，支持分组、优先级和快速添加",
+  "description": "待办清单：侧栏清单、卡片/看板视图、优先级、截止与提前提醒",
   "category": "utility",
   "permissions": [],
   "pluginSetting": {
-    "height": 500
+    "height": 560,
+    "width": 720
   },
   "features": [
     {
       "code": "list",
-      "explain": "管理待办事项",
+      "explain": "管理待办事项与到期提醒",
       "icon": "check-square",
-      "cmds": ["ToDo 待办", "待办", "todo", "任务", "清单", "task"]
+      "cmds": ["ToDo 待办", "待办", "todo", "任务", "清单", "task", "提醒"]
     }
   ]
 }

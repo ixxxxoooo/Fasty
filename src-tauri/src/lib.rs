@@ -448,6 +448,7 @@ pub fn run() {
                 }).await;
 
                 services::background_worker::init_background_workers(app_handle.clone());
+                services::reminder_service::init_reminder_service(app_handle.clone());
                 services::web_quick::sync_search_index();
                 // 按用户禁用列表过滤系统控制命令索引
                 services::system_control_index::sync_search_index();
@@ -659,6 +660,10 @@ pub fn run() {
             start_background_tasks,
             stop_background_tasks,
             list_background_tasks,
+            // ═══ 通用定时提醒 (3) ═══
+            commands::reminder::reminder_schedule,
+            commands::reminder::reminder_cancel,
+            commands::reminder::reminder_list,
             // ═══ 网页快开 (3) ═══
             commands::web_quick::list_web_quick_features,
             commands::web_quick::sync_web_quick_features,

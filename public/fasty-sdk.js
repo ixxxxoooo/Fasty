@@ -158,6 +158,13 @@
       writeBinary: function (path, base64Data) { return callApi('fs.writeBinary', [path, base64Data]); },
     },
 
+    // ─── reminders ───
+    reminders: {
+      schedule: function (id, fireAt, title, body) { return callApi('reminders.schedule', [id, fireAt, title, body]); },
+      cancel: function (id) { return callApi('reminders.cancel', [id]); },
+      list: function () { return callApi('reminders.list', []); },
+    },
+
     // ─── tools ───
     tools: {
       formatJson: function (input, indent) { return callApi('tools.formatJson', [input, indent]); },
@@ -421,6 +428,7 @@
     onSubInputChange: function (callback) { return addEventListener('sub-input-change', callback); },
     onBackgroundTaskTick: function (callback) { return addEventListener('background-task-tick', callback); },
     onNotificationClick: function (callback) { return addEventListener('notification-click', callback); },
+    onReminderFired: function (callback) { return addEventListener('reminder-fired', callback); },
     onPluginShortcutTriggered: function (callback) { return addEventListener('plugin-shortcut-triggered', callback); },
     onWsMessage: function (callback) { return addEventListener('ws-message', callback); },
     onSseEvent: function (callback) { return addEventListener('sse-event', callback); },

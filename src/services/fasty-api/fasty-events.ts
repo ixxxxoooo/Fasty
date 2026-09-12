@@ -60,9 +60,23 @@ export async function onPluginRedirect(
 
 /** 监听系统通知点击事件 */
 export async function onNotificationClick(
-  callback: (payload: { notificationId: string }) => void,
+  callback: (payload: { notificationId: string, pluginId?: string, action?: string }) => void,
 ): Promise<UnlistenFn> {
-  return listen<{ notificationId: string }>('notification-click', (event) => {
+  return listen<{ notificationId: string, pluginId?: string, action?: string }>('notification-click', (event) => {
+    const raw = event.payload as { notificationId?: string, id?: string, pluginId?: string, action?: string };
+    callback({
+      notificationId: raw.notificationId ?? raw.id ?? '',
+      pluginId: raw.pluginId,
+      action: raw.action,
+    });
+  });
+}
+
+/** 监听系统定时提醒触发事件 */
+export async function onReminderFired(
+  callback: (payload: { pluginId: string, id: string, fireAt: number }) => void,
+): Promise<UnlistenFn> {
+  return listen<{ pluginId: string, id: string, fireAt: number }>('reminder-fired', (event) => {
     callback(event.payload);
   });
 }

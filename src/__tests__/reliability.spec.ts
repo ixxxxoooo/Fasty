@@ -148,6 +148,7 @@ describe('reliability regressions', () => {
       'download-progress',
       'speed-test-progress',
       'notification-click',
+      'reminder-fired',
     ]) {
       expect(await canForwardPluginEvent('a', event, { pluginId: 'a' })).toBe(true);
       expect(await canForwardPluginEvent('a', event, { pluginId: 'b' })).toBe(false);

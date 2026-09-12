@@ -112,6 +112,20 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
         CREATE INDEX IF NOT EXISTS idx_plugin_data_pid
             ON plugin_data(plugin_id);
 
+        -- 通用定时提醒表（系统能力，由插件注册）
+        CREATE TABLE IF NOT EXISTS reminders (
+            plugin_id TEXT NOT NULL,
+            reminder_id TEXT NOT NULL,
+            fire_at INTEGER NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL DEFAULT '',
+            fired INTEGER NOT NULL DEFAULT 0,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (plugin_id, reminder_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_reminders_due
+            ON reminders(fired, fire_at);
+
         -- 离线简明词典表：0 常驻内存，基于 B-Tree 索引极速点查
         CREATE TABLE IF NOT EXISTS dictionary (
             word TEXT PRIMARY KEY,
@@ -124,6 +138,7 @@ fn init_schema(conn: &Connection) -> SqliteResult<()> {
     )?;
     migrate_plugins_table(conn)?;
     migrate_clipboard_table(conn)?;
+    migrate_reminders_table(conn)?;
     // 迁移完成后创建依赖迁移字段的索引
     create_post_migration_indexes(conn)?;
     init_clipboard_fts(conn)?;
@@ -167,6 +182,27 @@ fn migrate_plugins_table(conn: &Connection) -> SqliteResult<()> {
             [],
         )?;
     }
+    Ok(())
+}
+
+/// 迁移 reminders 表（兼容旧库：若不存在则创建）
+fn migrate_reminders_table(conn: &Connection) -> SqliteResult<()> {
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS reminders (
+            plugin_id TEXT NOT NULL,
+            reminder_id TEXT NOT NULL,
+            fire_at INTEGER NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL DEFAULT '',
+            fired INTEGER NOT NULL DEFAULT 0,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (plugin_id, reminder_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_reminders_due
+            ON reminders(fired, fire_at);
+        ",
+    )?;
     Ok(())
 }
 

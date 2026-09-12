@@ -1,5 +1,5 @@
 // @author ixxxxoooo
-// ToDo 到期提醒 — 定时轮询与通知点击回调
+// ToDo 提醒生命周期 — 对账系统 reminders、监听触发与通知点击（无本地轮询）
 
 import type { Ref } from 'vue';
 import type { TodoItem } from '../types';
@@ -7,7 +7,7 @@ import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { REMINDER_CHECK_INTERVAL_MS } from '../constants';
+import { cancelTodoReminder, reconcileTodoReminders } from '../todoReminders';
 
 interface UseTodoRemindersOptions {
   items: Ref<TodoItem[]>
@@ -20,60 +20,77 @@ export function useTodoReminders(options: UseTodoRemindersOptions) {
   const { items, saveData, loadData, focusInput } = options;
   const { t } = useI18n();
 
-  /** 提醒检查定时器 */
-  let reminderTimer: ReturnType<typeof setInterval> | null = null;
-  /** 通知点击监听取消函数 */
-  let notifyUnlisten: (() => void) | null = null;
+  const cleanups: (() => void)[] = [];
 
   /**
-   * 检查到期项并发送系统通知
-   * 仅在到期时刻到达且未提醒时触发一次
+   * 宿主提醒已触发：标记 reminded，避免重复业务态
    */
-  async function checkReminders(): Promise<void> {
-    const now = Date.now();
-    for (const item of items.value) {
-      if (item.done || !item.dueAt || item.reminded)
-        continue;
-      if (now >= item.dueAt) {
-        try {
-          await fasty.showNotificationWithId(t('todoList.reminderTitle'), item.text, `todo-${item.id}`);
-          item.reminded = true;
-          saveData();
-        }
-        catch (e: unknown) {
-          logger.debug('todo-list', '发送到期提醒通知失败', e);
-        }
-      }
+  function onReminderFired(payload: { pluginId: string, id: string, fireAt: number }): void {
+    if (payload.pluginId && payload.pluginId !== 'todo-list')
+      return;
+    const item = items.value.find(i => i.id === payload.id);
+    if (!item)
+      return;
+    if (!item.reminded) {
+      item.reminded = true;
+      saveData();
     }
   }
 
-  onMounted(async () => {
+  /**
+   * 通知点击：标记完成并取消系统提醒
+   */
+  function onNotifyClick(payload: { notificationId: string, pluginId?: string }): void {
+    if (payload.pluginId && payload.pluginId !== 'todo-list')
+      return;
+    const nid = payload.notificationId;
+    if (!nid)
+      return;
+    const item = items.value.find(i => i.id === nid);
+    if (item && !item.done) {
+      item.done = true;
+      item.reminded = true;
+      saveData();
+      void cancelTodoReminder(item.id);
+    }
+  }
+
+  onMounted(() => {
+    // 数据已在 useTodoData 同步 hydrate；此处再拉一次防止 PluginView 晚到写入
     loadData();
     focusInput();
 
-    // 每 15 秒检查一次到期项
-    reminderTimer = setInterval(checkReminders, REMINDER_CHECK_INTERVAL_MS);
-    void checkReminders();
-
-    // 监听通知点击事件 — 标记对应待办为已完成
-    notifyUnlisten = await fasty.onNotificationClick((payload) => {
-      const nid = (payload as { notificationId: string }).notificationId;
-      if (nid.startsWith('todo-')) {
-        const todoId = nid.replace('todo-', '');
-        const item = items.value.find(i => i.id === todoId);
-        if (item && !item.done) {
-          item.done = true;
-          item.reminded = true;
+    void (async () => {
+      try {
+        const changed = await reconcileTodoReminders(items.value, t('todoList.reminderTitle'));
+        if (changed)
           saveData();
-        }
       }
-    });
+      catch (e: unknown) {
+        logger.debug('todo-list', '提醒对账失败', e);
+      }
+    })();
+
+    void (async () => {
+      try {
+        const unFired = await fasty.onReminderFired(onReminderFired);
+        cleanups.push(unFired);
+      }
+      catch (e: unknown) {
+        logger.debug('todo-list', '注册 reminder-fired 监听失败', e);
+      }
+
+      try {
+        const unClick = await fasty.onNotificationClick(onNotifyClick);
+        cleanups.push(unClick);
+      }
+      catch (e: unknown) {
+        logger.debug('todo-list', '注册通知点击监听失败', e);
+      }
+    })();
   });
 
   onUnmounted(() => {
-    if (reminderTimer)
-      clearInterval(reminderTimer);
-    if (notifyUnlisten)
-      notifyUnlisten();
+    cleanups.forEach(fn => fn());
   });
 }

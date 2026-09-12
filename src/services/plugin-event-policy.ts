@@ -11,6 +11,7 @@ const OWNED_EVENTS = new Set([
   'background-task-tick',
   'plugin-shortcut-triggered',
   'notification-click',
+  'reminder-fired',
 ]);
 const STREAM_EVENTS = new Set([
   'ws-message',

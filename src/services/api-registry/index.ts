@@ -25,6 +25,7 @@ import { mediaApi, mediaSdkMethods } from './categories/media';
 import { networkApi, networkSdkMethods } from './categories/network';
 import { pluginApi, pluginSdkMethods } from './categories/plugin';
 import { pluginPerfApi, pluginPerfSdkMethods } from './categories/pluginPerf';
+import { remindersApi, remindersSdkMethods } from './categories/reminders';
 import { screenApi, screenSdkMethods } from './categories/screen';
 import { screenshotApi, screenshotSdkMethods } from './categories/screenshot';
 import { settingsApi, settingsSdkMethods } from './categories/settings';
@@ -55,6 +56,7 @@ export const API_REGISTRY: Record<string, ApiDefinition> = {
   ...fsApi,
   ...networkApi,
   ...pluginApi,
+  ...remindersApi,
   ...toolsApi,
   ...hardwareApi,
   ...mediaApi,
@@ -85,6 +87,7 @@ export const SDK_METHODS: SdkMethodMeta[] = [
   ...fsSdkMethods,
   ...networkSdkMethods,
   ...pluginSdkMethods,
+  ...remindersSdkMethods,
   ...toolsSdkMethods,
   ...fsEnhancedSdkMethods,
   ...clipboardEnhancedSdkMethods,

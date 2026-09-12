@@ -16,6 +16,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
 import { logger } from '@/utils/logger';
 import { openPluginPage } from '@/utils/openPlugin';
+import { useHostReminders } from './useHostReminders';
 
 /** 已知无外壳插件（manifest 未加载时的兜底） */
 const BARE_FALLBACK_IDS = new Set(['desktop-pet', 'sticky-notes']);
@@ -77,6 +78,9 @@ export function useAppBootstrap() {
   const route = useRoute();
   const settingsStore = useSettingsStore();
   const pluginsStore = usePluginsStore();
+
+  // 宿主级提醒兜底（插件关闭时仍写回 Todo 状态）
+  useHostReminders();
 
   const isPin = computed(() => route.path === '/pin');
   const isScreenshotEditor = computed(() => route.path === '/screenshot-editor');

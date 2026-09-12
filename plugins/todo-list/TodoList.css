@@ -1,317 +1,763 @@
+/* @author ixxxxoooo */
+/* ToDo 待办 — 侧栏 + 卡片 / 看板（对齐 Fasty / memo 中性侧栏，accent 仅作点缀） */
+
 .todo-list {
   display: flex;
-  flex-direction: column;
   height: 100%;
   overflow: hidden;
-  padding: 10px;
-  gap: 8px;
-}
-.add-bar {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.add-input {
-  flex: 1;
-  padding: 7px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 12px;
   background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-  min-width: 0;
-}
-.add-input:focus {
-  border-color: var(--color-accent);
-}
-.new-group-wrap {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-.new-group-input {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  outline: none;
-}
-.mini-btn {
-  padding: 4px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.mini-btn:hover {
-  background: var(--color-bg-tertiary);
-}
-.mini-btn.primary {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-.mini-btn.danger {
-  border-color: var(--color-error);
-  color: var(--color-error);
-}
-.add-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.add-btn:hover:not(:disabled) {
-  opacity: 0.9;
-}
-.add-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.filter-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
+  user-select: none;
 }
 
-.filter-spacer {
-  flex: 1;
+/* ── 标题栏搜索（Teleport） ── */
+.todo-header-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 160px;
+  max-width: 240px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
 }
-.ftab {
-  padding: 3px 8px;
+
+.todo-header-search-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.todo-header-search-input {
+  flex: 1;
+  min-width: 0;
   border: none;
-  border-radius: 10px;
   background: transparent;
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
+  outline: none;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  user-select: text;
 }
-.ftab:hover {
-  background: var(--color-bg-tertiary);
-}
-.ftab.active {
-  background: var(--color-accent);
-  color: #fff;
-}
-.overdue-badge {
-  font-size: 9px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-error) 12%, transparent);
-  color: var(--color-error);
-  font-weight: 600;
-}
-.clear-btn {
-  padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font-size: 9px;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-}
-.clear-btn:hover {
-  color: var(--color-error);
-  border-color: var(--color-error);
-}
-.list {
-  flex: 1;
+
+/* ── 侧栏（与 memo / hosts 一致：中性次级底，不用 accent 染色） ── */
+.todo-list .todo-sidebar {
+  width: 148px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px;
+  background: var(--color-bg-secondary);
+  border-right: 1px solid var(--color-border-light);
   overflow-y: auto;
+}
+
+.todo-list .sidebar-section {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.group-head {
+
+.todo-list .sidebar-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--color-border-light);
+}
+
+.todo-list .sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
   font-size: 10px;
   font-weight: 600;
   color: var(--color-text-tertiary);
-  padding: 6px 4px 2px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  letter-spacing: 0.02em;
 }
-.group-count {
-  font-size: 9px;
-  color: var(--color-text-quaternary, var(--color-text-tertiary));
-}
-.item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  transition: background 0.1s;
-}
-.item:hover {
-  background: var(--color-bg-tertiary);
-}
-.item.done {
-  opacity: 0.5;
-}
-.item.overdue {
-  background: color-mix(in srgb, var(--color-error) 5%, transparent);
-}
-.check-btn {
+
+.todo-list .sidebar-add {
   width: 20px;
   height: 20px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 50%;
+  border: none;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  transition: all 0.12s;
 }
-.item.done .check-btn {
-  border-color: var(--color-success);
-  background: var(--color-success);
-  color: #fff;
-}
-.check-btn:hover {
-  border-color: var(--color-accent);
-}
-.item-text {
-  flex: 1;
-  font-size: 12px;
+
+.todo-list .sidebar-add:hover {
+  background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
-  cursor: default;
+}
+
+.todo-list .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm, 12px);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+}
+
+.todo-list .nav-item:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+/* 选中：主底 + 轻边框，文字保持主色；图标用 accent 点缀（对齐 memo） */
+.todo-list .nav-item.active {
+  background: var(--color-bg-primary);
+  border-color: var(--color-border-light);
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold, 600);
+  box-shadow: var(--shadow-sm);
+}
+
+.todo-list .nav-item.active .nav-icon {
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+.todo-list .nav-item.warn.active {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-bg-primary));
+  border-color: color-mix(in srgb, var(--color-error) 22%, var(--color-border-light));
+}
+
+.todo-list .nav-item.warn.active .nav-icon {
+  color: var(--color-error);
+}
+
+.todo-list .nav-icon {
+  flex-shrink: 0;
+  opacity: 0.85;
+  color: inherit;
+}
+
+.todo-list .nav-label {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.item.done .item-text {
-  text-decoration: line-through;
+
+.todo-list .nav-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-tertiary);
 }
-.pri {
-  margin-right: 4px;
+
+.todo-list .nav-item.active .nav-count {
+  color: inherit;
+  opacity: 0.75;
 }
-.edit-input {
-  flex: 1;
-  padding: 2px 6px;
-  border: 1px solid var(--color-accent);
-  border-radius: 3px;
-  font-size: 12px;
+
+.todo-list .nav-create {
+  padding: 2px 4px 6px;
+}
+
+.todo-list .nav-create-input {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
+  font-size: var(--text-xs, 11px);
   outline: none;
+  user-select: text;
+}
+
+.todo-list .nav-create-input:focus {
+  border-color: var(--color-accent);
+}
+
+/* ── 主区 ── */
+.todo-list .todo-main {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-secondary);
 }
-.due-chip {
-  display: inline-flex;
+
+.todo-list .todo-main-bar {
+  display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
-  border: none;
-  border-radius: 8px;
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-secondary);
-  font-size: 9px;
-  cursor: pointer;
+  gap: 8px;
+  padding: 10px 12px 6px;
   flex-shrink: 0;
-  white-space: nowrap;
 }
-.due-chip.overdue {
-  background: color-mix(in srgb, var(--color-error) 12%, transparent);
-  color: var(--color-error);
+
+.todo-list .todo-main-title {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
   font-weight: 600;
+  color: var(--color-text-primary);
 }
-.due-chip.due-today {
-  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  color: var(--color-warning);
+
+.todo-list .todo-main-actions {
+  display: flex;
+  gap: 2px;
 }
-.icon-btn {
-  width: 20px;
-  height: 20px;
+
+.todo-list .view-btn {
+  width: 28px;
+  height: 28px;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transition: opacity 0.1s;
+}
+
+.todo-list .view-btn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.todo-list .view-btn.active {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+/* ── 添加条 ── */
+.todo-list .todo-composer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 8px;
+  padding: 6px 8px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.04));
   flex-shrink: 0;
 }
-.item:hover .icon-btn,
-.icon-btn.active {
-  opacity: 1;
+
+.todo-list .priority-picker {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
 }
-.icon-btn:hover {
+
+.todo-list .pri-dot {
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+
+.todo-list .pri-dot:hover,
+.todo-list .pri-dot.active {
   background: var(--color-bg-tertiary);
+  border-color: var(--color-border);
 }
-.icon-btn.del:hover {
-  background: var(--color-error);
-  color: #fff;
+
+.todo-list .pri-dot-inner {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
 }
-.due-panel {
+
+.todo-list .composer-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 13px;
+  color: var(--color-text-primary);
+  user-select: text;
+}
+
+.todo-list .composer-add {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s;
+}
+
+.todo-list .composer-add:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.todo-list .composer-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.todo-list .todo-inline-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+}
+
+.todo-list .todo-inline-search .search-icon {
+  color: var(--color-text-tertiary);
+}
+
+.todo-list .todo-inline-search .search-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  user-select: text;
+}
+
+/* ── 卡片列表 ── */
+.todo-list .todo-cards {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  margin: 2px 0 6px;
-  background: var(--color-bg-secondary);
-  border-radius: var(--radius-sm);
+  gap: 8px;
 }
-.due-presets {
+
+.todo-list .task-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.todo-list .task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgb(0 0 0 / 0.04));
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+  cursor: default;
+}
+
+.todo-list .task-card:hover {
+  border-color: var(--color-border);
+}
+
+.todo-list .task-card.selected {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-primary));
+  box-shadow: var(--shadow-sm);
+}
+
+.todo-list .task-card.done {
+  opacity: 0.72;
+}
+
+.todo-list .task-card.overdue {
+  border-color: color-mix(in srgb, var(--color-error) 35%, var(--color-border-light));
+}
+
+.todo-list .task-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-on-accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+
+.todo-list .task-check.checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.todo-list .task-check:hover {
+  border-color: var(--color-text-tertiary);
+}
+
+.todo-list .task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.todo-list .task-text {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+  cursor: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.todo-list .task-card.done .task-text {
+  text-decoration: line-through;
+  color: var(--color-text-tertiary);
+}
+
+.todo-list .task-pri {
+  margin-right: 4px;
+}
+
+.todo-list .task-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.due-preset-btn {
-  padding: 3px 8px;
+
+.todo-list .task-edit {
+  width: 100%;
+  padding: 2px 6px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base, 13px);
   background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  outline: none;
+  user-select: text;
+}
+
+.todo-list .task-edit:focus {
+  border-color: var(--color-accent);
+}
+
+.todo-list .due-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
   font-size: 10px;
   cursor: pointer;
 }
-.due-preset-btn:hover {
+
+.todo-list .due-chip.overdue {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.todo-list .due-chip.due-today {
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  color: var(--color-warning);
+}
+
+.todo-list .task-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.todo-list .task-card:hover .task-actions,
+.todo-list .task-card.selected .task-actions {
+  opacity: 1;
+}
+
+.todo-list .icon-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.todo-list .icon-btn.visible {
+  opacity: 1;
+}
+
+.todo-list .icon-btn:hover {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.todo-list .icon-btn.active {
+  color: var(--color-accent);
+}
+
+.todo-list .icon-btn.del:hover {
+  background: var(--color-error);
+  color: var(--color-on-accent);
+}
+
+/* ── 提醒面板 ── */
+.todo-list .due-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  margin: 0 2px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+}
+
+.todo-list .due-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+}
+
+.todo-list .due-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.todo-list .due-preset-btn {
+  padding: 3px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.todo-list .due-preset-btn:hover {
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
-.due-custom {
+
+.todo-list .due-preset-btn.active {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.todo-list .due-preset-btn.snooze:hover {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.todo-list .due-custom {
   display: flex;
   gap: 4px;
   align-items: center;
 }
-.due-input {
+
+.todo-list .due-input {
   flex: 1;
   min-width: 0;
   padding: 3px 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
+  background: var(--color-bg-secondary);
   color: var(--color-text-primary);
   font-size: 10px;
+  user-select: text;
 }
-.empty {
-  text-align: center;
-  padding: 30px;
+
+.todo-list .mini-btn {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.todo-list .mini-btn.primary {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.todo-list .mini-btn.danger {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+/* ── 看板 ── */
+.todo-list .todo-board {
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  gap: 10px;
+  padding: 4px 12px 12px;
+}
+
+.todo-list .board-col {
+  width: 220px;
+  min-width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--color-bg-primary) 70%, var(--color-bg-secondary));
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.todo-list .board-col-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-bg-primary);
+}
+
+.todo-list .board-col-title {
   font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-list .board-col-count {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.todo-list .board-col-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.todo-list .board-col-deco {
+  color: var(--color-text-tertiary);
+  opacity: 0.5;
+}
+
+.todo-list .board-quick-add {
+  padding: 8px 8px 0;
+}
+
+.todo-list .board-quick-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm, 12px);
+  outline: none;
+  user-select: text;
+}
+
+.todo-list .board-quick-input:focus {
+  border-color: var(--color-accent);
+}
+
+.todo-list .board-col-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.todo-list .board-empty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+/* 看板内卡片稍紧凑 */
+.todo-list .board-col .task-card {
+  padding: 10px;
+}
+
+/* ── 空状态 ── */
+.todo-list .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 48px 20px;
+  text-align: center;
+}
+
+.todo-list .empty-icon {
+  color: var(--color-text-tertiary);
+  opacity: 0.45;
+  margin-bottom: 4px;
+}
+
+.todo-list .empty-title {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.todo-list .empty-sub {
+  margin: 0;
+  font-size: 11px;
   color: var(--color-text-tertiary);
 }

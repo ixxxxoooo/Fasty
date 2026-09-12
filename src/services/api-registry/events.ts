@@ -12,6 +12,7 @@ export const FORWARDED_EVENTS = [
   'sub-input-change',
   'background-task-tick',
   'notification-click',
+  'reminder-fired',
   'plugin-shortcut-triggered',
   'ws-message',
   'sse-event',

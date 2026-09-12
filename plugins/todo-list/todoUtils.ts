@@ -1,9 +1,30 @@
 // @author ixxxxoooo
-// ToDo 待办纯函数工具 — 排序、到期判断与时间格式化
+// ToDo 待办纯函数工具 — 排序、到期判断、提醒时间与格式化
 
 import type { TodoItem } from './types';
 
-/** 到期 / 逾期状态 */
+/**
+ * 计算实际提醒触发时间
+ * 优先使用 snooze 写入的 remindAt，否则为 dueAt - remindBeforeMs
+ */
+export function getRemindAt(item: TodoItem): number | undefined {
+  if (item.remindAt != null && Number.isFinite(item.remindAt))
+    return item.remindAt;
+  if (!item.dueAt)
+    return undefined;
+  const before = item.remindBeforeMs ?? 0;
+  return item.dueAt - Math.max(0, before);
+}
+
+/** 是否已到提醒触发点（未完成且未提醒） */
+export function isReminderDue(item: TodoItem): boolean {
+  if (item.done || item.reminded)
+    return false;
+  const at = getRemindAt(item);
+  return at != null && Date.now() >= at;
+}
+
+/** 到期 / 逾期状态（相对截止时间） */
 export function isOverdue(item: TodoItem): boolean {
   return !item.done && !!item.dueAt && item.dueAt < Date.now();
 }
@@ -17,6 +38,11 @@ export function isDueToday(item: TodoItem): boolean {
   return (
     now.getFullYear() === due.getFullYear() && now.getMonth() === due.getMonth() && now.getDate() === due.getDate()
   );
+}
+
+/** 是否已设置提醒（有截止或独立提醒时间） */
+export function hasReminder(item: TodoItem): boolean {
+  return getRemindAt(item) != null;
 }
 
 /** 排序：未完成优先 → 逾期置顶 → 截止时间近优先 → 优先级高 → 新建在前 */
@@ -36,6 +62,21 @@ export function sortItems(list: TodoItem[]): TodoItem[] {
       return b.priority - a.priority;
     return b.createdAt - a.createdAt;
   });
+}
+
+/**
+ * 按分组聚合为有序 Map（避免 `__proto__` 等键污染普通对象）
+ */
+export function groupItems(list: TodoItem[]): Map<string, TodoItem[]> {
+  const map = new Map<string, TodoItem[]>();
+  for (const item of list) {
+    const key = item.group || '默认';
+    const bucket = map.get(key);
+    if (bucket)
+      bucket.push(item);
+    else map.set(key, [item]);
+  }
+  return map;
 }
 
 /**
@@ -62,7 +103,6 @@ export function formatDue(item: TodoItem, t: (key: string) => string): string {
   const hour = 60 * minute;
   const day = 24 * hour;
 
-  // 已逾期
   if (diff < 0) {
     if (abs < minute)
       return t('todoList.overdue');
@@ -73,7 +113,6 @@ export function formatDue(item: TodoItem, t: (key: string) => string): string {
     return `${t('todoList.overdue')} ${Math.max(1, Math.floor(abs / day))}${t('todoList.dayShort')}`;
   }
 
-  // 未来
   if (abs < minute)
     return t('todoList.justNow');
   if (abs < hour)
@@ -84,8 +123,16 @@ export function formatDue(item: TodoItem, t: (key: string) => string): string {
     return `${Math.max(1, Math.floor(abs / hour))}${t('todoList.hourShort')}`;
   }
 
-  // 超过一天显示绝对日期
   const d = new Date(item.dueAt);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * 计算进度百分比（0–100）
+ */
+export function calcProgress(done: number, total: number): number {
+  if (total <= 0)
+    return 0;
+  return Math.round((done / total) * 100);
 }
