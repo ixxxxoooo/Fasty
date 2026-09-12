@@ -10,6 +10,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use tauri::Manager;
 
+#[cfg(target_os = "macos")]
+use std::ffi::{c_char, c_int, c_void, CString};
+#[cfg(target_os = "macos")]
+use std::sync::OnceLock;
+
 /// 应用内窗口信息
 #[derive(Debug, Clone, Serialize)]
 pub struct AppWindowInfo {
@@ -236,7 +241,54 @@ fn collect_windows(app: &tauri::AppHandle) -> Vec<AppWindowInfo> {
     windows
 }
 
-/// 收集 Fasty 相关进程（主进程 + 子进程 + 名称匹配）
+#[cfg(target_os = "macos")]
+extern "C" {
+    /// 解析动态库符号（macOS libSystem 提供）
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+}
+
+/// RTLD_DEFAULT：在所有已加载镜像中查找符号
+#[cfg(target_os = "macos")]
+const RTLD_DEFAULT: *mut c_void = -2isize as *mut c_void;
+
+/// 查询进程的「责任进程」PID（macOS 私有 API）
+///
+/// WebKit 的 WebContent / Networking / GPU 辅助进程由 launchd 直接托管（ppid = 1），
+/// 名称与可执行路径均不含 "fasty"，既不是 Fasty 的子进程，也无法按名称匹配归因。
+/// 责任进程 API 会把这些辅助进程指回真正创建 WebView 的宿主 App，
+/// 从而可将其准确划入 Fasty 进程树，让性能监控真实反映多个窗口（如 GPT / DeepSeek）的内存与 CPU 增量。
+///
+/// 该符号未导出到 SDK stub，无法静态链接，故在运行时通过 `dlsym` 解析；不可用时返回 None 优雅降级。
+#[cfg(target_os = "macos")]
+fn responsible_pid(pid: u32) -> Option<u32> {
+    type ResponsibleFn = unsafe extern "C" fn(c_int) -> c_int;
+    static RESOLVED: OnceLock<Option<ResponsibleFn>> = OnceLock::new();
+
+    let func = match *RESOLVED.get_or_init(|| {
+        let name = CString::new("responsibility_get_pid_responsible_for_pid").ok()?;
+        let sym = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
+        if sym.is_null() {
+            log::warn!("[plugin_perf] responsibility API 不可用，WebKit 辅助进程将无法归因");
+            None
+        } else {
+            Some(unsafe { std::mem::transmute::<*mut c_void, ResponsibleFn>(sym) })
+        }
+    }) {
+        Some(f) => f,
+        None => return None,
+    };
+
+    let responsible = unsafe { func(pid as c_int) };
+    (responsible > 0).then_some(responsible as u32)
+}
+
+/// 非 macOS 平台：无责任进程 API，始终返回 None
+#[cfg(not(target_os = "macos"))]
+fn responsible_pid(_pid: u32) -> Option<u32> {
+    None
+}
+
+/// 收集 Fasty 相关进程（主进程 + 子进程 + 名称匹配 + 责任进程归因的 WebKit 辅助进程）
 fn collect_fasty_processes() -> Vec<ProcessInfo> {
     let mut sys = System::new();
     sys.refresh_processes(ProcessesToUpdate::All, true);
@@ -269,6 +321,14 @@ fn collect_fasty_processes() -> Vec<ProcessInfo> {
             .unwrap_or_default();
         if name.contains("fasty") || exe.contains("fasty") {
             keep.insert(*pid);
+        }
+        // WebKit 辅助进程由 launchd 托管，需按「责任进程」归因到 Fasty 主进程
+        if *pid != current {
+            if let Some(owner) = responsible_pid(pid.as_u32()) {
+                if owner == current.as_u32() {
+                    keep.insert(*pid);
+                }
+            }
         }
     }
 
@@ -487,5 +547,31 @@ pub fn close_app_window(label: String, app: tauri::AppHandle) -> Result<(), Stri
         Ok(())
     } else {
         Err(format!("窗口不存在: {label}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 责任进程 API 应能解析成功，并为当前进程返回有效 PID
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn responsible_pid_resolves_for_current_process() {
+        let owner = responsible_pid(std::process::id());
+        assert!(owner.is_some(), "责任进程 API 应能为当前进程返回有效 PID");
+        assert!(owner.unwrap() > 0);
+    }
+
+    /// 窗口分类保持稳定，避免改动影响插件归因
+    #[test]
+    fn classify_window_recognizes_browser_and_launcher() {
+        let (kind, plugin) = classify_window("fbrowser_ai_chatgpt");
+        assert_eq!(kind, "browser");
+        assert_eq!(plugin.as_deref(), Some("ai-portal"));
+
+        let (kind, plugin) = classify_window("launcher");
+        assert_eq!(kind, "launcher");
+        assert!(plugin.is_none());
     }
 }
