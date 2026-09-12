@@ -8,6 +8,8 @@ description: Fasty plugin development and architectural standards. Use whenever 
 > 本 Skill 是 Fasty 项目中新增、重构或审核插件时的**官方权威参考标准**。  
 > 任何插件开发必须严格遵循本规范。
 
+> **术语说明**：`plugin.json` 即插件的 manifest（清单文件），代码中的 `PluginManifest` 类型（`src/types/plugin.ts`）指代其结构。文件名用业务语义 `plugin.json`，类型/字段沿用行业通用术语 `manifest`，二者等价、不冲突。
+
 ---
 
 ## 核心架构原则：双轨制（Dual-Track）
@@ -46,6 +48,7 @@ plugins/{id}/
 - ✅ **仅允许单向依赖全局基础设施**：
   - 系统能力调用：`import { fasty } from '@/services/fasty-api'`
   - 通用 Composables：`@/composables/useKeyboard`、`@/composables/useMarkdown`、`@/composables/usePluginStorage` 等
+  - 公共 UI 组件：`@/components/*`（宿主公共 UI 组件，如 `AppSelect`、`CodeEditor`）；**内置插件可复用宿主公共 UI 组件**，但禁止直接依赖宿主业务组件
   - 多语言国际化：`const { t } = useI18n()`，词条在 `src/locales/zh-CN.ts` 与 `src/locales/en-US.ts` 同步注册
   - 图标库：`lucide-vue-next`，插件所用图标必须在 `src/utils/pluginIcons.ts` 中的 `pluginIconMap` 注册
   - 全局设计系统 Tokens：CSS 变量（`--color-bg-primary`、`--color-border` 等）
@@ -68,14 +71,15 @@ plugins/{id}/
 适用于社区第三方开发者独立分发、用户自主安装的插件包。
 
 1. **运行环境**：
-   - 必须运行在 `<iframe>` 沙箱中，入口为 `index.html`；
+   - 入口由 `plugin.json` 的 `main` 判定：以 `.vue` 结尾为内置编译式插件，**非 `.vue`（通常 `.html`）为外部沙箱插件**；
+   - 宿主读取入口 HTML 后，将相对路径的 CSS/JS 内联为 `<style>` / `<script>`，再以 `<iframe srcdoc>` 渲染（见 `src/views/plugins/composables/useExternalPluginLoader.ts`）；
    - 严格禁止穿透访问宿主 DOM 与内部 Vue 上下文。
 2. **通信契约（`fasty-sdk.js`）**：
    - 插件必须引入 `public/fasty-sdk.js`，通过 `window.fasty.*`（基于 `postMessage` 桥接 `src/services/plugin-bridge.ts`）与宿主进行双向通信；
    - 所有调用的系统方法受 `plugin.json` 中的 `permissions` 白名单严格校验；
-   - `fasty-sdk.js` 由 `scripts/gen-sdk.ts` 基于 `src/services/api-registry.ts` 自动派生，保证内外 API 契约一致性。
+   - `fasty-sdk.js` 由 `scripts/gen-sdk.ts` 基于 `src/services/api-registry/` 自动派生，保证内外 API 契约一致性。
 3. **资源打包**：
-   - 外部插件的 CSS/JS 资源应在发布包内相对定位，宿主加载时通过 asset 转换或内联处理避免路径失效。
+   - 外部插件入口与资源以相对路径引用即可，宿主加载时会自动将 CSS/JS 内联，无需依赖运行时相对路径解析。
 
 ---
 
@@ -83,7 +87,7 @@ plugins/{id}/
 
 每次新建插件或审查现有插件时，逐一校验以下 7 项：
 
-1. [ ] **插件清单**：`plugin.json` 包含合法的 `id`、`name`、`main`、`version`、`permissions`、`features`。
+1. [ ] **插件清单**：`plugin.json` 字段完整合法 —— 必填 `id`、`name`、`main`、`version`、`author`、`description`、`permissions`、`features`；可选 `logo`、`icon`、`category`（development / utility / system / network）、`pluginSetting`、`background`。
 2. [ ] **内置主入口**：内置插件的 `main` 必须是以 `.vue` 结尾的组件名（如 `Weather.vue`），不含非法扩展名。
 3. [ ] **依赖纯净度**：无任何跨插件目录的相对引用（`../other-plugin/`）。
 4. [ ] **图标注册**：manifest 中的 `icon` 以及 features 中的 `icon` 已在 `src/utils/pluginIcons.ts` 注册，`pnpm test pluginIcons` 通过。

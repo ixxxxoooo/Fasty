@@ -65,7 +65,9 @@ inclusion: always
 
 ### 6. 插件架构规范（内置高内聚 vs 外部沙箱）
 
-Fasty 采用**双轨制插件架构**（内置核心原生插件 + 外部第三方沙箱插件）：
+Fasty 采用**双轨制插件架构**（内置核心原生插件 + 外部第三方沙箱插件）。
+
+> **术语说明**：`plugin.json` 即插件的 manifest（清单文件），代码中的 `PluginManifest` 类型（`src/types/plugin.ts`）指代其结构。文件名用业务语义 `plugin.json`，类型/字段沿用行业通用术语 `manifest`，二者等价、不冲突。
 
 1. **内置插件（Built-in Plugins）— 遵循「垂直切片，内部高内聚」**：
    - **全量内置原则**：所有随主程序分发的官方核心插件一律置于 `plugins/{id}/` 目录，入口必须是 Vue 3 单文件组件（`main: "{PascalCase}.vue"`），享受首帧 0ms 渲染与 macOS 原生质感；
@@ -73,18 +75,19 @@ Fasty 采用**双轨制插件架构**（内置核心原生插件 + 外部第三�
      - 插件目录内部自包含：`plugin.json`、主视图组件 `*.vue`、独立类型契约 `types.ts`、独立业务逻辑 `*Api.ts` / `*Utils.ts`、单元测试 `__tests__/*.spec.ts`；
      - **严禁横向交叉依赖**：插件之间**绝对禁止**跨目录直接 import 业务代码（如严禁 `import ... from '../sticky-notes/...'`）；
      - **单向依赖底层底座**：仅允许单向引用全局基础设施：
-       - `@/services/fasty-api`（官方能力调用）
-       - `@/composables/*`（`useKeyboard`、`useMarkdown`、`usePluginStorage` 等公共能力）
-       - 全局 CSS 变量 Tokens（`--color-bg-primary`、`--color-border` 等）与深浅色模式适配
-       - `vue-i18n` 多语言（文案同步更新 `src/locales/`）
-       - `lucide-vue-next` 图标库（所用图标必须在 `src/utils/pluginIcons.ts` 注册）
+        - `@/services/fasty-api`（官方能力调用）
+        - `@/composables/*`（`useKeyboard`、`useMarkdown`、`usePluginStorage` 等公共能力）
+        - `@/components/*`（宿主公共 UI 组件，如 `AppSelect`、`CodeEditor`；内置插件可复用宿主公共 UI 组件，禁止直接依赖宿主业务组件）
+        - 全局 CSS 变量 Tokens（`--color-bg-primary`、`--color-border` 等）与深浅色模式适配
+        - `vue-i18n` 多语言（文案同步更新 `src/locales/`）
+        - `lucide-vue-next` 图标库（所用图标必须在 `src/utils/pluginIcons.ts` 注册）
    - **数据持久化规范**：优先使用 `fasty.db`（SQLite）与 `inject('pluginData')` 结合，保障数据三级容灾，严禁篡改主程序未公开的私有 store。
 
 2. **外部第三方插件（External Third-Party Plugins）— 遵循「沙箱隔离与统一契约」**：
    - **适用场景**：外部社区扩展、用户本地自主安装的第三方插件；
-   - **运行环境**：必须运行在 `<iframe>` 沙箱中（入口为 `index.html`），严格与宿主 DOM 及 Vue 运行时隔离；
+   - **运行环境**：入口由 `plugin.json` 的 `main` 判定 —— 以 `.vue` 结尾为内置编译式插件，非 `.vue`（通常 `.html`）为外部沙箱插件；宿主读取入口 HTML 后将相对路径 CSS/JS 内联，再以 `<iframe srcdoc>` 渲染（见 `src/views/plugins/composables/useExternalPluginLoader.ts`），严格与宿主 DOM 及 Vue 运行时隔离；
    - **通信契约**：统一通过 `public/fasty-sdk.js`（基于 `postMessage` 桥接器 `plugin-bridge.ts`）调用系统能力，严格受 `plugin.json` 中的 `permissions` 声明白名单管控；
-   - **能力同源**：`fasty-sdk.js` 由 `scripts/gen-sdk.ts` 基于 `api-registry.ts` 自动派生，与内置插件的 `fasty-api.ts` 保持同源功能对齐。
+   - **能力同源**：`fasty-sdk.js` 由 `scripts/gen-sdk.ts` 基于 `src/services/api-registry/` 自动派生，与内置插件的 `fasty-api.ts` 保持同源功能对齐。
 
 ## 代码质量规范
 
@@ -170,7 +173,7 @@ Fasty 采用**双轨制插件架构**（内置核心原生插件 + 外部第三�
 1. **生产代码禁止 `any`**：
    - ESLint `ts/no-explicit-any` 规则级别为 `error`。
    - 替代方案：`unknown` + 类型守卫、泛型参数、具体 `interface`。
-   - 唯一豁免：`api-registry/types.ts` 中动态 API 生成器的 `mapArgs`（需加 `// eslint-disable-next-line` + 注释说明原因）。
+   - 唯一豁免：`src/services/api-registry/types.ts` 中动态 API 生成器的 `mapArgs`（需加 `// eslint-disable-next-line` + 注释说明原因）。
 2. **禁止 `catch (e: any)`**：统一使用 `catch (e: unknown)` + 类型守卫（`if (e instanceof Error)`）提取错误信息。
 3. **全局类型文件按域拆分**：当 `src/types/index.ts` 超过 300 行时，按业务域拆分（如 `search.ts`、`clipboard.ts`、`plugin.ts`、`settings.ts`），`index.ts` 仅做聚合 re-export。
 4. **接口优先于类型别名**：公共 API 契约使用 `interface`（可扩展、错误提示更友好）；联合类型、工具类型使用 `type`。

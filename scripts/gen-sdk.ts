@@ -3,7 +3,7 @@
 /**
  * fasty-sdk.js 自动生成脚本
  *
- * 从 api-registry.ts 的 SDK_METHODS 元数据自动生成 fasty-sdk.js，
+ * 从 api-registry/ 的 SDK_METHODS 元数据自动生成 fasty-sdk.js，
  * 确保 SDK 方法列表与注册表保持同步。
  *
  * 用法: npx tsx scripts/gen-sdk.ts
@@ -167,7 +167,7 @@ function generateSdkContent(): string {
   return `/**
  * Fasty 插件 SDK v2.1.0 — 自动生成，请勿手动编辑
  * @author ixxxxoooo
- * @generated 由 scripts/gen-sdk.ts 从 api-registry.ts 自动生成
+ * @generated 由 scripts/gen-sdk.ts 从 api-registry/ 自动生成
  *
  * 第三方插件通过此 SDK 与 Fasty 宿主应用通信。
  * 所有 API 调用通过 postMessage 桥接到 Tauri 后端。
@@ -283,7 +283,7 @@ function generateSdkContent(): string {
   var fasty = {
     _initialized: true,
 
-    // ═══ 以下方法由 gen-sdk.ts 从 api-registry.ts 自动生成 ═══
+    // ═══ 以下方法由 gen-sdk.ts 从 api-registry/ 自动生成 ═══
 
 ${methodDefs}
 
