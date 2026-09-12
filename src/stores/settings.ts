@@ -23,6 +23,8 @@ const THEME_VALUES: ThemeMode[] = ['light', 'dark', 'system'];
 export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<ThemeMode>('system');
   const language = ref('zh-CN');
+  /** 强制键盘输入源 ID；空字符串 = 不切换 */
+  const forceKeyboard = ref('');
   const compactMode = ref(false);
   const clipboardEnabled = ref(true);
   const clipboardLimit = ref(50);
@@ -99,6 +101,9 @@ export const useSettingsStore = defineStore('settings', () => {
         break;
       case 'language':
         language.value = value;
+        break;
+      case 'force_keyboard':
+        forceKeyboard.value = value;
         break;
       case 'compact_mode':
         compactMode.value = value === 'true';
@@ -282,6 +287,7 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     theme,
     language,
+    forceKeyboard,
     compactMode,
     clipboardEnabled,
     clipboardLimit,

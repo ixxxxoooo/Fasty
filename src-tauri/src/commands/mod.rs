@@ -5,6 +5,7 @@ pub mod ai;
 pub mod app;
 pub mod clipboard;
 pub mod db;
+pub mod force_keyboard;
 pub mod fs;
 pub mod http;
 pub mod image_proc;

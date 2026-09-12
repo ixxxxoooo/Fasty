@@ -3,7 +3,9 @@
 
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import type SearchInput from '@/components/search/SearchInput.vue';
+import { invoke } from '@tauri-apps/api/core';
 import { nextTick, ref } from 'vue';
+import { logger } from '@/utils/logger';
 
 export function useLauncherFocus(route: RouteLocationNormalizedLoaded) {
   const searchInputRef = ref<InstanceType<typeof SearchInput> | null>(null);
@@ -23,6 +25,7 @@ export function useLauncherFocus(route: RouteLocationNormalizedLoaded) {
       if (selectAll) {
         searchInputRef.value?.select();
       }
+      void applyForceKeyboardAfterFocus();
     });
     setTimeout(() => {
       if (route.path !== '/')
@@ -31,7 +34,19 @@ export function useLauncherFocus(route: RouteLocationNormalizedLoaded) {
       if (selectAll) {
         searchInputRef.value?.select();
       }
+      void applyForceKeyboardAfterFocus();
     }, 30);
+  }
+
+  /** 搜索框获焦后再强制键盘，覆盖 WKWebView「按文档恢复输入法」 */
+  async function applyForceKeyboardAfterFocus() {
+    try {
+      await invoke('apply_force_keyboard');
+    }
+    catch (e) {
+      // 非 Tauri / 未编译新命令时可忽略
+      logger.debug('launcher', 'apply_force_keyboard 失败（可忽略）', e);
+    }
   }
 
   /** 窗口获得系统焦点时的处理函数 */

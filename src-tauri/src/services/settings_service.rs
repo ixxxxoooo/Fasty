@@ -8,6 +8,8 @@ use crate::storage::database;
 const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("theme", "system"),
     ("language", "zh-CN"),
+    // 空 = 不强制切换输入源（Alfred Force Keyboard 同款）
+    ("force_keyboard", ""),
     ("shortcut", "Option+Space"),
     ("result_count", "10"),
     ("compact_mode", "false"),

@@ -16,6 +16,7 @@ use commands::clipboard::{
     write_to_clipboard,
 };
 use commands::db::{db_clear, db_get, db_list, db_put, db_remove};
+use commands::force_keyboard::{apply_force_keyboard, list_keyboard_sources};
 use commands::fs::{file_exists, file_metadata, fs_copy, fs_delete, fs_mkdir, fs_rename, fs_write_binary, read_dir, read_file, write_file};
 use commands::http::{exec_command, http_request, spawn_process};
 use commands::input::{paste_file, paste_text, type_string};
@@ -69,6 +70,7 @@ use tauri::{Emitter, Manager};
 fn hide_launcher_window(window: &tauri::WebviewWindow) {
     save_window_geometry(window);
     let _ = window.hide();
+    services::force_keyboard::restore_on_launcher_hide();
     let _ = window.emit("fasty:window-hidden", ());
 }
 
@@ -242,6 +244,8 @@ fn restore_and_show(window: &tauri::WebviewWindow) {
 
     let _ = window.show();
     let _ = window.set_focus();
+    // 必须在 show/focus 之后切换：WKWebView 获焦前切输入法会被文档输入源盖回
+    services::force_keyboard::apply_on_launcher_show();
     let _ = window.emit("fasty:window-shown", ());
 }
 
@@ -512,8 +516,16 @@ pub fn run() {
                             hide_launcher_window(&w);
                         }
                         // 失焦 → 自动隐藏（Spotlight/Raycast 风格）
+                        // 强制切输入法可能短暂丢焦，短窗口内忽略，避免立刻藏窗并恢复原输入法
                         tauri::WindowEvent::Focused(false) => {
+                            if services::force_keyboard::should_suppress_focus_hide() {
+                                return;
+                            }
                             hide_launcher_window(&w);
+                        }
+                        // 获焦 → 再强制一次键盘（覆盖「按文档恢复输入法」）
+                        tauri::WindowEvent::Focused(true) => {
+                            services::force_keyboard::apply_on_launcher_show();
                         }
                         // 主题变化 → 通知所有前端
                         tauri::WindowEvent::ThemeChanged(theme) => {
@@ -552,11 +564,13 @@ pub fn run() {
             get_app_icon,
             refresh_apps,
             list_apps,
-            // ═══ 设置 (4) ═══
+            // ═══ 设置 (5) ═══
             get_setting,
             set_setting,
             get_all_settings,
             reset_setting,
+            list_keyboard_sources,
+            apply_force_keyboard,
             // ═══ 剪贴板 (13) ═══
             get_clipboard_history,
             get_clipboard_favorites,

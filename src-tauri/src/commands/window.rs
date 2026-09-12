@@ -12,6 +12,8 @@ pub fn show_main_window(app: AppHandle) -> Result<(), String> {
         .ok_or("找不到主窗口")?;
     win.show().map_err(|e| format!("显示主窗口失败: {e}"))?;
     win.set_focus().map_err(|e| format!("聚焦主窗口失败: {e}"))?;
+    // show/focus 后再切，避免被 WebView 文档输入源盖掉
+    crate::services::force_keyboard::apply_on_launcher_show();
     let _ = win.emit("fasty:window-shown", ());
     Ok(())
 }

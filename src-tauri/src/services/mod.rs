@@ -9,6 +9,7 @@ pub mod clipboard_service;
 pub mod content_matcher;
 pub mod dictionary;
 pub mod file_search;
+pub mod force_keyboard;
 pub mod mouse_listener;
 pub mod permission_guard;
 pub mod plugin_manager;

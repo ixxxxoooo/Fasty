@@ -29,11 +29,19 @@ fn main() {
             .flag("-fobjc-arc")
             .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_pin");
+        println!("cargo:rerun-if-changed=native/force-keyboard.h");
+        println!("cargo:rerun-if-changed=native/force-keyboard.m");
+        cc::Build::new()
+            .file("native/force-keyboard.m")
+            .flag("-fobjc-arc")
+            .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
+            .compile("fasty_native_force_keyboard");
         println!("cargo:rustc-link-lib=framework=QuartzCore");
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
         println!("cargo:rustc-link-lib=framework=ImageIO");
         println!("cargo:rustc-link-lib=framework=CoreGraphics");
         println!("cargo:rustc-link-lib=framework=ApplicationServices");
+        println!("cargo:rustc-link-lib=framework=Carbon");
         println!("cargo:rustc-link-lib=framework=Vision");
         println!("cargo:rustc-link-lib=framework=AppKit");
         println!("cargo:rustc-link-lib=framework=Foundation");
