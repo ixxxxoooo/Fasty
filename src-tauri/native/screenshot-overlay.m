@@ -32,7 +32,8 @@ static const CGFloat kFastyMargin = 20;
 static const NSInteger kFastyOverlayMaxCount = 5;
 static const CGFloat kFastyOverlayStackGap = 12;
 static const NSTimeInterval kFastyOverlayAutoCloseSec = 60.0;
-static const NSTimeInterval kFastyOverlayArmDelaySec = 0.45;
+/// 截完即可空格；其它按键会永久解除，不再延迟重武装
+static const NSTimeInterval kFastyOverlayArmDelaySec = 0.0;
 /// 截完飞入可稍长；进编辑飞出要短，避免拖慢开窗体感
 static const NSTimeInterval kFastyFlyInDuration = 0.32;
 static const NSTimeInterval kFastyFlyOutDuration = 0.18;
@@ -73,7 +74,7 @@ static const NSTimeInterval kFastyFlyOutDuration = 0.18;
 - (void)disarmKeyboard;
 - (void)armKeyboardAfterDelay;
 - (BOOL)isNewestInQueue;
-/// 指针是否在本浮层上（空格仅此时生效，避免打字误触）
+/// 指针是否在本浮层上（解除武装后 Esc 仍可关卡）
 - (BOOL)isPointerInside;
 - (void)setChromeHovered:(BOOL)hovered animated:(BOOL)animated;
 - (void)startAutoCloseTimer;
@@ -101,7 +102,8 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
             self.callback(self.identifier.UTF8String, action.UTF8String);
         return;
     }
-    if (self.actionLocked || self.animating) {
+    // 飞入中允许空格打断进编辑；其它动作仍等动画结束
+    if (self.actionLocked || (self.animating && ![action isEqualToString:@"edit"])) {
         FastyOverlayLog(@"fire 忽略 action=%@ id=%@ locked=%d animating=%d",
             action, self.identifier, self.actionLocked, self.animating);
         return;
@@ -122,6 +124,8 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
 
     // 进编辑：立刻回调开窗，飞出动画并行，避免「先等动画再开编辑器」的拖沓感
     if ([action isEqualToString:@"edit"]) {
+        // 打断飞入：从当前帧直接飞向编辑器
+        self.animating = NO;
         if (self.callback && self.identifier)
             self.callback(self.identifier.UTF8String, "edit");
         [self animateFlyOutThen:^{
@@ -166,7 +170,7 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
     if (self.globalKeyMonitor) { [NSEvent removeMonitor:self.globalKeyMonitor]; self.globalKeyMonitor = nil; }
     FastyOverlayLog(@"disarm id=%@", self.identifier);
 }
-/// 仅当鼠标悬停在浮层上时才响应空格（对齐 CleanShot，避免打字误触）
+/// 指针是否落在本浮层窗口内
 - (BOOL)isPointerInside {
     if (!self.window || !self.window.isVisible) return NO;
     return NSPointInRect(NSEvent.mouseLocation, self.window.frame);
@@ -240,6 +244,11 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
         ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
         [self.window.animator setFrame:target display:YES];
     } completionHandler:^{
+        // 飞入中已被空格打断进编辑时，勿再武装/开定时器
+        if (self.actionLocked || self.silentClose) {
+            FastyOverlayLog(@"fly-in 结束忽略（已触发动作）id=%@", self.identifier);
+            return;
+        }
         self.animating = NO;
         FastyOverlayLog(@"fly-in 结束 id=%@", self.identifier);
         if ([self isPointerInside])
@@ -309,12 +318,14 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
     if (self.globalKeyMonitor) { [NSEvent removeMonitor:self.globalKeyMonitor]; self.globalKeyMonitor = nil; }
     FastyOverlayLog(@"arm 预约 gen=%ld delay=%.2fs id=%@ axTrusted=%d",
         (long)armGen, kFastyOverlayArmDelaySec, self.identifier, FastyOverlayAxTrusted());
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kFastyOverlayArmDelaySec * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+
+    void (^doArm)(void) = ^{
         FastyOverlayController *strong = weakSelf;
         if (!strong) return;
-        if (strong.actionLocked || strong.silentClose || strong.animating) {
-            FastyOverlayLog(@"arm 取消 gen=%ld id=%@ locked=%d silent=%d anim=%d",
-                (long)armGen, strong.identifier, strong.actionLocked, strong.silentClose, strong.animating);
+        // 飞入中也允许武装，空格可立刻打断进编辑
+        if (strong.actionLocked || strong.silentClose) {
+            FastyOverlayLog(@"arm 取消 gen=%ld id=%@ locked=%d silent=%d",
+                (long)armGen, strong.identifier, strong.actionLocked, strong.silentClose);
             return;
         }
         if (strong.armGeneration != armGen) return;
@@ -327,27 +338,47 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
         BOOL ax = FastyOverlayAxTrusted();
         strong.globalKeyMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^(NSEvent *event) {
             FastyOverlayController *s = weakSelf;
-            if (!s || !s.window.isVisible || s.actionLocked || s.animating) return;
+            if (!s || !s.window.isVisible || s.actionLocked) return;
             if (!s.spaceArmed || ![s isNewestInQueue]) return;
-            if (event.keyCode != 49 && event.keyCode != 53) return;
-            // 打字时指针一般不在浮层上 → 忽略空格，杜绝误开编辑器
-            if (![s isPointerInside]) {
-                FastyOverlayLog(@"global 键忽略 keyCode=%u（指针不在浮层）id=%@", event.keyCode, s.identifier);
-                return;
-            }
+
+            NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+            BOOL hasChord = (mods & (NSEventModifierFlagCommand | NSEventModifierFlagControl
+                | NSEventModifierFlagOption | NSEventModifierFlagFunction)) != 0;
+
+            // 空格：武装期内无需悬停即可进编辑；带修饰键视为其它操作
             if (event.keyCode == 49) {
-                FastyOverlayLog(@"global 空格 → edit id=%@（悬停确认）", s.identifier);
+                if (hasChord) {
+                    FastyOverlayLog(@"global 修饰空格永久解除 keyCode=49 id=%@", s.identifier);
+                    dispatch_async(dispatch_get_main_queue(), ^{ [s disarmKeyboard]; });
+                    return;
+                }
+                FastyOverlayLog(@"global 空格 → edit id=%@", s.identifier);
                 dispatch_async(dispatch_get_main_queue(), ^{ [s fire:@"edit"]; });
                 return;
             }
-            FastyOverlayLog(@"global Esc → close id=%@", s.identifier);
-            dispatch_async(dispatch_get_main_queue(), ^{ [s fire:@"close"]; });
+            // Esc：武装期内关闭
+            if (event.keyCode == 53) {
+                FastyOverlayLog(@"global Esc → close id=%@", s.identifier);
+                dispatch_async(dispatch_get_main_queue(), ^{ [s fire:@"close"]; });
+                return;
+            }
+            // 其它按键：用户已在打字/操作 → 永久解除空格，避免误开编辑器
+            FastyOverlayLog(@"global 其它键永久解除空格 keyCode=%u id=%@", event.keyCode, s.identifier);
+            dispatch_async(dispatch_get_main_queue(), ^{ [s disarmKeyboard]; });
         }];
         [strong.window orderFrontRegardless];
-        FastyOverlayLog(@"arm 完成 gen=%ld id=%@ axTrusted=%d（空格需悬停浮层）", (long)armGen, strong.identifier, ax);
+        FastyOverlayLog(@"arm 完成 gen=%ld id=%@ axTrusted=%d（空格无需悬停；其它键永久解除）",
+            (long)armGen, strong.identifier, ax);
         if (!ax)
             FastyOverlayLog(@"警告：无辅助功能权限时，其它 App 前台按空格可能无效");
-    });
+    };
+
+    if (kFastyOverlayArmDelaySec <= 0) {
+        doArm();
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kFastyOverlayArmDelaySec * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), doArm);
 }
 - (void)close {
     [self teardownMonitors];
@@ -844,27 +875,47 @@ int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback ca
             owner.spaceArmed = NO;
             owner.keyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *event) {
                 FastyOverlayController *strong = weakOwner;
-                if (!strong || !strong.window.isVisible || strong.actionLocked || strong.animating) return event;
+                if (!strong || !strong.window.isVisible || strong.actionLocked) return event;
+
+                NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+                BOOL hasChord = (mods & (NSEventModifierFlagCommand | NSEventModifierFlagControl
+                    | NSEventModifierFlagOption | NSEventModifierFlagFunction)) != 0;
+
+                // 已解除或非最新：空格不再唤出；悬停时仍可用 Esc 关卡
                 if (!strong.spaceArmed || ![strong isNewestInQueue]) {
-                    if (event.keyCode == 49)
+                    if (event.keyCode == 49) {
                         FastyOverlayLog(@"local 空格忽略 armed=%d newest=%d id=%@",
                             strong.spaceArmed, strong.isNewestInQueue, strong.identifier);
+                        return event;
+                    }
+                    if (event.keyCode == 53 && !strong.animating && [strong isPointerInside]
+                        && [strong isNewestInQueue]) {
+                        FastyOverlayLog(@"local Esc → close id=%@（悬停）", strong.identifier);
+                        [strong fire:@"close"];
+                        return nil;
+                    }
                     return event;
                 }
-                if (event.keyCode != 49 && event.keyCode != 53) return event;
-                if (![strong isPointerInside]) {
-                    if (event.keyCode == 49)
-                        FastyOverlayLog(@"local 空格忽略（指针不在浮层）id=%@", strong.identifier);
-                    return event;
-                }
+
                 if (event.keyCode == 49) {
-                    FastyOverlayLog(@"local 空格 → edit id=%@（悬停确认）", strong.identifier);
+                    if (hasChord) {
+                        FastyOverlayLog(@"local 修饰空格永久解除 id=%@", strong.identifier);
+                        [strong disarmKeyboard];
+                        return event;
+                    }
+                    FastyOverlayLog(@"local 空格 → edit id=%@", strong.identifier);
                     [strong fire:@"edit"];
                     return nil;
                 }
-                FastyOverlayLog(@"local Esc → close id=%@", strong.identifier);
-                [strong fire:@"close"];
-                return nil;
+                if (event.keyCode == 53) {
+                    FastyOverlayLog(@"local Esc → close id=%@", strong.identifier);
+                    [strong fire:@"close"];
+                    return nil;
+                }
+                // 其它按键：永久解除空格武装，事件继续交给前台输入
+                FastyOverlayLog(@"local 其它键永久解除空格 keyCode=%u id=%@", event.keyCode, strong.identifier);
+                [strong disarmKeyboard];
+                return event;
             }];
 
             NSString *key = owner.identifier.length ? owner.identifier : [[NSUUID UUID] UUIDString];
@@ -885,10 +936,12 @@ int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback ca
                 (long)FastyOverlayOrder.count);
 
             [owner animateFlyInTo:finalFrame then:^{
+                if (owner.actionLocked || owner.silentClose) return;
                 refreshShadowPath();
                 [owner startAutoCloseTimer];
-                [owner armKeyboardAfterDelay];
             }];
+            // 截完立刻武装空格，不等飞入结束；其它按键会永久解除
+            [owner armKeyboardAfterDelay];
             return 0;
         } @catch (NSException *exception) {
             if (image) CGImageRelease(image);
