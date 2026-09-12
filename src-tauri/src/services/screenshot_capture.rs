@@ -1,5 +1,5 @@
 // @author ixxxxoooo
-//! 截图执行统一放在阻塞工作线程；交互仍交给 macOS，禁止并发框选。
+//! 截图执行统一放在阻塞工作线程；区域模式先冻结再框选，禁止并发捕获。
 use crate::services::editor_geometry::{anchor_from_drag, ContentAnchor};
 use std::{
     path::{Path, PathBuf},
@@ -54,13 +54,10 @@ pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<CapturedImage, 
 
 fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnchor>, String> {
     log::info!("Screenshot capture started: {mode:?}");
-    // 区域框选可追踪拖拽矩形；窗口/全屏仍走系统 UI，无稳定选区时回退居中。
-    let track_selection = matches!(mode, CaptureMode::Area);
+
     #[cfg(target_os = "macos")]
-    if track_selection {
-        unsafe {
-            fasty_selection_tracker_start();
-        }
+    if matches!(mode, CaptureMode::Area) {
+        return capture_area_frozen(path);
     }
 
     let capture_result = (|| -> Result<(), String> {
@@ -103,38 +100,51 @@ fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnch
         Err("用户取消截图或截图失败 / Screenshot cancelled or failed".into())
     })();
 
-    #[cfg(target_os = "macos")]
-    let tracked = if track_selection {
-        let mut x = 0.0;
-        let mut y = 0.0;
-        let mut w = 0.0;
-        let mut h = 0.0;
-        let ok = unsafe { fasty_selection_tracker_take(&mut x, &mut y, &mut w, &mut h) } == 1;
-        unsafe {
-            fasty_selection_tracker_stop();
-        }
-        if ok {
-            // 追踪器给出的是规范化矩形；经 anchor_from_drag 再校验最小尺寸
-            anchor_from_drag((x, y), (x + w, y + h))
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-    #[cfg(not(target_os = "macos"))]
-    let tracked = None;
-
     capture_result?;
-    Ok(tracked)
+    Ok(None)
+}
+
+/// macOS 区域截图：静帧冻结 → 框选 → 裁剪；锚点为 Cocoa 全局点坐标。
+#[cfg(target_os = "macos")]
+fn capture_area_frozen(path: &Path) -> Result<Option<ContentAnchor>, String> {
+    let path_c =
+        std::ffi::CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    let mut x = 0.0_f64;
+    let mut y = 0.0_f64;
+    let mut w = 0.0_f64;
+    let mut h = 0.0_f64;
+    let status = unsafe {
+        fasty_freeze_area_capture(path_c.as_ptr(), &mut x, &mut y, &mut w, &mut h)
+    };
+    match status {
+        0 => {
+            if !path.is_file() {
+                return Err("Freeze capture produced no file".into());
+            }
+            let anchor = anchor_from_drag((x, y), (x + w, y + h)).ok_or_else(|| {
+                "Selection too small / 选区过小".to_string()
+            })?;
+            log::info!(
+                "Freeze area capture ok: anchor=({x:.1},{y:.1} {w:.1}x{h:.1}) path={}",
+                path.display()
+            );
+            Ok(Some(anchor))
+        }
+        1 => Err("用户取消截图或截图失败 / Screenshot cancelled or failed".into()),
+        _ => Err("Screen capture failed; check Screen Recording permission".into()),
+    }
 }
 
 #[cfg(target_os = "macos")]
 extern "C" {
     fn fasty_capture_display(path: *const std::ffi::c_char) -> i32;
-    fn fasty_selection_tracker_start();
-    fn fasty_selection_tracker_take(x: *mut f64, y: *mut f64, w: *mut f64, h: *mut f64) -> i32;
-    fn fasty_selection_tracker_stop();
+    fn fasty_freeze_area_capture(
+        path: *const std::ffi::c_char,
+        out_x: *mut f64,
+        out_y: *mut f64,
+        out_w: *mut f64,
+        out_h: *mut f64,
+    ) -> i32;
 }
 
 #[cfg(test)]

@@ -10,10 +10,16 @@ fn main() {
             .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_ocr");
         println!("cargo:rerun-if-changed=native/screenshot.m");
+        println!("cargo:rerun-if-changed=native/screenshot-freeze.m");
+        println!("cargo:rerun-if-changed=native/screenshot-freeze.h");
         println!("cargo:rerun-if-changed=native/screenshot-overlay.m");
         println!("cargo:rerun-if-changed=native/screenshot-overlay.h");
         cc::Build::new()
-            .files(["native/screenshot.m", "native/screenshot-overlay.m"])
+            .files([
+                "native/screenshot.m",
+                "native/screenshot-freeze.m",
+                "native/screenshot-overlay.m",
+            ])
             .flag("-fobjc-arc")
             .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_screenshot");
