@@ -9,6 +9,7 @@ import ActionPanel from '@/components/action-panel/ActionPanel.vue';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import { formatShortcut } from '@/composables/useKeyboard';
+import { usePluginsStore } from '@/stores/plugins';
 import { useRecentStore } from '@/stores/recent';
 import { useSearchStore } from '@/stores/search';
 import { useLauncherActivation } from './composables/useLauncherActivation';
@@ -28,8 +29,16 @@ const route = useRoute();
 const router = useRouter();
 const searchStore = useSearchStore();
 const recentStore = useRecentStore();
+const pluginsStore = usePluginsStore();
 
 const showActionPanel = ref(false);
+
+/** 插件 ID → 名称，用于列表右侧展示命令来源 */
+const pluginNames = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {};
+  for (const plugin of pluginsStore.plugins) map[plugin.id] = plugin.name;
+  return map;
+});
 
 // ── 焦点管理 ──
 const { searchInputRef, focusSearchInput, handleContainerClick, onWindowFocus } = useLauncherFocus(route);
@@ -175,6 +184,7 @@ const actions = computed<ActionItem[]>(() => [
       :results="displayResults"
       :file-results="hasQuery && !pastedImage ? fileResults : []"
       :selected-index="searchStore.selectedIndex"
+      :plugin-names="pluginNames"
       :is-loading="isListLoading || searchStore.isLoading"
       :section-label="
         pastedImage

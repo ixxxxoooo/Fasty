@@ -174,12 +174,16 @@
 }
 
 .result-type {
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: var(--color-bg-secondary);
   color: var(--color-text-tertiary);
   flex-shrink: 0;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 应用图标占位符选中状态 */

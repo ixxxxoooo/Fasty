@@ -4,7 +4,7 @@
 import type { Component } from 'vue';
 import type { FileResult, SearchItem } from '@/types';
 import { AppWindow, Search } from 'lucide-vue-next';
-import { nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import FileIcon from '@/components/common/FileIcon.vue';
 import { getAppIcon } from '@/services/tauri';
@@ -20,6 +20,8 @@ interface Props {
   emptyText?: string
   /** 可选分组标题（如「最近使用」） */
   sectionLabel?: string
+  /** 插件 ID → 插件显示名称，用于在右侧展示命令来源 */
+  pluginNames?: Record<string, string>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -27,6 +29,7 @@ const props = withDefaults(defineProps<Props>(), {
   isLoading: false,
   emptyText: '',
   sectionLabel: undefined,
+  pluginNames: () => ({}),
 });
 
 const emit = defineEmits<{
@@ -114,6 +117,22 @@ function getTypeLabel(type: SearchItem['item_type']): string {
       return type;
   }
 }
+
+/**
+ * 右侧标签：优先显示命令来源的插件名称，无法解析时回退到类型文案
+ * @param item 搜索项
+ */
+function resolveItemLabel(item: SearchItem): string {
+  if (item.plugin_id && (item.item_type === 'plugin' || item.item_type === 'web-quick')) {
+    const name = props.pluginNames[item.plugin_id];
+    if (name)
+      return name;
+  }
+  return getTypeLabel(item.item_type);
+}
+
+/** 与 results 等长的右侧标签数组，避免在模板中反复调用函数 */
+const itemLabels = computed(() => props.results.map(resolveItemLabel));
 
 /**
  * 缩短路径显示
@@ -297,8 +316,8 @@ function handleFileClick(file: FileResult) {
           <span class="result-subtitle">{{ item.subtitle }}</span>
         </div>
 
-        <!-- 右侧类型标签 -->
-        <span class="result-type">{{ getTypeLabel(item.item_type) }}</span>
+        <!-- 右侧标签：来源插件名称（无法解析时显示类型） -->
+        <span class="result-type" :title="itemLabels[index]">{{ itemLabels[index] }}</span>
       </li>
     </ul>
 

@@ -169,6 +169,24 @@ describe('searchResults', () => {
     expect(types[1].text()).toBe('插件');
   });
 
+  /** 测试右侧标签显示命令来源插件名称 */
+  it('传入 pluginNames 时右侧应显示来源插件名称', () => {
+    const wrapper = mountWithI18n(SearchResults, {
+      props: {
+        results: mockResults,
+        selectedIndex: 0,
+        pluginNames: {
+          'json-formatter': 'JSON 格式化器',
+          'calc-pad': '计算稿纸',
+        },
+      },
+    });
+
+    const types = wrapper.findAll('.result-type');
+    expect(types[0].text()).toBe('JSON 格式化器');
+    expect(types[1].text()).toBe('计算稿纸');
+  });
+
   /** 测试应用类型结果渲染 — 和插件保持同样格式 */
   it('应用类型应显示应用名称和路径（副标题）', () => {
     const wrapper = mountWithI18n(SearchResults, {
