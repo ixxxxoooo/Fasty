@@ -285,8 +285,9 @@
       captureFullscreen: function (present) { return callApi('screenshot.captureFullscreen', [present]); },
       captureWindow: function (present) { return callApi('screenshot.captureWindow', [present]); },
       getHistory: function (limit) { return callApi('screenshot.getHistory', [limit]); },
+      pruneHistory: function (days) { return callApi('screenshot.pruneHistory', [days]); },
       delete: function (id) { return callApi('screenshot.delete', [id]); },
-      openEditor: function (path, width, height, originX, originY, originW, originH) { return callApi('screenshot.openEditor', [path, width, height, originX, originY, originW, originH]); },
+      annotateImage: function (path, outputPath) { return callApi('screenshot.annotateImage', [path, outputPath]); },
     },
 
     // ─── webQuick ───

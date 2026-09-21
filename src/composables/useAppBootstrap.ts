@@ -82,13 +82,11 @@ export function useAppBootstrap() {
   // 宿主级提醒兜底（插件关闭时仍写回 Todo 状态）
   useHostReminders();
 
-  const isPin = computed(() => route.path === '/pin');
-  const isScreenshotEditor = computed(() => route.path === '/screenshot-editor');
   const isDetachWindow = ref(false);
   const isSuperPanel = computed(() => route.path === '/super-panel');
 
   const isBareShell = computed(() => {
-    if (isPin.value || isSuperPanel.value || isScreenshotEditor.value)
+    if (isSuperPanel.value)
       return true;
     if (!isDetachWindow.value)
       return false;
@@ -247,7 +245,7 @@ export function useAppBootstrap() {
 
     try {
       const win = getCurrentWebviewWindow();
-      if (win.label !== 'launcher' && !isPin.value && !isScreenshotEditor.value) {
+      if (win.label !== 'launcher') {
         await win.setFocus();
       }
     }
@@ -293,7 +291,6 @@ export function useAppBootstrap() {
   });
 
   return {
-    isPin,
     isBareShell,
   };
 }

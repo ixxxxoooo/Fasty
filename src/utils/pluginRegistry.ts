@@ -30,12 +30,6 @@ const SPECIAL_MAPPINGS: Record<string, string> = {
 };
 
 /**
- * 排除列表：不作为插件组件加载的工具页面
- * 例如 ScreenshotEditor 是独立编辑器窗口，不是插件
- */
-const EXCLUDED_COMPONENTS = new Set(['ScreenshotEditor']);
-
-/**
  * kebab-case 转 PascalCase
  * @param str kebab-case 字符串，如 "json-formatter"
  * @returns PascalCase 字符串，如 "JsonFormatter"
@@ -69,8 +63,6 @@ for (const [path, loader] of Object.entries(toolModules)) {
     continue;
   const dirId = match[1];
   const name = match[2];
-  if (EXCLUDED_COMPONENTS.has(name))
-    continue;
 
   componentByName[name] = loader;
 

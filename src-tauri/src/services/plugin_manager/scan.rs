@@ -109,8 +109,12 @@ impl PluginManager {
         let mut manifests = Vec::new();
 
         if let Ok(entries) = std::fs::read_dir(dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
+            // read_dir 的返回顺序取决于文件系统，必须排序：
+            // 插件注册顺序会决定 match_content 的命中结果（同一段内容可能被多个插件匹配），
+            // 不排序会让「同一条内容匹配到哪个插件」在不同机器 / 不同次启动之间跳变。
+            let mut paths: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+            paths.sort();
+            for path in paths {
                 if path.is_dir() {
                     let plugin_json = path.join("plugin.json");
                     if plugin_json.exists() {

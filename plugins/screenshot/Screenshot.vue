@@ -40,7 +40,8 @@ const {
   selectAndPreview,
 } = useScreenshotHistory();
 
-const { isCapturing, doCapture, openInEditor, pinRecord, convertScreenshot } = useScreenshotCapture({ loadHistory });
+const { isCapturing, isAnnotating, feedback, doCapture, annotateRecord, pinRecord, convertScreenshot }
+  = useScreenshotCapture({ loadHistory });
 
 const {
   ocrResult,
@@ -58,11 +59,8 @@ const {
   historyDays,
   afterCapture,
   afterCaptureOptions,
-  editorPlacement,
-  editorPlacementOptions,
   saveHistoryDays,
   saveAfterCapture,
-  saveEditorPlacement,
   clearHistory,
   loadSettings,
 } = useScreenshotSettings({
@@ -77,7 +75,7 @@ const { onKeyDown } = useScreenshotKeyboard({
   previewRecord,
   selectAndPreview,
   deleteRecord,
-  openInEditor,
+  annotateRecord,
 });
 
 useScreenshotLifecycle({
@@ -106,8 +104,11 @@ useScreenshotLifecycle({
       </button>
     </div>
 
-    <div v-if="isCapturing" class="capturing-hint">
-      <Loader2 :size="13" class="spin" /> {{ $t('screenshot.capturing') }}
+    <div v-if="isCapturing || isAnnotating" class="capturing-hint">
+      <Loader2 :size="13" class="spin" /> {{ isAnnotating ? $t('screenshot.annotating') : $t('screenshot.capturing') }}
+    </div>
+    <div v-else-if="feedback" class="capturing-hint">
+      <Check :size="13" class="copied-icon" /> {{ feedback }}
     </div>
 
     <!-- 主体：左侧历史列表 + 右侧预览 -->
@@ -130,16 +131,6 @@ useScreenshotLifecycle({
               size="sm"
               :menu-width="220"
               @change="saveAfterCapture"
-            />
-          </div>
-          <div class="s-row s-row-stack">
-            <span>{{ $t('screenshot.editorPlacement') }}</span>
-            <AppSelect
-              v-model="editorPlacement"
-              :options="editorPlacementOptions"
-              size="sm"
-              :menu-width="220"
-              @change="saveEditorPlacement"
             />
           </div>
           <div class="s-row">
@@ -209,7 +200,12 @@ useScreenshotLifecycle({
               >
                 <ImageIcon :size="13" />
               </button>
-              <button class="p-btn" :title="$t('screenshot.edit')" @click="openInEditor(previewRecord)">
+              <button
+                class="p-btn"
+                :title="$t('screenshot.edit')"
+                :disabled="isAnnotating"
+                @click="annotateRecord(previewRecord)"
+              >
                 <Pencil :size="13" />
               </button>
               <button class="p-btn" :title="$t('screenshot.pinToDesktop')" @click="pinRecord(previewRecord)">

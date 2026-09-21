@@ -121,5 +121,5 @@ export interface ScreenshotKeyboardDeps {
   previewRecord: Ref<ScreenshotRecord | null>
   selectAndPreview: (idx: number) => void
   deleteRecord: (id: string, e: Event) => Promise<void>
-  openInEditor: (record: ScreenshotRecord) => void
+  annotateRecord: (record: ScreenshotRecord) => Promise<void>
 }

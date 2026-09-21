@@ -4,6 +4,9 @@
 #import <ImageIO/ImageIO.h>
 #import <QuartzCore/QuartzCore.h>
 NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
+// 文件末尾定义的读图工具（控制器重载画面时复用）
+void *fasty_pin_load(const char *path);
+void fasty_pin_release(void *image);
 @interface FastyImagePanel : NSPanel @end
 @implementation FastyImagePanel
 - (BOOL)canBecomeKeyWindow { return YES; }
@@ -165,6 +168,42 @@ NSMutableDictionary<NSString *, FastyPinController *> *FastyPins;
         self.blocks = result[@"blocks"] ?: @[];
     }
     [self layoutOverlays]; self.imageView.needsDisplay = YES;
+}
+
+/// 临时隐没 / 复现：原地编辑期间遮罩要独占那块画面，钉图先让位。
+- (void)setVisible:(BOOL)visible {
+    if (!self.window) {
+        return;
+    }
+    if (visible) {
+        [self.window orderFrontRegardless];
+    } else {
+        [self.window orderOut:nil];
+    }
+}
+
+/// 原地标注后按新文件重新载入画面：清掉过期 OCR 结果，按新图比例贴合窗口尺寸。
+- (BOOL)reloadImageFromPath:(NSString *)path {
+    CGImageRef image = (CGImageRef)fasty_pin_load(path.UTF8String);
+    if (!image) { return NO; }
+    NSSize pixels = NSMakeSize(CGImageGetWidth(image), CGImageGetHeight(image));
+    NSImage *nsImage = [[NSImage alloc] initWithCGImage:image size:pixels];
+    CGImageRelease(image);
+    self.imageView.image = nsImage;
+    self.blocks = @[]; [self.selected removeAllIndexes];
+    [self setOcrPanelOpen:NO];
+    NSRect frame = self.window.frame;
+    CGFloat width = MAX(64.0, frame.size.width);
+    CGFloat height = MAX(64.0, round(width * pixels.height / MAX(1.0, pixels.width)));
+    NSRect next = NSMakeRect(frame.origin.x, NSMaxY(frame) - height, width, height);
+    [self.window setFrame:next display:YES];
+    self.baseWidth = width;
+    self.imageAspectSize = NSMakeSize(width, height);
+    self.window.contentAspectRatio = self.imageAspectSize;
+    self.window.contentMinSize = NSMakeSize(64, 64 * height / MAX(1.0, width));
+    [self layoutOverlays];
+    self.imageView.needsDisplay = YES;
+    return YES;
 }
 @end
 
@@ -389,6 +428,24 @@ void fasty_pin_close(const char *identifier) { [FastyPins[[NSString stringWithUT
 void fasty_pin_update(const char *identifier, const char *json) {
     NSDictionary *result = [NSJSONSerialization JSONObjectWithData:[[NSString stringWithUTF8String:json] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     if (result) [FastyPins[[NSString stringWithUTF8String:identifier]] updateResult:result];
+}
+
+/// 临时隐没 / 复现钉图（原地编辑期间让位）。成功返回 1。
+int fasty_pin_set_visible(const char *identifier, int visible) {
+    if (!identifier) return 0;
+    FastyPinController *owner = FastyPins[[NSString stringWithUTF8String:identifier]];
+    if (!owner.window) return 0;
+    [owner setVisible:visible != 0];
+    return 1;
+}
+
+/// 原地标注完成后按磁盘新图刷新钉图显示。成功返回 1。
+int fasty_pin_reload_image(const char *identifier, const char *path) {
+    if (!identifier || !path) return 0;
+    FastyPinController *owner = FastyPins[[NSString stringWithUTF8String:identifier]];
+    if (!owner.window || !owner.imageView) return 0;
+    NSString *file = [NSString stringWithUTF8String:path];
+    return [owner reloadImageFromPath:file] ? 1 : 0;
 }
 
 /// 读取钉图图片区域的屏幕 frame（Cocoa 点坐标）。成功返回 1。

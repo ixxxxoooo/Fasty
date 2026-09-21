@@ -2,19 +2,12 @@
 // 截图历史设置与清理
 
 import type { Ref } from 'vue';
-import type { AfterCaptureMode, EditorPlacement, ScreenshotRecord } from '../types';
+import type { AfterCaptureMode, ScreenshotRecord } from '../types';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { createPluginDatabase, fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import {
-  AFTER_CAPTURE_DEFAULT,
-  AFTER_CAPTURE_KEY,
-  EDITOR_PLACEMENT_DEFAULT,
-  EDITOR_PLACEMENT_KEY,
-  parseAfterCaptureMode,
-  parseEditorPlacement,
-} from '../types';
+import { AFTER_CAPTURE_DEFAULT, AFTER_CAPTURE_KEY, parseAfterCaptureMode } from '../types';
 
 const database = createPluginDatabase('screenshot');
 
@@ -30,17 +23,10 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
   const showSettings = ref(false);
   const historyDays = ref(30);
   const afterCapture = ref<AfterCaptureMode>(AFTER_CAPTURE_DEFAULT);
-  const editorPlacement = ref<EditorPlacement>(EDITOR_PLACEMENT_DEFAULT);
 
   const afterCaptureOptions = computed(() => [
     { value: 'overlay', label: t('screenshot.afterCaptureOverlay') },
-    { value: 'editor', label: t('screenshot.afterCaptureEditor') },
     { value: 'clipboard', label: t('screenshot.afterCaptureClipboard') },
-  ]);
-
-  const editorPlacementOptions = computed(() => [
-    { value: 'center', label: t('screenshot.editorPlacementCenter') },
-    { value: 'inplace', label: t('screenshot.editorPlacementInplace') },
   ]);
 
   async function loadSettings(): Promise<void> {
@@ -59,13 +45,8 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
     catch (e: unknown) {
       logger.warn('screenshot', '加载截图后行为设置失败', e);
     }
-    try {
-      const placement = (await database.get(EDITOR_PLACEMENT_KEY)) as string | null;
-      editorPlacement.value = parseEditorPlacement(placement);
-    }
-    catch (e: unknown) {
-      logger.warn('screenshot', '加载编辑器位置设置失败', e);
-    }
+    // 打开插件就按保留天数清一次，设置才有实际作用
+    await pruneHistory();
   }
 
   async function saveHistoryDays(): Promise<void> {
@@ -74,6 +55,32 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
     }
     catch (e: unknown) {
       logger.warn('screenshot', '保存历史保留天数设置失败', e);
+    }
+    await pruneHistory();
+  }
+
+  /**
+   * 按保留天数清理历史（宿主负责删记录与文件）
+   * 设置项不能只是「存下来」：加载与改设置时都真正裁剪一次。
+   */
+  async function pruneHistory(): Promise<void> {
+    const days = Number.parseInt(String(historyDays.value), 10);
+    if (!Number.isFinite(days) || days <= 0)
+      return;
+    try {
+      const removed = (await fasty.screenshot.pruneHistory(days)) as number;
+      if (removed > 0) {
+        logger.info('screenshot', `按保留 ${days} 天清理了 ${removed} 条截图`);
+        const records = (await fasty.screenshot.getHistory(50)) as ScreenshotRecord[];
+        history.value = records;
+        if (previewRecord.value && !records.some(r => r.id === previewRecord.value?.id)) {
+          previewRecord.value = null;
+          selectedIdx.value = -1;
+        }
+      }
+    }
+    catch (e: unknown) {
+      logger.warn('screenshot', '清理过期截图失败', e);
     }
   }
 
@@ -85,17 +92,6 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
     }
     catch (e: unknown) {
       logger.warn('screenshot', '保存截图后行为设置失败', e);
-    }
-  }
-
-  async function saveEditorPlacement(value?: string | number): Promise<void> {
-    if (typeof value === 'string')
-      editorPlacement.value = parseEditorPlacement(value);
-    try {
-      await database.put(EDITOR_PLACEMENT_KEY, editorPlacement.value);
-    }
-    catch (e: unknown) {
-      logger.warn('screenshot', '保存编辑器位置设置失败', e);
     }
   }
 
@@ -118,12 +114,10 @@ export function useScreenshotSettings(options: UseScreenshotSettingsOptions) {
     historyDays,
     afterCapture,
     afterCaptureOptions,
-    editorPlacement,
-    editorPlacementOptions,
     loadSettings,
     saveHistoryDays,
+    pruneHistory,
     saveAfterCapture,
-    saveEditorPlacement,
     clearHistory,
   };
 }

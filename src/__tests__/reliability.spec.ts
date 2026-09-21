@@ -10,13 +10,13 @@ import { createPluginBridge } from '@/services/plugin-bridge';
 import { canForwardPluginEvent } from '@/services/plugin-event-policy';
 import { useSearchStore } from '@/stores/search';
 import { usePluginSubInput } from '@/views/plugins/composables/usePluginSubInput';
-import { useScreenshotOcr as useEditorOcr } from '@/views/tools/composables/useScreenshotOcr';
 import { createEmptyData } from '../../plugins/ai-chat/aiChatStore';
 import { useAiChatStream } from '../../plugins/ai-chat/composables/useAiChatStream';
 import { useClipboardHistoryData } from '../../plugins/clipboard-history/composables/useClipboardHistoryData';
 
 import { useMemoData } from '../../plugins/memo/composables/useMemoData';
 import { useOcrRecognition } from '../../plugins/ocr/composables/useOcrRecognition';
+import { useScreenshotOcr } from '../../plugins/screenshot/composables/useScreenshotOcr';
 import { STORAGE_KEY, useStickyNotesData } from '../../plugins/sticky-notes/composables/useStickyNotesData';
 
 const mock = vi.hoisted(() => ({
@@ -240,16 +240,19 @@ describe('reliability regressions', () => {
     expect(mock.handlers.size).toBe(0);
   });
   it('changing screenshot input invalidates an in-flight OCR response', async () => {
-    const pending = deferred<{ text: string, blocks: [] }>();
-    mock.recognize.mockReturnValue(pending.promise);
-    const path = ref('first.png');
-    const api = harness(() => useEditorOcr({ editFilePath: path, showCopied: vi.fn() }));
-    const recognition = api.runOcr();
-    path.value = 'second.png';
-    pending.resolve({ text: 'old text', blocks: [] });
-    await recognition;
-    expect(api.ocrText.value).toBe('');
-    expect(api.isOcrBusy.value).toBe(false);
+    const older = deferred<{ text: string, blocks: [] }>();
+    const newer = deferred<{ text: string, blocks: [] }>();
+    mock.recognize.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    const api = harness(() => useScreenshotOcr());
+    const record = (path: string) => ({ id: path, path, thumbnail: '', width: 1, height: 1, created_at: '' });
+    // 连开两次识别：先发起的那次回来时必须被丢弃，不能覆盖新截图的结果
+    const first = api.ocrFromPreview(record('first.png'));
+    const second = api.ocrFromPreview(record('second.png'));
+    older.resolve({ text: 'old text', blocks: [] });
+    newer.resolve({ text: 'new text', blocks: [] });
+    await Promise.all([first, second]);
+    expect(api.ocrResult.value).toBe('new text');
+    expect(api.isOcrLoading.value).toBe(false);
   });
   it('launcher publishes local results before dictionary completion', async () => {
     vi.useFakeTimers();

@@ -5,12 +5,12 @@ import AppContextMenu from '@/components/common/AppContextMenu.vue';
 import { useAppBootstrap } from '@/composables/useAppBootstrap';
 import { routeCoverVisible } from '@/utils/routeCover';
 
-const { isPin, isBareShell } = useAppBootstrap();
+const { isBareShell } = useAppBootstrap();
 </script>
 
 <template>
-  <div class="app-wrapper" :class="{ 'is-pin': isPin, 'is-bare': isBareShell }">
-    <div class="app-container" :class="{ 'is-pin': isPin, 'is-bare': isBareShell }">
+  <div class="app-wrapper" :class="{ 'is-bare': isBareShell }">
+    <div class="app-container" :class="{ 'is-bare': isBareShell }">
       <!-- KeepAlive 缓存 Launcher，返回首页时不重挂载，减少进出插件闪白 -->
       <router-view v-slot="{ Component, route: r }">
         <KeepAlive :include="['LauncherView']">
@@ -49,7 +49,6 @@ const { isPin, isBareShell } = useAppBootstrap();
   position: relative;
 }
 
-.app-container.is-pin,
 .app-container.is-bare {
   background: transparent;
   backdrop-filter: none;

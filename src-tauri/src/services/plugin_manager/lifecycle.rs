@@ -301,6 +301,11 @@ mod tests {
     use super::*;
     use crate::storage::database::ensure_test_db;
 
+    // 注意：测试共享同一个测试库，`enable/disable/uninstall` 会写回插件启用状态，
+    // 而 `match_content` 会跳过「已禁用 / 未安装」的插件。所以这两个改状态的测试
+    // 只能挑**没有内容匹配器**的插件（如 memo / word-counter），否则会与
+    // `test_match_content_json` 等测试竞态，让它们偶发匹配到别的插件。
+
     #[test]
     fn test_match_content_json() {
         ensure_test_db();
@@ -334,12 +339,12 @@ mod tests {
         let mut pm = PluginManager::new();
         pm.init();
 
-        pm.disable_plugin("json-formatter").expect("禁用失败");
-        let plugin = pm.get_plugin("json-formatter").unwrap();
+        pm.disable_plugin("memo").expect("禁用失败");
+        let plugin = pm.get_plugin("memo").unwrap();
         assert!(!plugin.enabled);
 
-        pm.enable_plugin("json-formatter").expect("启用失败");
-        let plugin = pm.get_plugin("json-formatter").unwrap();
+        pm.enable_plugin("memo").expect("启用失败");
+        let plugin = pm.get_plugin("memo").unwrap();
         assert!(plugin.enabled);
     }
 
@@ -349,13 +354,13 @@ mod tests {
         let mut pm = PluginManager::new();
         pm.init();
 
-        pm.uninstall_plugin("calc-pad").expect("卸载失败");
-        let plugin = pm.get_plugin("calc-pad").unwrap();
+        pm.uninstall_plugin("word-counter").expect("卸载失败");
+        let plugin = pm.get_plugin("word-counter").unwrap();
         assert!(!plugin.installed);
         assert!(!plugin.enabled);
 
-        pm.reinstall_plugin("calc-pad").expect("重装失败");
-        let plugin = pm.get_plugin("calc-pad").unwrap();
+        pm.reinstall_plugin("word-counter").expect("重装失败");
+        let plugin = pm.get_plugin("word-counter").unwrap();
         assert!(plugin.installed);
         assert!(plugin.enabled);
     }

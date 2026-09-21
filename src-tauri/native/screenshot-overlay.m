@@ -1,9 +1,11 @@
 // @author ixxxxoooo
 // CleanShot 风格截图 Quick Access：左下角统一卡片 + 飞入/飞出缩放动画。
+// 卡片默认 30s 自动消失；点击卡片回到原地编辑（卡片不消失），只有关闭按钮与计时到点会收掉它。
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <ImageIO/ImageIO.h>
 #import <QuartzCore/QuartzCore.h>
+#import "screenshot-overlay-internal.h"
 
 typedef void (*FastyOverlayCallback)(const char *identifier, const char *action);
 
@@ -31,12 +33,12 @@ static const CGFloat kFastyGlassRing = 2.0;
 static const CGFloat kFastyMargin = 20;
 static const NSInteger kFastyOverlayMaxCount = 5;
 static const CGFloat kFastyOverlayStackGap = 12;
-static const NSTimeInterval kFastyOverlayAutoCloseSec = 60.0;
+/// 卡片存活时长：到点自动收掉（点卡片只会回原地编辑，不会收掉它）。
+static const NSTimeInterval kFastyOverlayAutoCloseSec = 30.0;
 /// 截完即可空格；其它按键会永久解除，不再延迟重武装
 static const NSTimeInterval kFastyOverlayArmDelaySec = 0.0;
-/// 截完飞入可稍长；进编辑飞出要短，避免拖慢开窗体感
+/// 截完飞入时长
 static const NSTimeInterval kFastyFlyInDuration = 0.32;
-static const NSTimeInterval kFastyFlyOutDuration = 0.18;
 
 @interface FastyOverlayPanel : NSPanel
 @end
@@ -64,11 +66,11 @@ static const NSTimeInterval kFastyFlyOutDuration = 0.18;
 @property BOOL silentClose;
 @property BOOL animating;
 @property BOOL chromeHovered;
+/// 正在原地编辑：卡片让位给遮罩（停自动关闭计时、停键盘监听、忽略点击）
+@property BOOL editing;
 @property NSInteger armGeneration;
-/// 截完飞入起点（选区）；缩回时可能改用编辑器矩形
-@property NSRect fromRect;
-/// 进编辑飞出终点：居中或原位（随 editor_placement）
-@property NSRect editRect;
+/// 截图产物路径（原地编辑确认后按它刷新预览）。
+@property(nonatomic, copy) NSString *imagePath;
 - (void)fire:(NSString *)action;
 - (void)teardownMonitors;
 - (void)disarmKeyboard;
@@ -78,8 +80,10 @@ static const NSTimeInterval kFastyFlyOutDuration = 0.18;
 - (BOOL)isPointerInside;
 - (void)setChromeHovered:(BOOL)hovered animated:(BOOL)animated;
 - (void)startAutoCloseTimer;
+- (void)reloadImageFromPath;
+- (void)beginEditing;
+- (void)resumeAfterEditing;
 - (void)animateFlyInTo:(NSRect)target then:(void (^)(void))done;
-- (void)animateFlyOutThen:(void (^)(void))done;
 - (void)animateSlideOutLeftThen:(void (^)(void))done;
 @end
 
@@ -102,8 +106,25 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
             self.callback(self.identifier.UTF8String, action.UTF8String);
         return;
     }
-    // 飞入中允许空格打断进编辑；其它动作仍等动画结束
-    if (self.actionLocked || (self.animating && ![action isEqualToString:@"edit"])) {
+    // 点卡片 = 回到原地编辑：卡片留在原地（只有关闭按钮与计时到点才收掉它）
+    if ([action isEqualToString:@"annotate"]) {
+        if (self.animating || self.actionLocked || self.silentClose || self.editing) {
+            FastyOverlayLog(@"annotate 忽略（动画/已触发/已在编辑）id=%@", self.identifier);
+            return;
+        }
+        FastyOverlayLog(@"annotate → 原地编辑 id=%@", self.identifier);
+        [self beginEditing];
+        if (self.callback && self.identifier)
+            self.callback(self.identifier.UTF8String, "annotate");
+        return;
+    }
+    // 编辑期间卡片失能：Esc / 点击都必须交给遮罩，不能再落到卡片上
+    if (self.editing) {
+        FastyOverlayLog(@"fire 忽略 action=%@ id=%@（原地编辑中）", action, self.identifier);
+        return;
+    }
+    // 飞入中允许空格打断；其它动作仍等动画结束
+    if (self.actionLocked || self.animating) {
         FastyOverlayLog(@"fire 忽略 action=%@ id=%@ locked=%d animating=%d",
             action, self.identifier, self.actionLocked, self.animating);
         return;
@@ -122,18 +143,6 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
             self.callback(self.identifier.UTF8String, action.UTF8String);
     };
 
-    // 进编辑：立刻回调开窗，飞出动画并行，避免「先等动画再开编辑器」的拖沓感
-    if ([action isEqualToString:@"edit"]) {
-        // 打断飞入：从当前帧直接飞向编辑器
-        self.animating = NO;
-        if (self.callback && self.identifier)
-            self.callback(self.identifier.UTF8String, "edit");
-        [self animateFlyOutThen:^{
-            self.silentClose = YES;
-            [self.window close];
-        }];
-        return;
-    }
     // 钉图：轻微缩小淡出；关闭 / 自动消失：向左滑出
     if ([action isEqualToString:@"pin"]) {
         self.animating = YES;
@@ -154,6 +163,45 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
         return;
     }
     finish();
+}
+
+/// 进入原地编辑：卡片让位——停掉 30s 计时与键盘监听，动作一律吞掉。
+///
+/// 这里刻意不用 `ignoresMouseEvents`：那会让点击穿透到卡片下方的 App；
+/// 保留窗口接收事件、由 `fire:` 在 editing 期间直接丢弃，才是「点了没反应」。
+- (void)beginEditing {
+    self.editing = YES;
+    [self teardownMonitors];
+    [self setChromeHovered:NO animated:YES];
+}
+
+/// 编辑结束（确认或取消）后恢复卡片：重新计时、重新武装空格、恢复动作。
+- (void)resumeAfterEditing {
+    if (!self.editing || self.silentClose || self.actionLocked) {
+        return;
+    }
+    self.editing = NO;
+    [self startAutoCloseTimer];
+    [self armKeyboardAfterDelay];
+    FastyOverlayLog(@"编辑结束，卡片恢复 id=%@", self.identifier);
+}
+
+/// 原地编辑确认后按磁盘上的新图刷新预览（并重写拖拽用的临时文件）。
+- (void)reloadImageFromPath {
+    if (!self.imagePath.length) {
+        return;
+    }
+    CGImageRef image = FastyReadImageAtPath(self.imagePath);
+    if (!image) {
+        FastyOverlayLog(@"刷新预览失败：读图失败 %@", self.imagePath);
+        return;
+    }
+    CGImageRef retained = CGImageRetain(image);
+    self.imageView.layer.contents = (__bridge id)retained;
+    CGImageRelease(retained);
+    FastyOverlayLog(@"刷新预览 id=%@ path=%@ %.0fx%.0f", self.identifier, self.imagePath,
+        (double)CGImageGetWidth(image), (double)CGImageGetHeight(image));
+    CGImageRelease(image);
 }
 - (void)buttonAction:(NSButton *)sender {
     FastyOverlayLog(@"按钮点击 action=%@ id=%@", sender.identifier, self.identifier);
@@ -178,6 +226,8 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
 /// 默认只显示缩略图；悬停才出灰色毛玻璃 + 控件
 - (void)setChromeHovered:(BOOL)hovered animated:(BOOL)animated {
     if (self.silentClose) return;
+    // 编辑期间卡片不参与交互，也不再展开控件
+    if (self.editing && hovered) return;
     // 飞入未完成时不允许展开控件
     if (self.animating && hovered) return;
     if (self.actionLocked && hovered) return;
@@ -256,35 +306,6 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
         if (done) done();
     }];
 }
-- (void)animateFlyOutThen:(void (^)(void))done {
-    NSRect dest = self.editRect;
-    if (NSIsEmptyRect(dest) || dest.size.width < 8 || dest.size.height < 8) {
-        dest = self.fromRect;
-    }
-    if (NSIsEmptyRect(dest) || dest.size.width < 8 || dest.size.height < 8) {
-        dest = NSInsetRect(self.window.frame, -48, -36);
-    }
-    self.animating = YES;
-    [self setChromeHovered:NO animated:NO];
-    self.hoverScrim.alphaValue = 0;
-    self.badge.alphaValue = 0;
-    self.editButton.alphaValue = 0;
-    self.pinButton.alphaValue = 0;
-    self.closeButton.alphaValue = 0;
-    FastyOverlayLog(@"fly-out 开始 id=%@ → {%.0f,%.0f %.0fx%.0f}",
-        self.identifier, dest.origin.x, dest.origin.y, dest.size.width, dest.size.height);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
-        ctx.duration = kFastyFlyOutDuration;
-        ctx.allowsImplicitAnimation = YES;
-        ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        [self.window.animator setFrame:dest display:YES];
-        self.window.animator.alphaValue = 0.0;
-    } completionHandler:^{
-        self.animating = NO;
-        FastyOverlayLog(@"fly-out 结束 id=%@", self.identifier);
-        if (done) done();
-    }];
-}
 /// 关闭 / 自动消失：向左滑出并淡出
 - (void)animateSlideOutLeftThen:(void (^)(void))done {
     self.animating = YES;
@@ -352,8 +373,8 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
                     dispatch_async(dispatch_get_main_queue(), ^{ [s disarmKeyboard]; });
                     return;
                 }
-                FastyOverlayLog(@"global 空格 → edit id=%@", s.identifier);
-                dispatch_async(dispatch_get_main_queue(), ^{ [s fire:@"edit"]; });
+                FastyOverlayLog(@"global 空格 → annotate id=%@", s.identifier);
+                dispatch_async(dispatch_get_main_queue(), ^{ [s fire:@"annotate"]; });
                 return;
             }
             // Esc：武装期内关闭
@@ -583,38 +604,6 @@ static NSRect fasty_overlay_parse_from_rect(NSDictionary *options, NSRect fallba
     return r;
 }
 
-/// 按 editor_placement 估算编辑器窗口矩形（Cocoa），供飞出/缩回飞入对齐
-static NSRect fasty_overlay_edit_rect(NSString *placement, NSRect capture, NSSize imagePoints) {
-    NSScreen *screen = fasty_overlay_target_screen();
-    NSRect visible = screen.visibleFrame;
-    const CGFloat chromeW = 24;
-    const CGFloat chromeH = 88;
-    BOOL inplace = [placement isEqualToString:@"inplace"] && capture.size.width >= 8 && capture.size.height >= 8;
-    CGFloat baseW = inplace ? capture.size.width : MAX(imagePoints.width, 1);
-    CGFloat baseH = inplace ? capture.size.height : MAX(imagePoints.height, 1);
-    CGFloat minW = MIN(820.0, visible.size.width * 0.88);
-    CGFloat minH = MIN(360.0, visible.size.height * 0.88);
-    CGFloat maxW = visible.size.width * 0.88;
-    CGFloat maxH = visible.size.height * 0.88;
-    CGFloat targetW = MIN(MAX(baseW + chromeW, minW), maxW);
-    CGFloat targetH = MIN(MAX(baseH + chromeH, minH), maxH);
-
-    if (inplace) {
-        // 对齐 editor_frame_over_content：画布居中叠在选区上
-        CGFloat bodyH = MAX(targetH - chromeH, 1);
-        CGFloat imgOffX = MAX(0, (targetW - capture.size.width) / 2.0);
-        CGFloat imgOffY = MAX(0, (bodyH - capture.size.height) / 2.0);
-        return NSMakeRect(capture.origin.x - imgOffX, capture.origin.y - imgOffY, targetW, targetH);
-    }
-    // 屏幕居中
-    return NSMakeRect(
-        NSMidX(visible) - targetW / 2.0,
-        NSMidY(visible) - targetH / 2.0,
-        targetW,
-        targetH
-    );
-}
-
 static void fasty_overlay_relayout(BOOL animate) {
     if (!FastyOverlayOrder.count) return;
     for (NSUInteger i = 0; i < FastyOverlayOrder.count; i++) {
@@ -679,26 +668,12 @@ int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback ca
             NSRect finalFrame = fasty_overlay_stack_frame_at(stackIndex);
             NSRect fallbackFrom = NSInsetRect(finalFrame, -56, -40);
             NSRect captureRect = fasty_overlay_parse_from_rect(options, NSZeroRect);
-            NSString *placement = [options[@"placement"] isKindOfClass:NSString.class]
-                ? options[@"placement"] : @"center";
-            BOOL flyFromEdit = [options[@"flyFromEdit"] boolValue];
-            NSRect editRect = fasty_overlay_edit_rect(placement, captureRect, pointSize);
-            // 截完：从选区飞入；从编辑器缩回：从居中/原位编辑器矩形飞入
-            NSRect fromRect;
-            if (flyFromEdit) {
-                fromRect = editRect;
-            } else if (captureRect.size.width >= 8) {
-                fromRect = captureRect;
-            } else {
-                fromRect = fallbackFrom;
-            }
-            owner.fromRect = fromRect;
-            owner.editRect = editRect;
-            FastyOverlayLog(@"动画矩形 placement=%@ flyFromEdit=%d capture=%@ edit={%.0f,%.0f %.0fx%.0f} from={%.0f,%.0f %.0fx%.0f}",
-                placement, flyFromEdit,
-                captureRect.size.width >= 8 ? @"yes" : @"no",
-                editRect.origin.x, editRect.origin.y, editRect.size.width, editRect.size.height,
-                fromRect.origin.x, fromRect.origin.y, fromRect.size.width, fromRect.size.height);
+            // 从截图选区飞入；没有选区信息时从卡片右下角外侧飞入
+            NSRect fromRect = captureRect.size.width >= 8 ? captureRect : fallbackFrom;
+            owner.imagePath = [options[@"path"] isKindOfClass:NSString.class] ? options[@"path"] : nil;
+            FastyOverlayLog(@"动画矩形 from={%.0f,%.0f %.0fx%.0f} path=%@",
+                fromRect.origin.x, fromRect.origin.y, fromRect.size.width, fromRect.size.height,
+                owner.imagePath);
 
             FastyOverlayPanel *panel = [[FastyOverlayPanel alloc] initWithContentRect:fromRect
                 styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
@@ -826,9 +801,9 @@ int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback ca
                 [badge.topAnchor constraintEqualToAnchor:card.topAnchor constant:10],
             ]];
 
-            // 全卡点击进编辑（按钮叠在上面，不挡角落操作）
+            // 全卡点击回原地编辑（按钮叠在上面，不挡角落操作）
             NSButton *hit = [NSButton buttonWithTitle:@"" target:owner action:@selector(buttonAction:)];
-            hit.identifier = @"edit";
+            hit.identifier = @"annotate";
             hit.bordered = NO;
             hit.frame = view.frame;
             hit.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -838,7 +813,7 @@ int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback ca
             // 三个圆形按钮分置角落：关=右上，编辑=左下，钉=右下（默认隐藏，悬停才出）
             const CGFloat inset = 8;
             NSButton *closeBtn = makeOverlayButton(owner, @"close", @"xmark");
-            NSButton *editBtn = makeOverlayButton(owner, @"edit", @"pencil");
+            NSButton *editBtn = makeOverlayButton(owner, @"annotate", @"pencil");
             NSButton *pinBtn = makeOverlayButton(owner, @"pin", @"pin");
             closeBtn.alphaValue = 0;
             editBtn.alphaValue = 0;
@@ -903,8 +878,8 @@ int fasty_overlay_show(const char *json, void *rawImage, FastyOverlayCallback ca
                         [strong disarmKeyboard];
                         return event;
                     }
-                    FastyOverlayLog(@"local 空格 → edit id=%@", strong.identifier);
-                    [strong fire:@"edit"];
+                    FastyOverlayLog(@"local 空格 → annotate id=%@", strong.identifier);
+                    [strong fire:@"annotate"];
                     return nil;
                 }
                 if (event.keyCode == 53) {
@@ -996,4 +971,52 @@ void *fasty_overlay_load(const char *path) {
 
 void fasty_overlay_release(void *image) {
     if (image) CGImageRelease((CGImageRef)image);
+}
+
+/// 原地编辑确认后刷新浮窗预览（可从任意线程调用）。
+/// 原地编辑取消后恢复卡片（停用的计时 / 键盘 / 点击都要还回来）。
+void FastyNotifyOverlayResumed(NSString *identifier) {
+    if (!identifier.length) {
+        return;
+    }
+    dispatch_block_t apply = ^{
+        FastyOverlayController *owner = FastyOverlays[identifier];
+        if (!owner) {
+            FastyOverlayLog(@"resume 找不到卡片 id=%@", identifier);
+            return;
+        }
+        [owner resumeAfterEditing];
+        if (owner.callback) {
+            owner.callback(owner.identifier.UTF8String, "resume");
+        }
+    };
+    if (NSThread.isMainThread) {
+        apply();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), apply);
+    }
+}
+
+void FastyNotifyOverlayUpdated(NSString *identifier) {
+    if (!identifier.length) {
+        return;
+    }
+    dispatch_block_t apply = ^{
+        FastyOverlayController *owner = FastyOverlays[identifier];
+        if (!owner) {
+            FastyOverlayLog(@"updated 找不到卡片 id=%@", identifier);
+            return;
+        }
+        [owner reloadImageFromPath];
+        [owner resumeAfterEditing];
+        // 让 Rust 侧按自己的会话记录同步历史缩略图与剪贴板
+        if (owner.callback) {
+            owner.callback(owner.identifier.UTF8String, "updated");
+        }
+    };
+    if (NSThread.isMainThread) {
+        apply();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), apply);
+    }
 }

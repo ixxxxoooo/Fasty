@@ -2,13 +2,5 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Fasty Dev",
   "identifier": "com.ixxxxoooo.fasty.dev",
-  "mainBinaryName": "Fasty-Dev",
-  "app": {
-    "windows": [
-      {
-        "label": "launcher",
-        "title": "Fasty Dev"
-      }
-    ]
-  }
+  "mainBinaryName": "Fasty-Dev"
 }

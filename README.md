@@ -89,7 +89,7 @@ Search → Select → Execute → Done
 ┌──────────────────────────────────────────────────────────────────────┐
 │                     Frontend（Vue 3 + TS + Pinia）                    │
 │  views/launcher  views/plugins  views/settings  views/pin             │
-│  views/super-panel（超级面板）+ views/tools/ScreenshotEditor（编辑器） │
+│  views/super-panel（超级面板）                                        │
 │  stores（search / plugins / settings / recent）                       │
 │  services/fasty-api/*（插件 API，声明式 api-registry 派生）            │
 │  services/tauri/*（宿主 API）+ services/plugin-bridge.ts（iframe 桥接）│
@@ -101,7 +101,7 @@ Search → Select → Execute → Done
 │  commands/*   31 个命令模块 220 条 #[tauri::command]（薄壳+校验）      │
 │  services/*   业务服务（搜索/插件/剪贴板/快捷键/AI/OCR/系统控制…）      │
 │  storage/*    SQLite 读写分离（1 写 + 6 只读池，WAL，11 张表 + FTS5）  │
-│  native/*.m   Objective-C：截图冻结层/浮层、图片 Pin、强制输入法        │
+│  native/*.m   Objective-C：截图遮罩+原地标注、浮窗卡片、图片 Pin、输入法 │
 │  lib.rs       装配：托盘 / 窗口管理 / 事件 / 启动初始化                │
 └───────────────┬──────────────────────────────────────────────────────┘
                 │ macOS API（快捷键 / 剪贴板 / ScreenCaptureKit / Vision…）
@@ -132,14 +132,13 @@ fasty/
 │   └── fasty-sdk.js                   # 第三方插件 SDK（window.fasty），由 scripts/gen-sdk.ts 生成
 ├── src/                               # Vue 3 前端
 │   ├── main.ts / App.vue              # 入口、全局错误捕获、主题、KeepAlive、路由遮罩
-│   ├── router/index.ts                # 6 条 hash 路由（含 /super-panel）
+│   ├── router/index.ts                # 5 条 hash 路由（含 /super-panel）
 │   ├── views/
 │   │   ├── launcher/LauncherView.vue  # 主面板：搜索→选择→执行（拆分 composables）
 │   │   ├── plugins/PluginView.vue     # 插件容器（动态组件/iframe/detach/子输入框）
 │   │   ├── settings/SettingsView.vue  # 设置（9 分区）
 │   │   ├── super-panel/SuperPanelView.vue # 超级面板（划词上下文）
 │   │   ├── pin/PinView.vue            # 置顶浮窗
-│   │   └── tools/ScreenshotEditor.vue # 独立截图编辑器（非插件，被 pluginRegistry 排除）
 │   ├── stores/                        # Pinia：search / plugins / settings / recent
 │   ├── components/                    # action-panel / common / editor / plugin / search / settings / super-panel
 │   ├── composables/                   # useAppBootstrap / useKeyboard / usePluginEvents / usePluginStorage / useHostReminders …
@@ -198,8 +197,8 @@ fasty/
 
 | 层         | 职责                                                      | 关键文件                          |
 | ---------- | --------------------------------------------------------- | --------------------------------- |
-| 路由       | hash 模式 6 路由（含超级面板守卫）                        | `router/index.ts`                 |
-| 视图       | 主面板 / 插件容器 / 设置 / Pin / 超级面板 / 截图编辑器    | `views/*`                         |
+| 路由       | hash 模式 5 路由（含超级面板守卫）                        | `router/index.ts`                 |
+| 视图       | 主面板 / 插件容器 / 设置 / Pin / 超级面板                 | `views/*`                         |
 | Store      | 搜索防抖与结果、插件列表、设置、最近使用                  | `stores/*`                        |
 | 宿主服务   | Launcher/Settings 调用后端的薄封装（无权限判断）          | `services/tauri/*`                |
 | 插件服务   | `fasty` 对象，由 `api-registry` 声明式派生 + 前端权限拦截 | `services/fasty-api/*`            |
@@ -436,7 +435,7 @@ plugins/json-formatter/
 
 ### 组件自动注册约定
 
-`pluginRegistry.ts` 用 `import.meta.glob('../../plugins/*/*.vue')` 懒加载全部内置插件组件，命名约定 **plugin id(kebab-case) → Vue 文件名(PascalCase)**，特例映射 `calc-pad → Calculator`、`ocr → OcrPlugin` 等（`SPECIAL_MAPPINGS`），`ScreenshotEditor`（独立编辑器窗口）被排除。**新增内置插件 = 建 plugin.json + 建同名 Vue 组件，无需改映射代码。**
+`pluginRegistry.ts` 用 `import.meta.glob('../../plugins/*/*.vue')` 懒加载全部内置插件组件，命名约定 **plugin id(kebab-case) → Vue 文件名(PascalCase)**，特例映射 `calc-pad → Calculator`、`ocr → OcrPlugin` 等（`SPECIAL_MAPPINGS`）。**新增内置插件 = 建 plugin.json + 建同名 Vue 组件，无需改映射代码。**
 
 ### 插件数据隔离
 
@@ -537,6 +536,10 @@ pnpm tauri:dev
 
 # 等价于（勿省略 --config，否则会与正式版同名冲突）
 # pnpm tauri dev --config src-tauri/tauri.dev.conf.json
+# 注意：tauri.dev.conf.json 只允许覆盖 productName / identifier / mainBinaryName。
+# Tauri 合并配置使用 JSON Merge Patch，数组是整体替换而非逐项合并：
+# 一旦在该文件里声明 app.windows，基座的 decorations:false / transparent / visible:false 等全部丢失，
+# 开发模式就会冒出系统原生「Fasty Dev」标题栏。
 
 # 仅前端（http://localhost:1420）
 pnpm dev

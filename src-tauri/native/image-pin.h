@@ -30,6 +30,10 @@ typedef void (*FastyPinCallback)(const char *identifier, const char *action);
 - (void)refreshToolbarAppearance;
 - (void)setOcrPanelOpen:(BOOL)open;
 - (NSMenu *)contextMenu;
+/// 原地标注后按新文件重新载入画面并贴合窗口尺寸。
+- (BOOL)reloadImageFromPath:(NSString *)path;
+/// 临时隐没 / 复现（原地编辑期间让位给遮罩）。
+- (void)setVisible:(BOOL)visible;
 @end
 @interface FastyPinImageView : NSImageView
 @property(weak) FastyPinController *owner;

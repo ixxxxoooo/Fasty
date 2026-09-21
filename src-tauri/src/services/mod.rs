@@ -27,7 +27,7 @@ pub mod window_detector;
 
 pub mod ocr_service;
 
-pub mod editor_geometry;
+pub mod content_geometry;
 pub mod exchange_rates;
 pub mod reminder_service;
 pub mod screenshot_capture;

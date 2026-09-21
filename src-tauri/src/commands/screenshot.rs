@@ -1,17 +1,20 @@
 // @author ixxxxoooo
-//! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
+//! 截图工具 API — 区域 / 窗口 / 全屏截图（遮罩内原地标注）、截图历史与图片工具。
+//!
+//! 交互流程（对齐 jietu inline 模式）：冻结多屏静帧 → 框选 / 选窗 / 全屏定位 →
+//! 原地标注（工具栏贴选区下方）→ 确认后立即复制并交付左下角浮窗卡片。
+//! 卡片默认存活 30s，点卡片回到原地编辑，只有关闭按钮与计时到点会收掉它。
 
-use crate::point_in_monitor;
-use crate::services::permission_guard::require_permission;
-use tauri::{Manager, Emitter};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
-use crate::services::screenshot_capture::{self, CaptureMode};
+use tauri::Emitter;
 
 use crate::commands::db::{db_get_sync, db_list_sync, db_put_sync, db_remove_sync};
+use crate::services::permission_guard::require_permission;
+use crate::services::screenshot_capture::{self, CaptureMode, OverlayAction};
 
 /// 插件 ID
 const PLUGIN_ID: &str = "screenshot";
@@ -22,42 +25,24 @@ const HISTORY_PREFIX: &str = "history:";
 /// 截图完成后行为（插件设置 `after_capture`）
 const AFTER_CAPTURE_KEY: &str = "after_capture";
 
-/// 打开编辑器时的窗口位置（插件设置 `editor_placement`）
-const EDITOR_PLACEMENT_KEY: &str = "editor_placement";
-
 /// 缩略图最大边长（像素）
 const THUMBNAIL_MAX_SIZE: u32 = 200;
 
+/// 截图会话标识前缀
+const SESSION_PREFIX: &str = "screenshot-session-";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AfterCaptureMode {
-    /// 立即复制 + 右下角 Quick Access 浮层（默认）
+    /// 立即复制 + 左下角浮窗卡片（默认）
     Overlay,
-    /// 立即复制 + 打开编辑器
-    Editor,
     /// 仅立即复制，不弹 UI
     Clipboard,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum EditorPlacement {
-    /// 屏幕居中（默认）
-    Center,
-    /// 叠在截图内容锚点上
-    InPlace,
-}
-
 fn parse_after_capture_mode(raw: Option<&str>) -> AfterCaptureMode {
     match raw {
-        Some("editor") => AfterCaptureMode::Editor,
         Some("clipboard") => AfterCaptureMode::Clipboard,
         _ => AfterCaptureMode::Overlay,
-    }
-}
-
-fn parse_editor_placement(raw: Option<&str>) -> EditorPlacement {
-    match raw {
-        Some("inplace") => EditorPlacement::InPlace,
-        _ => EditorPlacement::Center,
     }
 }
 
@@ -68,99 +53,7 @@ fn load_after_capture_mode() -> AfterCaptureMode {
     parse_after_capture_mode(raw.as_deref())
 }
 
-fn load_editor_placement() -> EditorPlacement {
-    let raw = db_get_sync(None, PLUGIN_ID.to_string(), EDITOR_PLACEMENT_KEY.to_string())
-        .ok()
-        .flatten();
-    parse_editor_placement(raw.as_deref())
-}
-
-/// 供浮层动画读取：`center` / `inplace`
-pub fn editor_placement_for_overlay() -> &'static str {
-    match load_editor_placement() {
-        EditorPlacement::InPlace => "inplace",
-        EditorPlacement::Center => "center",
-    }
-}
-
-fn content_anchor_from_capture(
-    captured: &screenshot_capture::CapturedImage,
-) -> Option<crate::services::editor_geometry::ContentAnchor> {
-    match (
-        captured.anchor.map(|a| a.x),
-        captured.anchor.map(|a| a.y),
-        captured.anchor.map(|a| a.width),
-        captured.anchor.map(|a| a.height),
-    ) {
-        (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
-            Some(crate::services::editor_geometry::ContentAnchor {
-                x,
-                y,
-                width: w,
-                height: h,
-            })
-        }
-        _ => None,
-    }
-}
-
-/// 按「编辑器位置」设置决定是否使用内容锚点；居中时返回 None。
-pub fn resolve_editor_anchor(
-    candidate: Option<crate::services::editor_geometry::ContentAnchor>,
-) -> Option<crate::services::editor_geometry::ContentAnchor> {
-    match load_editor_placement() {
-        EditorPlacement::Center => None,
-        EditorPlacement::InPlace => candidate,
-    }
-}
-
-/// 按用户设置呈现截图结果（始终先尝试复制）。
-async fn present_capture(
-    app: &tauri::AppHandle,
-    path: &str,
-    width: u32,
-    height: u32,
-    captured: &screenshot_capture::CapturedImage,
-) {
-    if let Err(e) = copy_capture_file_to_clipboard(path) {
-        log::warn!("立即复制截图失败: {e}");
-    }
-
-    let mode = load_after_capture_mode();
-    let anchor = resolve_editor_anchor(content_anchor_from_capture(captured));
-    match mode {
-        AfterCaptureMode::Clipboard => {
-            log::info!("截图后行为=仅复制，跳过浮层/编辑器");
-        }
-        AfterCaptureMode::Editor => {
-            if let Err(e) = open_editor_window(app, path, width, height, anchor) {
-                log::error!("打开截图编辑器失败: {e}");
-            }
-        }
-        AfterCaptureMode::Overlay => {
-            if let Err(e) = crate::commands::screenshot_overlay::show_screenshot_overlay(
-                app,
-                path,
-                width,
-                height,
-                captured.anchor.map(|a| a.x),
-                captured.anchor.map(|a| a.y),
-                captured.anchor.map(|a| a.width),
-                captured.anchor.map(|a| a.height),
-                false,
-            )
-            .await
-            {
-                log::warn!("展示截图浮层失败，回退打开编辑器: {e}");
-                if let Err(edit_err) = open_editor_window(app, path, width, height, anchor) {
-                    log::error!("回退打开编辑器也失败: {edit_err}");
-                }
-            }
-        }
-    }
-}
-
-/// 截图结果（含文件路径与原始尺寸；可选内容锚点供编辑窗原位打开）
+/// 截图结果（含文件路径与原始尺寸；可选内容锚点供浮窗动画使用）
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CaptureResult {
     pub path: String,
@@ -222,6 +115,21 @@ fn extract_base64_payload(data: &str) -> &str {
     trimmed
 }
 
+/// 生成缩略图（base64 PNG）与图片尺寸
+fn encode_thumbnail(path: &str) -> Result<(String, u32, u32), String> {
+    let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
+    let width = img.width();
+    let height = img.height();
+    let thumb = img.thumbnail(THUMBNAIL_MAX_SIZE, THUMBNAIL_MAX_SIZE);
+    let mut png_bytes = Vec::new();
+    let mut cursor = std::io::Cursor::new(&mut png_bytes);
+    thumb
+        .write_to(&mut cursor, image::ImageFormat::Png)
+        .map_err(|e| format!("缩略图编码失败: {e}"))?;
+    let thumbnail = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
+    Ok((thumbnail, width, height))
+}
+
 /// 将 RGBA 像素数据写入系统剪贴板
 fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> Result<(), String> {
     let img_data = arboard::ImageData {
@@ -239,7 +147,7 @@ fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> Result<(),
 }
 
 /// 捕获成功后立即写入剪贴板（不依赖历史队列）。
-fn copy_capture_file_to_clipboard(path: &str) -> Result<(), String> {
+pub(crate) fn copy_capture_file_to_clipboard(path: &str) -> Result<(), String> {
     let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
     let width = img.width();
     let height = img.height();
@@ -248,20 +156,9 @@ fn copy_capture_file_to_clipboard(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 截图完成后写入历史记录并返回原始尺寸（剪贴板由捕获出口立即处理）
+/// 截图完成后写入历史记录
 fn save_history_record(path: &str) -> Result<(u32, u32), String> {
-    let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
-    let width = img.width();
-    let height = img.height();
-
-    let thumb = img.thumbnail(THUMBNAIL_MAX_SIZE, THUMBNAIL_MAX_SIZE);
-    let mut png_bytes = Vec::new();
-    let mut cursor = std::io::Cursor::new(&mut png_bytes);
-    thumb
-        .write_to(&mut cursor, image::ImageFormat::Png)
-        .map_err(|e| format!("缩略图编码失败: {e}"))?;
-
-    let thumbnail = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
+    let (thumbnail, width, height) = encode_thumbnail(path)?;
     let id = uuid::Uuid::new_v4().to_string();
     let created_at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f").to_string();
 
@@ -274,8 +171,7 @@ fn save_history_record(path: &str) -> Result<(u32, u32), String> {
         created_at,
     };
 
-    let value =
-        serde_json::to_string(&record).map_err(|e| format!("序列化历史记录失败: {e}"))?;
+    let value = serde_json::to_string(&record).map_err(|e| format!("序列化历史记录失败: {e}"))?;
     db_put_sync(
         None, // 内部系统调用
         PLUGIN_ID.to_string(),
@@ -288,13 +184,16 @@ fn save_history_record(path: &str) -> Result<(u32, u32), String> {
 /// 有界串行队列避免连续截图并行解码多张大图，失败不阻塞截图展示。
 fn queue_history(app: tauri::AppHandle, path: String) {
     type HistoryJob = (tauri::AppHandle, String);
-    static QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HistoryJob>> = std::sync::OnceLock::new();
+    static QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HistoryJob>> =
+        std::sync::OnceLock::new();
     let queue = QUEUE.get_or_init(|| {
         let (sender, receiver) = std::sync::mpsc::sync_channel::<HistoryJob>(8);
         std::thread::spawn(move || {
             for (app, path) in receiver {
                 match save_history_record(&path) {
-                    Ok(_) => { let _ = app.emit("screenshot-history-updated", ()); },
+                    Ok(_) => {
+                        let _ = app.emit("screenshot-history-updated", ());
+                    }
                     Err(error) => log::warn!("Screenshot history failed: {error}"),
                 }
             }
@@ -306,18 +205,131 @@ fn queue_history(app: tauri::AppHandle, path: String) {
     }
 }
 
-/// 系统捕获完成即返回；`present` 时按设置立即复制并展示浮层/编辑器。
+/// 图片被原地编辑后刷新历史缩略图（按路径找回记录）。
+pub(crate) fn refresh_history_for_path(app: &tauri::AppHandle, path: &str) {
+    let items = db_list_sync(
+        None, // 内部系统调用
+        PLUGIN_ID.to_string(),
+        Some(HISTORY_PREFIX.to_string()),
+    )
+    .unwrap_or_default();
+    let mut updated = false;
+    for item in items {
+        let Ok(mut record) = serde_json::from_str::<ScreenshotRecord>(&item.value) else {
+            continue;
+        };
+        if record.path != path {
+            continue;
+        }
+        match encode_thumbnail(path) {
+            Ok((thumbnail, width, height)) => {
+                record.thumbnail = thumbnail;
+                record.width = width;
+                record.height = height;
+                match serde_json::to_string(&record)
+                    .map_err(|e| e.to_string())
+                    .and_then(|value| {
+                        db_put_sync(None, PLUGIN_ID.to_string(), item.key.clone(), value)
+                    }) {
+                    Ok(()) => updated = true,
+                    Err(error) => log::warn!("刷新截图历史缩略图失败: {error}"),
+                }
+            }
+            Err(error) => log::warn!("重建缩略图失败: {error}"),
+        }
+    }
+    if updated {
+        let _ = app.emit("screenshot-history-updated", ());
+    }
+}
+
+/// 注册会话的遮罩动作（工具栏「钉在桌面」/「保存」）由 Rust 侧收口。
+pub(crate) fn register_session_actions(app: &tauri::AppHandle, session_id: &str) {
+    let app_handle = app.clone();
+    screenshot_capture::set_action_sink(
+        session_id,
+        Box::new(move |action: OverlayAction| match action {
+            OverlayAction::Pin(path) => {
+                let app = app_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) =
+                        crate::commands::image_pin::open_image_pin_standalone(app, path.clone()).await
+                    {
+                        log::warn!("截图钉图失败: {error}");
+                    }
+                });
+            }
+            OverlayAction::Saved(path) => log::info!("截图另存为: {path}"),
+        }),
+    );
+}
+
+/// 按用户设置呈现截图结果（始终先复制，再决定是否弹浮窗卡片）。
+async fn present_capture(
+    app: &tauri::AppHandle,
+    captured: &screenshot_capture::CapturedImage,
+    width: u32,
+    height: u32,
+    show_card: bool,
+) {
+    let path = captured.path.to_string_lossy().into_owned();
+    if let Err(e) = copy_capture_file_to_clipboard(&path) {
+        log::warn!("立即复制截图失败: {e}");
+    }
+
+    if !show_card {
+        log::info!("截图后行为=仅复制，跳过浮窗卡片");
+        return;
+    }
+
+    let anchor = captured.anchor;
+    if let Err(e) = crate::commands::screenshot_overlay::show_screenshot_overlay(
+        app,
+        &path,
+        width,
+        height,
+        anchor.map(|a| a.x),
+        anchor.map(|a| a.y),
+        anchor.map(|a| a.width),
+        anchor.map(|a| a.height),
+        captured.session_id.as_deref(),
+    )
+    .await
+    {
+        log::warn!("展示截图浮窗失败: {e}");
+    }
+}
+
+/// 系统捕获完成即返回；`present` 时按设置立即复制并展示浮窗卡片。
 async fn capture_and_record(
     app: tauri::AppHandle,
     mode: CaptureMode,
     present: bool,
 ) -> Result<CaptureResult, String> {
-    let captured = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
-    let (width, height) = image::image_dimensions(&captured.path).map_err(|e| e.to_string())?;
+    // 只有要交付浮窗卡片时才建会话（卡片关闭会释放，仅复制模式不占内存）
+    let show_card = present && load_after_capture_mode() == AfterCaptureMode::Overlay;
+    let session_id = show_card.then(|| format!("{SESSION_PREFIX}{}", uuid::Uuid::new_v4()));
+    if let Some(id) = session_id.as_deref() {
+        register_session_actions(&app, id);
+    }
+
+    let captured = match screenshot_capture::capture(mode, new_screenshot_path()?, session_id.clone())
+        .await
+    {
+        Ok(captured) => captured,
+        Err(error) => {
+            if let Some(id) = session_id.as_deref() {
+                screenshot_capture::clear_action_sink(id);
+            }
+            return Err(error);
+        }
+    };
+
     let path_str = captured.path.to_string_lossy().into_owned();
+    let (width, height) = image::image_dimensions(&captured.path).map_err(|e| e.to_string())?;
 
     if present {
-        present_capture(&app, &path_str, width, height, &captured).await;
+        present_capture(&app, &captured, width, height, show_card).await;
     }
 
     queue_history(app, path_str.clone());
@@ -361,6 +373,79 @@ pub async fn capture_window(
 ) -> Result<CaptureResult, String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     capture_and_record(app, CaptureMode::Window, present.unwrap_or(false)).await
+}
+
+/// 原地标注时画面在屏幕上的位置（Cocoa 点）：钉图重编辑据此原位铺开遮罩。
+#[derive(Debug, Deserialize, Clone, Copy)]
+pub struct AnnotateAnchor {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl AnnotateAnchor {
+    /// 尺寸非法（NaN / 过小）时视为没有锚点。
+    fn into_content_anchor(self) -> Option<crate::services::content_geometry::ContentAnchor> {
+        if !self.x.is_finite() || !self.y.is_finite() {
+            return None;
+        }
+        if !self.width.is_finite() || !self.height.is_finite() {
+            return None;
+        }
+        if self.width < 1.0 || self.height < 1.0 {
+            return None;
+        }
+        Some(crate::services::content_geometry::ContentAnchor {
+            x: self.x,
+            y: self.y,
+            width: self.width,
+            height: self.height,
+        })
+    }
+}
+
+/// 对已有截图 / 钉图做原地标注（历史记录重编辑）。
+///
+/// 返回 `Some(path)` 表示已确认并写出产物；`None` 表示用户取消。
+#[tauri::command]
+pub async fn annotate_screenshot_image(
+    app: tauri::AppHandle,
+    plugin_id: Option<String>,
+    path: String,
+    output_path: Option<String>,
+    anchor: Option<AnnotateAnchor>,
+) -> Result<Option<String>, String> {
+    require_permission(plugin_id.as_deref(), "screen.capture")?;
+    if !Path::new(&path).is_file() {
+        return Err("图片文件不存在 / Image file not found".into());
+    }
+    let input = PathBuf::from(&path);
+    let output = output_path.map(PathBuf::from).unwrap_or_else(|| input.clone());
+    let identifier = format!("{SESSION_PREFIX}annotate-{}", uuid::Uuid::new_v4());
+    register_session_actions(&app, &identifier);
+
+    let result = screenshot_capture::annotate_file(
+        &input,
+        &output,
+        &identifier,
+        anchor.and_then(|a| a.into_content_anchor()),
+    )
+    .await;
+    screenshot_capture::clear_action_sink(&identifier);
+
+    match result {
+        Ok(Some(produced)) => {
+            let produced_str = produced.to_string_lossy().into_owned();
+            if let Err(error) = copy_capture_file_to_clipboard(&produced_str) {
+                log::warn!("标注后复制剪贴板失败: {error}");
+            }
+            refresh_history_for_path(&app, &produced_str);
+            Ok(Some(produced_str))
+        }
+        Ok(None) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// 获取指定图片的原始宽高 (width, height)
@@ -440,6 +525,55 @@ pub fn get_screenshot_history(limit: Option<usize>) -> Vec<ScreenshotRecord> {
     records
 }
 
+/// 判断历史记录是否已超出保留天数（`created_at` 形如 `2026-09-22 10:00:00.123`）。
+fn is_history_expired(created_at: &str, days: u32, now: chrono::DateTime<chrono::Local>) -> bool {
+    let Ok(created) = chrono::NaiveDateTime::parse_from_str(created_at, "%Y-%m-%d %H:%M:%S%.3f")
+    else {
+        // 时间戳解析不了就当作不过期，避免误删用户数据
+        return false;
+    };
+    let cutoff = now.naive_local() - chrono::Duration::days(days as i64);
+    created < cutoff
+}
+
+/// 按保留天数清理截图历史（删记录同时删文件）
+///
+/// @param days 保留天数；<= 0 表示不清理
+/// @returns 清理掉的记录数
+#[tauri::command]
+pub fn prune_screenshot_history(days: u32) -> Result<usize, String> {
+    if days == 0 {
+        return Ok(0);
+    }
+    let items = db_list_sync(
+        None, // 内部系统调用
+        PLUGIN_ID.to_string(),
+        Some(HISTORY_PREFIX.to_string()),
+    )
+    .unwrap_or_default();
+    let now = chrono::Local::now();
+    let mut removed = 0usize;
+    for item in items {
+        let Ok(record) = serde_json::from_str::<ScreenshotRecord>(&item.value) else {
+            continue;
+        };
+        if !is_history_expired(&record.created_at, days, now) {
+            continue;
+        }
+        if Path::new(&record.path).exists() {
+            let _ = fs::remove_file(&record.path);
+        }
+        match db_remove_sync(None, PLUGIN_ID.to_string(), item.key) {
+            Ok(()) => removed += 1,
+            Err(error) => log::warn!("清理过期截图失败: {error}"),
+        }
+    }
+    if removed > 0 {
+        log::info!("按保留 {days} 天清理截图历史 {removed} 条");
+    }
+    Ok(removed)
+}
+
 /// 删除截图历史记录
 ///
 /// @param id 记录 ID
@@ -464,258 +598,9 @@ pub fn delete_screenshot(id: String) -> Result<(), String> {
     db_remove_sync(None, PLUGIN_ID.to_string(), key)
 }
 
-/// 打开截图编辑器窗口（唯一权威路径，供 mainHide 与插件 UI 共用）
-///
-/// # 参数
-/// - `app`: Tauri 应用句柄
-/// - `path`: 截图文件路径
-/// - `width`: 图片宽度（像素）
-/// - `height`: 图片高度（像素）
-#[tauri::command]
-pub async fn open_screenshot_editor(
-    app: tauri::AppHandle,
-    path: String,
-    width: Option<u32>,
-    height: Option<u32>,
-    origin_x: Option<f64>,
-    origin_y: Option<f64>,
-    origin_w: Option<f64>,
-    origin_h: Option<f64>,
-) -> Result<String, String> {
-    let anchor = match (origin_x, origin_y, origin_w, origin_h) {
-        (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
-            Some(crate::services::editor_geometry::ContentAnchor {
-                x,
-                y,
-                width: w,
-                height: h,
-            })
-        }
-        _ => None,
-    };
-    tauri::async_runtime::spawn_blocking(move || {
-        open_editor_window(&app, &path, width.unwrap_or(0), height.unwrap_or(0), anchor)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// 定位光标所在的显示器（物理坐标判断，与 launcher 定位一致）
-///
-/// 注意：tauri 的 `monitor_from_point` 在 macOS 上接收的是逻辑点（CGDisplayBounds），
-/// 而 `cursor_position` 返回物理像素，直接传入会因缩放系数导致命不中，
-/// 编辑器窗口会错误地落在主屏。这里改用物理坐标遍历显示器矩形判断。
-fn monitor_under_cursor(app: &tauri::AppHandle) -> Option<tauri::Monitor> {
-    let monitors = app.available_monitors().ok()?;
-    if monitors.is_empty() {
-        return app.primary_monitor().ok().flatten();
-    }
-    let cursor = app.cursor_position().ok()?;
-    for mon in monitors {
-        let pos = mon.position();
-        let size = mon.size();
-        if point_in_monitor(
-            cursor.x.round() as i32,
-            cursor.y.round() as i32,
-            pos.x,
-            pos.y,
-            size.width,
-            size.height,
-        ) {
-            return Some(mon);
-        }
-    }
-    app.primary_monitor().ok().flatten()
-}
-
-/// 内部：创建截图编辑器 WebviewWindow
-///
-/// `content_anchor` 为 Cocoa 屏幕坐标下的内容矩形；有值时编辑窗叠在该区域上，
-/// 无值时回退为光标所在屏居中。
-pub fn open_editor_window(
-    app: &tauri::AppHandle,
-    path: &str,
-    width: u32,
-    height: u32,
-    content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
-) -> Result<String, String> {
-    open_editor_window_ex(app, path, width, height, content_anchor, false)
-}
-
-/// `from_overlay`：从 Quick Access 空格/点击进入，允许无操作时再按空格缩回浮层
-pub fn open_editor_window_ex(
-    app: &tauri::AppHandle,
-    path: &str,
-    width: u32,
-    height: u32,
-    content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
-    from_overlay: bool,
-) -> Result<String, String> {
-    app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
-    let label = format!(
-        "screenshot-editor-{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis()
-    );
-    let encoded = urlencoding::encode(path);
-    let url = if from_overlay {
-        format!("/#/screenshot-editor?file={encoded}&fromOverlay=1")
-    } else {
-        format!("/#/screenshot-editor?file={encoded}")
-    };
-
-    let (mon_w, mon_h, sf, mon_x, mon_y) = if let Some(mon) = monitor_under_cursor(app) {
-        let sf = mon.scale_factor();
-        let size = mon.size().to_logical::<f64>(sf);
-        (size.width, size.height, sf, mon.position().x, mon.position().y)
-    } else {
-        (1440.0, 900.0, 2.0, 0, 0)
-    };
-
-    let (img_w, img_h) = if width > 0 && height > 0 {
-        (width, height)
-    } else {
-        get_image_dimensions(path.to_string()).unwrap_or((800, 600))
-    };
-
-    // 捕获结果尺寸始终是物理像素，按目标显示器的比例换算一次。
-    // 若有内容锚点，优先用锚点逻辑尺寸作为画布占位，避免与钉图/选区视觉尺寸不一致。
-    let (base_w, base_h) = if let Some(anchor) = &content_anchor {
-        (anchor.width, anchor.height)
-    } else {
-        (img_w as f64 / sf, img_h as f64 / sf)
-    };
-    let min_w = 820.0_f64.min(mon_w * 0.88);
-    let min_h = 360.0_f64.min(mon_h * 0.88);
-    let chrome_w = 24.0;
-    let chrome_h = 88.0;
-    let max_w = mon_w * 0.88;
-    let max_h = mon_h * 0.88;
-    let target_w = (base_w + chrome_w).clamp(min_w, max_w);
-    let target_h = (base_h + chrome_h).clamp(min_h, max_h);
-
-    match tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
-        .title("Screenshot Editor")
-        .inner_size(target_w, target_h)
-        .min_inner_size(min_w, min_h)
-        .decorations(false)
-        .transparent(true)
-        .resizable(true)
-        .shadow(true)
-        .visible(false)
-        .focused(false)
-        .always_on_top(true)
-        .skip_taskbar(false)
-        .build()
-    {
-        Ok(window) => {
-            if let Some(anchor) = content_anchor {
-                let place = fitted_anchor_for_window(&anchor, target_w, target_h, chrome_h);
-                if let Err(error) =
-                    position_editor_over_content(&window, &place, target_w, target_h, chrome_h)
-                {
-                    let _ = window.destroy();
-                    return Err(error);
-                }
-            } else {
-                let position = tauri::PhysicalPosition::new(
-                    mon_x + ((mon_w - target_w) * sf / 2.0).round() as i32,
-                    mon_y + ((mon_h - target_h) * sf / 2.0).round() as i32,
-                );
-                if let Err(error) = window
-                    .set_position(position)
-                    .and_then(|_| window.set_size(tauri::LogicalSize::new(target_w, target_h)))
-                {
-                    let _ = window.destroy();
-                    return Err(error.to_string());
-                }
-            }
-            log::info!("截图编辑器已创建，等待首帧: {label} ({target_w}x{target_h})");
-            Ok(label)
-        }
-        Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
-    }
-}
-
-/// 窗口被 max 钳制缩小时，按等比缩小的画布尺寸居中对齐原锚点。
-fn fitted_anchor_for_window(
-    anchor: &crate::services::editor_geometry::ContentAnchor,
-    target_w: f64,
-    target_h: f64,
-    chrome_h: f64,
-) -> crate::services::editor_geometry::ContentAnchor {
-    let avail_w = target_w.max(1.0);
-    let avail_h = (target_h - chrome_h).max(1.0);
-    if anchor.width <= avail_w + 0.5 && anchor.height <= avail_h + 0.5 {
-        return *anchor;
-    }
-    let fit = (avail_w / anchor.width)
-        .min(avail_h / anchor.height)
-        .clamp(0.01, 1.0);
-    let width = anchor.width * fit;
-    let height = anchor.height * fit;
-    crate::services::editor_geometry::ContentAnchor {
-        x: anchor.x + (anchor.width - width) / 2.0,
-        y: anchor.y + (anchor.height - height) / 2.0,
-        width,
-        height,
-    }
-}
-
-/// 用 Cocoa 坐标把编辑窗叠到内容锚点上（钉图 / 框选原位）。
-fn position_editor_over_content(
-    window: &tauri::WebviewWindow,
-    anchor: &crate::services::editor_geometry::ContentAnchor,
-    target_w: f64,
-    target_h: f64,
-    chrome_h: f64,
-) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    {
-        use crate::services::editor_geometry::editor_frame_over_content;
-        let (x, y, w, h) = editor_frame_over_content(anchor, target_w, target_h, chrome_h);
-        let ns = window.ns_window().map_err(|e| e.to_string())? as usize;
-        // setFrame 必须在主线程；spawn_blocking 场景下切回主线程执行。
-        let (tx, rx) = std::sync::mpsc::channel();
-        window
-            .app_handle()
-            .run_on_main_thread(move || {
-                unsafe {
-                    fasty_set_window_frame(ns as *mut std::ffi::c_void, x, y, w, h);
-                }
-                let _ = tx.send(());
-            })
-            .map_err(|e| e.to_string())?;
-        rx.recv()
-            .map_err(|_| "Failed to position screenshot editor".to_string())?;
-        let _ = window.set_size(tauri::LogicalSize::new(target_w, target_h));
-        return Ok(());
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (window, anchor, target_w, target_h, chrome_h);
-        Ok(())
-    }
-}
-
-#[cfg(target_os = "macos")]
-extern "C" {
-    fn fasty_set_window_frame(
-        nswindow: *mut std::ffi::c_void,
-        x: f64,
-        y: f64,
-        w: f64,
-        h: f64,
-    );
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        parse_after_capture_mode, parse_editor_placement, AfterCaptureMode, EditorPlacement,
-    };
+    use super::{extract_base64_payload, parse_after_capture_mode, AfterCaptureMode};
 
     #[test]
     fn after_capture_defaults_to_overlay() {
@@ -731,11 +616,7 @@ mod tests {
     }
 
     #[test]
-    fn after_capture_parses_editor_and_clipboard() {
-        assert_eq!(
-            parse_after_capture_mode(Some("editor")),
-            AfterCaptureMode::Editor
-        );
+    fn after_capture_parses_clipboard() {
         assert_eq!(
             parse_after_capture_mode(Some("clipboard")),
             AfterCaptureMode::Clipboard
@@ -743,19 +624,35 @@ mod tests {
     }
 
     #[test]
-    fn editor_placement_defaults_to_center() {
-        assert_eq!(parse_editor_placement(None), EditorPlacement::Center);
-        assert_eq!(
-            parse_editor_placement(Some("unknown")),
-            EditorPlacement::Center
-        );
-        assert_eq!(
-            parse_editor_placement(Some("center")),
-            EditorPlacement::Center
-        );
-        assert_eq!(
-            parse_editor_placement(Some("inplace")),
-            EditorPlacement::InPlace
-        );
+    fn history_expiry_uses_created_at() {
+        use super::is_history_expired;
+        let now = chrono::Local::now();
+        let fresh = (now - chrono::Duration::days(2))
+            .format("%Y-%m-%d %H:%M:%S%.3f")
+            .to_string();
+        let stale = (now - chrono::Duration::days(40))
+            .format("%Y-%m-%d %H:%M:%S%.3f")
+            .to_string();
+        assert!(!is_history_expired(&fresh, 30, now));
+        assert!(is_history_expired(&stale, 30, now));
+        // 解析不了的旧格式不删，避免误伤
+        assert!(!is_history_expired("not-a-date", 30, now));
+    }
+
+    #[test]
+    fn annotate_anchor_rejects_invalid_geometry() {
+        use super::AnnotateAnchor;
+        let good = AnnotateAnchor { x: 10.0, y: 20.0, width: 100.0, height: 50.0 };
+        assert!(good.into_content_anchor().is_some());
+        let tiny = AnnotateAnchor { x: 10.0, y: 20.0, width: 0.5, height: 50.0 };
+        assert!(tiny.into_content_anchor().is_none());
+        let nan = AnnotateAnchor { x: f64::NAN, y: 20.0, width: 100.0, height: 50.0 };
+        assert!(nan.into_content_anchor().is_none());
+    }
+
+    #[test]
+    fn base64_payload_strips_data_url() {
+        assert_eq!(extract_base64_payload("data:image/png;base64,AAAA"), "AAAA");
+        assert_eq!(extract_base64_payload("  AAAA  "), "AAAA");
     }
 }

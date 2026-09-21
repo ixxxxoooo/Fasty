@@ -8,7 +8,6 @@ use std::{
     path::PathBuf,
     sync::{Mutex, OnceLock},
 };
-use tauri::{Listener, Manager};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PinAnchor {
@@ -365,94 +364,78 @@ extern "C" fn native_action(id: *const c_char, action: *const c_char) {
 }
 
 async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> Result<(), String> {
-    let source = path.to_path_buf();
-    let snapshot =
-        tauri::async_runtime::spawn_blocking(move || image_assets::snapshot_image(&source))
-            .await
-            .map_err(|e| e.to_string())??;
-    // 在关闭钉图前读取画面 frame，供编辑窗原位叠放。
-    let content_anchor = pin_content_anchor(app, id).await;
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-    let listener = app.listen("fasty:window-presented", move |event| {
-        if let Ok(value) = serde_json::from_str::<serde_json::Value>(event.payload()) {
-            let _ = tx.send(value);
-        }
-    });
     if !pins()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .contains_key(id)
     {
-        app.unlisten(listener);
-        let _ = std::fs::remove_file(snapshot);
         return Err("Pin was closed".into());
     }
-    let target_app = app.clone();
-    let target_path = snapshot.clone();
-    let target = tauri::async_runtime::spawn_blocking(move || {
-        super::screenshot::open_editor_window(
-            &target_app,
-            &target_path.to_string_lossy(),
-            0,
-            0,
-            content_anchor,
-        )
-    })
-    .await
-    .map_err(|e| e.to_string());
-    let result = match target {
-        Ok(Ok(label)) => {
-            if !pins()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .contains_key(id)
-            {
-                app.unlisten(listener);
-                if let Some(window) = app.get_webview_window(&label) {
-                    let _ = window.destroy();
-                }
-                let _ = std::fs::remove_file(snapshot);
-                return Err("Pin was closed".into());
-            }
-            let ready = tokio::time::timeout(std::time::Duration::from_secs(15), async {
-                while let Some(value) = rx.recv().await {
-                    if value["label"].as_str() == Some(&label) {
-                        return if value.get("error").is_none() {
-                            Ok(())
-                        } else {
-                            Err("Editor failed to load image".to_string())
-                        };
-                    }
-                }
-                Err("Editor readiness unavailable".into())
-            })
-            .await
-            .unwrap_or_else(|_| Err("Editor readiness timed out".into()));
-            if ready.is_err() {
-                if let Some(window) = app.get_webview_window(&label) {
-                    let _ = window.destroy();
-                }
-            }
-            ready
-        }
-        Ok(Err(error)) | Err(error) => Err(error),
-    };
-    app.unlisten(listener);
-    if result.is_ok() {
-        let id = id.to_owned();
-        app.run_on_main_thread(move || close_native(&id))
-            .map_err(|e| e.to_string())?;
-    } else {
-        let _ = std::fs::remove_file(snapshot);
+    // 原地标注：在遮罩里直接改图，产物写回同一文件，完成后刷新钉图画面。
+    // 遮罩要独占钉图那块画面：先把钉图隐没，编辑结束（确认或取消）再复现。
+    let anchor = pin_content_anchor(app, id).await;
+    if let Err(error) = set_pin_visible(app, id, false).await {
+        log::warn!("钉图隐没失败，原地编辑可能被钉图遮挡: {error}");
     }
-    result
+    let identifier = format!("screenshot-session-pin-{}", uuid::Uuid::new_v4());
+    crate::commands::screenshot::register_session_actions(app, &identifier);
+    let pin_path = std::path::PathBuf::from(path);
+    let produced =
+        crate::services::screenshot_capture::annotate_file(&pin_path, &pin_path, &identifier, anchor)
+            .await;
+    crate::services::screenshot_capture::clear_action_sink(&identifier);
+
+    let still_pinned = pins()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(id);
+    if !still_pinned {
+        return Err("Pin was closed".into());
+    }
+    match produced {
+        Ok(Some(produced)) => reload_pin_image(app, id, &produced).await,
+        Ok(None) => {
+            log::info!("钉图原地编辑已取消: {id}");
+            set_pin_visible(app, id, true).await
+        }
+        Err(error) => {
+            set_pin_visible(app, id, true).await?;
+            Err(error)
+        }
+    }
+}
+
+/// 主线程临时隐没 / 复现钉图。
+async fn set_pin_visible(app: &tauri::AppHandle, id: &str, visible: bool) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let id = id.to_string();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let ok = match std::ffi::CString::new(id) {
+                Ok(id) => unsafe { fasty_pin_set_visible(id.as_ptr(), visible as i32) == 1 },
+                Err(_) => false,
+            };
+            let _ = tx.send(ok);
+        })
+        .map_err(|e| e.to_string())?;
+        return match rx.await {
+            Ok(true) => Ok(()),
+            _ => Err("Pin visibility toggle failed".into()),
+        };
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, id, visible);
+        Err("Pin visibility requires macOS".into())
+    }
 }
 
 /// 在主线程读取钉图图片区域的 Cocoa 屏幕 frame。
 async fn pin_content_anchor(
     app: &tauri::AppHandle,
     id: &str,
-) -> Option<crate::services::editor_geometry::ContentAnchor> {
+) -> Option<crate::services::content_geometry::ContentAnchor> {
     #[cfg(target_os = "macos")]
     {
         let id = id.to_string();
@@ -462,17 +445,12 @@ async fn pin_content_anchor(
             let mut y = 0.0;
             let mut w = 0.0;
             let mut h = 0.0;
-            let ok = unsafe {
-                let c_id = std::ffi::CString::new(id).ok();
-                match c_id {
-                    Some(c_id) => {
-                        fasty_pin_content_frame(c_id.as_ptr(), &mut x, &mut y, &mut w, &mut h) == 1
-                    }
-                    None => false,
-                }
+            let ok = match std::ffi::CString::new(id) {
+                Ok(id) => unsafe { fasty_pin_content_frame(id.as_ptr(), &mut x, &mut y, &mut w, &mut h) == 1 },
+                Err(_) => false,
             };
             let _ = tx.send(if ok {
-                Some(crate::services::editor_geometry::ContentAnchor {
+                Some(crate::services::content_geometry::ContentAnchor {
                     x,
                     y,
                     width: w,
@@ -491,10 +469,50 @@ async fn pin_content_anchor(
     }
 }
 
+/// 主线程让钉图按磁盘新图刷新画面。
+async fn reload_pin_image(
+    app: &tauri::AppHandle,
+    id: &str,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let id = id.to_string();
+        let id_ref = id.clone();
+        let file = path.to_string_lossy().into_owned();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let ok = match (
+                std::ffi::CString::new(id),
+                std::ffi::CString::new(file),
+            ) {
+                (Ok(id), Ok(file)) => unsafe { fasty_pin_reload_image(id.as_ptr(), file.as_ptr()) == 1 },
+                _ => false,
+            };
+            let _ = tx.send(ok);
+        })
+        .map_err(|e| e.to_string())?;
+        match rx.await {
+            Ok(true) => set_pin_visible(app, id_ref.as_str(), true).await,
+            _ => Err("Pin image reload failed".into()),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, id, path);
+        Err("Pin reload requires macOS".into())
+    }
+}
+
 #[cfg(target_os = "macos")]
 extern "C" {
+    fn fasty_pin_reload_image(
+        identifier: *const std::ffi::c_char,
+        path: *const std::ffi::c_char,
+    ) -> i32;
+    fn fasty_pin_set_visible(identifier: *const std::ffi::c_char, visible: i32) -> i32;
     fn fasty_pin_content_frame(
-        id: *const std::ffi::c_char,
+        identifier: *const std::ffi::c_char,
         x: *mut f64,
         y: *mut f64,
         w: *mut f64,

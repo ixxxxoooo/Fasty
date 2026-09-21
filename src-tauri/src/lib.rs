@@ -292,6 +292,21 @@ fn save_window_geometry(window: &tauri::WebviewWindow) {
 const TRAY_ID: &str = "fasty_tray";
 
 /// 移除系统托盘图标（退出 / 重启前调用）
+/// 构建时间戳（秒）→ 本地时间文本；用于启动日志里确认运行的是哪个构建。
+fn build_stamp_text() -> String {
+    let seconds: i64 = env!("FASTY_BUILD_STAMP").parse().unwrap_or(0);
+    if seconds <= 0 {
+        return "unknown".to_string();
+    }
+    chrono::DateTime::from_timestamp(seconds, 0)
+        .map(|utc| {
+            utc.with_timezone(&chrono::Local)
+                .format("%Y-%m-%d %H:%M:%S")
+                .to_string()
+        })
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
 fn remove_tray(app: &tauri::AppHandle) {
     if let Some(tray) = app.remove_tray_by_id(TRAY_ID) {
         // 显式 drop，尽快从 macOS 状态栏摘掉
@@ -554,7 +569,11 @@ pub fn run() {
             });
             }
 
-            info!("Fasty 后端初始化完成");
+            info!(
+                "Fasty 后端初始化完成（构建时间 {}，进程 {}）",
+                build_stamp_text(),
+                std::process::id()
+            );
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -742,7 +761,7 @@ pub fn run() {
             commands::image_assets::store_image_asset,
             commands::image_assets::copy_image_file,
             commands::image_assets::save_image_file,
-            // ═══ 截图 (9) ═══
+            // ═══ 截图 (11) ═══
             commands::screenshot::capture_area,
             commands::screenshot::capture_fullscreen,
             commands::screenshot::capture_window,
@@ -751,10 +770,9 @@ pub fn run() {
             commands::screenshot::save_base64_image,
             commands::screenshot::copy_image_to_clipboard,
             commands::screenshot::get_screenshot_history,
+            commands::screenshot::prune_screenshot_history,
             commands::screenshot::delete_screenshot,
-            commands::screenshot::open_screenshot_editor,
-            commands::screenshot_overlay::collapse_screenshot_editor_to_overlay,
-            commands::screenshot_overlay::clear_screenshot_overlay_collapse,
+            commands::screenshot::annotate_screenshot_image,
             // ═══ 系统增强 (3) ═══
             show_notification_with_id,
             get_disk_info,
@@ -814,6 +832,8 @@ pub fn run() {
             // macOS 上 Cmd+Q / Dock 退出有时不走 ExitRequested，统一在 Exit 里摘托盘
             if let tauri::RunEvent::Exit = event {
                 remove_tray(app);
+                // 退出前清掉截图浮层与静帧会话，避免留下悬空的置顶窗口与内存
+                commands::screenshot_overlay::shutdown_overlays(app);
             }
         });
 }

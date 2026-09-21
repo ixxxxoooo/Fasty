@@ -31,11 +31,12 @@ vi.mock('@/services/fasty-api', () => ({
     },
     screenshot: {
       getHistory: vi.fn().mockResolvedValue([]),
+      pruneHistory: vi.fn().mockResolvedValue(0),
       captureArea: vi.fn().mockResolvedValue({}),
       captureFullscreen: vi.fn().mockResolvedValue({}),
       captureWindow: vi.fn().mockResolvedValue({}),
       delete: vi.fn().mockResolvedValue(undefined),
-      openEditor: vi.fn().mockResolvedValue('editor'),
+      annotateImage: vi.fn().mockResolvedValue('/tmp/a.png'),
     },
   },
 }));

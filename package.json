@@ -12,6 +12,7 @@
     "tauri:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "tauri:build": "tauri build && bash scripts/inject-dmg-quarantine-fix.sh",
     "tauri:build:dmg": "tauri build --bundles dmg,app && bash scripts/inject-dmg-quarantine-fix.sh",
+    "native-check": "bash scripts/native-check.sh",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

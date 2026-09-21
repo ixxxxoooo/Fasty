@@ -1,12 +1,12 @@
 // @author ixxxxoooo
-// 截图捕获、编辑器窗口与钉住操作
+// 截图捕获、原地标注（重新编辑）与钉住操作
 
 import type { CaptureResult, ScreenshotRecord } from '../types';
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { getCurrent } from '@/composables/usePluginWindow';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { waitForPreparedWindow } from '@/utils/windowPresentation';
 
 export interface UseScreenshotCaptureOptions {
   loadHistory: () => Promise<void>
@@ -14,7 +14,23 @@ export interface UseScreenshotCaptureOptions {
 
 export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
   const { loadHistory } = options;
+  const { t } = useI18n();
   const isCapturing = ref(false);
+  /** 一次性动作反馈（转 JPG 等静默完成的操作要让用户看见结果） */
+  const feedback = ref('');
+  let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function showFeedback(message: string): void {
+    feedback.value = message;
+    if (feedbackTimer)
+      clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => {
+      feedback.value = '';
+      feedbackTimer = null;
+    }, 2000);
+  }
+  /** 原地标注进行中（遮罩占用期间禁用重复进入） */
+  const isAnnotating = ref(false);
 
   async function doCapture(mode: 'area' | 'fullscreen' | 'window'): Promise<void> {
     if (isCapturing.value)
@@ -57,37 +73,35 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
     }
   }
 
-  /** 打开编辑器窗口 — 统一走 Rust 权威路径 */
-  async function openEditorWindow(
-    filePath: string,
-    imgWidth?: number,
-    imgHeight?: number,
-    origin?: { origin_x?: number, origin_y?: number, origin_w?: number, origin_h?: number },
-  ): Promise<void> {
+  /**
+   * 回到原地标注重新编辑历史截图
+   * 遮罩直接铺在图片上，确认后产物覆盖原文件，随后刷新历史缩略图。
+   */
+  async function annotateRecord(record: ScreenshotRecord): Promise<void> {
+    if (isAnnotating.value)
+      return;
+    isAnnotating.value = true;
     try {
-      await waitForPreparedWindow(
-        () =>
-          fasty.screenshot.openEditor(
-            filePath,
-            imgWidth ?? 0,
-            imgHeight ?? 0,
-            origin?.origin_x ?? undefined,
-            origin?.origin_y ?? undefined,
-            origin?.origin_w ?? undefined,
-            origin?.origin_h ?? undefined,
-          ) as Promise<string>,
-      );
+      const win = getCurrent();
+      await win.hide();
+      const produced = (await fasty.screenshot.annotateImage(record.path, record.path)) as string | null;
+      if (produced) {
+        logger.info('screenshot', `原地标注完成: ${produced}`);
+        await loadHistory();
+      }
     }
     catch (e) {
-      logger.error('screenshot', '创建编辑器窗口失败', e);
-      throw e;
+      logger.error('screenshot', '原地标注失败', e);
     }
-  }
-
-  function openInEditor(record: ScreenshotRecord): void {
-    void openEditorWindow(record.path, record.width, record.height).catch(error =>
-      logger.warn('screenshot', '打开历史截图失败', error),
-    );
+    finally {
+      isAnnotating.value = false;
+      try {
+        await getCurrent().show();
+      }
+      catch (restoreErr) {
+        logger.warn('screenshot', '恢复窗口显示失败', restoreErr);
+      }
+    }
   }
 
   /** 钉住历史中的截图到桌面 */
@@ -107,6 +121,7 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
       const outPath = record.path.replace(/\.[^.]+$/, `.${ext}`);
       await fasty.image.convert(record.path, outPath);
       logger.info('screenshot', `格式转换完成: ${outPath}`);
+      showFeedback(t('screenshot.saveSuccess'));
       await loadHistory();
     }
     catch (e) {
@@ -116,9 +131,10 @@ export function useScreenshotCapture(options: UseScreenshotCaptureOptions) {
 
   return {
     isCapturing,
+    isAnnotating,
+    feedback,
     doCapture,
-    openEditorWindow,
-    openInEditor,
+    annotateRecord,
     pinRecord,
     convertScreenshot,
   };

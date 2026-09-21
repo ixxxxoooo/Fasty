@@ -190,8 +190,9 @@ export const fasty = {
     captureFullscreen: api('screenshot.captureFullscreen'),
     captureWindow: api('screenshot.captureWindow'),
     getHistory: api('screenshot.getHistory'),
+    pruneHistory: api('screenshot.pruneHistory'),
     delete: api('screenshot.delete'),
-    openEditor: api('screenshot.openEditor'),
+    annotateImage: api('screenshot.annotateImage'),
   },
 
   webQuick: {

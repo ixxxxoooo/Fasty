@@ -1,5 +1,11 @@
 // @author ixxxxoooo
 fn main() {
+    // 构建时间戳：启动时打进日志，用来一眼确认「当前跑的是哪个构建」
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    println!("cargo:rustc-env=FASTY_BUILD_STAMP={stamp}");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         // 与 tauri.conf.json bundle.macOS.minimumSystemVersion 对齐，避免 Vision/AppKit 可用性告警
         const MACOS_MIN: &str = "10.15";
@@ -9,16 +15,24 @@ fn main() {
             .flag("-fobjc-arc")
             .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))
             .compile("fasty_native_ocr");
-        println!("cargo:rerun-if-changed=native/screenshot.m");
-        println!("cargo:rerun-if-changed=native/screenshot-freeze.m");
-        println!("cargo:rerun-if-changed=native/screenshot-freeze.h");
-        println!("cargo:rerun-if-changed=native/screenshot-overlay.m");
-        println!("cargo:rerun-if-changed=native/screenshot-overlay.h");
+        for file in [
+            "native/screenshot-freeze.h",
+            "native/screenshot-freeze.m",
+            "native/screenshot-overlay.h",
+            "native/screenshot-overlay.m",
+            "native/screenshot-overlay-internal.h",
+            "native/screenshot-overlay-canvas.m",
+            "native/screenshot-annotate.h",
+            "native/screenshot-annotate.m",
+        ] {
+            println!("cargo:rerun-if-changed={file}");
+        }
         cc::Build::new()
             .files([
-                "native/screenshot.m",
                 "native/screenshot-freeze.m",
+                "native/screenshot-overlay-canvas.m",
                 "native/screenshot-overlay.m",
+                "native/screenshot-annotate.m",
             ])
             .flag("-fobjc-arc")
             .flag(&format!("-mmacosx-version-min={MACOS_MIN}"))

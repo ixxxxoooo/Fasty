@@ -4,7 +4,7 @@
 import type { ScreenshotKeyboardDeps } from './useScreenshotHistory';
 
 export function useScreenshotKeyboard(deps: ScreenshotKeyboardDeps) {
-  const { history, selectedIdx, previewRecord, selectAndPreview, deleteRecord, openInEditor } = deps;
+  const { history, selectedIdx, previewRecord, selectAndPreview, deleteRecord, annotateRecord } = deps;
 
   function onKeyDown(e: KeyboardEvent): void {
     if (!history.value.length)
@@ -20,7 +20,7 @@ export function useScreenshotKeyboard(deps: ScreenshotKeyboardDeps) {
       selectAndPreview(prev);
     }
     else if (e.key === 'Enter' && previewRecord.value) {
-      openInEditor(previewRecord.value);
+      void annotateRecord(previewRecord.value);
     }
     else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (previewRecord.value) {

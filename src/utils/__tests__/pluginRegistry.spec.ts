@@ -19,7 +19,7 @@ describe('pluginRegistry', () => {
     expect(getPluginComponent('missing')).toBeNull();
   });
 
-  it('注册列表非空且不含 ScreenshotEditor', () => {
+  it('注册列表非空且不含已移除的编辑器组件', () => {
     const ids = getRegisteredPluginIds();
     expect(ids.length).toBeGreaterThan(10);
     expect(ids).not.toContain('screenshot-editor');
