@@ -55,9 +55,17 @@ pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<CapturedImage, 
 fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnchor>, String> {
     log::info!("Screenshot capture started: {mode:?}");
 
+    // macOS：区域/窗口统一走多屏冻结层（窗口吸附 + 框选），窗口模式失败再回退系统取景 UI。
     #[cfg(target_os = "macos")]
-    if matches!(mode, CaptureMode::Area) {
-        return capture_area_frozen(path);
+    if matches!(mode, CaptureMode::Area | CaptureMode::Window) {
+        let window_only = matches!(mode, CaptureMode::Window);
+        match capture_area_frozen(path, window_only) {
+            Ok(anchor) => return Ok(anchor),
+            Err(error) if window_only => {
+                log::warn!("Freeze window capture failed; falling back to system UI: {error}");
+            }
+            Err(error) => return Err(error),
+        }
     }
 
     let capture_result = (|| -> Result<(), String> {
@@ -104,9 +112,9 @@ fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnch
     Ok(None)
 }
 
-/// macOS 区域截图：静帧冻结 → 框选 → 裁剪；锚点为 Cocoa 全局点坐标。
+/// macOS 冻结截图：多屏静帧 → 窗口吸附/框选 → 裁剪；锚点为 Cocoa 全局点坐标。
 #[cfg(target_os = "macos")]
-fn capture_area_frozen(path: &Path) -> Result<Option<ContentAnchor>, String> {
+fn capture_area_frozen(path: &Path, window_only: bool) -> Result<Option<ContentAnchor>, String> {
     let path_c =
         std::ffi::CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
     let mut x = 0.0_f64;
@@ -114,7 +122,7 @@ fn capture_area_frozen(path: &Path) -> Result<Option<ContentAnchor>, String> {
     let mut w = 0.0_f64;
     let mut h = 0.0_f64;
     let status = unsafe {
-        fasty_freeze_area_capture(path_c.as_ptr(), &mut x, &mut y, &mut w, &mut h)
+        fasty_freeze_area_capture(path_c.as_ptr(), window_only as i32, &mut x, &mut y, &mut w, &mut h)
     };
     match status {
         0 => {
@@ -140,6 +148,7 @@ extern "C" {
     fn fasty_capture_display(path: *const std::ffi::c_char) -> i32;
     fn fasty_freeze_area_capture(
         path: *const std::ffi::c_char,
+        window_only: i32,
         out_x: *mut f64,
         out_y: *mut f64,
         out_w: *mut f64,
