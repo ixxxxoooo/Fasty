@@ -21,7 +21,7 @@ static const CGFloat kFastyHandleSize = 9.0;     // 手柄边长（点）
 static const CGFloat kFastyHandleHit = 8.0;      // 手柄命中半径（点）
 static const CGFloat kFastyPreviewMaxPixels = 2048.0;
 static const CGFloat kFastyPreviewZoomedMaxPixels = 3072.0; // 放大状态下的预览上限
-static const CGFloat kFastyZoomMin = 1.0;    // 最小 1:1（不做缩小，缩小会看不到上下文）
+static const CGFloat kFastyZoomMin = 0.25;   // 允许缩小到 25% 查看整体全貌
 static const CGFloat kFastyZoomMax = 8.0;
 static const NSInteger kFastyUndoLimit = 60;
 
@@ -41,6 +41,8 @@ typedef NS_ENUM(NSInteger, FastyCanvasDrag) {
     FastyDragResize,
     FastyDragCrop,
     FastyDragDraw,
+    FastyDragAnnotationMove,
+    FastyDragAnnotationResize,
 };
 
 typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
@@ -54,6 +56,67 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     FastyHandleBottomLeft,
     FastyHandleLeft,
 };
+
+static NSCursor *FastyCursorForHandle(FastyCanvasHandle handle) {
+    switch (handle) {
+        case FastyHandleTop:
+        case FastyHandleBottom:
+            return [NSCursor resizeUpDownCursor];
+        case FastyHandleLeft:
+        case FastyHandleRight:
+            return [NSCursor resizeLeftRightCursor];
+        case FastyHandleTopLeft:
+        case FastyHandleBottomRight:
+        case FastyHandleTopRight:
+        case FastyHandleBottomLeft: {
+            SEL sel = (handle == FastyHandleTopLeft || handle == FastyHandleBottomRight)
+                ? NSSelectorFromString(@"_windowResizeNorthWestSouthEastCursor")
+                : NSSelectorFromString(@"_windowResizeNorthEastSouthWestCursor");
+            if ([NSCursor respondsToSelector:sel]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                return [NSCursor performSelector:sel];
+#pragma clang diagnostic pop
+            }
+            return (handle == FastyHandleTopLeft || handle == FastyHandleBottomRight)
+                ? [NSCursor resizeUpDownCursor] : [NSCursor resizeLeftRightCursor];
+        }
+        default:
+            return nil;
+    }
+}
+
+static NSCursor *FastyCursorForAnnotHandle(FastyAnnotHandle handle) {
+    switch (handle) {
+        case FastyAnnotHandleTop:
+        case FastyAnnotHandleBottom:
+            return [NSCursor resizeUpDownCursor];
+        case FastyAnnotHandleLeft:
+        case FastyAnnotHandleRight:
+            return [NSCursor resizeLeftRightCursor];
+        case FastyAnnotHandleTopLeft:
+        case FastyAnnotHandleBottomRight:
+        case FastyAnnotHandleTopRight:
+        case FastyAnnotHandleBottomLeft: {
+            SEL sel = (handle == FastyAnnotHandleTopLeft || handle == FastyAnnotHandleBottomRight)
+                ? NSSelectorFromString(@"_windowResizeNorthWestSouthEastCursor")
+                : NSSelectorFromString(@"_windowResizeNorthEastSouthWestCursor");
+            if ([NSCursor respondsToSelector:sel]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                return [NSCursor performSelector:sel];
+#pragma clang diagnostic pop
+            }
+            return (handle == FastyAnnotHandleTopLeft || handle == FastyAnnotHandleBottomRight)
+                ? [NSCursor resizeUpDownCursor] : [NSCursor resizeLeftRightCursor];
+        }
+        case FastyAnnotHandleStart:
+        case FastyAnnotHandleEnd:
+            return [NSCursor crosshairCursor];
+        default:
+            return nil;
+    }
+}
 
 #pragma mark - 画布
 
@@ -89,6 +152,11 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
 @property(nonatomic, strong) FastyWindowHit *hoverWindow;
 @property(nonatomic, strong) FastyAnnotation *draft;
 @property(nonatomic, strong) FastyAnnotation *cropDraft;
+@property(nonatomic, strong) FastyAnnotation *selectedAnnotation;
+@property(nonatomic, assign) FastyAnnotHandle activeAnnotHandle;
+@property(nonatomic, strong) FastyAnnotation *dragStartAnnotation;
+@property(nonatomic, strong) FastyAnnotation *editingTextAnnotation;
+@property(nonatomic, assign) BOOL hasPushedUndoForStyleAdjustment;
 @property(nonatomic, strong) NSTextField *textField;
 @property(nonatomic, assign) NSPoint textAnchorBase;
 @property(nonatomic, assign) CGImageRef previewImage; // +1
@@ -108,6 +176,14 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
 - (void)applyCrop;
 - (void)cancelCrop;
 - (void)syncToolbar;
+- (void)resetZoom;
+- (void)applyCurrentStyleToSelectedAnnotation;
+- (void)syncToolbarToAnnotation:(FastyAnnotation *)annot;
+- (void)beginTextEditingAtLocal:(NSPoint)local
+               withExistingText:(nullable NSString *)existingText
+                       fontSize:(CGFloat)fontSize
+                          color:(nullable NSColor *)color
+                     anchorBase:(NSPoint)anchorBase;
 @end
 
 @implementation FastyCaptureCanvasView
@@ -353,6 +429,19 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
         }
     }
 
+    // 缩放状态下的选区底图（洞口内按倍率重采样绘制，实现真正的缩放）
+    if (self.annotating && (fabs(self.zoom - 1.0) > 0.001 || !NSEqualPoints(self.zoomOffset, NSZeroPoint))) {
+        CGImageRef base = [self.session baseImage];
+        if (base) {
+            CGContextSaveGState(ctx);
+            CGContextClipToRect(ctx, NSRectToCGRect(hole));
+            CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+            CGContextDrawImage(ctx, NSRectToCGRect(hole), base);
+            CGContextRestoreGState(ctx);
+            CGImageRelease(base);
+        }
+    }
+
     // 标注预览层（透明底，叠在静帧上）
     if (self.annotating && self.previewImage && !NSIsEmptyRect(self.previewRect)) {
         CGContextSaveGState(ctx);
@@ -398,9 +487,136 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
         // 拖拽中 / 悬停窗口：显示当前框的像素尺寸
         [self drawSizeBadgeForHole:hole];
     }
-    if (self.annotating && [FastyAnnotStyle shared].tool == FastyAnnotToolNone
-        && !(self.cropDraft && [self.cropDraft isMeaningful])) {
+    // 选中的标注高亮虚线框与控制手柄（参考 jietu InlineSelectionLayers）
+    if (self.annotating && self.selectedAnnotation) {
+        [self drawSelectedAnnotationOverlay:self.selectedAnnotation];
+    }
+
+    // 标注模式下手柄常驻可见，允许随时二次调整选区
+    if (self.annotating && !(self.cropDraft && [self.cropDraft isMeaningful])) {
         [self drawHandlesForHole:hole];
+    }
+}
+
+- (void)drawSelectedAnnotationOverlay:(FastyAnnotation *)annot {
+    NSRect baseBox = [annot bounds];
+    NSRect localBox = [self localPointFromBaseRect:baseBox];
+    if (localBox.size.width < 1 || localBox.size.height < 1) {
+        return;
+    }
+    // 蓝色细虚线选框
+    NSBezierPath *boxPath = [NSBezierPath bezierPathWithRect:NSInsetRect(localBox, -2.0, -2.0)];
+    CGFloat pattern[2] = {4.0, 2.0};
+    [boxPath setLineDash:pattern count:2 phase:0];
+    boxPath.lineWidth = 1.2;
+    [[NSColor colorWithSRGBRed:0.04 green:0.52 blue:1.0 alpha:0.95] setStroke];
+    [boxPath stroke];
+
+    // 控制手柄
+    NSDictionary<NSNumber *, NSValue *> *handles = [annot handles];
+    CGFloat handleRadius = 4.0;
+    for (NSNumber *key in handles) {
+        (void)key;
+        NSPoint basePt = [handles[key] pointValue];
+        NSPoint localPt = [self localPointFromBase:basePt];
+        NSRect hRect = NSMakeRect(localPt.x - handleRadius, localPt.y - handleRadius,
+                                  handleRadius * 2.0, handleRadius * 2.0);
+        NSBezierPath *circle = [NSBezierPath bezierPathWithOvalInRect:hRect];
+        [[NSColor whiteColor] setFill];
+        [circle fill];
+        [[NSColor colorWithSRGBRed:0.04 green:0.52 blue:1.0 alpha:0.95] setStroke];
+        circle.lineWidth = 1.2;
+        [circle stroke];
+    }
+}
+
+- (FastyAnnotHandle)annotHandleAtLocal:(NSPoint)local {
+    if (!self.selectedAnnotation) {
+        return FastyAnnotHandleNone;
+    }
+    CGFloat hitRadius = 8.0;
+    NSDictionary<NSNumber *, NSValue *> *handles = [self.selectedAnnotation handles];
+    for (NSNumber *key in handles) {
+        NSPoint basePt = [handles[key] pointValue];
+        NSPoint localPt = [self localPointFromBase:basePt];
+        if (hypot(local.x - localPt.x, local.y - localPt.y) <= hitRadius) {
+            return (FastyAnnotHandle)key.integerValue;
+        }
+    }
+    return FastyAnnotHandleNone;
+}
+
+- (FastyAnnotation *)annotationAtLocal:(NSPoint)local {
+    NSPoint base = [self basePointFromLocal:local];
+    CGFloat tol = 8.0 / MAX(0.2, [self effectiveZoom]);
+    for (NSInteger i = (NSInteger)self.session.annotations.count - 1; i >= 0; i--) {
+        FastyAnnotation *annot = self.session.annotations[i];
+        if ([annot containsPoint:base tolerance:tol]) {
+            return annot;
+        }
+    }
+    return nil;
+}
+
+- (void)replaceAnnotation:(FastyAnnotation *)oldAnnot with:(FastyAnnotation *)newAnnot {
+    NSUInteger idx = [self.session.annotations indexOfObject:oldAnnot];
+    if (idx != NSNotFound) {
+        self.session.annotations[idx] = newAnnot;
+    }
+}
+
+- (void)syncToolbarToAnnotation:(FastyAnnotation *)annot {
+    if (!annot) return;
+    FastyAnnotStyle *style = [FastyAnnotStyle shared];
+    if (annot.tool == FastyAnnotToolHighlight) {
+        style.highlightColor = annot.color;
+        style.highlightLineWidth = annot.lineWidth;
+    } else {
+        style.color = annot.color;
+        style.lineWidth = annot.lineWidth;
+        style.fill = annot.fill;
+        style.arrowStyle = annot.arrowStyle;
+        style.rectRounded = annot.roundedCorner;
+        style.textStroke = annot.textStroke;
+        style.fontSize = annot.fontSize;
+        if (annot.tool == FastyAnnotToolPixelate) style.mosaicBlock = annot.aux;
+        if (annot.tool == FastyAnnotToolBlur) style.blurRadius = annot.aux;
+        if (annot.tool == FastyAnnotToolEraser) style.eraserSize = annot.aux;
+    }
+    [self.toolbar syncStyleControls];
+}
+
+- (void)applyCurrentStyleToSelectedAnnotation {
+    if (!self.selectedAnnotation) {
+        return;
+    }
+    FastyAnnotStyle *style = [FastyAnnotStyle shared];
+    if (!self.hasPushedUndoForStyleAdjustment) {
+        [self pushUndo];
+        self.hasPushedUndoForStyleAdjustment = YES;
+    }
+    self.selectedAnnotation.color = [style activeColor];
+    if (self.selectedAnnotation.tool == FastyAnnotToolHighlight) {
+        self.selectedAnnotation.lineWidth = style.highlightLineWidth;
+    } else if (self.selectedAnnotation.tool == FastyAnnotToolText) {
+        self.selectedAnnotation.fontSize = style.fontSize;
+        self.selectedAnnotation.textStroke = style.textStroke;
+        NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:style.fontSize weight:NSFontWeightSemibold]};
+        NSSize sz = [self.selectedAnnotation.text sizeWithAttributes:attrs];
+        self.selectedAnnotation.rect = NSMakeRect(self.selectedAnnotation.rect.origin.x,
+                                                  self.selectedAnnotation.rect.origin.y,
+                                                  MAX(1.0, sz.width), MAX(1.0, sz.height));
+    } else if (self.selectedAnnotation.tool == FastyAnnotToolPixelate) {
+        self.selectedAnnotation.aux = style.mosaicBlock;
+    } else if (self.selectedAnnotation.tool == FastyAnnotToolBlur) {
+        self.selectedAnnotation.aux = style.blurRadius;
+    } else if (self.selectedAnnotation.tool == FastyAnnotToolEraser) {
+        self.selectedAnnotation.aux = style.eraserSize;
+    } else {
+        self.selectedAnnotation.lineWidth = style.lineWidth;
+        self.selectedAnnotation.fill = style.fill;
+        self.selectedAnnotation.arrowStyle = style.arrowStyle;
+        self.selectedAnnotation.roundedCorner = style.rectRounded;
     }
 }
 
@@ -420,11 +636,11 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     };
     for (int i = 0; i < 8; i++) {
         NSRect box = NSMakeRect(points[i].x - half, points[i].y - half, kFastyHandleSize, kFastyHandleSize);
-        NSBezierPath *handle = [NSBezierPath bezierPathWithRoundedRect:box xRadius:2 yRadius:2];
+        NSBezierPath *handle = [NSBezierPath bezierPathWithRoundedRect:box xRadius:2.5 yRadius:2.5];
         [[NSColor whiteColor] setFill];
         [handle fill];
-        [[NSColor colorWithWhite:0 alpha:0.65] setStroke];
-        handle.lineWidth = 1.0;
+        [[FastySelectionColor() colorWithAlphaComponent:0.9] setStroke];
+        handle.lineWidth = 1.2;
         [handle stroke];
     }
 }
@@ -521,6 +737,22 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             return (FastyCanvasHandle)i;
         }
     }
+    // 允许拖拽 4 条边框（5px 容差）调整选区尺寸
+    const CGFloat edgeHit = 5.0;
+    BOOL inX = local.x >= NSMinX(hole) - edgeHit && local.x <= NSMaxX(hole) + edgeHit;
+    BOOL inY = local.y >= NSMinY(hole) - edgeHit && local.y <= NSMaxY(hole) + edgeHit;
+    if (inX && fabs(local.y - NSMaxY(hole)) <= edgeHit) {
+        return FastyHandleTop;
+    }
+    if (inX && fabs(local.y - NSMinY(hole)) <= edgeHit) {
+        return FastyHandleBottom;
+    }
+    if (inY && fabs(local.x - NSMinX(hole)) <= edgeHit) {
+        return FastyHandleLeft;
+    }
+    if (inY && fabs(local.x - NSMaxX(hole)) <= edgeHit) {
+        return FastyHandleRight;
+    }
     return FastyHandleNone;
 }
 
@@ -591,11 +823,67 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     }
 }
 
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    for (NSTrackingArea *area in [self.trackingAreas copy]) {
+        [self removeTrackingArea:area];
+    }
+    [self addTrackingArea:[[NSTrackingArea alloc]
+        initWithRect:self.bounds
+             options:NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited
+               owner:self
+            userInfo:nil]];
+}
+
 - (void)mouseMoved:(NSEvent *)event {
-    if (!self.armed || self.annotating) {
+    if (!self.armed) {
         return;
     }
-    [self updateHoveredWindowAtLocal:[self convertPoint:event.locationInWindow fromView:nil]];
+    NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
+    if (self.annotating) {
+        if (self.selectedAnnotation) {
+            FastyAnnotHandle annotHandle = [self annotHandleAtLocal:local];
+            if (annotHandle != FastyAnnotHandleNone) {
+                NSCursor *c = FastyCursorForAnnotHandle(annotHandle);
+                if (c) {
+                    [c set];
+                    return;
+                }
+            }
+        }
+        FastyCanvasHandle handle = [self handleAtLocal:local];
+        if (handle != FastyHandleNone) {
+            NSCursor *cursor = FastyCursorForHandle(handle);
+            if (cursor) {
+                [cursor set];
+                return;
+            }
+        }
+        NSRect hole = [self localDisplayRect];
+        if (NSPointInRect(local, hole)) {
+            if (self.selectedAnnotation && [self.selectedAnnotation containsPoint:[self basePointFromLocal:local] tolerance:4.0]) {
+                [[NSCursor openHandCursor] set];
+                return;
+            }
+            FastyAnnotTool tool = [FastyAnnotStyle shared].tool;
+            if (tool == FastyAnnotToolNone) {
+                FastyAnnotation *hit = [self annotationAtLocal:local];
+                if (hit) {
+                    [[NSCursor openHandCursor] set];
+                } else {
+                    [[NSCursor openHandCursor] set];
+                }
+            } else if (tool == FastyAnnotToolText) {
+                [[NSCursor IBeamCursor] set];
+            } else {
+                [[NSCursor crosshairCursor] set];
+            }
+            return;
+        }
+        [[NSCursor arrowCursor] set];
+        return;
+    }
+    [self updateHoveredWindowAtLocal:local];
 }
 
 - (void)mouseExited:(NSEvent *)event {
@@ -604,17 +892,24 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
         self.hoverWindow = nil;
         [self setNeedsDisplay:YES];
     }
+    [[NSCursor arrowCursor] set];
 }
 
 - (void)mouseDown:(NSEvent *)event {
     NSPoint local = [self convertPoint:event.locationInWindow fromView:nil];
     self.dragStart = local;
+    self.hasPushedUndoForStyleAdjustment = NO;
     FastyAnnotStyle *style = [FastyAnnotStyle shared];
 
     if (self.annotating && [self ownsSelection]) {
         // 正在输入文字时先落实这一条，避免文字框和图形同时挂在半成品状态
         if (self.textField) {
-            [self commitTextEditing];
+            NSPoint fieldPoint = [self.textField convertPoint:event.locationInWindow fromView:nil];
+            if (!NSPointInRect(fieldPoint, self.textField.bounds)) {
+                [self commitTextEditing];
+            } else {
+                return;
+            }
         }
         if (style.tool == FastyAnnotToolCrop) {
             self.drag = FastyDragCrop;
@@ -622,7 +917,17 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             [self setNeedsDisplay:YES];
             return;
         }
-        // 手柄 / 选框边缘优先：任何工具下都能调整选区，不必先切回「选择」工具
+        // 1) 命中已选中标注的手柄优先：随时拉伸/调整大小
+        if (self.selectedAnnotation) {
+            FastyAnnotHandle annotHandle = [self annotHandleAtLocal:local];
+            if (annotHandle != FastyAnnotHandleNone) {
+                self.drag = FastyDragAnnotationResize;
+                self.activeAnnotHandle = annotHandle;
+                self.dragStartAnnotation = [self.selectedAnnotation copyAnnotation];
+                return;
+            }
+        }
+        // 2) 手柄 / 选框边缘优先：任何工具下都能调整选区，不必先切回「选择」工具
         FastyCanvasHandle handle = [self handleAtLocal:local];
         if (handle != FastyHandleNone) {
             self.drag = FastyDragResize;
@@ -630,8 +935,45 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             self.dragStartDisplayRect = [self localDisplayRect];
             return;
         }
+        // 3) 命中已有标注：非自由画笔/高亮工具下，点击可选中、拖拽平移，双击文字可重新编辑
+        if (style.tool != FastyAnnotToolPen && style.tool != FastyAnnotToolHighlight) {
+            FastyAnnotation *hit = [self annotationAtLocal:local];
+            if (hit) {
+                self.selectedAnnotation = hit;
+                [self syncToolbarToAnnotation:hit];
+                if (event.clickCount >= 2 && hit.tool == FastyAnnotToolText) {
+                    self.editingTextAnnotation = hit;
+                    [self.session.annotations removeObject:hit];
+                    self.selectedAnnotation = nil;
+                    [self beginTextEditingAtLocal:[self localPointFromBase:hit.rect.origin]
+                                 withExistingText:hit.text
+                                         fontSize:hit.fontSize
+                                            color:hit.color
+                                       anchorBase:hit.rect.origin];
+                    [self refreshPreview];
+                    [self setNeedsDisplay:YES];
+                    return;
+                }
+                self.drag = FastyDragAnnotationMove;
+                self.dragStartAnnotation = [hit copyAnnotation];
+                [self setNeedsDisplay:YES];
+                return;
+            }
+        }
+        // 4) 点击空白区域：清空标注选中
+        if (self.selectedAnnotation) {
+            self.selectedAnnotation = nil;
+            [self setNeedsDisplay:YES];
+        }
+
         if (style.tool == FastyAnnotToolNone) {
             if (NSPointInRect(local, [self localDisplayRect])) {
+                if (event.clickCount >= 2) {
+                    if (self.onConfirm) {
+                        self.onConfirm();
+                    }
+                    return;
+                }
                 self.drag = FastyDragMove;
                 self.dragStartSelection = self.session.selection;
                 return;
@@ -658,9 +1000,6 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     }
 
     // 选择阶段：按下即认领「选区所在屏」。
-    // 这一步是选框能否实时显示的关键：drawRect 会先判断本屏是否 ownsSelection，
-    // 而 selectionScreen 以前只在松手时才写，拖拽期间一直是 -1 → drawRect 提前 return，
-    // 拖拽过程中就只剩压暗、看不到选框。
     self.session.selectionScreen = (NSInteger)self.screenIndex;
     self.loggedDragHole = NO;
     self.loggedWindowHover = NO;
@@ -693,6 +1032,43 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             [self refreshPreview];
             [self setNeedsDisplay:YES];
             return;
+        case FastyDragAnnotationMove: {
+            if (!self.selectedAnnotation || !self.dragStartAnnotation) {
+                return;
+            }
+            CGFloat zoom = [self effectiveZoom];
+            CGFloat dx = (local.x - self.dragStart.x) / zoom;
+            CGFloat dy = (local.y - self.dragStart.y) / zoom;
+            if (!self.hasPushedUndoForStyleAdjustment && (fabs(dx) > 1.0 || fabs(dy) > 1.0)) {
+                [self pushUndo];
+                self.hasPushedUndoForStyleAdjustment = YES;
+            }
+            FastyAnnotation *copy = [self.dragStartAnnotation copyAnnotation];
+            [copy translateByDelta:NSMakePoint(dx, dy)];
+            [self replaceAnnotation:self.selectedAnnotation with:copy];
+            self.selectedAnnotation = copy;
+            [self refreshPreview];
+            [self setNeedsDisplay:YES];
+            return;
+        }
+        case FastyDragAnnotationResize: {
+            if (!self.selectedAnnotation || !self.dragStartAnnotation || self.activeAnnotHandle == FastyAnnotHandleNone) {
+                return;
+            }
+            if (!self.hasPushedUndoForStyleAdjustment) {
+                [self pushUndo];
+                self.hasPushedUndoForStyleAdjustment = YES;
+            }
+            NSPoint basePt = [self basePointFromLocal:local];
+            BOOL lockAspect = (event.modifierFlags & NSEventModifierFlagShift) != 0;
+            FastyAnnotation *copy = [self.dragStartAnnotation copyAnnotation];
+            [copy resizeWithHandle:self.activeAnnotHandle toPoint:basePt lockAspect:lockAspect];
+            [self replaceAnnotation:self.selectedAnnotation with:copy];
+            self.selectedAnnotation = copy;
+            [self refreshPreview];
+            [self setNeedsDisplay:YES];
+            return;
+        }
         case FastyDragCrop: {
             NSRect rect = [self normalizeRectFrom:self.anchor to:local square:NO];
             NSRect hole = [self localDisplayRect];
@@ -748,6 +1124,14 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     self.drag = FastyDragNone;
     self.activeHandle = FastyHandleNone;
 
+    if (drag == FastyDragAnnotationMove || drag == FastyDragAnnotationResize) {
+        self.activeAnnotHandle = FastyAnnotHandleNone;
+        self.dragStartAnnotation = nil;
+        self.hasPushedUndoForStyleAdjustment = NO;
+        [self refreshPreview];
+        [self setNeedsDisplay:YES];
+        return;
+    }
     if (drag == FastyDragMove || drag == FastyDragResize) {
         [self syncToolbar];
         return;
@@ -853,12 +1237,16 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     }
     NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
     BOOL command = (flags & NSEventModifierFlagCommand) != 0;
+    BOOL shift = (flags & NSEventModifierFlagShift) != 0;
     switch (event.keyCode) {
         case 53: // Esc
             if (self.cropDraft) {
                 [self cancelCrop];
             } else if (self.textField) {
                 [self.window makeFirstResponder:self];
+            } else if (self.selectedAnnotation) {
+                self.selectedAnnotation = nil;
+                [self setNeedsDisplay:YES];
             } else if (self.onCancel) {
                 self.onCancel();
             }
@@ -869,12 +1257,28 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
                 [self.window makeFirstResponder:self];
                 return;
             }
+            if (self.cropDraft) {
+                [self applyCrop];
+                return;
+            }
             if (self.onConfirm) {
                 self.onConfirm();
             }
             return;
         case 51: // Delete
         case 117: { // Forward delete
+            if (self.textField) {
+                [super keyDown:event];
+                return;
+            }
+            if (self.selectedAnnotation) {
+                [self pushUndo];
+                [self.session.annotations removeObject:self.selectedAnnotation];
+                self.selectedAnnotation = nil;
+                [self refreshPreview];
+                [self setNeedsDisplay:YES];
+                return;
+            }
             if (self.annotating && self.session.annotations.count) {
                 [self pushUndo];
                 [self.session.annotations removeLastObject];
@@ -883,13 +1287,25 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             }
             return;
         }
-        case 123: case 124: case 125: case 126: { // 方向键微调选区
+        case 123: case 124: case 125: case 126: { // 方向键微调选区 / 选中标注
             if (!self.annotating || ![self ownsSelection]) {
                 return;
             }
-            CGFloat step = (flags & NSEventModifierFlagShift) ? 10.0 : 1.0;
+            if (self.textField) {
+                [super keyDown:event];
+                return;
+            }
+            CGFloat step = shift ? 10.0 : 1.0;
             CGFloat dx = event.keyCode == 123 ? -step : (event.keyCode == 124 ? step : 0);
             CGFloat dy = event.keyCode == 125 ? -step : (event.keyCode == 126 ? step : 0);
+            if (self.selectedAnnotation) {
+                [self pushUndo];
+                CGFloat zoom = [self effectiveZoom];
+                [self.selectedAnnotation translateByDelta:NSMakePoint(dx / zoom, dy / zoom)];
+                [self refreshPreview];
+                [self setNeedsDisplay:YES];
+                return;
+            }
             self.dragStartSelection = self.session.selection;
             [self moveSelectionByLocalDelta:NSMakePoint(dx, dy)];
             [self syncToolbar];
@@ -911,9 +1327,19 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             }
             return;
         }
+        if ([characters isEqualToString:@"y"]) {
+            [self redo];
+            return;
+        }
         if ([characters isEqualToString:@"s"]) {
             if (self.onSave) {
                 self.onSave();
+            }
+            return;
+        }
+        if ([characters isEqualToString:@"d"]) {
+            if (self.onPin) {
+                self.onPin();
             }
             return;
         }
@@ -925,18 +1351,60 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
         }
         if ([characters isEqualToString:@"c"]) {
             [self copyComposedToPasteboard];
+            if (self.onConfirm) {
+                self.onConfirm();
+            }
             return;
         }
         if ([characters isEqualToString:@"0"]) {
-            self.zoom = 1.0;
-            self.zoomOffset = NSZeroPoint;
-            [self syncToolbar];
-            [self refreshPreview];
-            [self setNeedsDisplay:YES];
+            [self resetZoom];
             return;
         }
     }
+
+    // 单键切换标注工具（无修饰键且不在文字编辑中）
+    if (flags == 0 && !self.textField && self.annotating) {
+        NSString *chars = event.charactersIgnoringModifiers.lowercaseString;
+        if (chars.length == 1) {
+            unichar ch = [chars characterAtIndex:0];
+            FastyAnnotTool targetTool = FastyAnnotToolNone;
+            BOOL matched = YES;
+            switch (ch) {
+                case 'r': targetTool = FastyAnnotToolRectangle; break;
+                case 'o': targetTool = FastyAnnotToolEllipse; break;
+                case 'a': targetTool = FastyAnnotToolArrow; break;
+                case 'l': targetTool = FastyAnnotToolLine; break;
+                case 'p': targetTool = FastyAnnotToolPen; break;
+                case 'h': targetTool = FastyAnnotToolHighlight; break;
+                case 'm': targetTool = FastyAnnotToolPixelate; break;
+                case 'b': targetTool = FastyAnnotToolBlur; break;
+                case 't': targetTool = FastyAnnotToolText; break;
+                case 'n': targetTool = FastyAnnotToolCounter; break;
+                case 'e': targetTool = FastyAnnotToolEraser; break;
+                case 'c': targetTool = FastyAnnotToolCrop; break;
+                case 'v': targetTool = FastyAnnotToolNone; break;
+                default: matched = NO; break;
+            }
+            if (matched) {
+                if (self.toolbar) {
+                    [self.toolbar selectTool:targetTool];
+                } else {
+                    [FastyAnnotStyle shared].tool = targetTool;
+                }
+                return;
+            }
+        }
+    }
+
     [super keyDown:event];
+}
+
+- (void)resetZoom {
+    self.zoom = 1.0;
+    self.zoomOffset = NSZeroPoint;
+    [self syncToolbar];
+    [self refreshPreview];
+    [self setNeedsDisplay:YES];
 }
 
 #pragma mark 标注草稿
@@ -983,9 +1451,12 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
         case FastyAnnotToolPen:
         case FastyAnnotToolHighlight:
         case FastyAnnotToolEraser: {
-            NSMutableArray<NSValue *> *points = [self.draft.points mutableCopy];
-            [points addObject:[NSValue valueWithPoint:base]];
-            self.draft.points = points;
+            NSValue *lastVal = self.draft.points.lastObject;
+            if (!lastVal || hypot(base.x - lastVal.pointValue.x, base.y - lastVal.pointValue.y) >= 0.5) {
+                NSMutableArray<NSValue *> *points = [self.draft.points mutableCopy];
+                [points addObject:[NSValue valueWithPoint:base]];
+                self.draft.points = points;
+            }
             break;
         }
         default:
@@ -1006,6 +1477,8 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     if (draft.tool == FastyAnnotToolCounter) {
         self.session.nextCounter = MAX(self.session.nextCounter, draft.counterValue + 1);
     }
+    self.selectedAnnotation = draft;
+    [self syncToolbarToAnnotation:draft];
     [self refreshPreview];
     [self setNeedsDisplay:YES];
 }
@@ -1018,30 +1491,54 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     [self pushUndo];
     [self.session.annotations addObject:annotation];
     self.session.nextCounter += 1;
+    self.selectedAnnotation = annotation;
+    [self syncToolbarToAnnotation:annotation];
     [self refreshPreview];
     [self setNeedsDisplay:YES];
 }
 
 #pragma mark 文字
 
-- (void)beginTextEditingAtLocal:(NSPoint)local {
+- (void)beginTextEditingAtLocal:(NSPoint)local
+               withExistingText:(NSString *)existingText
+                       fontSize:(CGFloat)fontSize
+                          color:(NSColor *)color
+                     anchorBase:(NSPoint)anchorBase {
     [self commitTextEditing];
-    FastyAnnotStyle *style = [FastyAnnotStyle shared];
-    CGFloat fontSize = style.fontSize;
+    if (fontSize < 10) {
+        fontSize = [FastyAnnotStyle shared].fontSize;
+    }
+    if (!color) {
+        color = [[FastyAnnotStyle shared] activeColor];
+    }
     NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(local.x, local.y - fontSize * 0.8,
                                                                       MAX(140.0, fontSize * 8), fontSize * 1.6)];
     field.font = [NSFont systemFontOfSize:fontSize weight:NSFontWeightSemibold];
-    field.textColor = [style activeColor];
+    field.textColor = color;
     field.drawsBackground = YES;
     field.backgroundColor = [NSColor colorWithWhite:0 alpha:0.28];
     field.bezeled = NO;
     field.focusRingType = NSFocusRingTypeNone;
     field.placeholderString = @"输入文字";
+    if (existingText.length) {
+        field.stringValue = existingText;
+    }
     field.delegate = self;
     self.textField = field;
-    self.textAnchorBase = [self basePointFromLocal:local];
+    self.textAnchorBase = anchorBase;
     [self addSubview:field];
     [self.window makeFirstResponder:field];
+    if (existingText.length) {
+        [field selectText:nil];
+    }
+}
+
+- (void)beginTextEditingAtLocal:(NSPoint)local {
+    [self beginTextEditingAtLocal:local
+                 withExistingText:nil
+                         fontSize:[FastyAnnotStyle shared].fontSize
+                            color:[[FastyAnnotStyle shared] activeColor]
+                       anchorBase:[self basePointFromLocal:local]];
 }
 
 - (void)commitTextEditing {
@@ -1052,14 +1549,22 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     self.textField = nil;
     NSString *text = field.stringValue;
     [field removeFromSuperview];
+    FastyAnnotation *editingAnnot = self.editingTextAnnotation;
+    self.editingTextAnnotation = nil;
+
     if (!text.length) {
+        if (editingAnnot) {
+            [self pushUndo];
+            [self refreshPreview];
+            [self setNeedsDisplay:YES];
+        }
         return;
     }
     FastyAnnotStyle *style = [FastyAnnotStyle shared];
     NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:style.fontSize
                                                                    weight:NSFontWeightSemibold]};
     NSSize size = [text sizeWithAttributes:attrs];
-    FastyAnnotation *annotation = [FastyAnnotation new];
+    FastyAnnotation *annotation = editingAnnot ?: [FastyAnnotation new];
     annotation.tool = FastyAnnotToolText;
     annotation.text = text;
     annotation.fontSize = style.fontSize;
@@ -1069,6 +1574,8 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
                                  MAX(1.0, size.width), MAX(1.0, size.height));
     [self pushUndo];
     [self.session.annotations addObject:annotation];
+    self.selectedAnnotation = annotation;
+    [self syncToolbarToAnnotation:annotation];
     [self refreshPreview];
     [self setNeedsDisplay:YES];
 }
@@ -1079,6 +1586,13 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     if (movement == NSCancelTextMovement) {
         self.textField = nil;
         [field removeFromSuperview];
+        if (self.editingTextAnnotation) {
+            [self.session.annotations addObject:self.editingTextAnnotation];
+            self.selectedAnnotation = self.editingTextAnnotation;
+            self.editingTextAnnotation = nil;
+            [self refreshPreview];
+            [self setNeedsDisplay:YES];
+        }
         return;
     }
     [self commitTextEditing];
@@ -1105,6 +1619,7 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
     self.session.selection = [state[1] rectValue];
     self.session.selectionScreen = [state[2] integerValue];
     self.session.nextCounter = [state[3] integerValue];
+    self.selectedAnnotation = nil;
 }
 
 - (void)pushUndo {
@@ -1113,6 +1628,7 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
         [self.session.undoStack removeObjectAtIndex:0];
     }
     [self.session.redoStack removeAllObjects];
+    [self syncToolbar];
 }
 
 - (void)undo {
@@ -1272,10 +1788,12 @@ typedef NS_ENUM(NSInteger, FastyCanvasHandle) {
             FastyCaptureLog(@"窗口模式就绪：可吸附窗口 %lu 个", (unsigned long)strong.windows.count);
         }
         [strong.window invalidateCursorRectsForView:strong];
-        // 武装瞬间先按当前指针位置算一次悬停：用户不动鼠标也能看到窗口高亮
-        NSPoint local = [strong convertPoint:strong.window.mouseLocationOutsideOfEventStream
-                                    fromView:nil];
-        if (NSPointInRect(local, strong.bounds)) {
+        // 武装瞬间先按当前全局指针位置算一次悬停：用户不动鼠标也能在首帧看到窗口高亮
+        NSPoint screenMouse = [NSEvent mouseLocation];
+        NSRect screenFrame = strong.screenEntry.frame;
+        if (NSPointInRect(screenMouse, screenFrame)) {
+            NSPoint local = NSMakePoint(screenMouse.x - screenFrame.origin.x,
+                                        screenMouse.y - screenFrame.origin.y);
             [strong updateHoveredWindowAtLocal:local];
         }
         if (enterAnnotating) {
@@ -1504,6 +2022,7 @@ int FastyRunCaptureOverlay(FastyCaptureSession *session, BOOL startAnnotating) {
             };
             toolbar.onStyleChange = ^{
                 FastyCaptureCanvasView *canvas = activeCanvas();
+                [canvas applyCurrentStyleToSelectedAnnotation];
                 [canvas refreshPreview];
                 [canvas setNeedsDisplay:YES];
             };

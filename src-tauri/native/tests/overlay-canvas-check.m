@@ -149,6 +149,19 @@ static NSEvent *MouseEvent(NSEventType type, NSPoint point) {
                               pressure:1];
 }
 
+static NSEvent *KeyEvent(unsigned short keyCode, NSString *characters, NSEventModifierFlags flags) {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown
+                            location:NSZeroPoint
+                       modifierFlags:flags
+                           timestamp:0
+                        windowNumber:0
+                             context:nil
+                          characters:characters
+         charactersIgnoringModifiers:characters
+                           isARepeat:NO
+                             keyCode:keyCode];
+}
+
 /// 在画布上模拟一次「按下—拖动—松开」
 static void DragOnCanvas(FastyCaptureCanvasView *canvas, NSPoint from, NSPoint to, int steps) {
     [canvas mouseDown:MouseEvent(NSEventTypeLeftMouseDown, from)];
@@ -472,7 +485,16 @@ int main(void) {
             [canvas zoomBy:50.0 atLocal:anchor];
             Check(fabs(canvas.zoom - 8.0) < 0.001, @"缩放：上限 8x");
             [canvas zoomBy:0.001 atLocal:anchor];
-            Check(fabs(canvas.zoom - 1.0) < 0.001, @"缩放：下限 1:1（不缩小）");
+            Check(fabs(canvas.zoom - 0.25) < 0.001, @"缩放：下限 0.25x（支持缩小查看全貌）");
+            [canvas resetZoom];
+            Check(fabs(canvas.zoom - 1.0) < 0.001, @"缩放：Cmd+0 复位 1:1");
+
+            // 四边手柄命中检测
+            NSRect hole = [canvas localDisplayRect];
+            Check([canvas handleAtLocal:NSMakePoint(NSMidX(hole), NSMaxY(hole))] == FastyHandleTop, @"手柄检测：上边框命中");
+            Check([canvas handleAtLocal:NSMakePoint(NSMidX(hole), NSMinY(hole))] == FastyHandleBottom, @"手柄检测：下边框命中");
+            Check([canvas handleAtLocal:NSMakePoint(NSMinX(hole), NSMidY(hole))] == FastyHandleLeft, @"手柄检测：左边框命中");
+            Check([canvas handleAtLocal:NSMakePoint(NSMaxX(hole), NSMidY(hole))] == FastyHandleRight, @"手柄检测：右边框命中");
         }
 
         // 12) 工具栏布局：二级菜单必须在主工具栏**下面**（AppKit 原点在左下 → y 更小）
@@ -499,6 +521,166 @@ int main(void) {
                       && NSMinY(slider.frame) < NSMinY(toolButton.frame),
                   @"工具栏：二级菜单在主工具栏下面");
             [toolbar hide];
+        }
+
+        // 13) 工具栏单选互斥：切换工具时只有一个工具处于 selectedChrome 态
+        {
+            [FastyAnnotStyle shared].tool = FastyAnnotToolNone;
+            FastyInlineToolbar *toolbar = [[FastyInlineToolbar alloc] initWithScreen:NSScreen.mainScreen];
+            NSPanel *panel = (NSPanel *)[toolbar valueForKey:@"panel"];
+            panel.alphaValue = 0;
+            [toolbar showAnchoredTo:NSMakeRect(200, 200, 300, 200)];
+
+            NSButton *rectBtn = nil;
+            NSButton *arrowBtn = nil;
+            NSArray *toolButtons = (NSArray *)[toolbar valueForKey:@"toolButtons"];
+            for (NSButton *btn in toolButtons) {
+                if (btn.tag == (NSInteger)FastyAnnotToolRectangle) rectBtn = btn;
+                if (btn.tag == (NSInteger)FastyAnnotToolArrow) arrowBtn = btn;
+            }
+            Check(rectBtn != nil && arrowBtn != nil, @"工具栏：获取矩形与箭头按钮");
+            if (rectBtn && arrowBtn) {
+                [toolbar performSelector:@selector(toolClicked:) withObject:rectBtn];
+                Check([FastyAnnotStyle shared].tool == FastyAnnotToolRectangle, @"工具栏：选中矩形工具");
+                BOOL rectSel = [[rectBtn valueForKey:@"selectedChrome"] boolValue];
+                BOOL arrowSel = [[arrowBtn valueForKey:@"selectedChrome"] boolValue];
+                Check(rectSel && !arrowSel,
+                      @"工具栏单选互斥：矩形高亮，箭头熄灭");
+
+                [toolbar performSelector:@selector(toolClicked:) withObject:arrowBtn];
+                Check([FastyAnnotStyle shared].tool == FastyAnnotToolArrow, @"工具栏：切换为箭头工具");
+                rectSel = [[rectBtn valueForKey:@"selectedChrome"] boolValue];
+                arrowSel = [[arrowBtn valueForKey:@"selectedChrome"] boolValue];
+                Check(arrowSel && !rectSel,
+                      @"工具栏单选互斥：箭头高亮，矩形熄灭");
+            }
+            [toolbar hide];
+        }
+
+        // 14) 高亮工具：单点圆点与连续笔画绘制
+        {
+            FastyCaptureSession *session = nil;
+            FastyCaptureCanvasView *canvas = MakeCanvas(&session, YES);
+            canvas.annotating = YES;
+            session.selection = NSMakeRect(10, 10, 180, 80);
+            session.selectionScreen = 0;
+
+            // 单击高亮（只点一下，不拖拽）
+            [FastyAnnotStyle shared].tool = FastyAnnotToolHighlight;
+            [canvas mouseDown:MouseEvent(NSEventTypeLeftMouseDown, NSMakePoint(50, 50))];
+            [canvas mouseUp:MouseEvent(NSEventTypeLeftMouseUp, NSMakePoint(50, 50))];
+            FastyAnnotation *dot = canvas.session.annotations.lastObject;
+            Check(dot != nil && dot.tool == FastyAnnotToolHighlight && dot.points.count == 1,
+                  @"高亮工具：支持单点单击留下圆点标注");
+            Check([dot isMeaningful], @"高亮工具：单点被判定为有效标注");
+
+            // 拖动画笔式高亮
+            canvas.selectedAnnotation = nil;
+            DragOnCanvas(canvas, NSMakePoint(80, 50), NSMakePoint(140, 50), 4);
+            FastyAnnotation *stroke = canvas.session.annotations.lastObject;
+            Check(stroke != nil && stroke.points.count >= 2, @"高亮工具：拖拽产出平滑连续笔画");
+        }
+
+        // 15) 标注对象几何：包围盒、点击命中与 8 向手柄
+        {
+            FastyCaptureSession *session = nil;
+            FastyCaptureCanvasView *canvas = MakeCanvas(&session, YES);
+            canvas.annotating = YES;
+            session.selection = NSMakeRect(10, 10, 180, 80);
+            session.selectionScreen = 0;
+
+            [FastyAnnotStyle shared].tool = FastyAnnotToolRectangle;
+            DragOnCanvas(canvas, NSMakePoint(30, 30), NSMakePoint(80, 80), 4);
+            FastyAnnotation *rect = canvas.session.annotations.lastObject;
+            Check(canvas.selectedAnnotation == rect, @"标注绘制完成：自动设为当前选中标注");
+            NSRect bounds = [rect bounds];
+            Check(fabs(bounds.size.width - 50) < 1.0 && fabs(bounds.size.height - 50) < 1.0,
+                  @"标注包围盒：尺寸计算精确");
+
+            // 命中检测：空心矩形检测边框，实心矩形检测内部
+            Check([canvas annotationAtLocal:NSMakePoint(30, 30)] == rect, @"标注命中：点击边角可命中");
+            Check([canvas annotationAtLocal:NSMakePoint(55, 30)] == rect, @"标注命中：点击边框可命中");
+            rect.fill = FastyShapeFillSolid;
+            Check([canvas annotationAtLocal:NSMakePoint(55, 55)] == rect, @"标注命中：实心矩形点击中心可命中");
+            Check([canvas annotationAtLocal:NSMakePoint(150, 100)] == nil, @"标注命中：空白区域不误命中");
+
+            // 手柄检测（右上角 local (80, 80)）
+            FastyAnnotHandle hTopRight = [canvas annotHandleAtLocal:NSMakePoint(80, 80)];
+            Check(hTopRight == FastyAnnotHandleTopRight, @"标注手柄：准确识别右上拉伸角手柄");
+            FastyAnnotHandle hBottomLeft = [canvas annotHandleAtLocal:NSMakePoint(30, 30)];
+            Check(hBottomLeft == FastyAnnotHandleBottomLeft, @"标注手柄：准确识别左下拉伸角手柄");
+        }
+
+        // 16) 标注交互：手柄拉伸缩放、本体平移与样式动态重设
+        {
+            FastyCaptureSession *session = nil;
+            FastyCaptureCanvasView *canvas = MakeCanvas(&session, YES);
+            canvas.annotating = YES;
+            session.selection = NSMakeRect(10, 10, 180, 80);
+            session.selectionScreen = 0;
+
+            [FastyAnnotStyle shared].tool = FastyAnnotToolRectangle;
+            DragOnCanvas(canvas, NSMakePoint(40, 40), NSMakePoint(80, 80), 4);
+            FastyAnnotation *rect = canvas.selectedAnnotation;
+            CGFloat origW = [rect bounds].size.width;
+
+            // 抓右上角手柄从 (80, 80) 拖到 (110, 90) 放大
+            DragOnCanvas(canvas, NSMakePoint(80, 80), NSMakePoint(110, 90), 4);
+            CGFloat newW = [canvas.selectedAnnotation bounds].size.width;
+            Check(newW > origW + 20, @"标注缩放：拖拽角手柄成功拉伸调整标注大小");
+
+            // 抓内部从 (60, 60) 拖到 (75, 75) 平移
+            CGFloat origMinX = NSMinX([canvas.selectedAnnotation bounds]);
+            DragOnCanvas(canvas, NSMakePoint(60, 60), NSMakePoint(75, 75), 4);
+            CGFloat newMinX = NSMinX([canvas.selectedAnnotation bounds]);
+            Check(newMinX > origMinX + 10, @"标注移动：拖拽内部成功平移标注位置");
+
+            // 动态修改样式：颜色与线宽
+            [FastyAnnotStyle shared].color = [NSColor blueColor];
+            [FastyAnnotStyle shared].lineWidth = 8.0;
+            [canvas applyCurrentStyleToSelectedAnnotation];
+            Check(canvas.selectedAnnotation.lineWidth == 8.0, @"标注样式重设：修改线宽所见即所得实时生效");
+            Check([canvas.selectedAnnotation.color isEqual:[NSColor blueColor]],
+                  @"标注样式重设：修改颜色所见即所得实时生效");
+        }
+
+        // 17) 快捷键系统：Delete 删除标注、Esc 取消选择、快捷键单键切换工具
+        {
+            FastyCaptureSession *session = nil;
+            FastyCaptureCanvasView *canvas = MakeCanvas(&session, YES);
+            canvas.annotating = YES;
+            session.selection = NSMakeRect(10, 10, 180, 80);
+            session.selectionScreen = 0;
+
+            [FastyAnnotStyle shared].tool = FastyAnnotToolRectangle;
+            DragOnCanvas(canvas, NSMakePoint(30, 30), NSMakePoint(70, 70), 4);
+            Check(canvas.selectedAnnotation != nil, @"画完标注处于选中态");
+            Check(canvas.session.annotations.count == 1, @"有一条标注");
+
+            // 按 Delete (keyCode 51)
+            [canvas keyDown:KeyEvent(51, @"\x7f", 0)];
+            Check(canvas.selectedAnnotation == nil, @"Delete 键：选中标注已被清空");
+            Check(canvas.session.annotations.count == 0, @"Delete 键：标注已从画布中删除");
+
+            // ⌘Z 撤销删除
+            [canvas keyDown:KeyEvent(6, @"z", NSEventModifierFlagCommand)];
+            Check(canvas.session.annotations.count == 1, @"⌘Z 撤销：删除的标注被成功复原");
+
+            // Esc (keyCode 53) 取消选中
+            canvas.selectedAnnotation = canvas.session.annotations.firstObject;
+            [canvas keyDown:KeyEvent(53, @"\x1b", 0)];
+            Check(canvas.selectedAnnotation == nil, @"Esc 键：清空标注选中，不误关闭画布");
+            Check(canvas.session.annotations.count == 1, @"Esc 键：标注本体安全保留");
+
+            // 单键切换工具 (r -> a -> h -> v)
+            [canvas keyDown:KeyEvent(15, @"r", 0)];
+            Check([FastyAnnotStyle shared].tool == FastyAnnotToolRectangle, @"单键快捷键 'r'：切换为矩形工具");
+            [canvas keyDown:KeyEvent(0, @"a", 0)];
+            Check([FastyAnnotStyle shared].tool == FastyAnnotToolArrow, @"单键快捷键 'a'：切换为箭头工具");
+            [canvas keyDown:KeyEvent(4, @"h", 0)];
+            Check([FastyAnnotStyle shared].tool == FastyAnnotToolHighlight, @"单键快捷键 'h'：切换为高亮工具");
+            [canvas keyDown:KeyEvent(9, @"v", 0)];
+            Check([FastyAnnotStyle shared].tool == FastyAnnotToolNone, @"单键快捷键 'v'：切换为选择工具");
         }
 
         printf("\n%s failures=%d\n", gFailures == 0 ? "ALL PASS" : "HAS FAILURES", gFailures);

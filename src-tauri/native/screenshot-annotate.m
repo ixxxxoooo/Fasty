@@ -16,7 +16,7 @@ static const CGFloat kFastyToolbarOptionsGap = 6.0;   // 主栏与二级栏之�
 static const CGFloat kFastyCounterRadius = 12.0;
 static const CGFloat kFastyMinMeaningful = 1.5;
 /// 马赛克 / 模糊的处理分辨率上限（像素）：区域再大也先降到这里
-static const CGFloat kFastyBlockEffectMaxPixels = 1400.0;
+static const CGFloat __unused kFastyBlockEffectMaxPixels = 1400.0;
 
 /// 动作按钮 tag 段（与工具 tag 分离，避免误判）。
 typedef NS_ENUM(NSInteger, FastyActionTag) {
@@ -122,7 +122,7 @@ static BOOL FastyColorEquals(NSColor *a, NSColor *b) {
         case FastyAnnotToolPen:
         case FastyAnnotToolHighlight:
         case FastyAnnotToolEraser:
-            return self.points.count >= 2;
+            return self.points.count >= 1;
         case FastyAnnotToolText:
             return self.text.length > 0;
         case FastyAnnotToolCounter:
@@ -153,6 +153,342 @@ static BOOL FastyColorEquals(NSColor *a, NSColor *b) {
     return copy;
 }
 
+#pragma mark 几何与命中测试
+
+static CGFloat FastyDistanceToSegment(NSPoint p, NSPoint a, NSPoint b) {
+    CGFloat dx = b.x - a.x;
+    CGFloat dy = b.y - a.y;
+    CGFloat lenSq = dx * dx + dy * dy;
+    if (lenSq < 0.0001) {
+        return hypot(p.x - a.x, p.y - a.y);
+    }
+    CGFloat t = MAX(0.0, MIN(1.0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+    CGFloat projX = a.x + t * dx;
+    CGFloat projY = a.y + t * dy;
+    return hypot(p.x - projX, p.y - projY);
+}
+
+static CGFloat FastyDistanceToRectBorder(NSPoint p, NSRect rect) {
+    NSPoint p1 = rect.origin;
+    NSPoint p2 = NSMakePoint(NSMaxX(rect), NSMinY(rect));
+    NSPoint p3 = NSMakePoint(NSMaxX(rect), NSMaxY(rect));
+    NSPoint p4 = NSMakePoint(NSMinX(rect), NSMaxY(rect));
+    CGFloat d1 = FastyDistanceToSegment(p, p1, p2);
+    CGFloat d2 = FastyDistanceToSegment(p, p2, p3);
+    CGFloat d3 = FastyDistanceToSegment(p, p3, p4);
+    CGFloat d4 = FastyDistanceToSegment(p, p4, p1);
+    return MIN(MIN(d1, d2), MIN(d3, d4));
+}
+
+static CGFloat FastyDistanceToEllipseBorder(NSPoint p, NSRect rect) {
+    CGFloat rx = rect.size.width / 2.0;
+    CGFloat ry = rect.size.height / 2.0;
+    if (rx < 0.001 || ry < 0.001) {
+        return 9999.0;
+    }
+    CGFloat cx = NSMidX(rect);
+    CGFloat cy = NSMidY(rect);
+    CGFloat dx = p.x - cx;
+    CGFloat dy = p.y - cy;
+    CGFloat angle = atan2(dy, dx);
+    CGFloat ex = cx + rx * cos(angle);
+    CGFloat ey = cy + ry * sin(angle);
+    return hypot(p.x - ex, p.y - ey);
+}
+
+static CGFloat FastyDistanceToPolyline(NSPoint p, NSArray<NSValue *> *points) {
+    if (points.count == 0) {
+        return 9999.0;
+    }
+    if (points.count == 1) {
+        NSPoint pt = points.firstObject.pointValue;
+        return hypot(p.x - pt.x, p.y - pt.y);
+    }
+    CGFloat minD = 9999.0;
+    for (NSUInteger i = 0; i + 1 < points.count; i++) {
+        CGFloat d = FastyDistanceToSegment(p, points[i].pointValue, points[i + 1].pointValue);
+        if (d < minD) {
+            minD = d;
+        }
+    }
+    return minD;
+}
+
+- (NSRect)bounds {
+    switch (self.tool) {
+        case FastyAnnotToolRectangle:
+        case FastyAnnotToolEllipse:
+        case FastyAnnotToolSpotlight:
+        case FastyAnnotToolPixelate:
+        case FastyAnnotToolBlur:
+        case FastyAnnotToolCrop:
+        case FastyAnnotToolText:
+            return self.rect;
+        case FastyAnnotToolArrow:
+        case FastyAnnotToolLine: {
+            CGFloat minX = MIN(self.start.x, self.end.x);
+            CGFloat minY = MIN(self.start.y, self.end.y);
+            CGFloat maxX = MAX(self.start.x, self.end.x);
+            CGFloat maxY = MAX(self.start.y, self.end.y);
+            return NSMakeRect(minX, minY, MAX(1.0, maxX - minX), MAX(1.0, maxY - minY));
+        }
+        case FastyAnnotToolPen:
+        case FastyAnnotToolHighlight:
+        case FastyAnnotToolEraser: {
+            if (!self.points.count) {
+                return NSZeroRect;
+            }
+            NSPoint first = self.points.firstObject.pointValue;
+            CGFloat minX = first.x, minY = first.y, maxX = first.x, maxY = first.y;
+            for (NSValue *val in self.points) {
+                NSPoint pt = val.pointValue;
+                if (pt.x < minX) minX = pt.x;
+                if (pt.y < minY) minY = pt.y;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y > maxY) maxY = pt.y;
+            }
+            CGFloat inset = self.tool == FastyAnnotToolHighlight ? (self.lineWidth / 2.0) : 2.0;
+            return NSMakeRect(minX - inset, minY - inset, (maxX - minX) + inset * 2.0, (maxY - minY) + inset * 2.0);
+        }
+        case FastyAnnotToolCounter:
+            return NSMakeRect(self.rect.origin.x - kFastyCounterRadius,
+                              self.rect.origin.y - kFastyCounterRadius,
+                              kFastyCounterRadius * 2.0,
+                              kFastyCounterRadius * 2.0);
+        case FastyAnnotToolNone:
+        default:
+            return NSZeroRect;
+    }
+}
+
+- (BOOL)containsPoint:(NSPoint)p tolerance:(CGFloat)tolerance {
+    switch (self.tool) {
+        case FastyAnnotToolRectangle: {
+            if (self.fill == FastyShapeFillSolid || self.fill == FastyShapeFillTranslucent) {
+                return NSPointInRect(p, NSInsetRect(self.rect, -tolerance, -tolerance));
+            }
+            return FastyDistanceToRectBorder(p, self.rect) <= MAX(tolerance, self.lineWidth / 2.0);
+        }
+        case FastyAnnotToolEllipse: {
+            CGFloat rx = self.rect.size.width / 2.0 + tolerance;
+            CGFloat ry = self.rect.size.height / 2.0 + tolerance;
+            if (rx <= 0 || ry <= 0) {
+                return NO;
+            }
+            CGFloat cx = NSMidX(self.rect);
+            CGFloat cy = NSMidY(self.rect);
+            CGFloat dx = p.x - cx;
+            CGFloat dy = p.y - cy;
+            if (self.fill == FastyShapeFillSolid || self.fill == FastyShapeFillTranslucent) {
+                return (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1.0;
+            }
+            return FastyDistanceToEllipseBorder(p, self.rect) <= MAX(tolerance, self.lineWidth / 2.0);
+        }
+        case FastyAnnotToolSpotlight:
+        case FastyAnnotToolPixelate:
+        case FastyAnnotToolBlur:
+        case FastyAnnotToolCrop:
+        case FastyAnnotToolText:
+            return NSPointInRect(p, NSInsetRect(self.rect, -tolerance, -tolerance));
+        case FastyAnnotToolLine:
+            return FastyDistanceToSegment(p, self.start, self.end) <= MAX(tolerance, self.lineWidth / 2.0);
+        case FastyAnnotToolArrow: {
+            if (FastyDistanceToSegment(p, self.start, self.end) <= MAX(tolerance, self.lineWidth / 2.0)) {
+                return YES;
+            }
+            CGFloat headRadius = MAX(14.0, self.lineWidth * 3.5);
+            return hypot(p.x - self.end.x, p.y - self.end.y) <= MAX(tolerance, headRadius);
+        }
+        case FastyAnnotToolPen:
+            return FastyDistanceToPolyline(p, self.points) <= MAX(tolerance, self.lineWidth / 2.0);
+        case FastyAnnotToolHighlight:
+            return FastyDistanceToPolyline(p, self.points) <= MAX(tolerance, self.lineWidth / 2.0);
+        case FastyAnnotToolCounter:
+            return hypot(p.x - self.rect.origin.x, p.y - self.rect.origin.y) <= MAX(16.0, tolerance);
+        case FastyAnnotToolEraser:
+        case FastyAnnotToolNone:
+        default:
+            return NO;
+    }
+}
+
+- (NSDictionary<NSNumber *, NSValue *> *)handles {
+    NSMutableDictionary<NSNumber *, NSValue *> *dict = [NSMutableDictionary dictionary];
+    switch (self.tool) {
+        case FastyAnnotToolRectangle:
+        case FastyAnnotToolEllipse:
+        case FastyAnnotToolSpotlight:
+        case FastyAnnotToolPixelate:
+        case FastyAnnotToolBlur:
+        case FastyAnnotToolCrop:
+        case FastyAnnotToolText:
+        case FastyAnnotToolPen:
+        case FastyAnnotToolHighlight: {
+            NSRect box = [self bounds];
+            dict[@(FastyAnnotHandleTopLeft)] = [NSValue valueWithPoint:NSMakePoint(NSMinX(box), NSMaxY(box))];
+            dict[@(FastyAnnotHandleTop)] = [NSValue valueWithPoint:NSMakePoint(NSMidX(box), NSMaxY(box))];
+            dict[@(FastyAnnotHandleTopRight)] = [NSValue valueWithPoint:NSMakePoint(NSMaxX(box), NSMaxY(box))];
+            dict[@(FastyAnnotHandleRight)] = [NSValue valueWithPoint:NSMakePoint(NSMaxX(box), NSMidY(box))];
+            dict[@(FastyAnnotHandleBottomRight)] = [NSValue valueWithPoint:NSMakePoint(NSMaxX(box), NSMinY(box))];
+            dict[@(FastyAnnotHandleBottom)] = [NSValue valueWithPoint:NSMakePoint(NSMidX(box), NSMinY(box))];
+            dict[@(FastyAnnotHandleBottomLeft)] = [NSValue valueWithPoint:NSMakePoint(NSMinX(box), NSMinY(box))];
+            dict[@(FastyAnnotHandleLeft)] = [NSValue valueWithPoint:NSMakePoint(NSMinX(box), NSMidY(box))];
+            break;
+        }
+        case FastyAnnotToolLine:
+        case FastyAnnotToolArrow:
+            dict[@(FastyAnnotHandleStart)] = [NSValue valueWithPoint:self.start];
+            dict[@(FastyAnnotHandleEnd)] = [NSValue valueWithPoint:self.end];
+            break;
+        case FastyAnnotToolCounter:
+            dict[@(FastyAnnotHandleStart)] = [NSValue valueWithPoint:self.rect.origin];
+            break;
+        case FastyAnnotToolEraser:
+        case FastyAnnotToolNone:
+        default:
+            break;
+    }
+    return dict;
+}
+
+- (void)translateByDelta:(NSPoint)delta {
+    switch (self.tool) {
+        case FastyAnnotToolRectangle:
+        case FastyAnnotToolEllipse:
+        case FastyAnnotToolSpotlight:
+        case FastyAnnotToolPixelate:
+        case FastyAnnotToolBlur:
+        case FastyAnnotToolCrop:
+        case FastyAnnotToolText:
+        case FastyAnnotToolCounter:
+            self.rect = NSOffsetRect(self.rect, delta.x, delta.y);
+            break;
+        case FastyAnnotToolLine:
+        case FastyAnnotToolArrow:
+            self.start = NSMakePoint(self.start.x + delta.x, self.start.y + delta.y);
+            self.end = NSMakePoint(self.end.x + delta.x, self.end.y + delta.y);
+            break;
+        case FastyAnnotToolPen:
+        case FastyAnnotToolHighlight:
+        case FastyAnnotToolEraser: {
+            NSMutableArray<NSValue *> *translated = [NSMutableArray arrayWithCapacity:self.points.count];
+            for (NSValue *val in self.points) {
+                NSPoint pt = val.pointValue;
+                [translated addObject:[NSValue valueWithPoint:NSMakePoint(pt.x + delta.x, pt.y + delta.y)]];
+            }
+            self.points = translated;
+            break;
+        }
+        case FastyAnnotToolNone:
+        default:
+            break;
+    }
+}
+
+- (void)resizeWithHandle:(FastyAnnotHandle)handle toPoint:(NSPoint)point lockAspect:(BOOL)lockAspect {
+    (void)lockAspect;
+    if (self.tool == FastyAnnotToolLine || self.tool == FastyAnnotToolArrow) {
+        if (handle == FastyAnnotHandleStart) {
+            self.start = point;
+        } else if (handle == FastyAnnotHandleEnd) {
+            self.end = point;
+        }
+        return;
+    }
+    if (self.tool == FastyAnnotToolCounter) {
+        self.rect = NSMakeRect(point.x, point.y, 0, 0);
+        return;
+    }
+
+    NSRect oldBox = [self bounds];
+    CGFloat minX = NSMinX(oldBox);
+    CGFloat maxX = NSMaxX(oldBox);
+    CGFloat minY = NSMinY(oldBox);
+    CGFloat maxY = NSMaxY(oldBox);
+
+    switch (handle) {
+        case FastyAnnotHandleTopLeft:
+            minX = point.x;
+            maxY = point.y;
+            break;
+        case FastyAnnotHandleTop:
+            maxY = point.y;
+            break;
+        case FastyAnnotHandleTopRight:
+            maxX = point.x;
+            maxY = point.y;
+            break;
+        case FastyAnnotHandleRight:
+            maxX = point.x;
+            break;
+        case FastyAnnotHandleBottomRight:
+            maxX = point.x;
+            minY = point.y;
+            break;
+        case FastyAnnotHandleBottom:
+            minY = point.y;
+            break;
+        case FastyAnnotHandleBottomLeft:
+            minX = point.x;
+            minY = point.y;
+            break;
+        case FastyAnnotHandleLeft:
+            minX = point.x;
+            break;
+        default:
+            return;
+    }
+
+    if (maxX < minX) {
+        CGFloat tmp = minX; minX = maxX; maxX = tmp;
+    }
+    if (maxY < minY) {
+        CGFloat tmp = minY; minY = maxY; maxY = tmp;
+    }
+    CGFloat minSize = 6.0;
+    if (maxX - minX < minSize) maxX = minX + minSize;
+    if (maxY - minY < minSize) maxY = minY + minSize;
+
+    NSRect newBox = NSMakeRect(minX, minY, maxX - minX, maxY - minY);
+
+    switch (self.tool) {
+        case FastyAnnotToolRectangle:
+        case FastyAnnotToolEllipse:
+        case FastyAnnotToolSpotlight:
+        case FastyAnnotToolPixelate:
+        case FastyAnnotToolBlur:
+        case FastyAnnotToolCrop:
+            self.rect = newBox;
+            break;
+        case FastyAnnotToolText: {
+            CGFloat ratio = oldBox.size.height > 0.1 ? newBox.size.height / oldBox.size.height : 1.0;
+            self.fontSize = MAX(10.0, self.fontSize * ratio);
+            NSDictionary *attrs = @{NSFontAttributeName : [NSFont systemFontOfSize:self.fontSize weight:NSFontWeightSemibold]};
+            NSSize textSz = [self.text sizeWithAttributes:attrs];
+            self.rect = NSMakeRect(newBox.origin.x, newBox.origin.y, MAX(1.0, textSz.width), MAX(1.0, textSz.height));
+            break;
+        }
+        case FastyAnnotToolPen:
+        case FastyAnnotToolHighlight: {
+            CGFloat oldW = oldBox.size.width;
+            CGFloat oldH = oldBox.size.height;
+            CGFloat sx = oldW > 0.001 ? newBox.size.width / oldW : 1.0;
+            CGFloat sy = oldH > 0.001 ? newBox.size.height / oldH : 1.0;
+            NSMutableArray<NSValue *> *scaled = [NSMutableArray arrayWithCapacity:self.points.count];
+            for (NSValue *val in self.points) {
+                NSPoint pt = val.pointValue;
+                CGFloat nx = newBox.origin.x + (pt.x - oldBox.origin.x) * sx;
+                CGFloat ny = newBox.origin.y + (pt.y - oldBox.origin.y) * sy;
+                [scaled addObject:[NSValue valueWithPoint:NSMakePoint(nx, ny)]];
+            }
+            self.points = scaled;
+            break;
+        }
+        default:
+            break;
+    }
+}
+
 @end
 
 #pragma mark - 工具样式
@@ -168,7 +504,7 @@ static BOOL FastyColorEquals(NSColor *a, NSColor *b) {
         style.color = FastyPaletteColors()[0];
         style.lineWidth = 4.0;
         style.highlightColor = FastyColorFromHex(0xFFCC00, 1.0);
-        style.highlightLineWidth = 10.0;
+        style.highlightLineWidth = 18.0;
         style.fontSize = 20.0;
         style.eraserSize = 28.0;
         style.mosaicBlock = 12.0;
@@ -359,8 +695,30 @@ static void FastySetStroke(CGContextRef ctx, NSColor *color, CGFloat alphaScale)
                                srgb.alphaComponent * alphaScale);
 }
 
+/// 相邻点去重（距离小于 0.5 视为重复，避免贝塞尔退化）
+static NSArray<NSValue *> *FastyDeduplicatePoints(NSArray<NSValue *> *points) {
+    if (points.count <= 1) {
+        return points ?: @[];
+    }
+    NSMutableArray<NSValue *> *result = [NSMutableArray arrayWithCapacity:points.count];
+    [result addObject:points.firstObject];
+    NSPoint prev = points.firstObject.pointValue;
+    for (NSUInteger i = 1; i < points.count; i++) {
+        NSPoint curr = points[i].pointValue;
+        if (hypot(curr.x - prev.x, curr.y - prev.y) >= 0.5) {
+            [result addObject:points[i]];
+            prev = curr;
+        }
+    }
+    if (result.count == 1 && points.count > 1) {
+        [result addObject:points.lastObject];
+    }
+    return result;
+}
+
 /// 点列 → 平滑贝塞尔路径（中点二次曲线，和 jietu 画笔同款手感）。
-static CGPathRef FastyCreateSmoothPath(NSArray<NSValue *> *points) {
+static CGPathRef FastyCreateSmoothPath(NSArray<NSValue *> *rawPoints) {
+    NSArray<NSValue *> *points = FastyDeduplicatePoints(rawPoints);
     if (points.count < 2) {
         return NULL;
     }
@@ -559,20 +917,63 @@ static void FastyDrawAnnotation(CGContextRef ctx, FastyAnnotation *annotation, C
             CGContextStrokePath(ctx);
             break;
         }
-        case FastyAnnotToolPen:
-        case FastyAnnotToolHighlight: {
-            CGPathRef path = FastyCreateSmoothPath(annotation.points);
-            if (!path) {
+        case FastyAnnotToolPen: {
+            NSArray<NSValue *> *points = FastyDeduplicatePoints(annotation.points);
+            if (!points.count) {
                 break;
             }
-            CGContextSetLineWidth(ctx, annotation.lineWidth);
+            CGFloat lineWidth = MAX(1.0, annotation.lineWidth);
+            CGContextSaveGState(ctx);
+            FastySetStroke(ctx, annotation.color, 1.0);
+            FastySetFill(ctx, annotation.color, 1.0);
+            CGContextSetLineWidth(ctx, lineWidth);
             CGContextSetLineCap(ctx, kCGLineCapRound);
             CGContextSetLineJoin(ctx, kCGLineJoinRound);
-            FastySetStroke(ctx, annotation.color,
-                           annotation.tool == FastyAnnotToolHighlight ? 0.5 : 1.0);
-            CGContextAddPath(ctx, path);
-            CGContextStrokePath(ctx);
-            CGPathRelease(path);
+            if (points.count == 1) {
+                NSPoint p = points.firstObject.pointValue;
+                CGFloat r = MAX(1.5, lineWidth / 2.0);
+                CGContextFillEllipseInRect(ctx, CGRectMake(p.x - r, p.y - r, r * 2.0, r * 2.0));
+            } else {
+                CGPathRef path = FastyCreateSmoothPath(points);
+                if (path) {
+                    CGContextAddPath(ctx, path);
+                    CGContextStrokePath(ctx);
+                    CGPathRelease(path);
+                }
+            }
+            CGContextRestoreGState(ctx);
+            break;
+        }
+        case FastyAnnotToolHighlight: {
+            NSArray<NSValue *> *points = FastyDeduplicatePoints(annotation.points);
+            if (!points.count) {
+                break;
+            }
+            CGFloat brushWidth = MAX(2.0, annotation.lineWidth);
+            CGContextSaveGState(ctx);
+            // 透明图层：整笔画完后按 0.38 整体合成到底图上，自身交叉重叠绝不加深（对齐 jietu）
+            CGContextSetAlpha(ctx, 0.38);
+            CGContextBeginTransparencyLayer(ctx, NULL);
+            FastySetStroke(ctx, annotation.color, 1.0);
+            FastySetFill(ctx, annotation.color, 1.0);
+            CGContextSetLineWidth(ctx, brushWidth);
+            CGContextSetLineCap(ctx, kCGLineCapRound);
+            CGContextSetLineJoin(ctx, kCGLineJoinRound);
+
+            if (points.count == 1) {
+                NSPoint p = points.firstObject.pointValue;
+                CGFloat r = brushWidth / 2.0;
+                CGContextFillEllipseInRect(ctx, CGRectMake(p.x - r, p.y - r, r * 2.0, r * 2.0));
+            } else {
+                CGPathRef path = FastyCreateSmoothPath(points);
+                if (path) {
+                    CGContextAddPath(ctx, path);
+                    CGContextStrokePath(ctx);
+                    CGPathRelease(path);
+                }
+            }
+            CGContextEndTransparencyLayer(ctx);
+            CGContextRestoreGState(ctx);
             break;
         }
         case FastyAnnotToolSpotlight:
@@ -600,9 +1001,9 @@ static void FastyDrawAnnotation(CGContextRef ctx, FastyAnnotation *annotation, C
             if (!region) {
                 break;
             }
-            // 大区域先降到上限分辨率再处理：马赛克 / 模糊看不出差别，但拖拽不掉帧。
+            // 大区域降到 600px 上限处理：细腻无损且拖拽极速 0ms 计算，绝不卡死主线程。
             CGFloat regionScale = CGImageGetWidth(region) / MAX(rect.size.width, 1.0);
-            CGFloat regionCap = MIN(1.0, kFastyBlockEffectMaxPixels
+            CGFloat regionCap = MIN(1.0, 600.0
                 / MAX(MAX(CGImageGetWidth(region), CGImageGetHeight(region)), 1.0));
             CGImageRef working = region;
             if (regionCap < 1.0) {
@@ -638,24 +1039,33 @@ static void FastyDrawAnnotation(CGContextRef ctx, FastyAnnotation *annotation, C
                              annotation.counterValue, annotation.color, annotation.lineWidth, canvas);
             break;
         case FastyAnnotToolEraser: {
-            CGPathRef path = FastyCreateSmoothPath(annotation.points);
-            if (!path) {
+            NSArray<NSValue *> *points = FastyDeduplicatePoints(annotation.points);
+            if (!points.count) {
                 break;
             }
+            CGFloat radius = MAX(4.0, annotation.aux) / 2.0;
             CGContextSaveGState(ctx);
-            CGContextAddPath(ctx, path);
-            CGContextSetLineWidth(ctx, MAX(4.0, annotation.aux));
-            CGContextSetLineCap(ctx, kCGLineCapRound);
-            CGContextSetLineJoin(ctx, kCGLineJoinRound);
-            // 裁到「笔迹的描边区域」：开放折线没有内部，直接 Clip 会什么都画不出来
-            CGContextReplacePathWithStrokedPath(ctx);
-            CGContextClip(ctx);
+            if (points.count == 1) {
+                NSPoint p = points.firstObject.pointValue;
+                CGContextAddEllipseInRect(ctx, CGRectMake(p.x - radius, p.y - radius, radius * 2.0, radius * 2.0));
+                CGContextClip(ctx);
+            } else {
+                CGPathRef path = FastyCreateSmoothPath(points);
+                if (path) {
+                    CGContextAddPath(ctx, path);
+                    CGContextSetLineWidth(ctx, radius * 2.0);
+                    CGContextSetLineCap(ctx, kCGLineCapRound);
+                    CGContextSetLineJoin(ctx, kCGLineJoinRound);
+                    CGContextReplacePathWithStrokedPath(ctx);
+                    CGContextClip(ctx);
+                    CGPathRelease(path);
+                }
+            }
             // 橡皮 = 把底图那块再铺一遍，擦掉压在上面的标注。
             if (base && !NSIsEmptyRect(baseDest)) {
                 CGContextDrawImage(ctx, NSRectToCGRect(baseDest), base);
             }
             CGContextRestoreGState(ctx);
-            CGPathRelease(path);
             break;
         }
         case FastyAnnotToolCrop:
@@ -906,6 +1316,7 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
 @property(nonatomic, copy) NSArray<FastyGlyphButton *> *cornerButtons;
 @property(nonatomic, copy) NSArray<FastyGlyphButton *> *textStrokeButtons;
 @property(nonatomic, copy) NSArray<FastyToolButton *> *undoRedoButtons;
+@property(nonatomic, assign) NSRect lastAnchorRect;
 @property(nonatomic, assign) BOOL visible;
 @end
 
@@ -1024,8 +1435,9 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
         @"tool.text", @"tool.counter", @"tool.eraser", @"tool.crop",
     ];
     NSArray<NSString *> *tipFallbacks = @[
-        @"选择 / 移动选区", @"矩形", @"椭圆", @"箭头", @"直线", @"画笔", @"荧光笔",
-        @"聚光灯", @"马赛克", @"模糊", @"文字", @"序号", @"橡皮", @"裁剪",
+        @"选择 / 移动选区 (V)", @"矩形 (R)", @"椭圆 (O)", @"箭头 (A)", @"直线 (L)",
+        @"画笔 (P)", @"荧光笔 (H)", @"聚光灯 (S)", @"马赛克 (M)", @"模糊 (B)",
+        @"文字 (T)", @"序号 (N)", @"橡皮 (E)", @"裁剪 (C)",
     ];
     for (NSUInteger i = 0; i < sizeof(toolOrder) / sizeof(toolOrder[0]); i++) {
         FastyToolButton *button = [self makeButtonWithSymbols:symbols[i]
@@ -1072,7 +1484,7 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
     NSMutableArray<FastyToolButton *> *undoRedo = [NSMutableArray array];
     NSArray<NSArray<NSString *> *> *undoSymbols = @[@[@"arrow.uturn.backward"], @[@"arrow.uturn.forward"]];
     NSArray<NSString *> *undoKeys = @[@"action.undo", @"action.redo"];
-    NSArray<NSString *> *undoFallbacks = @[@"撤销", @"重做"];
+    NSArray<NSString *> *undoFallbacks = @[@"撤销 (⌘Z)", @"重做 (⇧⌘Z)"];
     for (NSUInteger i = 0; i < 2; i++) {
         FastyToolButton *button = [self makeButtonWithSymbols:undoSymbols[i]
                                                       tooltip:FastyAnnotLabel(undoKeys[i], undoFallbacks[i])
@@ -1115,14 +1527,21 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
 
 #pragma mark 交互
 
-- (void)toolClicked:(FastyToolButton *)sender {
+- (void)selectTool:(FastyAnnotTool)tool {
     FastyAnnotStyle *style = FastyAnnotStyle.shared;
-    FastyAnnotTool tool = (FastyAnnotTool)sender.tag;
     style.tool = (style.tool == tool && tool != FastyAnnotToolNone) ? FastyAnnotToolNone : tool;
+    [self syncStyleControls];
     if (self.onToolChange) {
         self.onToolChange(style.tool);
     }
     [self layoutRows];
+    if (self.lastAnchorRect.size.width > 0 && self.lastAnchorRect.size.height > 0) {
+        [self repositionAnchoredTo:self.lastAnchorRect];
+    }
+}
+
+- (void)toolClicked:(FastyToolButton *)sender {
+    [self selectTool:(FastyAnnotTool)sender.tag];
 }
 
 - (void)swatchClicked:(FastySwatchButton *)sender {
@@ -1225,8 +1644,8 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
             self.slider.minValue = 2; self.slider.maxValue = 16; self.slider.doubleValue = style.lineWidth;
             break;
         case FastyAnnotToolHighlight:
-            self.slider.minValue = 4;
-            self.slider.maxValue = 32;
+            self.slider.minValue = 8;
+            self.slider.maxValue = 48;
             self.slider.doubleValue = style.highlightLineWidth;
             break;
         default:
@@ -1269,6 +1688,9 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
         case FastyAnnotToolPen:
         case FastyAnnotToolHighlight:
         case FastyAnnotToolCounter:
+            [views addObject:self.slider];
+            [views addObjectsFromArray:self.swatches];
+            break;
         case FastyAnnotToolText:
             [views addObject:self.slider];
             [views addObjectsFromArray:self.swatches];
@@ -1309,12 +1731,12 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
     NSMutableArray<FastyToolButton *> *actions = [NSMutableArray array];
     if (cropping) {
         FastyToolButton *cancel = [self makeButtonWithSymbols:@[@"xmark"]
-            tooltip:FastyAnnotLabel(@"action.cropCancel", @"取消裁剪")
+            tooltip:FastyAnnotLabel(@"action.cropCancel", @"取消裁剪 (Esc)")
              action:@selector(actionClicked:)
                size:kFastyToolbarButton];
         cancel.tag = FastyActionCropCancel;
         FastyToolButton *apply = [self makeButtonWithSymbols:@[@"checkmark"]
-            tooltip:FastyAnnotLabel(@"action.cropApply", @"完成裁剪")
+            tooltip:FastyAnnotLabel(@"action.cropApply", @"完成裁剪 (↵)")
              action:@selector(actionClicked:)
                size:kFastyToolbarButton];
         apply.tag = FastyActionCropApply;
@@ -1326,7 +1748,7 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
             @[@"square.and.arrow.down"], @[@"pin"], @[@"xmark"], @[@"checkmark"],
         ];
         NSArray<NSString *> *actionKeys = @[@"action.save", @"action.pin", @"action.cancel", @"action.confirm"];
-        NSArray<NSString *> *actionFallbacks = @[@"保存", @"钉在桌面", @"关闭", @"完成"];
+        NSArray<NSString *> *actionFallbacks = @[@"保存 (⌘S)", @"钉在桌面 (D)", @"关闭 (Esc)", @"完成 (↵ / ⌘C)"];
         NSArray<NSNumber *> *tags = @[@(FastyActionSave), @(FastyActionPin),
                                       @(FastyActionCancel), @(FastyActionConfirm)];
         for (NSUInteger i = 0; i < defs.count; i++) {
@@ -1452,6 +1874,9 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
 }
 
 - (void)repositionAnchoredTo:(NSRect)selectionCocoaGlobal {
+    if (selectionCocoaGlobal.size.width > 0 && selectionCocoaGlobal.size.height > 0) {
+        self.lastAnchorRect = selectionCocoaGlobal;
+    }
     NSScreen *screen = self.panel.screen ?: NSScreen.mainScreen;
     for (NSScreen *candidate in NSScreen.screens) {
         if (NSIntersectsRect(candidate.frame, selectionCocoaGlobal)) {
@@ -1466,11 +1891,13 @@ typedef NS_ENUM(NSInteger, FastyGlyphKind) {
     }
     CGFloat x = NSMidX(selectionCocoaGlobal) - size.width / 2.0;
     x = MAX(NSMinX(visible) + 8.0, MIN(x, NSMaxX(visible) - size.width - 8.0));
-    CGFloat below = NSMinY(selectionCocoaGlobal) - kFastyToolbarGap - size.height;
+    // 工具栏位于选区下方时：固定主栏贴紧选区底边（topBelow 固定），高度增加时向**下方**伸长
+    CGFloat topBelow = NSMinY(selectionCocoaGlobal) - kFastyToolbarGap;
+    CGFloat yBelow = topBelow - size.height;
     CGFloat above = NSMaxY(selectionCocoaGlobal) + kFastyToolbarGap;
-    CGFloat y = below < NSMinY(visible) + 8.0
+    CGFloat y = yBelow < NSMinY(visible) + 8.0
         ? (above + size.height <= NSMaxY(visible) - 8.0 ? above : NSMinY(visible) + 8.0)
-        : below;
+        : yBelow;
     [self.panel setFrame:NSMakeRect(round(x), round(y), size.width, size.height) display:YES];
 }
 

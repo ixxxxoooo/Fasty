@@ -10,7 +10,7 @@ OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
 # ① 标注渲染 / 会话裁剪：像素级行为校验
-clang -fobjc-arc -mmacosx-version-min=10.15 -Wno-deprecated-declarations -I"$NATIVE" \
+clang -fobjc-arc -mmacosx-version-min=10.15 -Wno-deprecated-declarations -Wno-nullability-completeness -I"$NATIVE" \
   "$NATIVE/tests/annotate-render-check.m" \
   "$NATIVE/screenshot-annotate.m" \
   "$NATIVE/screenshot-freeze.m" \
@@ -23,7 +23,7 @@ clang -fobjc-arc -mmacosx-version-min=10.15 -Wno-deprecated-declarations -I"$NAT
 "$OUT/native-check"
 
 # ② 遮罩画布绘制：直接调真实 drawRect，断言拖拽中的选框是否可见
-clang -fobjc-arc -mmacosx-version-min=10.15 -Wno-deprecated-declarations -I"$NATIVE" \
+clang -fobjc-arc -mmacosx-version-min=10.15 -Wno-deprecated-declarations -Wno-nullability-completeness -I"$NATIVE" \
   "$NATIVE/tests/overlay-canvas-check.m" \
   "$NATIVE/screenshot-annotate.m" \
   "$NATIVE/screenshot-freeze.m" \

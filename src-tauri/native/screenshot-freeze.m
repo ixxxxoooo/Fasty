@@ -57,7 +57,14 @@ NSArray<FastyWindowHit *> *FastyEnumerateWindows(pid_t excludedPID) {
         CGFloat alpha = [entry[(__bridge NSString *)kCGWindowAlpha] doubleValue];
         pid_t ownerPID = [entry[(__bridge NSString *)kCGWindowOwnerPID] intValue];
         // 只要普通窗口与面板层级，且不是自身进程（遮罩不能吸附自己）
-        if (layer < 0 || layer > 25 || alpha <= 0.01 || ownerPID == excludedPID) {
+        if (layer < 0 || layer > 25 || alpha <= 0.05 || ownerPID == excludedPID) {
+            continue;
+        }
+        NSString *ownerName = entry[(__bridge NSString *)kCGWindowOwnerName] ?: @"";
+        NSString *title = entry[(__bridge NSString *)kCGWindowName] ?: @"";
+        // 过滤系统服务层（如 Window Server 合成/光标图层）及无归属的幽灵窗口
+        if (ownerName.length == 0 || [ownerName isEqualToString:@"Window Server"] ||
+            [ownerName isEqualToString:@"WindowManager"]) {
             continue;
         }
         NSDictionary *bounds = entry[(__bridge NSString *)kCGWindowBounds];
@@ -73,8 +80,8 @@ NSArray<FastyWindowHit *> *FastyEnumerateWindows(pid_t excludedPID) {
         FastyWindowHit *hit = [FastyWindowHit new];
         hit.windowID = (CGWindowID)[entry[(__bridge NSString *)kCGWindowNumber] unsignedIntValue];
         hit.cgFrame = frame;
-        hit.ownerName = entry[(__bridge NSString *)kCGWindowOwnerName] ?: @"";
-        hit.title = entry[(__bridge NSString *)kCGWindowName] ?: @"";
+        hit.ownerName = ownerName;
+        hit.title = title;
         [result addObject:hit];
     }
     CFRelease(raw);

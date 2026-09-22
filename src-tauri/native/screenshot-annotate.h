@@ -60,6 +60,22 @@ typedef NS_ENUM(NSInteger, FastyArrowStyle) {
     FastyArrowStyleLine,
 };
 
+#pragma mark - 控制手柄
+
+typedef NS_ENUM(NSInteger, FastyAnnotHandle) {
+    FastyAnnotHandleNone = 0,
+    FastyAnnotHandleTopLeft = 1,
+    FastyAnnotHandleTop,
+    FastyAnnotHandleTopRight,
+    FastyAnnotHandleRight,
+    FastyAnnotHandleBottomRight,
+    FastyAnnotHandleBottom,
+    FastyAnnotHandleBottomLeft,
+    FastyAnnotHandleLeft,
+    FastyAnnotHandleStart,
+    FastyAnnotHandleEnd,
+};
+
 #pragma mark - 标注对象
 
 /// 一条标注。坐标一律为「底图点位坐标」：原点在底图左下角，单位为点。
@@ -91,6 +107,16 @@ typedef NS_ENUM(NSInteger, FastyArrowStyle) {
 - (BOOL)isMeaningful;
 /// 拷一份（撤销栈用）。
 - (FastyAnnotation *)copyAnnotation;
+/// 获取未旋转的包围盒（底图坐标系）。
+- (NSRect)bounds;
+/// 命中测试（tolerance 为点选容差，单位为点）。
+- (BOOL)containsPoint:(NSPoint)p tolerance:(CGFloat)tolerance;
+/// 返回当前标注支持的控制手柄字典：@{ @(FastyAnnotHandle): [NSValue valueWithPoint:point] }
+- (NSDictionary<NSNumber *, NSValue *> *)handles;
+/// 平移标注。
+- (void)translateByDelta:(NSPoint)delta;
+/// 拖动手柄调整尺寸或端点。
+- (void)resizeWithHandle:(FastyAnnotHandle)handle toPoint:(NSPoint)point lockAspect:(BOOL)lockAspect;
 @end
 
 #pragma mark - 工具样式
@@ -174,6 +200,10 @@ NSString *FastyAnnotLabel(NSString *key, NSString *fallback);
 /// 只按当前尺寸重新定位（拖拽选区时用，不重建内容）。
 - (void)repositionAnchoredTo:(NSRect)selectionCocoaGlobal;
 - (void)hide;
+/// 切换当前工具（单选互斥，并刷新工具栏显示）。
+- (void)selectTool:(FastyAnnotTool)tool;
+/// 刷新工具栏按钮与二级选项选中态。
+- (void)syncStyleControls;
 /// 同步撤销 / 重做可用状态。
 - (void)setCanUndo:(BOOL)canUndo canRedo:(BOOL)canRedo;
 /// 是否有可见的二级选项栏（裁剪模式换文案用）。

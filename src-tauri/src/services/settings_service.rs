@@ -43,12 +43,14 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
 
 /// 获取指定设置值
 pub fn get_setting(key: &str) -> Option<String> {
-    if let Ok(Some(value)) = database::query_single(
-        "SELECT value FROM settings WHERE key = ?1",
-        &[&key],
-        |row| row.get(0),
-    ) {
-        return Some(value);
+    if database::is_initialized() {
+        if let Ok(Some(value)) = database::query_single(
+            "SELECT value FROM settings WHERE key = ?1",
+            &[&key],
+            |row| row.get(0),
+        ) {
+            return Some(value);
+        }
     }
 
     DEFAULT_SETTINGS

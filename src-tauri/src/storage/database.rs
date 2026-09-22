@@ -319,6 +319,11 @@ pub fn init_database(app_handle: &AppHandle) -> SqliteResult<()> {
     init_database_at_path(&db_path)
 }
 
+/// 检查数据库是否已完成初始化
+pub fn is_initialized() -> bool {
+    WRITE_CONN.get().is_some() && READ_POOL.get().is_some()
+}
+
 /// 获取写连接（兼容旧 API，等同于获取写锁）
 pub fn get_connection() -> &'static Mutex<Connection> {
     WRITE_CONN
