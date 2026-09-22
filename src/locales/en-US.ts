@@ -568,6 +568,7 @@ export default {
     minutesAgo: '{n} min ago',
     hoursAgo: '{n} hr ago',
     sourceApp: 'Source: {app}',
+    statusSwitchCategory: 'Switch Category',
     statusNavigate: 'Navigate',
     statusCopy: 'Copy',
     statusPaste: 'Paste at cursor',

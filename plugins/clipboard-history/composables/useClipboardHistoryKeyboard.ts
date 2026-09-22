@@ -10,16 +10,55 @@ interface UseClipboardHistoryKeyboardOptions {
   displayEntries: ComputedRef<ClipboardEntry[]>
   selectedEntry: ComputedRef<ClipboardEntry | null>
   showSettingsPanel: Ref<boolean>
+  searchQuery?: Ref<string>
+  switchCategoryNext: () => void
+  switchCategoryPrev: () => void
   pasteAndFill: (entry: ClipboardEntry) => Promise<void>
   deleteEntry: (id: number) => Promise<void>
   toggleFavorite: (id: number) => Promise<void>
 }
 
 export function useClipboardHistoryKeyboard(options: UseClipboardHistoryKeyboardOptions) {
-  const { selectedIndex, displayEntries, selectedEntry, showSettingsPanel, pasteAndFill, deleteEntry, toggleFavorite }
-    = options;
+  const {
+    selectedIndex,
+    displayEntries,
+    selectedEntry,
+    showSettingsPanel,
+    searchQuery,
+    switchCategoryNext,
+    switchCategoryPrev,
+    pasteAndFill,
+    deleteEntry,
+    toggleFavorite,
+  } = options;
+
+  function shouldSkipCategorySwitch(): boolean {
+    if (showSettingsPanel.value)
+      return true;
+    const active = document.activeElement as HTMLElement | null;
+    const isInput = active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA' || active?.isContentEditable;
+    if (isInput && (searchQuery?.value ?? '').trim().length > 0)
+      return true;
+    return false;
+  }
 
   useKeyboard([
+    {
+      key: 'ArrowLeft',
+      fireInInput: true,
+      skipWhen: shouldSkipCategorySwitch,
+      handler: () => {
+        switchCategoryPrev();
+      },
+    },
+    {
+      key: 'ArrowRight',
+      fireInInput: true,
+      skipWhen: shouldSkipCategorySwitch,
+      handler: () => {
+        switchCategoryNext();
+      },
+    },
     {
       key: 'ArrowDown',
       fireInInput: true,

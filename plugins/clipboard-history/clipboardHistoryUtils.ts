@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 // 剪贴板历史 — 纯函数工具（内容类型判断、路径解析、时间格式化等）
 
-import type { ClipboardEntry } from '@/types';
+import type { ClipboardCategory, ClipboardEntry } from '@/types';
 import { fasty } from '@/services/fasty-api';
 
 /** 判断是否为落盘图片路径条目 */
@@ -107,4 +107,23 @@ export function contentTypeLabel(type: string, t: (key: string) => string): stri
   };
   const key = keyMap[type];
   return key ? t(key) : type;
+}
+
+/** 剪贴板支持的分类列表（按界面展示顺序） */
+export const CLIPBOARD_CATEGORIES: ClipboardCategory[] = ['all', 'text', 'image', 'favorites'];
+
+/** 获取下一个分类（循环往右） */
+export function getNextCategory(current: ClipboardCategory): ClipboardCategory {
+  const idx = CLIPBOARD_CATEGORIES.indexOf(current);
+  if (idx < 0)
+    return 'all';
+  return CLIPBOARD_CATEGORIES[(idx + 1) % CLIPBOARD_CATEGORIES.length];
+}
+
+/** 获取上一个分类（循环往左） */
+export function getPrevCategory(current: ClipboardCategory): ClipboardCategory {
+  const idx = CLIPBOARD_CATEGORIES.indexOf(current);
+  if (idx < 0)
+    return 'all';
+  return CLIPBOARD_CATEGORIES[(idx - 1 + CLIPBOARD_CATEGORIES.length) % CLIPBOARD_CATEGORIES.length];
 }

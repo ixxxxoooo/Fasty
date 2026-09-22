@@ -36,6 +36,8 @@ const {
   selectedEntry,
   loadEntries,
   switchCategory,
+  switchCategoryNext,
+  switchCategoryPrev,
   handleSearchInput,
   cleanupSearchTimer,
 } = data;
@@ -62,6 +64,9 @@ useClipboardHistoryKeyboard({
   displayEntries,
   selectedEntry,
   showSettingsPanel,
+  searchQuery,
+  switchCategoryNext,
+  switchCategoryPrev,
   pasteAndFill,
   deleteEntry,
   toggleFavorite,

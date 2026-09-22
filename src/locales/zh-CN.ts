@@ -564,6 +564,7 @@ export default {
     minutesAgo: '{n} 分钟前',
     hoursAgo: '{n} 小时前',
     sourceApp: '来源: {app}',
+    statusSwitchCategory: '切换分类',
     statusNavigate: '导航',
     statusCopy: '复制',
     statusPaste: '填充到光标处',

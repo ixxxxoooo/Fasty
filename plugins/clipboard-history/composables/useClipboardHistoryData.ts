@@ -7,6 +7,7 @@ import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { getNextCategory, getPrevCategory } from '../clipboardHistoryUtils';
 
 export function useClipboardHistoryData() {
   const { t } = useI18n();
@@ -98,8 +99,19 @@ export function useClipboardHistoryData() {
     requestSeq++;
     activeCategory.value = category;
     searchQuery.value = '';
+    selectedIndex.value = 0;
     void fasty.setSubInputValue('');
     void loadEntries();
+  }
+
+  /** 切换到下一个分类（向右） */
+  function switchCategoryNext() {
+    switchCategory(getNextCategory(activeCategory.value));
+  }
+
+  /** 切换到上一个分类（向左） */
+  function switchCategoryPrev() {
+    switchCategory(getPrevCategory(activeCategory.value));
   }
 
   /** 搜索防抖 */
@@ -137,6 +149,8 @@ export function useClipboardHistoryData() {
     selectedEntry,
     loadEntries,
     switchCategory,
+    switchCategoryNext,
+    switchCategoryPrev,
     handleSearchInput,
     cleanupSearchTimer,
   };
