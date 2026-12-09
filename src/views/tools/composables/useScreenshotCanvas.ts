@@ -8,6 +8,14 @@ import { computed, nextTick, onUnmounted, reactive, ref } from 'vue';
 import { normalizeCropRect } from '../screenshotCropUtils';
 import { hitTestSticker, hitTestText, measureStickerBounds, measureTextBounds } from '../screenshotDrawUtils';
 import { drawTranslatePatches } from '../screenshotTranslateUtils';
+import {
+  clampUserScale,
+  computeBaseSize,
+  computeDisplaySize,
+  computeFitScale,
+  computePixelSize,
+  sanitizeDpr,
+} from '../screenshotViewMetrics';
 import { DEFAULT_STICKER_SIZE } from '../types';
 
 export interface ShapesApi {
@@ -68,8 +76,9 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
   const canvasRef = ref<HTMLCanvasElement | null>(null);
   const wrapRef = ref<HTMLDivElement | null>(null);
 
-  const baseW = computed(() => (imgW.value > 0 ? imgW.value / dpr.value : 0));
-  const baseH = computed(() => (imgH.value > 0 ? imgH.value / dpr.value : 0));
+  const baseSize = computed(() => computeBaseSize(imgW.value, imgH.value, dpr.value));
+  const baseW = computed(() => baseSize.value.width);
+  const baseH = computed(() => baseSize.value.height);
 
   /** 视图变换：scale 为用户缩放倍率，offset 为平移偏移 */
   const view = reactive({ offsetX: 0, offsetY: 0, scale: 1 });
@@ -84,8 +93,9 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
   let panOriginY = 0;
 
   const zoomPercent = computed(() => Math.round(view.scale * fitScale.value * 100));
-  const displayW = computed(() => Math.round(baseW.value * fitScale.value * view.scale));
-  const displayH = computed(() => Math.round(baseH.value * fitScale.value * view.scale));
+  const displaySize = computed(() => computeDisplaySize(baseSize.value, fitScale.value, view.scale));
+  const displayW = computed(() => displaySize.value.width);
+  const displayH = computed(() => displaySize.value.height);
 
   const textInputRef = ref<HTMLInputElement | null>(null);
   const textInputVisible = ref(false);
@@ -116,11 +126,10 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
   function initFitScale() {
     if (!wrapRef.value || !editImage.value || baseW.value <= 0 || baseH.value <= 0)
       return;
-    const padding = 20;
-    const cw = Math.max(10, wrapRef.value.clientWidth - padding);
-    const ch = Math.max(10, wrapRef.value.clientHeight - padding);
-    const scale = Math.min(cw / baseW.value, ch / baseH.value, 1);
-    fitScale.value = Math.max(0.01, scale);
+    fitScale.value = computeFitScale(baseSize.value, {
+      width: wrapRef.value.clientWidth,
+      height: wrapRef.value.clientHeight,
+    });
   }
 
   let pendingPaint = 0;
@@ -174,10 +183,9 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
 
     const w = displayW.value;
     const h = displayH.value;
-    const ratio = dpr.value;
+    const ratio = sanitizeDpr(dpr.value);
 
-    const pixelW = Math.round(w * ratio);
-    const pixelH = Math.round(h * ratio);
+    const { width: pixelW, height: pixelH } = computePixelSize({ width: w, height: h }, ratio);
     if (canvas.width !== pixelW)
       canvas.width = pixelW;
     if (canvas.height !== pixelH)
@@ -262,7 +270,7 @@ export function useScreenshotCanvas(options: UseScreenshotCanvasOptions) {
   }
 
   function setZoom(s: number) {
-    view.scale = Math.max(0.1, Math.min(8, s));
+    view.scale = clampUserScale(s);
     nextTick(() => redrawCanvas());
   }
 

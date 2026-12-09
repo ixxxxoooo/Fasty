@@ -376,6 +376,22 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       canvas.spaceDown.value = false;
   }
 
+  let unlistenScaleChanged: (() => void) | null = null;
+
+  /** 窗口跨显示器（DPR 变化）时同步 dpr 并重算适配，避免画布按旧 DPR 渲染而发糊/错位 */
+  async function watchScaleFactor(): Promise<void> {
+    try {
+      unlistenScaleChanged = await getCurrentWebviewWindow().onScaleChanged(({ payload }) => {
+        dpr.value = payload.scaleFactor;
+        canvas.initFitScale();
+        canvas.redrawCanvas();
+      });
+    }
+    catch (e: unknown) {
+      logger.warn('screenshot-editor', '监听缩放因子变化失败', e);
+    }
+  }
+
   function setupLifecycle(openFromRoute?: string) {
     onMounted(async () => {
       document.addEventListener('keydown', onKeyDown);
@@ -388,6 +404,8 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
         resizeObserver.observe(wrapRef.value);
       }
 
+      await watchScaleFactor();
+
       if (openFromRoute)
         await openEditor(openFromRoute);
     });
@@ -397,6 +415,8 @@ export function useScreenshotEditorHost(options: UseScreenshotEditorHostOptions)
       document.removeEventListener('keyup', onKeyUp);
       if (resizeObserver)
         resizeObserver.disconnect();
+      unlistenScaleChanged?.();
+      unlistenScaleChanged = null;
       revokeEditObjectUrl();
     });
   }
