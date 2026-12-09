@@ -6,6 +6,7 @@
 //! - SQLite 仅存文件路径与元数据，避免 base64 膨胀塞库
 //! - 用指纹去重，同一剪贴板内容只处理一次（含跳过场景）
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::models::ClipboardEntry;
 use crate::storage::database;
@@ -92,7 +93,7 @@ pub fn set_monitor_enabled(enabled: bool) {
 }
 
 /// 剪贴板图片存储目录 `~/.fasty/clipboard/`
-fn clipboard_image_dir() -> Result<PathBuf, String> {
+fn clipboard_image_dir() -> AppResult<PathBuf> {
     let home = dirs::home_dir().ok_or_else(|| "无法获取 home 目录".to_string())?;
     let dir = home.join(".fasty/clipboard");
     fs::create_dir_all(&dir).map_err(|e| format!("创建剪贴板图片目录失败: {e}"))?;
@@ -131,7 +132,7 @@ fn is_duplicate_and_mark(fingerprint: &str) -> bool {
 }
 
 /// 将 RGBA 图片编码并写入磁盘，返回绝对路径
-fn save_image_to_disk(img_data: &arboard::ImageData) -> Result<String, String> {
+fn save_image_to_disk(img_data: &arboard::ImageData) -> AppResult<String> {
     use image::{ImageBuffer, RgbaImage};
 
     let width = img_data.width as u32;
@@ -150,7 +151,7 @@ fn save_image_to_disk(img_data: &arboard::ImageData) -> Result<String, String> {
         return Err(format!(
             "PNG 过大: {} bytes (上限 {MAX_PNG_BYTES})",
             png_bytes.len()
-        ));
+        ).into());
     }
 
     let dir = clipboard_image_dir()?;
@@ -655,7 +656,7 @@ pub fn search_history(query: &str, limit: i64) -> Vec<ClipboardEntry> {
 }
 
 /// 将历史中的图片文件写回系统剪贴板
-pub fn write_image_file_to_clipboard(path: &str) -> Result<(), String> {
+pub fn write_image_file_to_clipboard(path: &str) -> AppResult<()> {
     use image::GenericImageView;
 
     let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;

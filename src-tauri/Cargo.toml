@@ -51,6 +51,7 @@ flate2 = "1"
 meval = "0.2"
 macos-accessibility-client = "0.0.2"
 core-foundation = "0.9"
+thiserror = "2"
 
 # macOS 通知需直接设置 app_icon（_identityImage），notify-rust 未暴露该能力
 [target.'cfg(target_os = "macos")'.dependencies]

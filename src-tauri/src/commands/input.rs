@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 输入模拟 API — 粘贴文本/文件、模拟键盘输入
 
+use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
 use enigo::{Enigo, Keyboard, Settings, Key, Direction};
 use std::thread;
@@ -12,7 +13,7 @@ use std::time::Duration;
 /// @param plugin_id 调用方插件 ID
 /// @param text 要粘贴的文本
 #[tauri::command]
-pub fn paste_text(plugin_id: Option<String>, text: String) -> Result<(), String> {
+pub fn paste_text(plugin_id: Option<String>, text: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "input.simulate")?;
     // 写入剪贴板
     let mut board =
@@ -34,7 +35,7 @@ pub fn paste_text(plugin_id: Option<String>, text: String) -> Result<(), String>
 /// @param plugin_id 调用方插件 ID
 /// @param path 文件路径（单个或多个）
 #[tauri::command]
-pub fn paste_file(plugin_id: Option<String>, path: String) -> Result<(), String> {
+pub fn paste_file(plugin_id: Option<String>, path: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "input.simulate")?;
     // macOS: 使用 osascript 将文件路径写入剪贴板
     let script = format!(
@@ -57,7 +58,7 @@ pub fn paste_file(plugin_id: Option<String>, path: String) -> Result<(), String>
 /// @param plugin_id 调用方插件 ID
 /// @param text 要输入的文本
 #[tauri::command]
-pub fn type_string(plugin_id: Option<String>, text: String) -> Result<(), String> {
+pub fn type_string(plugin_id: Option<String>, text: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "input.simulate")?;
     let mut enigo = Enigo::new(&Settings::default())
         .map_err(|e| format!("初始化输入模拟失败: {e}"))?;
@@ -68,7 +69,7 @@ pub fn type_string(plugin_id: Option<String>, text: String) -> Result<(), String
 }
 
 /// 模拟 Cmd+V 粘贴操作
-fn simulate_paste() -> Result<(), String> {
+fn simulate_paste() -> AppResult<()> {
     let mut enigo = Enigo::new(&Settings::default())
         .map_err(|e| format!("初始化输入模拟失败: {e}"))?;
     enigo

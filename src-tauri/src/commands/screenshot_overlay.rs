@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 截图 Quick Access 浮层：捕获后左下角缩略图，空格/点击进入编辑器。
 
+use crate::error::AppResult;
 use serde_json::json;
 use std::{
     collections::HashMap,
@@ -98,7 +99,7 @@ fn overlay_labels() -> HashMap<&'static str, String> {
 
 /// 主线程静默关闭全部浮层（调试/清场用）
 #[allow(dead_code)]
-pub async fn dismiss_all_overlays(app: &tauri::AppHandle) -> Result<(), String> {
+pub async fn dismiss_all_overlays(app: &tauri::AppHandle) -> AppResult<()> {
     clear_pending_collapse();
     {
         overlays()
@@ -137,7 +138,7 @@ pub async fn show_screenshot_overlay(
     origin_w: Option<f64>,
     origin_h: Option<f64>,
     fly_from_edit: bool,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let _ = APP.set(app.clone());
     clear_pending_collapse();
 
@@ -195,7 +196,7 @@ pub async fn show_screenshot_overlay(
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.run_on_main_thread(move || {
         #[cfg(target_os = "macos")]
-        let result: Result<(), String> = {
+        let result: AppResult<()> = {
             let raw = decoded.0 as *mut c_void;
             std::mem::forget(decoded);
             let status = unsafe { fasty_overlay_show(json.as_ptr(), raw, overlay_action) };
@@ -206,7 +207,7 @@ pub async fn show_screenshot_overlay(
             }
         };
         #[cfg(not(target_os = "macos"))]
-        let result: Result<(), String> = {
+        let result: AppResult<()> = {
             let _ = (decoded, json);
             Err("Screenshot overlay requires macOS".into())
         };
@@ -266,7 +267,7 @@ fn resolve_anchor(state: &OverlayState) -> Option<crate::services::editor_geomet
 pub async fn collapse_screenshot_editor_to_overlay(
     app: AppHandle,
     window: WebviewWindow,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let Some(state) = take_pending_collapse() else {
         return Err("No collapsible screenshot session".into());
     };
@@ -290,7 +291,7 @@ pub async fn collapse_screenshot_editor_to_overlay(
 
 /// 用户已操作编辑器，或 Esc 关闭：放弃缩回会话
 #[tauri::command]
-pub fn clear_screenshot_overlay_collapse() -> Result<(), String> {
+pub fn clear_screenshot_overlay_collapse() -> AppResult<()> {
     clear_pending_collapse();
     Ok(())
 }

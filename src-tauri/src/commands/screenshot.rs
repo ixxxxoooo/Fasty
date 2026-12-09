@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
+use crate::error::AppResult;
 use crate::app::window::point_in_monitor;
 use crate::services::permission_guard::require_permission;
 use tauri::{Manager, Emitter};
@@ -193,20 +194,20 @@ pub struct ScreenshotRecord {
 }
 
 /// 获取截图存储目录 `~/.fasty/screenshots/`
-fn screenshot_dir() -> Result<PathBuf, String> {
+fn screenshot_dir() -> AppResult<PathBuf> {
     let home = dirs::home_dir().ok_or("无法获取用户主目录")?;
     Ok(home.join(".fasty/screenshots"))
 }
 
 /// 确保截图目录存在
-fn ensure_screenshot_dir() -> Result<PathBuf, String> {
+fn ensure_screenshot_dir() -> AppResult<PathBuf> {
     let dir = screenshot_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("创建截图目录失败: {e}"))?;
     Ok(dir)
 }
 
 /// 生成带时间戳的截图文件路径
-fn new_screenshot_path() -> Result<PathBuf, String> {
+fn new_screenshot_path() -> AppResult<PathBuf> {
     let dir = ensure_screenshot_dir()?;
     Ok(screenshot_capture::unique_image_path(&dir))
 }
@@ -223,7 +224,7 @@ fn extract_base64_payload(data: &str) -> &str {
 }
 
 /// 将 RGBA 像素数据写入系统剪贴板
-fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> Result<(), String> {
+fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> AppResult<()> {
     let img_data = arboard::ImageData {
         width: width as usize,
         height: height as usize,
@@ -239,7 +240,7 @@ fn copy_rgba_to_clipboard(width: u32, height: u32, bytes: Vec<u8>) -> Result<(),
 }
 
 /// 捕获成功后立即写入剪贴板（不依赖历史队列）。
-fn copy_capture_file_to_clipboard(path: &str) -> Result<(), String> {
+fn copy_capture_file_to_clipboard(path: &str) -> AppResult<()> {
     let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
     let width = img.width();
     let height = img.height();
@@ -249,7 +250,7 @@ fn copy_capture_file_to_clipboard(path: &str) -> Result<(), String> {
 }
 
 /// 截图完成后写入历史记录并返回原始尺寸（剪贴板由捕获出口立即处理）
-fn save_history_record(path: &str) -> Result<(u32, u32), String> {
+fn save_history_record(path: &str) -> AppResult<(u32, u32)> {
     let img = image::open(path).map_err(|e| format!("读取图片失败: {e}"))?;
     let width = img.width();
     let height = img.height();
@@ -311,7 +312,7 @@ async fn capture_and_record(
     app: tauri::AppHandle,
     mode: CaptureMode,
     present: bool,
-) -> Result<CaptureResult, String> {
+) -> AppResult<CaptureResult> {
     let captured = screenshot_capture::capture(mode, new_screenshot_path()?).await?;
     let (width, height) = image::image_dimensions(&captured.path).map_err(|e| e.to_string())?;
     let path_str = captured.path.to_string_lossy().into_owned();
@@ -338,7 +339,7 @@ pub async fn capture_area(
     app: tauri::AppHandle,
     plugin_id: Option<String>,
     present: Option<bool>,
-) -> Result<CaptureResult, String> {
+) -> AppResult<CaptureResult> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     capture_and_record(app, CaptureMode::Area, present.unwrap_or(false)).await
 }
@@ -348,7 +349,7 @@ pub async fn capture_fullscreen(
     app: tauri::AppHandle,
     plugin_id: Option<String>,
     present: Option<bool>,
-) -> Result<CaptureResult, String> {
+) -> AppResult<CaptureResult> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     capture_and_record(app, CaptureMode::Fullscreen, present.unwrap_or(false)).await
 }
@@ -358,15 +359,15 @@ pub async fn capture_window(
     app: tauri::AppHandle,
     plugin_id: Option<String>,
     present: Option<bool>,
-) -> Result<CaptureResult, String> {
+) -> AppResult<CaptureResult> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     capture_and_record(app, CaptureMode::Window, present.unwrap_or(false)).await
 }
 
 /// 获取指定图片的原始宽高 (width, height)
 #[tauri::command]
-pub fn get_image_dimensions(path: String) -> Result<(u32, u32), String> {
-    image::image_dimensions(&path).map_err(|e| format!("获取图片尺寸失败: {e}"))
+pub fn get_image_dimensions(path: String) -> AppResult<(u32, u32)> {
+    Ok(image::image_dimensions(&path).map_err(|e| format!("获取图片尺寸失败: {e}"))?)
 }
 
 /// 读取截图文件并返回 base64 数据 URL
@@ -374,7 +375,7 @@ pub fn get_image_dimensions(path: String) -> Result<(u32, u32), String> {
 /// @param path 文件路径
 /// @returns `data:image/png;base64,...` 格式字符串
 #[tauri::command]
-pub fn read_image_as_base64(path: String) -> Result<String, String> {
+pub fn read_image_as_base64(path: String) -> AppResult<String> {
     let bytes = fs::read(&path).map_err(|e| format!("读取文件失败: {e}"))?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
     Ok(format!("data:image/png;base64,{b64}"))
@@ -386,7 +387,7 @@ pub fn read_image_as_base64(path: String) -> Result<String, String> {
 /// @param path 目标文件路径
 /// @returns 保存后的文件路径
 #[tauri::command]
-pub fn save_base64_image(data: String, path: String) -> Result<String, String> {
+pub fn save_base64_image(data: String, path: String) -> AppResult<String> {
     let b64 = extract_base64_payload(&data);
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(b64)
@@ -404,7 +405,7 @@ pub fn save_base64_image(data: String, path: String) -> Result<String, String> {
 ///
 /// @param data 不含前缀或含 data URL 前缀的 base64 数据
 #[tauri::command]
-pub fn copy_image_to_clipboard(data: String) -> Result<(), String> {
+pub fn copy_image_to_clipboard(data: String) -> AppResult<()> {
     let b64 = extract_base64_payload(&data);
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(b64)
@@ -444,7 +445,7 @@ pub fn get_screenshot_history(limit: Option<usize>) -> Vec<ScreenshotRecord> {
 ///
 /// @param id 记录 ID
 #[tauri::command]
-pub fn delete_screenshot(id: String) -> Result<(), String> {
+pub fn delete_screenshot(id: String) -> AppResult<()> {
     let key = format!("{HISTORY_PREFIX}{id}");
     let items = db_list_sync(
         None, // 内部系统调用
@@ -481,7 +482,7 @@ pub async fn open_screenshot_editor(
     origin_y: Option<f64>,
     origin_w: Option<f64>,
     origin_h: Option<f64>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     let anchor = match (origin_x, origin_y, origin_w, origin_h) {
         (Some(x), Some(y), Some(w), Some(h)) if w >= 1.0 && h >= 1.0 => {
             Some(crate::services::editor_geometry::ContentAnchor {
@@ -538,7 +539,7 @@ pub fn open_editor_window(
     width: u32,
     height: u32,
     content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     open_editor_window_ex(app, path, width, height, content_anchor, false)
 }
 
@@ -550,7 +551,7 @@ pub fn open_editor_window_ex(
     height: u32,
     content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
     from_overlay: bool,
-) -> Result<String, String> {
+) -> AppResult<String> {
     app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
     let label = format!(
         "screenshot-editor-{}",
@@ -629,13 +630,13 @@ pub fn open_editor_window_ex(
                     .and_then(|_| window.set_size(tauri::LogicalSize::new(target_w, target_h)))
                 {
                     let _ = window.destroy();
-                    return Err(error.to_string());
+                    return Err(error.to_string().into());
                 }
             }
             log::info!("截图编辑器已创建，等待首帧: {label} ({target_w}x{target_h})");
             Ok(label)
         }
-        Err(e) => Err(format!("创建截图编辑器窗口失败: {e}")),
+        Err(e) => Err(format!("创建截图编辑器窗口失败: {e}").into()),
     }
 }
 
@@ -671,7 +672,7 @@ fn position_editor_over_content(
     target_w: f64,
     target_h: f64,
     chrome_h: f64,
-) -> Result<(), String> {
+) -> AppResult<()> {
     #[cfg(target_os = "macos")]
     {
         use crate::services::editor_geometry::editor_frame_over_content;

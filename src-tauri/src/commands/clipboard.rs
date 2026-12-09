@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 剪贴板相关 Tauri 命令 — 提供给插件的系统级 API
 
+use crate::error::AppResult;
 use crate::models::ClipboardEntry;
 use crate::services::clipboard_service;
 use crate::services::permission_guard::require_permission;
@@ -14,7 +15,7 @@ pub async fn get_clipboard_history(
     plugin_id: Option<String>,
     limit: Option<i64>,
     content_type: Option<String>,
-) -> Result<Vec<ClipboardEntry>, String> {
+) -> AppResult<Vec<ClipboardEntry>> {
     require_permission(plugin_id.as_deref(), "clipboard.read")?;
     tokio::task::spawn_blocking(move || {
         Ok(clipboard_service::get_history(
@@ -33,7 +34,7 @@ pub async fn get_clipboard_history(
 pub async fn get_clipboard_favorites(
     plugin_id: Option<String>,
     limit: Option<i64>,
-) -> Result<Vec<ClipboardEntry>, String> {
+) -> AppResult<Vec<ClipboardEntry>> {
     require_permission(plugin_id.as_deref(), "clipboard.read")?;
     tokio::task::spawn_blocking(move || Ok(clipboard_service::get_favorites(limit.unwrap_or(100))))
         .await
@@ -49,7 +50,7 @@ pub async fn search_clipboard(
     plugin_id: Option<String>,
     query: String,
     limit: Option<i64>,
-) -> Result<Vec<ClipboardEntry>, String> {
+) -> AppResult<Vec<ClipboardEntry>> {
     require_permission(plugin_id.as_deref(), "clipboard.read")?;
     tokio::task::spawn_blocking(move || {
         Ok(clipboard_service::search_history(&query, limit.unwrap_or(50)))
@@ -67,7 +68,7 @@ pub async fn add_clipboard_entry(
     plugin_id: Option<String>,
     content: String,
     content_type: Option<String>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     let content_type = content_type.unwrap_or_else(|| "text".to_string());
     tokio::task::spawn_blocking(move || {
@@ -82,7 +83,7 @@ pub async fn add_clipboard_entry(
 ///
 /// @param id 条目 ID
 #[tauri::command]
-pub async fn delete_clipboard_entry(plugin_id: Option<String>, id: i64) -> Result<(), String> {
+pub async fn delete_clipboard_entry(plugin_id: Option<String>, id: i64) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     tokio::task::spawn_blocking(move || {
         clipboard_service::delete_entry(id);
@@ -94,7 +95,7 @@ pub async fn delete_clipboard_entry(plugin_id: Option<String>, id: i64) -> Resul
 
 /// 清空剪贴板历史（保留置顶和收藏）
 #[tauri::command]
-pub async fn clear_clipboard_history(plugin_id: Option<String>) -> Result<(), String> {
+pub async fn clear_clipboard_history(plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     tokio::task::spawn_blocking(move || {
         clipboard_service::clear_history();
@@ -108,7 +109,7 @@ pub async fn clear_clipboard_history(plugin_id: Option<String>) -> Result<(), St
 ///
 /// @param id 条目 ID
 #[tauri::command]
-pub async fn toggle_clipboard_pin(plugin_id: Option<String>, id: i64) -> Result<(), String> {
+pub async fn toggle_clipboard_pin(plugin_id: Option<String>, id: i64) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     tokio::task::spawn_blocking(move || {
         clipboard_service::toggle_pin(id);
@@ -122,7 +123,7 @@ pub async fn toggle_clipboard_pin(plugin_id: Option<String>, id: i64) -> Result<
 ///
 /// @param id 条目 ID
 #[tauri::command]
-pub async fn toggle_clipboard_favorite(plugin_id: Option<String>, id: i64) -> Result<(), String> {
+pub async fn toggle_clipboard_favorite(plugin_id: Option<String>, id: i64) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     tokio::task::spawn_blocking(move || {
         clipboard_service::toggle_favorite(id);
@@ -137,7 +138,7 @@ pub async fn toggle_clipboard_favorite(plugin_id: Option<String>, id: i64) -> Re
 /// @param plugin_id 调用方插件 ID
 /// @param content 要写入的文本
 #[tauri::command]
-pub async fn write_to_clipboard(plugin_id: Option<String>, content: String) -> Result<(), String> {
+pub async fn write_to_clipboard(plugin_id: Option<String>, content: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     tokio::task::spawn_blocking(move || {
         let mut board = arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;
@@ -155,7 +156,7 @@ pub async fn write_to_clipboard(plugin_id: Option<String>, content: String) -> R
 pub async fn write_image_file_to_clipboard(
     plugin_id: Option<String>,
     path: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "clipboard.write")?;
     tokio::task::spawn_blocking(move || clipboard_service::write_image_file_to_clipboard(&path))
         .await
@@ -181,7 +182,7 @@ pub fn is_clipboard_monitoring() -> bool {
 ///
 /// @requires clipboard.read
 #[tauri::command]
-pub async fn clipboard_read_image(plugin_id: Option<String>) -> Result<Option<String>, String> {
+pub async fn clipboard_read_image(plugin_id: Option<String>) -> AppResult<Option<String>> {
     require_permission(plugin_id.as_deref(), "clipboard.read")?;
     tokio::task::spawn_blocking(move || {
         let mut board = arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;

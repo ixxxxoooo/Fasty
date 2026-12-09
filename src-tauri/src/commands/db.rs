@@ -4,6 +4,7 @@
 //! 安全约束：插件只能访问自己的 namespace。caller_plugin_id 与
 //! 目标 plugin_id 不匹配时拒绝操作（系统调用除外）。
 
+use crate::error::{AppError, AppResult};
 use crate::storage::database;
 use serde::{Deserialize, Serialize};
 
@@ -16,92 +17,90 @@ pub struct PluginDataItem {
 }
 
 /// 校验调用方只能访问自己的 namespace（系统调用放行）
-fn verify_caller(caller_plugin_id: Option<&str>, target_plugin_id: &str) -> Result<(), String> {
+fn verify_caller(caller_plugin_id: Option<&str>, target_plugin_id: &str) -> AppResult<()> {
     let caller = caller_plugin_id
         .map(str::trim)
         .filter(|s| !s.is_empty() && *s != "system");
     match caller {
         None => Ok(()), // 系统调用放行
         Some(id) if id == target_plugin_id => Ok(()),
-        Some(id) => Err(format!(
+        Some(id) => Err(AppError::denied(format!(
             "权限拒绝：插件 \"{id}\" 不能访问插件 \"{target_plugin_id}\" 的数据"
-        )),
+        ))),
     }
 }
 
-fn db_put_blocking(plugin_id: &str, key: &str, value: &str) -> Result<(), String> {
+fn db_put_blocking(plugin_id: &str, key: &str, value: &str) -> AppResult<()> {
     database::execute(
         "INSERT OR REPLACE INTO plugin_data (plugin_id, key, value, updated_at)
          VALUES (?1, ?2, ?3, datetime('now'))",
         &[&plugin_id, &key, &value],
     )
-    .map_err(|e| format!("存储失败: {e}"))?;
+    .map_err(|e| AppError::from(e).context("存储失败"))?;
     Ok(())
 }
 
-fn db_get_blocking(plugin_id: &str, key: &str) -> Result<Option<String>, String> {
-    Ok(
-        database::query_single(
-            "SELECT value FROM plugin_data WHERE plugin_id = ?1 AND key = ?2",
-            &[&plugin_id, &key],
-            |row| row.get(0),
-        )
-        .ok()
-        .flatten(),
-    )
+fn db_get_blocking(plugin_id: &str, key: &str) -> AppResult<Option<String>> {
+    Ok(database::query_single(
+        "SELECT value FROM plugin_data WHERE plugin_id = ?1 AND key = ?2",
+        &[&plugin_id, &key],
+        |row| row.get(0),
+    )?)
 }
 
-fn db_remove_blocking(plugin_id: &str, key: &str) -> Result<(), String> {
+fn db_remove_blocking(plugin_id: &str, key: &str) -> AppResult<()> {
     database::execute(
         "DELETE FROM plugin_data WHERE plugin_id = ?1 AND key = ?2",
         &[&plugin_id, &key],
     )
-    .map_err(|e| format!("删除失败: {e}"))?;
+    .map_err(|e| AppError::from(e).context("删除失败"))?;
     Ok(())
 }
 
-fn db_list_blocking(plugin_id: &str, prefix: Option<String>) -> Result<Vec<PluginDataItem>, String> {
-    Ok(match prefix {
+/// 转义 LIKE 通配符，使前缀按字面量匹配
+fn escape_like(prefix: &str) -> String {
+    prefix
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+fn db_list_blocking(plugin_id: &str, prefix: Option<String>) -> AppResult<Vec<PluginDataItem>> {
+    let map_row = |row: &rusqlite::Row<'_>| {
+        Ok(PluginDataItem {
+            key: row.get(0)?,
+            value: row.get(1)?,
+            updated_at: row.get(2)?,
+        })
+    };
+    let items = match prefix {
         Some(pfx) => {
-            let pattern = format!("{}%", pfx);
+            let pattern = format!("{}%", escape_like(&pfx));
             database::query(
                 "SELECT key, value, updated_at FROM plugin_data
-                 WHERE plugin_id = ?1 AND key LIKE ?2
+                 WHERE plugin_id = ?1 AND key LIKE ?2 ESCAPE '\\'
                  ORDER BY key",
                 &[&plugin_id, &pattern],
-                |row| {
-                    Ok(PluginDataItem {
-                        key: row.get(0)?,
-                        value: row.get(1)?,
-                        updated_at: row.get(2)?,
-                    })
-                },
-            )
-            .unwrap_or_default()
+                map_row,
+            )?
         }
         None => database::query(
             "SELECT key, value, updated_at FROM plugin_data
              WHERE plugin_id = ?1
              ORDER BY key",
             &[&plugin_id],
-            |row| {
-                Ok(PluginDataItem {
-                    key: row.get(0)?,
-                    value: row.get(1)?,
-                    updated_at: row.get(2)?,
-                })
-            },
-        )
-        .unwrap_or_default(),
-    })
+            map_row,
+        )?,
+    };
+    Ok(items)
 }
 
-fn db_clear_blocking(plugin_id: &str) -> Result<(), String> {
+fn db_clear_blocking(plugin_id: &str) -> AppResult<()> {
     database::execute(
         "DELETE FROM plugin_data WHERE plugin_id = ?1",
         &[&plugin_id],
     )
-    .map_err(|e| format!("清空失败: {e}"))?;
+    .map_err(|e| AppError::from(e).context("清空失败"))?;
     Ok(())
 }
 
@@ -111,7 +110,7 @@ pub(crate) fn db_put_sync(
     plugin_id: String,
     key: String,
     value: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     db_put_blocking(&plugin_id, &key, &value)
 }
@@ -122,7 +121,7 @@ pub(crate) fn db_get_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,
     key: String,
-) -> Result<Option<String>, String> {
+) -> AppResult<Option<String>> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     db_get_blocking(&plugin_id, &key)
 }
@@ -132,7 +131,7 @@ pub(crate) fn db_remove_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,
     key: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     db_remove_blocking(&plugin_id, &key)
 }
@@ -142,7 +141,7 @@ pub(crate) fn db_list_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,
     prefix: Option<String>,
-) -> Result<Vec<PluginDataItem>, String> {
+) -> AppResult<Vec<PluginDataItem>> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     db_list_blocking(&plugin_id, prefix)
 }
@@ -152,7 +151,7 @@ pub(crate) fn db_list_sync(
 pub(crate) fn db_clear_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     db_clear_blocking(&plugin_id)
 }
@@ -169,11 +168,11 @@ pub async fn db_put(
     plugin_id: String,
     key: String,
     value: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     tokio::task::spawn_blocking(move || db_put_blocking(&plugin_id, &key, &value))
         .await
-        .map_err(|e| format!("线程异常: {e}"))?
+        .map_err(AppError::from)?
 }
 
 /// 读取键值对
@@ -187,11 +186,11 @@ pub async fn db_get(
     caller_plugin_id: Option<String>,
     plugin_id: String,
     key: String,
-) -> Result<Option<String>, String> {
+) -> AppResult<Option<String>> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     tokio::task::spawn_blocking(move || db_get_blocking(&plugin_id, &key))
         .await
-        .map_err(|e| format!("线程异常: {e}"))?
+        .map_err(AppError::from)?
 }
 
 /// 删除键值对
@@ -204,11 +203,11 @@ pub async fn db_remove(
     caller_plugin_id: Option<String>,
     plugin_id: String,
     key: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     tokio::task::spawn_blocking(move || db_remove_blocking(&plugin_id, &key))
         .await
-        .map_err(|e| format!("线程异常: {e}"))?
+        .map_err(AppError::from)?
 }
 
 /// 列出插件的所有键（支持前缀筛选）
@@ -222,11 +221,11 @@ pub async fn db_list(
     caller_plugin_id: Option<String>,
     plugin_id: String,
     prefix: Option<String>,
-) -> Result<Vec<PluginDataItem>, String> {
+) -> AppResult<Vec<PluginDataItem>> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     tokio::task::spawn_blocking(move || db_list_blocking(&plugin_id, prefix))
         .await
-        .map_err(|e| format!("线程异常: {e}"))?
+        .map_err(AppError::from)?
 }
 
 /// 清空插件所有数据
@@ -234,11 +233,11 @@ pub async fn db_list(
 /// @param caller_plugin_id 调用方插件 ID（由前端注入）
 /// @param plugin_id 目标插件 ID
 #[tauri::command]
-pub async fn db_clear(caller_plugin_id: Option<String>, plugin_id: String) -> Result<(), String> {
+pub async fn db_clear(caller_plugin_id: Option<String>, plugin_id: String) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     tokio::task::spawn_blocking(move || db_clear_blocking(&plugin_id))
         .await
-        .map_err(|e| format!("线程异常: {e}"))?
+        .map_err(AppError::from)?
 }
 
 #[cfg(test)]
@@ -247,7 +246,7 @@ mod tests {
         db_clear_sync as db_clear, db_get_sync as db_get, db_list_sync as db_list,
         db_put_sync as db_put, db_remove_sync as db_remove,
     };
-    use crate::storage::database;
+use crate::storage::database;
     use std::sync::Mutex;
 
     /// 系统调用者（None = 放行）
@@ -308,6 +307,17 @@ mod tests {
 
         let prefixed = db_list(SYS, "test-plugin".into(), Some("prefix:".into())).unwrap();
         assert_eq!(prefixed.len(), 2);
+    }
+
+    #[test]
+    fn test_db_list_prefix_wildcards_are_literal() {
+        let _g = setup();
+        db_put(SYS, "test-plugin".into(), "a_b".into(), "1".into()).unwrap();
+        db_put(SYS, "test-plugin".into(), "axb".into(), "2".into()).unwrap();
+        // `_` 应按字面量匹配，而不是单字符通配
+        let items = db_list(SYS, "test-plugin".into(), Some("a_".into())).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].key, "a_b");
     }
 
     #[test]

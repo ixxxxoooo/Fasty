@@ -7,6 +7,7 @@
 
 mod app;
 mod commands;
+mod error;
 mod models;
 mod services;
 mod storage;

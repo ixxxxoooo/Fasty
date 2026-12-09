@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 系统监控命令 — 系统信息、进程管理、端口查询、IP 查询
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use log::{debug, error, warn};
 use serde::Serialize;
@@ -341,12 +342,12 @@ pub async fn get_processes(sort_by: Option<String>, limit: Option<usize>) -> Vec
 /// - `pid`: 进程 PID
 /// - `plugin_id`: 调用方插件 ID
 #[tauri::command]
-pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> Result<String, String> {
+pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> AppResult<String> {
     use crate::services::permission_guard::require_permission;
     require_permission(plugin_id.as_deref(), "shell")?;
     debug!("[sysmon] 终止进程: {pid}");
 
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         // 拒绝无效 PID 与自杀
         if pid == 0 || pid == std::process::id() {
             return Err(format!("拒绝终止进程 {pid}"));
@@ -393,7 +394,7 @@ pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> Result<String,
         ))
     })
     .await
-    .map_err(|e| format!("终止进程任务失败: {e}"))?
+    .map_err(|e| format!("终止进程任务失败: {e}"))??)
 }
 
 // ============ 端口查询 ============
@@ -603,7 +604,7 @@ pub fn get_local_ips() -> Vec<String> {
 
 /// 查询公网 IP 信息
 #[tauri::command]
-pub async fn query_public_ip() -> Result<IpQueryResult, String> {
+pub async fn query_public_ip() -> AppResult<IpQueryResult> {
     debug!("[sysmon] 查询公网 IP");
     query_ip_info(None).await
 }
@@ -612,13 +613,13 @@ pub async fn query_public_ip() -> Result<IpQueryResult, String> {
 ///
 /// @param ip IP 地址
 #[tauri::command]
-pub async fn query_ip(ip: String) -> Result<IpQueryResult, String> {
+pub async fn query_ip(ip: String) -> AppResult<IpQueryResult> {
     debug!("[sysmon] 查询 IP: {ip}");
     query_ip_info(Some(&ip)).await
 }
 
 /// 使用 ip-api.com 查询 IP 信息
-async fn query_ip_info(ip: Option<&str>) -> Result<IpQueryResult, String> {
+async fn query_ip_info(ip: Option<&str>) -> AppResult<IpQueryResult> {
     let url = match ip {
         Some(addr) => format!("http://ip-api.com/json/{addr}?lang=zh-CN"),
         None => "http://ip-api.com/json/?lang=zh-CN".to_string(),
@@ -637,7 +638,7 @@ async fn query_ip_info(ip: Option<&str>) -> Result<IpQueryResult, String> {
         return Err(json["message"]
             .as_str()
             .unwrap_or("查询失败")
-            .to_string());
+            .to_string().into());
     }
 
     Ok(IpQueryResult {

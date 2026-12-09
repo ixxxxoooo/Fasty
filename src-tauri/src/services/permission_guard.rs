@@ -5,6 +5,7 @@
 //! - `plugin_id` 为 None / 空 / "system" 时视为系统调用（Launcher / Settings），放行
 //! - 其余情况必须匹配插件声明的权限，否则返回 Err
 
+use crate::error::{AppError, AppResult};
 use crate::services::plugin_manager::check_plugin_permission;
 
 /// 校验调用方是否拥有指定权限
@@ -15,7 +16,7 @@ use crate::services::plugin_manager::check_plugin_permission;
 ///
 /// # 返回值
 /// 通过返回 Ok(())，拒绝返回错误信息
-pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> Result<(), String> {
+pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> AppResult<()> {
     let Some(id) = plugin_id.map(str::trim).filter(|s| !s.is_empty() && *s != "system") else {
         return Ok(());
     };
@@ -23,9 +24,9 @@ pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> Result<(
     if check_plugin_permission(id, permission) {
         Ok(())
     } else {
-        Err(format!(
+        Err(AppError::denied(format!(
             "插件 \"{id}\" 未声明权限 \"{permission}\"，请在 plugin.json 的 permissions 中添加"
-        ))
+        )))
     }
 }
 

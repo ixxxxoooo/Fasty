@@ -4,6 +4,7 @@
 //! 数据存于 plugin_data(web-launcher, data).features
 //! URL 中 `%s` 会被替换为搜索关键字（URL encode）
 
+use crate::error::AppResult;
 use crate::services::search_engine;
 use crate::storage::database;
 use arboard::Clipboard;
@@ -160,7 +161,7 @@ fn read_clipboard_text() -> String {
 }
 
 /// 用默认浏览器打开 URL
-fn open_browser(url: &str) -> Result<(), String> {
+fn open_browser(url: &str) -> AppResult<()> {
     Command::new("open")
         .arg(url)
         .spawn()
@@ -178,7 +179,7 @@ pub fn is_run_command(command: &str) -> bool {
 /// # 参数
 /// - `feature_id`: 条目 id
 /// - `query`: 可选关键字；为空则读剪贴板
-pub fn run(feature_id: &str, query: Option<&str>) -> Result<String, String> {
+pub fn run(feature_id: &str, query: Option<&str>) -> AppResult<String> {
     let features = get_features();
     let feat = features
         .iter()

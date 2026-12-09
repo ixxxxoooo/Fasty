@@ -3,6 +3,7 @@
 //! 支持：唤起 Launcher（可自定义）+ 插件命令快捷键（可自定义）
 //! 所有快捷键注册后全局生效，并持久化到数据库
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::models::PluginShortcut;
 use crate::services::{plugin_manager, settings_service};
@@ -89,7 +90,7 @@ fn registry() -> &'static Mutex<ShortcutRegistry> {
 ///
 /// # 返回值
 /// 规范化的快捷键字符串（如 "alt+Space"），无效则返回错误
-pub fn normalize_shortcut(shortcut: &str) -> Result<String, String> {
+pub fn normalize_shortcut(shortcut: &str) -> AppResult<String> {
     let parsed: Shortcut = shortcut
         .parse()
         .map_err(|e| format!("快捷键无效：{e}"))?;
@@ -289,7 +290,7 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                     Err(e) => {
                         log::error!("[system-control] {e}");
                         if let Err(ne) =
-                            crate::commands::system::show_notification(title.into(), e)
+                            crate::commands::system::show_notification(title.into(), e.to_string())
                         {
                             log::warn!("[system-control] 发送失败通知失败: {ne}");
                         }
@@ -380,7 +381,7 @@ fn register_shortcut(
     app: &AppHandle,
     shortcut: &str,
     owner: ShortcutOwner,
-) -> Result<String, String> {
+) -> AppResult<String> {
     let canonical = normalize_shortcut(shortcut)?;
 
     // 冲突检测：同一快捷键已被其他操作占用时报错
@@ -388,7 +389,7 @@ fn register_shortcut(
         let reg = registry().lock_or_recover();
         if let Some(existing) = reg.owners.get(&canonical) {
             if existing != &owner {
-                return Err(format!("快捷键 {shortcut} 已被其他操作使用"));
+                return Err(format!("快捷键 {shortcut} 已被其他操作使用").into());
             }
         }
     }
@@ -488,7 +489,7 @@ pub fn init_global_shortcuts(app: &AppHandle) {
 ///
 /// # 返回值
 /// 规范化后的快捷键
-pub fn set_launcher_shortcut(app: &AppHandle, shortcut: &str) -> Result<String, String> {
+pub fn set_launcher_shortcut(app: &AppHandle, shortcut: &str) -> AppResult<String> {
     let canonical = normalize_shortcut(shortcut)?;
 
     // 不允许与插件快捷键冲突
@@ -496,14 +497,14 @@ pub fn set_launcher_shortcut(app: &AppHandle, shortcut: &str) -> Result<String, 
         let reg = registry().lock_or_recover();
         if let Some(existing) = reg.owners.get(&canonical) {
             if existing != &ShortcutOwner::LauncherToggle {
-                return Err(format!("快捷键 {shortcut} 已被插件快捷键占用"));
+                return Err(format!("快捷键 {shortcut} 已被插件快捷键占用").into());
             }
         }
     }
 
     // 卸载旧的唤起快捷键
     let old = get_launcher_shortcut();
-    if normalize_shortcut(&old).as_ref() != Ok(&canonical) {
+    if normalize_shortcut(&old).ok().as_ref() != Some(&canonical) {
         unregister_shortcut(app, &old);
     }
 
@@ -527,7 +528,7 @@ pub fn set_plugin_shortcut(
     plugin_id: &str,
     command_name: &str,
     shortcut: &str,
-) -> Result<String, String> {
+) -> AppResult<String> {
     let owner = ShortcutOwner::OpenPlugin {
         plugin_id: plugin_id.into(),
         command: command_name.into(),
@@ -539,7 +540,7 @@ pub fn set_plugin_shortcut(
         let reg = registry().lock_or_recover();
         if let Some(existing) = reg.owners.get(&canonical) {
             if existing != &owner {
-                return Err(format!("快捷键 {shortcut} 已被其他操作使用"));
+                return Err(format!("快捷键 {shortcut} 已被其他操作使用").into());
             }
         }
     }
@@ -572,7 +573,7 @@ pub fn get_super_panel_shortcut() -> String {
 ///
 /// # 返回值
 /// 规范化后的快捷键
-pub fn set_super_panel_shortcut(app: &AppHandle, shortcut: &str) -> Result<String, String> {
+pub fn set_super_panel_shortcut(app: &AppHandle, shortcut: &str) -> AppResult<String> {
     // 卸载旧快捷键
     let old = get_super_panel_shortcut();
     if !old.is_empty() {
@@ -1074,10 +1075,10 @@ mod tests {
 
     #[test]
     fn test_normalize_shortcut() {
-        assert_eq!(normalize_shortcut("Option+Space"), Ok("alt+Space".into()));
+        assert_eq!(normalize_shortcut("Option+Space").ok(), Some("alt+Space".into()));
         assert_eq!(
-            normalize_shortcut("Command+Shift+K"),
-            Ok("shift+super+KeyK".into())
+            normalize_shortcut("Command+Shift+K").ok(),
+            Some("shift+super+KeyK".into())
         );
         assert!(normalize_shortcut("K").is_ok());
         assert!(normalize_shortcut("invalid+key+name").is_err());

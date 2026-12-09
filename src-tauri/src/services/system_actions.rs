@@ -4,6 +4,7 @@
 //! 白名单分发：屏保、废纸篓、锁屏、睡眠、重启、关机、全部弹出等。
 //! 危险操作（清空废纸篓 / 注销 / 重启 / 关机）执行前弹出原生确认框。
 
+use crate::error::AppResult;
 use std::process::Command;
 
 /// 需要用户确认的危险命令
@@ -50,11 +51,11 @@ pub fn normalize_command(command: &str) -> Option<&'static str> {
 /// - `Ok(Some(msg))`：成功，附带通知文案
 /// - `Ok(None)`：用户取消确认对话框（不弹错误通知）
 /// - `Err(msg)`：失败，应弹出错误通知
-pub fn run(command: &str) -> Result<Option<String>, String> {
+pub fn run(command: &str) -> AppResult<Option<String>> {
     let code = normalize_command(command).ok_or_else(|| format!("未知系统命令: {command}"))?;
 
     if !crate::services::system_control_index::is_command_enabled(code) {
-        return Err(format!("命令「{code}」已在系统控制中关闭"));
+        return Err(format!("命令「{code}」已在系统控制中关闭").into());
     }
 
     if CONFIRM_REQUIRED.contains(&code) && !confirm_action(code)? {
@@ -73,7 +74,7 @@ pub fn run(command: &str) -> Result<Option<String>, String> {
         "restart" => restart_system()?,
         "shutdown" => shut_down()?,
         "ejectall" => eject_all()?,
-        _ => return Err(format!("未实现的系统命令: {code}")),
+        _ => return Err(format!("未实现的系统命令: {code}").into()),
     };
     Ok(Some(msg))
 }
@@ -124,7 +125,7 @@ fn confirm_message(code: &str) -> (&'static str, &'static str) {
 }
 
 /// 弹出原生确认对话框；用户点确认返回 true，取消返回 false
-fn confirm_action(code: &str) -> Result<bool, String> {
+fn confirm_action(code: &str) -> AppResult<bool> {
     let (message, title) = confirm_message(code);
     let (ok_btn, cancel_btn) = if prefer_chinese() {
         ("确定", "取消")
@@ -154,7 +155,7 @@ fn confirm_action(code: &str) -> Result<bool, String> {
 }
 
 /// 执行 AppleScript
-fn run_osascript(script: &str) -> Result<(), String> {
+fn run_osascript(script: &str) -> AppResult<()> {
     let out = Command::new("osascript")
         .args(["-e", script])
         .output()
@@ -166,7 +167,7 @@ fn run_osascript(script: &str) -> Result<(), String> {
             return Err(msg(
                 "操作无法完成（可能已取消、目标为空，或缺少自动化权限）。请到「系统设置 → 隐私与安全性 → 自动化」允许 Fasty 控制 Finder / 系统事件。",
                 "Operation could not complete (canceled, nothing to act on, or missing Automation permission). Allow Fasty to control Finder / System Events in System Settings → Privacy & Security → Automation.",
-            ));
+            ).into());
         }
         return Err(format!(
             "{}: {err}",
@@ -174,13 +175,13 @@ fn run_osascript(script: &str) -> Result<(), String> {
                 "系统操作失败（请允许 Fasty 控制 Finder / 系统事件）",
                 "System action failed (allow Fasty to control Finder / System Events)"
             )
-        ));
+        ).into());
     }
     Ok(())
 }
 
 /// 启动屏幕保护
-fn start_screensaver() -> Result<String, String> {
+fn start_screensaver() -> AppResult<String> {
     let out = Command::new("open")
         .args(["-a", "ScreenSaverEngine"])
         .output()
@@ -193,7 +194,7 @@ fn start_screensaver() -> Result<String, String> {
             .map_err(|e| format!("启动屏保失败: {e}"))?;
         if !out2.status.success() {
             let err = String::from_utf8_lossy(&out2.stderr);
-            return Err(format!("启动屏保失败: {err}"));
+            return Err(format!("启动屏保失败: {err}").into());
         }
     }
     log::info!("[system-control] 已启动屏保");
@@ -201,7 +202,7 @@ fn start_screensaver() -> Result<String, String> {
 }
 
 /// 在 Finder / 访达中打开废纸篓（优先 open 路径，无需自动化）
-fn show_trash() -> Result<String, String> {
+fn show_trash() -> AppResult<String> {
     let trash = home_trash_dir()?;
     let out = Command::new("open")
         .arg(&trash)
@@ -219,13 +220,13 @@ fn show_trash() -> Result<String, String> {
 }
 
 /// 用户主目录废纸篓路径
-fn home_trash_dir() -> Result<std::path::PathBuf, String> {
+fn home_trash_dir() -> AppResult<std::path::PathBuf> {
     let home = std::env::var("HOME").map_err(|_| msg("无法获取用户目录", "Cannot resolve home directory"))?;
     Ok(std::path::PathBuf::from(home).join(".Trash"))
 }
 
 /// 通过文件系统统计废纸篓条目（不依赖 Finder 自动化）
-fn trash_item_count_fs() -> Result<u64, String> {
+fn trash_item_count_fs() -> AppResult<u64> {
     let trash = home_trash_dir()?;
     if !trash.exists() {
         return Ok(0);
@@ -245,7 +246,7 @@ fn trash_item_count_fs() -> Result<u64, String> {
 }
 
 /// 通过文件系统清空废纸篓
-fn empty_trash_fs() -> Result<u64, String> {
+fn empty_trash_fs() -> AppResult<u64> {
     let trash = home_trash_dir()?;
     if !trash.exists() {
         return Ok(0);
@@ -273,7 +274,7 @@ fn empty_trash_fs() -> Result<u64, String> {
 }
 
 /// 清空废纸篓（先文件系统计数；空则直接提示，避免 Finder 对空废纸篓报 -128）
-fn empty_trash() -> Result<String, String> {
+fn empty_trash() -> AppResult<String> {
     let fs_count = trash_item_count_fs().unwrap_or(0);
     if fs_count == 0 {
         log::info!("[system-control] 废纸篓已空（文件系统）");
@@ -296,7 +297,7 @@ fn empty_trash() -> Result<String, String> {
         return Err(msg(
             "清空废纸篓失败，部分文件可能受保护。可在「自动化」中允许 Fasty 控制 Finder 后重试。",
             "Failed to empty Trash; some items may be protected. Allow Fasty to control Finder in Automation, then retry.",
-        ));
+        ).into());
     }
     log::info!("[system-control] 已清空废纸篓（文件系统）: {removed} 项");
     Ok(msg(
@@ -306,42 +307,42 @@ fn empty_trash() -> Result<String, String> {
 }
 
 /// 注销当前用户
-fn log_out() -> Result<String, String> {
+fn log_out() -> AppResult<String> {
     run_osascript(r#"tell application "System Events" to log out"#)?;
     log::info!("[system-control] 已请求注销");
     Ok(msg("已请求注销", "Log out requested"))
 }
 
 /// 系统睡眠
-fn sleep_system() -> Result<String, String> {
+fn sleep_system() -> AppResult<String> {
     let out = Command::new("pmset")
         .arg("sleepnow")
         .output()
         .map_err(|e| format!("睡眠失败: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("睡眠失败: {err}"));
+        return Err(format!("睡眠失败: {err}").into());
     }
     log::info!("[system-control] 已请求睡眠");
     Ok(msg("已进入睡眠", "Sleeping"))
 }
 
 /// 关闭显示器（不睡眠整机）
-fn sleep_displays() -> Result<String, String> {
+fn sleep_displays() -> AppResult<String> {
     let out = Command::new("pmset")
         .arg("displaysleepnow")
         .output()
         .map_err(|e| format!("关闭显示器失败: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("关闭显示器失败: {err}"));
+        return Err(format!("关闭显示器失败: {err}").into());
     }
     log::info!("[system-control] 已关闭显示器");
     Ok(msg("已关闭显示器", "Displays sleeping"))
 }
 
 /// 锁屏（进入登录界面）
-fn lock_screen() -> Result<String, String> {
+fn lock_screen() -> AppResult<String> {
     // 优先 CGSession -suspend（经典锁屏）
     let cg = "/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession";
     let out = Command::new(cg).arg("-suspend").output();
@@ -361,14 +362,14 @@ fn lock_screen() -> Result<String, String> {
 }
 
 /// 重启
-fn restart_system() -> Result<String, String> {
+fn restart_system() -> AppResult<String> {
     run_osascript(r#"tell application "System Events" to restart"#)?;
     log::info!("[system-control] 已请求重启");
     Ok(msg("已请求重启", "Restart requested"))
 }
 
 /// 关机
-fn shut_down() -> Result<String, String> {
+fn shut_down() -> AppResult<String> {
     run_osascript(r#"tell application "System Events" to shut down"#)?;
     log::info!("[system-control] 已请求关机");
     Ok(msg("已请求关机", "Shut down requested"))
@@ -394,7 +395,7 @@ const EJECT_EXCLUDE_EXACT_EXTRA: &[&str] = &[
 const EJECT_EXCLUDE_PREFIXES: &[&str] = &["com.apple.TimeMachine"];
 
 /// 列出真正可弹出的用户卷（/Volumes + diskutil，不信 Finder 的 UUID 伪卷）
-fn list_ejectable_disk_names() -> Result<Vec<String>, String> {
+fn list_ejectable_disk_names() -> AppResult<Vec<String>> {
     let entries = std::fs::read_dir("/Volumes").map_err(|e| format!("读取 /Volumes 失败: {e}"))?;
     let mut names = Vec::new();
 
@@ -573,7 +574,7 @@ fn is_time_machine_backup_name(name: &str) -> bool {
 }
 
 /// 弹出单个磁盘（优先 diskutil，回退 Finder）
-fn eject_disk_by_name(name: &str) -> Result<(), String> {
+fn eject_disk_by_name(name: &str) -> AppResult<()> {
     let path = format!("/Volumes/{name}");
     let out = Command::new("diskutil")
         .args(["eject", &path])
@@ -590,7 +591,7 @@ fn eject_disk_by_name(name: &str) -> Result<(), String> {
 }
 
 /// 弹出全部可弹出磁盘（排除系统盘 / Time Machine / UUID 伪卷）
-fn eject_all() -> Result<String, String> {
+fn eject_all() -> AppResult<String> {
     let names = list_ejectable_disk_names()?;
     let mut ejected = 0usize;
     let mut failed = 0usize;
@@ -622,7 +623,7 @@ fn eject_all() -> Result<String, String> {
         return Err(msg(
             &format!("弹出失败（{failed} 个）。请检查自动化权限或磁盘是否正被占用。"),
             &format!("Eject failed ({failed}). Check Automation permission or whether volumes are in use."),
-        ));
+        ).into());
     }
 
     let names_preview = ejected_names.join("、");

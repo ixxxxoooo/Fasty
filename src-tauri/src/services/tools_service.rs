@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 内置工具服务：JSON 格式化、时间戳转换、计算器
 
+use crate::error::AppResult;
 use crate::models::ToolResult;
 use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use serde_json::Value;
@@ -213,7 +214,7 @@ impl<'a> ExpressionParser<'a> {
     }
 
     /// 解析表达式（加减法层级）
-    fn parse_expression(&mut self) -> Result<f64, String> {
+    fn parse_expression(&mut self) -> AppResult<f64> {
         let mut result = self.parse_term()?;
         loop {
             self.skip_whitespace();
@@ -233,7 +234,7 @@ impl<'a> ExpressionParser<'a> {
     }
 
     /// 解析项（乘除法层级）
-    fn parse_term(&mut self) -> Result<f64, String> {
+    fn parse_term(&mut self) -> AppResult<f64> {
         let mut result = self.parse_power()?;
         loop {
             self.skip_whitespace();
@@ -246,7 +247,7 @@ impl<'a> ExpressionParser<'a> {
                     self.advance();
                     let divisor = self.parse_power()?;
                     if divisor.abs() < f64::EPSILON {
-                        return Err("除零错误".to_string());
+                        return Err("除零错误".to_string().into());
                     }
                     result /= divisor;
                 }
@@ -257,7 +258,7 @@ impl<'a> ExpressionParser<'a> {
     }
 
     /// 解析幂运算
-    fn parse_power(&mut self) -> Result<f64, String> {
+    fn parse_power(&mut self) -> AppResult<f64> {
         let mut result = self.parse_unary()?;
         self.skip_whitespace();
         if self.peek() == Some('^') {
@@ -269,7 +270,7 @@ impl<'a> ExpressionParser<'a> {
     }
 
     /// 解析一元运算
-    fn parse_unary(&mut self) -> Result<f64, String> {
+    fn parse_unary(&mut self) -> AppResult<f64> {
         self.skip_whitespace();
         match self.peek() {
             Some('+') => {
@@ -285,18 +286,18 @@ impl<'a> ExpressionParser<'a> {
                 let result = self.parse_expression()?;
                 self.skip_whitespace();
                 if self.peek() != Some(')') {
-                    return Err("缺少右括号 ')'".to_string());
+                    return Err("缺少右括号 ')'".into());
                 }
                 self.advance();
                 Ok(result)
             }
             Some(c) if c.is_ascii_digit() || c == '.' => self.parse_number(),
-            _ => Err(format!("意外的字符: {:?}", self.peek())),
+            _ => Err(format!("意外的字符: {:?}", self.peek()).into()),
         }
     }
 
     /// 解析数字
-    fn parse_number(&mut self) -> Result<f64, String> {
+    fn parse_number(&mut self) -> AppResult<f64> {
         self.skip_whitespace();
         let start = self.pos;
         let mut has_dot = false;
@@ -313,12 +314,12 @@ impl<'a> ExpressionParser<'a> {
         }
 
         if start == self.pos {
-            return Err("期望数字".to_string());
+            return Err("期望数字".to_string().into());
         }
 
-        self.input[start..self.pos]
+        Ok(self.input[start..self.pos]
             .parse::<f64>()
-            .map_err(|e| format!("无效数字: {e}"))
+            .map_err(|e| format!("无效数字: {e}"))?)
     }
 }
 
@@ -402,7 +403,7 @@ fn run_shasum(input: &str, bits: &str) -> String {
 /// @param text 源文本
 /// @param from 源语言代码（auto 自动检测）
 /// @param to 目标语言代码
-pub async fn translate_text(text: &str, from: &str, to: &str) -> Result<String, String> {
+pub async fn translate_text(text: &str, from: &str, to: &str) -> AppResult<String> {
     let has_cjk = text.chars().any(|c| matches!(c, '\u{4E00}'..='\u{9FFF}'));
 
     let actual_from = if from == "auto" {
@@ -437,10 +438,10 @@ pub async fn translate_text(text: &str, from: &str, to: &str) -> Result<String, 
         .await
         .map_err(|e| format!("解析翻译结果失败: {e}"))?;
 
-    json["responseData"]["translatedText"]
+    Ok(json["responseData"]["translatedText"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "翻译结果为空".to_string())
+        .ok_or_else(|| "翻译结果为空".to_string())?)
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 插件管理相关 Tauri 命令
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::models::{
     ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, PluginListItem, SearchItem,
@@ -117,7 +118,7 @@ pub fn get_recent_usage() -> Vec<SearchItem> {
 /// # 返回值
 /// 成功 Ok(())，失败返回错误信息
 #[tauri::command]
-pub fn enable_plugin(id: String) -> Result<(), String> {
+pub fn enable_plugin(id: String) -> AppResult<()> {
     let pm = get_plugin_manager();
     let mut pm = pm.lock().map_err(|e| e.to_string())?;
     pm.enable_plugin(&id)
@@ -131,7 +132,7 @@ pub fn enable_plugin(id: String) -> Result<(), String> {
 /// # 返回值
 /// 成功 Ok(())，失败返回错误信息
 #[tauri::command]
-pub fn disable_plugin(id: String) -> Result<(), String> {
+pub fn disable_plugin(id: String) -> AppResult<()> {
     let pm = get_plugin_manager();
     let mut pm = pm.lock().map_err(|e| e.to_string())?;
     pm.disable_plugin(&id)
@@ -145,7 +146,7 @@ pub fn disable_plugin(id: String) -> Result<(), String> {
 /// # 返回值
 /// 成功 Ok(())，失败返回错误信息
 #[tauri::command]
-pub fn uninstall_plugin(id: String) -> Result<(), String> {
+pub fn uninstall_plugin(id: String) -> AppResult<()> {
     let pm = get_plugin_manager();
     let mut pm = pm.lock().map_err(|e| e.to_string())?;
     pm.uninstall_plugin(&id)
@@ -159,7 +160,7 @@ pub fn uninstall_plugin(id: String) -> Result<(), String> {
 /// # 返回值
 /// 成功 Ok(())，失败返回错误信息
 #[tauri::command]
-pub fn reinstall_plugin(id: String) -> Result<(), String> {
+pub fn reinstall_plugin(id: String) -> AppResult<()> {
     let pm = get_plugin_manager();
     let mut pm = pm.lock().map_err(|e| e.to_string())?;
     pm.reinstall_plugin(&id)
@@ -228,7 +229,7 @@ pub fn pick_plugin_directory() -> Option<String> {
 /// # 返回值
 /// 成功返回 Ok(plugin_id)，失败返回错误信息
 #[tauri::command]
-pub fn install_third_party_plugin(source_path: String) -> Result<String, String> {
+pub fn install_third_party_plugin(source_path: String) -> AppResult<String> {
     let source = std::path::Path::new(&source_path);
 
     let plugin_json = if source.is_dir() {
@@ -249,7 +250,7 @@ pub fn install_third_party_plugin(source_path: String) -> Result<String, String>
 
     let dest = user_dir.join(&manifest.id);
     if dest.exists() {
-        return Err(format!("插件 {} 已存在", manifest.id));
+        return Err(format!("插件 {} 已存在", manifest.id).into());
     }
 
     copy_dir_recursive(source, &dest).map_err(|e| format!("复制插件文件失败: {e}"))?;
@@ -269,7 +270,7 @@ pub fn install_third_party_plugin(source_path: String) -> Result<String, String>
 /// # 返回值
 /// 成功返回插件目录的绝对路径，失败返回错误信息
 #[tauri::command]
-pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
+pub fn get_plugin_base_path(plugin_id: String) -> AppResult<String> {
     let pm = get_plugin_manager();
     let pm = pm.lock().map_err(|e| e.to_string())?;
     let plugin = pm
@@ -295,7 +296,7 @@ pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
         return Err("内置插件无需外部资源路径".into());
     }
 
-    Err(format!("插件目录不存在: {plugin_id}"))
+    Err(format!("插件目录不存在: {plugin_id}").into())
 }
 
 /// 匹配所有符合条件的内容（返回全部匹配结果 — 用于超级面板、文件拖入等场景）
@@ -364,7 +365,7 @@ pub fn match_active_window() -> Vec<ContentMatchResult> {
 /// # 返回值
 /// 活动窗口信息（应用名、Bundle ID、窗口标题）
 #[tauri::command]
-pub fn get_active_window_info() -> Result<ActiveWindowInfo, String> {
+pub fn get_active_window_info() -> AppResult<ActiveWindowInfo> {
     crate::services::window_detector::get_active_window()
 }
 
@@ -373,7 +374,7 @@ pub fn get_active_window_info() -> Result<ActiveWindowInfo, String> {
 /// # 返回值
 /// 选中的文本内容
 #[tauri::command]
-pub fn get_selected_text() -> Result<String, String> {
+pub fn get_selected_text() -> AppResult<String> {
     crate::services::window_detector::get_selected_text()
 }
 
@@ -390,7 +391,7 @@ pub fn register_background_task(
     task_name: String,
     interval_ms: u64,
     command: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let mgr = crate::services::background_worker::get_worker_manager();
     let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
     mgr.register_task(&plugin_id, &task_name, interval_ms, &command)
@@ -398,7 +399,7 @@ pub fn register_background_task(
 
 /// 启动指定插件的后台任务
 #[tauri::command]
-pub fn start_background_tasks(plugin_id: String) -> Result<(), String> {
+pub fn start_background_tasks(plugin_id: String) -> AppResult<()> {
     let mgr = crate::services::background_worker::get_worker_manager();
     let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
     mgr.start_plugin_tasks(&plugin_id);
@@ -407,7 +408,7 @@ pub fn start_background_tasks(plugin_id: String) -> Result<(), String> {
 
 /// 停止指定插件的后台任务
 #[tauri::command]
-pub fn stop_background_tasks(plugin_id: String) -> Result<(), String> {
+pub fn stop_background_tasks(plugin_id: String) -> AppResult<()> {
     let mgr = crate::services::background_worker::get_worker_manager();
     let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
     mgr.stop_plugin_tasks(&plugin_id);

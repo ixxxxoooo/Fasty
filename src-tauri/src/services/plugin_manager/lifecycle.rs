@@ -1,6 +1,7 @@
 // @author ygw
 //! 插件生命周期管理 — 初始化、CRUD 与数据库持久化
 
+use crate::error::AppResult;
 use super::PluginManager;
 use crate::models::{PluginInfo, PluginListItem, PluginManifest};
 use crate::services::search_engine::get_search_engine;
@@ -151,7 +152,7 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
-    pub fn enable_plugin(&mut self, id: &str) -> Result<(), String> {
+    pub fn enable_plugin(&mut self, id: &str) -> AppResult<()> {
         log::info!("启用插件: {id}");
         let manifest = {
             let plugin = self
@@ -161,7 +162,7 @@ impl PluginManager {
                 .ok_or_else(|| format!("插件不存在: {id}"))?;
 
             if !plugin.installed {
-                return Err(format!("插件未安装: {id}"));
+                return Err(format!("插件未安装: {id}").into());
             }
 
             plugin.enabled = true;
@@ -183,7 +184,7 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
-    pub fn disable_plugin(&mut self, id: &str) -> Result<(), String> {
+    pub fn disable_plugin(&mut self, id: &str) -> AppResult<()> {
         log::info!("禁用插件: {id}");
         let plugin = self
             .plugins
@@ -208,7 +209,7 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
-    pub fn uninstall_plugin(&mut self, id: &str) -> Result<(), String> {
+    pub fn uninstall_plugin(&mut self, id: &str) -> AppResult<()> {
         log::info!("卸载插件: {id}");
         let plugin = self
             .plugins
@@ -244,9 +245,9 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
-    pub fn register_new_plugin(&mut self, manifest: PluginManifest) -> Result<(), String> {
+    pub fn register_new_plugin(&mut self, manifest: PluginManifest) -> AppResult<()> {
         if self.plugins.iter().any(|p| p.manifest.id == manifest.id) {
-            return Err(format!("插件 {} 已注册", manifest.id));
+            return Err(format!("插件 {} 已注册", manifest.id).into());
         }
 
         Self::upsert_plugin_record(&manifest.id, &manifest.name, true, true);
@@ -273,7 +274,7 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 成功 Ok(())，失败返回错误信息
-    pub fn reinstall_plugin(&mut self, id: &str) -> Result<(), String> {
+    pub fn reinstall_plugin(&mut self, id: &str) -> AppResult<()> {
         log::info!("重新安装插件: {id}");
         let manifest = {
             let plugin = self

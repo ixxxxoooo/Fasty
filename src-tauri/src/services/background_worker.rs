@@ -4,6 +4,7 @@
 //! 允许插件注册后台定时任务，在应用生命周期内持续运行。
 //! 后台任务通过 Tauri 事件系统与前端插件通信。
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -60,10 +61,10 @@ impl BackgroundWorkerManager {
         task_name: &str,
         interval_ms: u64,
         command: &str,
-    ) -> Result<(), String> {
+    ) -> AppResult<()> {
         let key = format!("{}:{}", plugin_id, task_name);
         if self.tasks.contains_key(&key) {
-            return Err(format!("任务已存在: {key}"));
+            return Err(format!("任务已存在: {key}").into());
         }
 
         let task = BackgroundTask {

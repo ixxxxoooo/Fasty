@@ -1,5 +1,6 @@
 // @author ixxxxoooo
 //! 有界 OCR 队列：原生 Vision 常驻进程，真实预热，超时和失效响应隔离。
+use crate::error::AppResult;
 use crate::commands::media::OcrResult;
 use std::sync::{mpsc, OnceLock};
 use std::time::{Duration, Instant};
@@ -12,7 +13,7 @@ struct Job {
     path: String,
     languages: Vec<String>,
     deadline: Instant,
-    response: oneshot::Sender<Result<OcrResult, String>>,
+    response: oneshot::Sender<AppResult<OcrResult>>,
 }
 static QUEUE: OnceLock<mpsc::SyncSender<Job>> = OnceLock::new();
 
@@ -43,7 +44,7 @@ pub fn warmup() {
     let _ = queue();
 }
 
-pub async fn recognize(path: String, languages: Option<Vec<String>>) -> Result<OcrResult, String> {
+pub async fn recognize(path: String, languages: Option<Vec<String>>) -> AppResult<OcrResult> {
     if path.is_empty() || path.len() > MAX_INPUT_BYTES * 4 / 3 + 16 {
         return Err("Invalid OCR image size".into());
     }
@@ -68,13 +69,13 @@ pub async fn recognize(path: String, languages: Option<Vec<String>>) -> Result<O
             response,
         })
         .map_err(|_| "OCR is busy; retry shortly".to_string())?;
-    tokio::time::timeout(DEADLINE, receiver)
+    Ok(tokio::time::timeout(DEADLINE, receiver)
         .await
         .map_err(|_| "OCR recognition timed out".to_string())?
-        .map_err(|_| "OCR worker unavailable".to_string())?
+        .map_err(|_| "OCR worker unavailable".to_string())??)
 }
 
-fn recognize_job(path: &str, languages: &[String]) -> Result<OcrResult, String> {
+fn recognize_job(path: &str, languages: &[String]) -> AppResult<OcrResult> {
     use base64::Engine;
     use std::io::Write;
     let mut temporary = None;
@@ -123,7 +124,7 @@ extern "C" {
 }
 
 #[cfg(target_os = "macos")]
-fn native_recognize(path: &str, languages: &[String]) -> Result<OcrResult, String> {
+fn native_recognize(path: &str, languages: &[String]) -> AppResult<OcrResult> {
     use std::ffi::{CStr, CString};
     let path = CString::new(path).map_err(|e| e.to_string())?;
     let languages = CString::new(languages.join(",")).map_err(|e| e.to_string())?;
@@ -139,11 +140,11 @@ fn native_recognize(path: &str, languages: &[String]) -> Result<OcrResult, Strin
     if let Some(error) = value.get("error").and_then(|v| v.as_str()) {
         return Err(error.into());
     }
-    serde_json::from_value(value).map_err(|e| e.to_string())
+    Ok(serde_json::from_value(value).map_err(|e| e.to_string())?)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn native_recognize(_path: &str, _languages: &[String]) -> Result<OcrResult, String> {
+fn native_recognize(_path: &str, _languages: &[String]) -> AppResult<OcrResult> {
     Err("OCR requires macOS".into())
 }
 

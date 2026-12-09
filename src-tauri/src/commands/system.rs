@@ -1,13 +1,14 @@
 // @author ixxxxoooo
 //! Shell / 系统操作 API — 提供给插件的系统级能力
 
+use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 
 /// 系统默认程序打开文件/文件夹
 #[tauri::command]
-pub async fn shell_open_path(path: String, plugin_id: Option<String>) -> Result<(), String> {
+pub async fn shell_open_path(path: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
     tauri::async_runtime::spawn_blocking(move || {
         Command::new("open")
@@ -24,7 +25,7 @@ pub async fn shell_open_path(path: String, plugin_id: Option<String>) -> Result<
 ///
 /// 使用 `open -a Terminal <path>` 唤起系统终端并 cd 到目标目录
 #[tauri::command]
-pub async fn shell_open_in_terminal(path: String, plugin_id: Option<String>) -> Result<(), String> {
+pub async fn shell_open_in_terminal(path: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
     tauri::async_runtime::spawn_blocking(move || {
         Command::new("open")
@@ -41,7 +42,7 @@ pub async fn shell_open_in_terminal(path: String, plugin_id: Option<String>) -> 
 
 /// 在 Finder 中显示文件
 #[tauri::command]
-pub async fn shell_show_in_folder(path: String, plugin_id: Option<String>) -> Result<(), String> {
+pub async fn shell_show_in_folder(path: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
     tauri::async_runtime::spawn_blocking(move || {
         Command::new("open")
@@ -57,7 +58,7 @@ pub async fn shell_show_in_folder(path: String, plugin_id: Option<String>) -> Re
 
 /// 用默认浏览器打开 URL
 #[tauri::command]
-pub async fn shell_open_url(url: String, plugin_id: Option<String>) -> Result<(), String> {
+pub async fn shell_open_url(url: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
     tauri::async_runtime::spawn_blocking(move || {
         Command::new("open")
@@ -72,13 +73,13 @@ pub async fn shell_open_url(url: String, plugin_id: Option<String>) -> Result<()
 
 /// 删除文件到废纸篓
 #[tauri::command]
-pub async fn shell_trash_item(path: String, plugin_id: Option<String>) -> Result<(), String> {
+pub async fn shell_trash_item(path: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         trash::delete(&path).map_err(|e| format!("移动到废纸篓失败: {e}"))
     })
     .await
-    .map_err(|e| format!("废纸篓任务失败: {e}"))?
+    .map_err(|e| format!("废纸篓任务失败: {e}"))??)
 }
 
 /// 播放系统提示音
@@ -167,7 +168,7 @@ fn resolve_plugin_notification_image(plugin_id: Option<&str>) -> Option<String> 
 
 /// 弹出系统通知
 #[tauri::command]
-pub fn show_notification(title: String, body: String) -> Result<(), String> {
+pub fn show_notification(title: String, body: String) -> AppResult<()> {
     ensure_notification_application();
 
     #[cfg(target_os = "macos")]
@@ -203,7 +204,7 @@ pub fn show_notification(title: String, body: String) -> Result<(), String> {
 ///
 /// @param name 目录名称：home / desktop / downloads / documents / temp / pictures / music / videos / app_data
 #[tauri::command]
-pub fn get_path(name: String) -> Result<String, String> {
+pub fn get_path(name: String) -> AppResult<String> {
     let path = match name.as_str() {
         "home" => dirs::home_dir(),
         "desktop" => dirs::desktop_dir(),
@@ -216,10 +217,10 @@ pub fn get_path(name: String) -> Result<String, String> {
         "app_data" => dirs::data_dir(),
         "cache" => dirs::cache_dir(),
         "config" => dirs::config_dir(),
-        _ => return Err(format!("未知目录名称: {name}")),
+        _ => return Err(format!("未知目录名称: {name}").into()),
     };
-    path.map(|p| p.to_string_lossy().to_string())
-        .ok_or_else(|| format!("无法获取目录: {name}"))
+    Ok(path.map(|p| p.to_string_lossy().to_string())
+        .ok_or_else(|| format!("无法获取目录: {name}"))?)
 }
 
 /// 获取文件/扩展名的系统图标（base64 PNG）
@@ -257,7 +258,7 @@ pub fn get_app_version() -> String {
 
 /// 读取当前 Finder 窗口路径（macOS）
 #[tauri::command]
-pub async fn read_current_folder_path() -> Result<String, String> {
+pub async fn read_current_folder_path() -> AppResult<String> {
     let script = r#"
         tell application "System Events"
             set frontApp to name of first application process whose frontmost is true
@@ -287,7 +288,7 @@ pub async fn read_current_folder_path() -> Result<String, String> {
 
 /// 读取当前浏览器窗口 URL（支持 Safari/Chrome/Edge）
 #[tauri::command]
-pub async fn read_current_browser_url() -> Result<String, String> {
+pub async fn read_current_browser_url() -> AppResult<String> {
     let script = r#"
         tell application "System Events"
             set frontApp to name of first application process whose frontmost is true
@@ -369,7 +370,7 @@ mod tests {
     fn test_get_path_unknown() {
         let result = get_path("nonexistent".to_string());
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("未知目录名称"));
+        assert!(result.unwrap_err().to_string().contains("未知目录名称"));
     }
 }
 
@@ -442,7 +443,7 @@ pub struct BatteryInfo {
 
 /// 获取电池信息（macOS pmset 命令）
 #[tauri::command]
-pub async fn get_battery_info() -> Result<BatteryInfo, String> {
+pub async fn get_battery_info() -> AppResult<BatteryInfo> {
     tauri::async_runtime::spawn_blocking(|| {
         let output = Command::new("pmset")
             .arg("-g")
@@ -508,7 +509,7 @@ pub fn show_notification_with_id(
     notification_id: String,
     plugin_id: Option<String>,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> AppResult<()> {
     use tauri::Emitter;
     let nid = notification_id.clone();
     let pid = plugin_id.clone();

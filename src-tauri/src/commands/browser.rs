@@ -2,6 +2,7 @@
 //! 内置浏览器窗口 API — Fasty Browser 官方能力
 //! 支持独立 Webview 窗口创建、尺寸记忆、OAuth 弹窗代理、置顶管理与 JavaScript 执行
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
@@ -99,7 +100,7 @@ pub async fn browser_open(
     url: String,
     options: Option<BrowserOptions>,
     app: tauri::AppHandle,
-) -> Result<String, String> {
+) -> AppResult<String> {
     require_permission(plugin_id.as_deref(), "browser.execute")?;
     let opts = options.unwrap_or(BrowserOptions {
         id: None,
@@ -332,14 +333,14 @@ pub async fn browser_navigate(
     id: String,
     url: String,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
 
-    window
+    Ok(window
         .navigate(url.parse().map_err(|e| format!("无效的 URL: {e}"))?)
-        .map_err(|e| format!("导航失败: {e}"))
+        .map_err(|e| format!("导航失败: {e}"))?)
 }
 
 /// 清理浏览器窗口注册表（关闭或销毁后调用）
@@ -349,7 +350,7 @@ fn cleanup_browser_registry(id: &str) {
 }
 
 /// 强制销毁浏览器窗口（绕过 hide_on_close，供性能监控等管理入口使用）
-pub fn destroy_browser_window(id: &str, app: &tauri::AppHandle) -> Result<(), String> {
+pub fn destroy_browser_window(id: &str, app: &tauri::AppHandle) -> AppResult<()> {
     if let Some(window) = app.get_webview_window(id) {
         window
             .destroy()
@@ -366,7 +367,7 @@ pub fn lookup_browser_url(id: &str) -> Option<String> {
 
 /// 关闭浏览器窗口
 #[tauri::command]
-pub fn browser_close(id: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn browser_close(id: String, app: tauri::AppHandle) -> AppResult<()> {
     if let Some(window) = app.get_webview_window(&id) {
         window.close().map_err(|e| format!("关闭窗口失败: {e}"))?;
     }
@@ -381,13 +382,13 @@ pub fn browser_set_size(
     width: f64,
     height: f64,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
-    window
+    Ok(window
         .set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }))
-        .map_err(|e| format!("设置窗口大小失败: {e}"))
+        .map_err(|e| format!("设置窗口大小失败: {e}"))?)
 }
 
 /// 在浏览器窗口中执行 JavaScript
@@ -397,32 +398,32 @@ pub async fn browser_eval(
     id: String,
     script: String,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "browser.execute")?;
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
-    window
+    Ok(window
         .eval(&script)
-        .map_err(|e| format!("执行 JS 失败: {e}"))
+        .map_err(|e| format!("执行 JS 失败: {e}"))?)
 }
 
 /// 显示浏览器窗口
 #[tauri::command]
-pub fn browser_show(id: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn browser_show(id: String, app: tauri::AppHandle) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
-    window.show().map_err(|e| format!("显示窗口失败: {e}"))
+    Ok(window.show().map_err(|e| format!("显示窗口失败: {e}"))?)
 }
 
 /// 隐藏浏览器窗口
 #[tauri::command]
-pub fn browser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn browser_hide(id: String, app: tauri::AppHandle) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
-    window.hide().map_err(|e| format!("隐藏窗口失败: {e}"))
+    Ok(window.hide().map_err(|e| format!("隐藏窗口失败: {e}"))?)
 }
 
 /// 列出所有活跃的浏览器窗口（返回窗口 ID + URL）
@@ -444,7 +445,7 @@ pub fn browser_set_always_on_top(
     id: String,
     flag: bool,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;

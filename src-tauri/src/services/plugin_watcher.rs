@@ -4,6 +4,7 @@
 //! 监听 `~/.fasty/plugins/` 目录变化，当插件文件（plugin.json、资源等）
 //! 被创建、修改或删除时，增量 rescan 受影响的插件并通知前端刷新。
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
 use crate::services::search_engine::get_search_engine;
@@ -133,7 +134,7 @@ fn process_plugin_changes(plugin_ids: &[String], app_handle: &AppHandle) {
 }
 
 /// 增量 rescan 单个插件：重新读取 manifest → 更新数据库 → 更新搜索索引
-fn rescan_single_plugin(plugin_id: &str) -> Result<(), String> {
+fn rescan_single_plugin(plugin_id: &str) -> AppResult<()> {
     let user_dir = PluginManager::user_plugins_dir();
     let plugin_json = user_dir.join(plugin_id).join("plugin.json");
 

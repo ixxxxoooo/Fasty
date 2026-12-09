@@ -7,6 +7,7 @@
 //!   做 `canonicalize`（解析符号链接），最后与敏感目录规则比对
 //! - 读取与写入使用不同的拒绝规则：写入额外禁止系统目录与 Shell 启动脚本等持久化入口
 
+use crate::error::AppResult;
 use std::path::{Component, Path, PathBuf};
 
 /// 文件访问类型
@@ -141,7 +142,7 @@ fn is_denied(resolved: &Path, home: Option<&Path>, kind: AccessKind) -> bool {
 ///
 /// # 返回值
 /// 通过返回原始路径对应的 `PathBuf`（宿主调用原样返回，不做改写）；拒绝返回错误信息
-pub fn guard_path(plugin_id: Option<&str>, path: &str, kind: AccessKind) -> Result<PathBuf, String> {
+pub fn guard_path(plugin_id: Option<&str>, path: &str, kind: AccessKind) -> AppResult<PathBuf> {
     if path.trim().is_empty() {
         return Err("路径不能为空".into());
     }
@@ -153,13 +154,13 @@ pub fn guard_path(plugin_id: Option<&str>, path: &str, kind: AccessKind) -> Resu
         return Ok(raw);
     }
     if !raw.is_absolute() {
-        return Err(format!("插件只能使用绝对路径: {path}"));
+        return Err(format!("插件只能使用绝对路径: {path}").into());
     }
     let resolved = resolve_existing_prefix(&normalize_lexically(&raw));
     // macOS 上 /etc 等是指向 /private/etc 的符号链接，canonicalize 后 DENY_ABS_DIRS 同时覆盖两种形式
     if is_denied(&resolved, dirs::home_dir().as_deref(), kind) {
         log::warn!("路径沙箱拒绝: plugin={plugin_id:?}, path={path}, kind={kind:?}");
-        return Err(format!("权限拒绝：插件不能访问受保护路径 \"{path}\""));
+        return Err(format!("权限拒绝：插件不能访问受保护路径 \"{path}\"").into());
     }
     Ok(raw)
 }

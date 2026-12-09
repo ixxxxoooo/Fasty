@@ -6,6 +6,8 @@
 //! - 插件调用方：命令只能是「裸命令名」（交给 PATH 解析）或「绝对路径」，
 //!   禁止 `./x`、`../x`、`dir/x` 这类依赖工作目录的相对路径
 
+use crate::error::AppResult;
+
 /// 命令字符串最大长度
 const MAX_CMD_LEN: usize = 4096;
 /// 参数最大个数
@@ -29,7 +31,7 @@ fn is_host_caller(plugin_id: Option<&str>) -> bool {
 ///
 /// # 返回值
 /// 合法返回 Ok(())，否则返回错误信息
-pub fn validate_command(plugin_id: Option<&str>, cmd: &str, args: &[String]) -> Result<(), String> {
+pub fn validate_command(plugin_id: Option<&str>, cmd: &str, args: &[String]) -> AppResult<()> {
     let cmd = cmd.trim();
     if cmd.is_empty() {
         return Err("命令不能为空".into());
@@ -41,7 +43,7 @@ pub fn validate_command(plugin_id: Option<&str>, cmd: &str, args: &[String]) -> 
         return Err("命令包含非法字符".into());
     }
     if args.len() > MAX_ARG_COUNT {
-        return Err(format!("参数个数超过上限 {MAX_ARG_COUNT}"));
+        return Err(format!("参数个数超过上限 {MAX_ARG_COUNT}").into());
     }
     if args.iter().any(|a| a.len() > MAX_ARG_LEN || a.contains('\0')) {
         return Err("参数过长或包含非法字符".into());

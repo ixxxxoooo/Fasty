@@ -3,6 +3,7 @@
 //!
 //! 基准均为 USD（1 USD = rate[code] 个该货币）；缓存 12 小时。
 
+use crate::error::AppResult;
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -85,7 +86,7 @@ pub async fn ensure() -> HashMap<String, f64> {
 }
 
 /// 联网拉取一次 USD 基准汇率
-async fn fetch() -> Result<HashMap<String, f64>, String> {
+async fn fetch() -> AppResult<HashMap<String, f64>> {
     let resp = reqwest::Client::new()
         .get(ENDPOINT)
         .timeout(TIMEOUT)
@@ -94,7 +95,7 @@ async fn fetch() -> Result<HashMap<String, f64>, String> {
         .map_err(|e| e.to_string())?;
 
     if !resp.status().is_success() {
-        return Err(format!("HTTP {}", resp.status()));
+        return Err(format!("HTTP {}", resp.status()).into());
     }
 
     let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;

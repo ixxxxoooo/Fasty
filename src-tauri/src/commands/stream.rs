@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 流式通信 API — WebSocket / SSE / 流式命令输出 / 下载管理
 
+use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -58,7 +59,7 @@ pub async fn websocket_connect(
     url: String,
     app: tauri::AppHandle,
     plugin_id: Option<String>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "network")?;
 
     let conn_id = gen_id("ws");
@@ -168,19 +169,19 @@ static WS_SENDERS: std::sync::LazyLock<Arc<Mutex<HashMap<String, tokio::sync::mp
 
 /// 通过 WebSocket 连接发送消息
 #[tauri::command]
-pub async fn websocket_send(id: String, message: String) -> Result<(), String> {
+pub async fn websocket_send(id: String, message: String) -> AppResult<()> {
     let sender = WS_SENDERS
         .lock()
         .await
         .get(&id)
         .cloned()
         .ok_or_else(|| format!("WebSocket 连接不存在: {id}"))?;
-    sender.send(message).await.map_err(|e| format!("发送失败: {e}"))
+    Ok(sender.send(message).await.map_err(|e| format!("发送失败: {e}"))?)
 }
 
 /// 关闭 WebSocket 连接
 #[tauri::command]
-pub async fn websocket_close(id: String) -> Result<(), String> {
+pub async fn websocket_close(id: String) -> AppResult<()> {
     if let Some(handle) = CONNECTIONS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
@@ -216,7 +217,7 @@ pub async fn sse_connect(
     headers: Option<HashMap<String, String>>,
     app: tauri::AppHandle,
     plugin_id: Option<String>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "network")?;
 
     let conn_id = gen_id("sse");
@@ -330,7 +331,7 @@ pub async fn sse_connect(
 
 /// 关闭 SSE 连接
 #[tauri::command]
-pub async fn sse_close(id: String) -> Result<(), String> {
+pub async fn sse_close(id: String) -> AppResult<()> {
     if let Some(handle) = CONNECTIONS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
@@ -366,7 +367,7 @@ pub async fn stream_command(
     args: Vec<String>,
     app: tauri::AppHandle,
     plugin_id: Option<String>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "shell.execute")?;
     crate::services::command_guard::validate_command(plugin_id.as_deref(), &cmd, &args)?;
 
@@ -477,7 +478,7 @@ pub async fn stream_command(
 
 /// 终止流式命令进程
 #[tauri::command]
-pub async fn stream_command_kill(id: String) -> Result<(), String> {
+pub async fn stream_command_kill(id: String) -> AppResult<()> {
     if let Some(handle) = CONNECTIONS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }
@@ -519,7 +520,7 @@ pub async fn download_file(
     headers: Option<HashMap<String, String>>,
     app: tauri::AppHandle,
     plugin_id: Option<String>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "network")?;
 
     let dl_id = gen_id("dl");
@@ -671,31 +672,31 @@ pub async fn download_file(
 
 /// 暂停下载
 #[tauri::command]
-pub async fn download_pause(id: String) -> Result<(), String> {
+pub async fn download_pause(id: String) -> AppResult<()> {
     let downloads = DOWNLOADS.lock().await;
     if let Some(handle) = downloads.get(&id) {
         handle.paused.store(true, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     } else {
-        Err(format!("下载任务不存在: {id}"))
+        Err(format!("下载任务不存在: {id}").into())
     }
 }
 
 /// 恢复下载
 #[tauri::command]
-pub async fn download_resume(id: String) -> Result<(), String> {
+pub async fn download_resume(id: String) -> AppResult<()> {
     let downloads = DOWNLOADS.lock().await;
     if let Some(handle) = downloads.get(&id) {
         handle.paused.store(false, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     } else {
-        Err(format!("下载任务不存在: {id}"))
+        Err(format!("下载任务不存在: {id}").into())
     }
 }
 
 /// 取消下载
 #[tauri::command]
-pub async fn download_cancel(id: String) -> Result<(), String> {
+pub async fn download_cancel(id: String) -> AppResult<()> {
     if let Some(handle) = DOWNLOADS.lock().await.remove(&id) {
         let _ = handle.cancel.send(true);
     }

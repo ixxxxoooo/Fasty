@@ -1,5 +1,6 @@
 // @author ixxxxoooo
 //! 图片跨窗口只传文件路径；二进制上传避免 Base64 和巨大 JSON 字符串。
+use crate::error::AppResult;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -11,7 +12,7 @@ use tauri::{
 const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_IMAGE_PIXELS: u64 = 80_000_000;
 
-pub fn asset_dir() -> Result<PathBuf, String> {
+pub fn asset_dir() -> AppResult<PathBuf> {
     let dir = dirs::home_dir()
         .ok_or("Home directory unavailable")?
         .join(".fasty/image-assets");
@@ -19,7 +20,7 @@ pub fn asset_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-pub fn validate_image(path: &Path) -> Result<(), String> {
+pub fn validate_image(path: &Path) -> AppResult<()> {
     if !path.is_file()
         || fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_IMAGE_BYTES as u64
     {
@@ -32,7 +33,7 @@ pub fn validate_image(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn store_bytes(bytes: &[u8]) -> Result<PathBuf, String> {
+pub fn store_bytes(bytes: &[u8]) -> AppResult<PathBuf> {
     if bytes.is_empty() || bytes.len() > MAX_IMAGE_BYTES {
         return Err("Invalid image size".into());
     }
@@ -50,7 +51,7 @@ pub fn store_bytes(bytes: &[u8]) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-pub fn snapshot_image(source: &Path) -> Result<PathBuf, String> {
+pub fn snapshot_image(source: &Path) -> AppResult<PathBuf> {
     validate_image(source)?;
     let extension = source.extension().and_then(|s| s.to_str()).unwrap_or("png");
     let target = asset_dir()?.join(format!("{}.{}", uuid::Uuid::new_v4(), extension));
@@ -62,7 +63,7 @@ pub fn snapshot_image(source: &Path) -> Result<PathBuf, String> {
 pub async fn store_image_asset(
     app: tauri::AppHandle,
     request: Request<'_>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     let bytes = match request.body() {
         InvokeBody::Raw(bytes) => bytes.clone(),
         InvokeBody::Json(value) => serde_json::from_value::<Vec<u8>>(
@@ -81,11 +82,11 @@ pub async fn store_image_asset(
 }
 
 #[tauri::command]
-pub async fn copy_image_file(path: String, plugin_id: Option<String>) -> Result<(), String> {
+pub async fn copy_image_file(path: String, plugin_id: Option<String>) -> AppResult<()> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "fs.read")?;
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "clipboard.write")?;
     log::debug!("Copy image file requested");
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         validate_image(Path::new(&path))?;
         let image = image::open(path).map_err(|e| e.to_string())?.to_rgba8();
         let (width, height) = image.dimensions();
@@ -99,7 +100,7 @@ pub async fn copy_image_file(path: String, plugin_id: Option<String>) -> Result<
             .map_err(|e| e.to_string())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??)
 }
 
 #[tauri::command]
@@ -107,11 +108,11 @@ pub async fn save_image_file(
     source: String,
     destination: String,
     plugin_id: Option<String>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "fs.write")?;
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "fs.read")?;
     log::debug!("Save image file requested");
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         validate_image(Path::new(&source))?;
         if source == destination {
             return Ok(());
@@ -121,7 +122,7 @@ pub async fn save_image_file(
             .map_err(|e| e.to_string())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??)
 }
 
 /// 仅在新进程启动时回收过期导出缓存，当前运行中的钉图不会被清理。

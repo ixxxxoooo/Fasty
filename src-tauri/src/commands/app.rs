@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! macOS 应用相关 Tauri 命令
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::models::AppInfo;
 
@@ -12,7 +13,7 @@ use crate::models::AppInfo;
 /// # 返回值
 /// 成功 Ok(())，失败返回错误信息
 #[tauri::command]
-pub fn open_app(path: String) -> Result<(), String> {
+pub fn open_app(path: String) -> AppResult<()> {
     use std::process::Command;
 
     log::info!("打开应用: {path}");

@@ -1,5 +1,6 @@
 // @author ixxxxoooo
 //! 截图执行统一放在阻塞工作线程；区域模式先冻结再框选，禁止并发捕获。
+use crate::error::AppResult;
 use crate::services::editor_geometry::{anchor_from_drag, ContentAnchor};
 use std::{
     path::{Path, PathBuf},
@@ -32,7 +33,7 @@ pub fn unique_image_path(directory: &Path) -> PathBuf {
     directory.join(format!("screenshot_{}.png", uuid::Uuid::new_v4()))
 }
 
-pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<CapturedImage, String> {
+pub async fn capture(mode: CaptureMode, path: PathBuf) -> AppResult<CapturedImage> {
     if CAPTURING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
@@ -52,7 +53,7 @@ pub async fn capture(mode: CaptureMode, path: PathBuf) -> Result<CapturedImage, 
     .map_err(|e| format!("Screenshot worker failed: {e}"))?
 }
 
-fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnchor>, String> {
+fn capture_blocking(mode: CaptureMode, path: &Path) -> AppResult<Option<ContentAnchor>> {
     log::info!("Screenshot capture started: {mode:?}");
 
     // macOS：区域/窗口统一走多屏冻结层（窗口吸附 + 框选），窗口模式失败再回退系统取景 UI。
@@ -114,7 +115,7 @@ fn capture_blocking(mode: CaptureMode, path: &Path) -> Result<Option<ContentAnch
 
 /// macOS 冻结截图：多屏静帧 → 窗口吸附/框选 → 裁剪；锚点为 Cocoa 全局点坐标。
 #[cfg(target_os = "macos")]
-fn capture_area_frozen(path: &Path, window_only: bool) -> Result<Option<ContentAnchor>, String> {
+fn capture_area_frozen(path: &Path, window_only: bool) -> AppResult<Option<ContentAnchor>> {
     let path_c =
         std::ffi::CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
     let mut x = 0.0_f64;

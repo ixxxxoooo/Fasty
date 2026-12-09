@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 设置相关 Tauri 命令
 
+use crate::error::{AppError, AppResult};
 use crate::models::SettingItem;
 use crate::services::permission_guard::require_permission;
 use crate::services::settings_service;
@@ -8,9 +9,9 @@ use crate::services::settings_service;
 /// 校验调用方对设置键的访问权限
 ///
 /// 宿主（plugin_id 为空或 system）放行；插件需声明对应权限，且不得触碰敏感键
-fn guard_setting_access(plugin_id: Option<&str>, key: &str, permission: &str) -> Result<(), String> {
+fn guard_setting_access(plugin_id: Option<&str>, key: &str, permission: &str) -> AppResult<()> {
     if key.trim().is_empty() {
-        return Err("设置键不能为空".into());
+        return Err(AppError::invalid("设置键不能为空"));
     }
     let is_host = plugin_id
         .map(str::trim)
@@ -20,7 +21,7 @@ fn guard_setting_access(plugin_id: Option<&str>, key: &str, permission: &str) ->
     }
     if settings_service::is_sensitive_key(key) {
         log::warn!("插件 {plugin_id:?} 试图访问敏感设置键 {key}，已拒绝");
-        return Err(format!("权限拒绝：插件不能访问敏感设置 \"{key}\""));
+        return Err(AppError::denied(format!("权限拒绝：插件不能访问敏感设置 \"{key}\"")));
     }
     require_permission(plugin_id, permission)
 }
@@ -29,7 +30,7 @@ fn guard_setting_access(plugin_id: Option<&str>, key: &str, permission: &str) ->
 ///
 /// @param plugin_id 调用方插件 ID；宿主调用不传
 #[tauri::command]
-pub fn get_setting(plugin_id: Option<String>, key: String) -> Result<Option<String>, String> {
+pub fn get_setting(plugin_id: Option<String>, key: String) -> AppResult<Option<String>> {
     guard_setting_access(plugin_id.as_deref(), &key, "settings.read")?;
     Ok(settings_service::get_setting(&key))
 }
@@ -38,7 +39,7 @@ pub fn get_setting(plugin_id: Option<String>, key: String) -> Result<Option<Stri
 ///
 /// @param plugin_id 调用方插件 ID；宿主调用不传
 #[tauri::command]
-pub fn set_setting(plugin_id: Option<String>, key: String, value: String) -> Result<(), String> {
+pub fn set_setting(plugin_id: Option<String>, key: String, value: String) -> AppResult<()> {
     guard_setting_access(plugin_id.as_deref(), &key, "settings.write")?;
     settings_service::set_setting(&key, &value);
     Ok(())

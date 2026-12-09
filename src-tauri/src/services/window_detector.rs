@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! macOS 活动窗口检测服务 — 通过 AppleScript 获取当前活动应用和窗口标题
 
+use crate::error::AppResult;
 use crate::models::ActiveWindowInfo;
 use std::process::Command;
 
@@ -72,7 +73,7 @@ pub fn simulate_key_with_command(_virtual_key: u16) -> bool {
 
 /// AppleScript 回退：通过 System Events 发送 Cmd+V（需辅助功能权限）
 #[cfg(target_os = "macos")]
-fn simulate_paste_osascript() -> Result<(), String> {
+fn simulate_paste_osascript() -> AppResult<()> {
     let output = Command::new("osascript")
         .args([
             "-e",
@@ -82,7 +83,7 @@ fn simulate_paste_osascript() -> Result<(), String> {
         .map_err(|e| format!("osascript 执行失败: {e}"))?;
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("System Events 粘贴失败: {err}"));
+        return Err(format!("System Events 粘贴失败: {err}").into());
     }
     Ok(())
 }
@@ -306,7 +307,7 @@ pub fn get_pasteboard_change_count() -> isize {
 ///
 /// # 返回值
 /// 活动窗口信息，获取失败则返回错误
-pub fn get_active_window() -> Result<ActiveWindowInfo, String> {
+pub fn get_active_window() -> AppResult<ActiveWindowInfo> {
     let script = r#"
         tell application "System Events"
             set fp to first process whose frontmost is true
@@ -360,7 +361,7 @@ pub fn get_active_window() -> Result<ActiveWindowInfo, String> {
 ///
 /// # 返回值
 /// 选中的文本内容
-pub fn get_selected_text() -> Result<String, String> {
+pub fn get_selected_text() -> AppResult<String> {
     let mut clipboard = arboard::Clipboard::new().map_err(|e| format!("初始化剪贴板失败: {e}"))?;
     let saved = clipboard.get_text().unwrap_or_default();
 
@@ -394,7 +395,7 @@ pub fn get_selected_text() -> Result<String, String> {
 /// 获取 Finder 中选中的文件/文件夹路径列表
 ///
 /// 通过 AppleScript 询问 Finder 当前 selection
-pub fn get_finder_selection() -> Result<Vec<String>, String> {
+pub fn get_finder_selection() -> AppResult<Vec<String>> {
     let script = r#"
         tell application "Finder"
             set sel to selection
@@ -430,7 +431,7 @@ pub fn get_finder_selection() -> Result<Vec<String>, String> {
 /// 完整流程：写入剪贴板 → 让 Fasty 失焦 → 等待焦点切换 → 模拟 Cmd+V → 恢复辅助窗口
 ///
 /// @param text 要回填替换的文本内容
-pub fn paste_and_replace_text(text: &str) -> Result<(), String> {
+pub fn paste_and_replace_text(text: &str) -> AppResult<()> {
     let mut clipboard = arboard::Clipboard::new().map_err(|e| format!("初始化剪贴板失败: {e}"))?;
     clipboard.set_text(text.to_string()).map_err(|e| format!("写入剪贴板失败: {e}"))?;
 

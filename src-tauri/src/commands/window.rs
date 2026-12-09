@@ -1,12 +1,13 @@
 // @author ixxxxoooo
 //! 窗口管理 API — 提供给插件的窗口操作能力
 
+use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 /// 显示主窗口（launcher）
 #[tauri::command]
-pub fn show_main_window(app: AppHandle) -> Result<(), String> {
+pub fn show_main_window(app: AppHandle) -> AppResult<()> {
     let win = app
         .get_webview_window("launcher")
         .ok_or("找不到主窗口")?;
@@ -27,10 +28,10 @@ pub fn set_window_size(
     window: tauri::WebviewWindow,
     width: f64,
     height: f64,
-) -> Result<(), String> {
-    window
+) -> AppResult<()> {
+    Ok(window
         .set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }))
-        .map_err(|e| format!("设置窗口大小失败: {e}"))
+        .map_err(|e| format!("设置窗口大小失败: {e}"))?)
 }
 
 /// 设置窗口置顶
@@ -40,10 +41,10 @@ pub fn set_window_size(
 pub fn set_window_always_on_top(
     window: tauri::WebviewWindow,
     flag: bool,
-) -> Result<(), String> {
-    window
+) -> AppResult<()> {
+    Ok(window
         .set_always_on_top(flag)
-        .map_err(|e| format!("设置置顶失败: {e}"))
+        .map_err(|e| format!("设置置顶失败: {e}"))?)
 }
 
 /// 窗口类型
@@ -181,10 +182,10 @@ pub fn is_dark_mode(window: tauri::WebviewWindow) -> bool {
 ///
 /// 验证文件存在性，实际拖拽由前端 HTML5 DnD 实现
 #[tauri::command]
-pub async fn start_drag(_window: tauri::WebviewWindow, paths: Vec<String>) -> Result<(), String> {
+pub async fn start_drag(_window: tauri::WebviewWindow, paths: Vec<String>) -> AppResult<()> {
     for path in &paths {
         if !std::path::Path::new(path).exists() {
-            return Err(format!("文件不存在: {path}"));
+            return Err(format!("文件不存在: {path}").into());
         }
     }
     Ok(())
@@ -195,7 +196,7 @@ pub async fn start_drag(_window: tauri::WebviewWindow, paths: Vec<String>) -> Re
 /// # 参数
 /// - `height`: 目标逻辑高度
 #[tauri::command]
-pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<(), String> {
+pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> AppResult<()> {
     if window.label() != "launcher" {
         return Ok(());
     }
@@ -204,12 +205,12 @@ pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> Result<()
     let logical_width = (current_size.width as f64) / scale_factor;
 
     let target_h = (height as f64).max(420.0);
-    window
+    Ok(window
         .set_size(tauri::Size::Logical(tauri::LogicalSize {
             width: logical_width.max(580.0),
             height: target_h,
         }))
-        .map_err(|e| format!("设置窗口高度失败: {e}"))
+        .map_err(|e| format!("设置窗口高度失败: {e}"))?)
 }
 
 /// 前端通知：launcher 当前路由 UI 已完成首帧绘制（供快捷键唤醒等路径等待，消除白闪）

@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! HTTP 请求 + 进程执行 API — 为插件提供网络和命令执行能力
 
+use crate::error::AppResult;
 use crate::services::command_guard::validate_command;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
@@ -56,7 +57,7 @@ pub struct HttpResponse {
 pub async fn http_request(
     options: HttpRequestOptions,
     plugin_id: Option<String>,
-) -> Result<HttpResponse, String> {
+) -> AppResult<HttpResponse> {
     require_permission(plugin_id.as_deref(), "network")?;
 
     let client = get_client();
@@ -108,7 +109,7 @@ pub struct CommandResult {
 }
 
 /// 在阻塞线程池中执行系统命令
-fn run_exec_command(cmd: String, args: Vec<String>) -> Result<CommandResult, String> {
+fn run_exec_command(cmd: String, args: Vec<String>) -> AppResult<CommandResult> {
     let output = std::process::Command::new(&cmd)
         .args(&args)
         .output()
@@ -132,7 +133,7 @@ pub async fn exec_command(
     cmd: String,
     args: Vec<String>,
     plugin_id: Option<String>,
-) -> Result<CommandResult, String> {
+) -> AppResult<CommandResult> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
     validate_command(plugin_id.as_deref(), &cmd, &args)?;
     tauri::async_runtime::spawn_blocking(move || run_exec_command(cmd, args))
@@ -151,7 +152,7 @@ pub async fn spawn_process(
     cmd: String,
     args: Vec<String>,
     plugin_id: Option<String>,
-) -> Result<u32, String> {
+) -> AppResult<u32> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
     validate_command(plugin_id.as_deref(), &cmd, &args)?;
     tauri::async_runtime::spawn_blocking(move || {

@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 媒体能力 API — TTS 朗读 + OCR 文字识别
 
+use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
@@ -31,7 +32,7 @@ pub async fn tts_speak(
     text: String,
     rate: Option<u32>,
     voice: Option<String>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "media.tts")?;
     // 先停止当前朗读
     tts_stop_internal();
@@ -83,7 +84,7 @@ fn tts_stop_internal() {
 
 /// 获取可用的 TTS 语音列表
 #[tauri::command]
-pub async fn tts_get_voices() -> Result<Vec<TtsVoice>, String> {
+pub async fn tts_get_voices() -> AppResult<Vec<TtsVoice>> {
     tauri::async_runtime::spawn_blocking(|| {
         let output = Command::new("say")
             .arg("-v")
@@ -155,7 +156,7 @@ pub async fn ocr_recognize(
     plugin_id: Option<String>,
     image_path: String,
     languages: Option<Vec<String>>,
-) -> Result<OcrResult, String> {
+) -> AppResult<OcrResult> {
     require_permission(plugin_id.as_deref(), "media.ocr")?;
     log::debug!("OCR request from {:?}", plugin_id);
     crate::services::ocr_service::recognize(image_path, languages).await

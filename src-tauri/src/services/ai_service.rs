@@ -4,6 +4,7 @@
 //! 统一处理多个 AI Provider（OpenAI / Anthropic / DeepSeek / Ollama / 自定义），
 //! 所有 Provider 走 OpenAI 兼容协议，通过 reqwest 发起流式/非流式请求。
 
+use crate::error::AppResult;
 use crate::services::settings_service;
 use futures_util::StreamExt;
 use log::{error, info, warn};
@@ -272,7 +273,7 @@ pub async fn chat(
     tools: Option<&[AiTool]>,
     max_tokens: Option<u32>,
     temperature: Option<f64>,
-) -> Result<AiMessage, String> {
+) -> AppResult<AiMessage> {
     let config = load_ai_config();
     if !config.enabled {
         return Err("AI 功能未启用，请在设置中开启".into());
@@ -307,7 +308,7 @@ pub async fn chat(
         .map_err(|e| format!("读取 AI 响应失败: {e}"))?;
 
     if !status.is_success() {
-        return Err(format!("AI 请求失败 ({}): {}", status, response_text));
+        return Err(format!("AI 请求失败 ({}): {}", status, response_text).into());
     }
 
     // 解析 OpenAI 兼容响应
@@ -356,7 +357,7 @@ pub async fn chat_stream(
     max_tokens: Option<u32>,
     temperature: Option<f64>,
     on_event: &tauri::ipc::Channel<AiStreamEvent>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     let config = load_ai_config();
     if !config.enabled {
         return Err("AI 功能未启用，请在设置中开启".into());
@@ -403,7 +404,7 @@ pub async fn chat_stream(
             .await
             .unwrap_or_else(|_| "未知错误".into());
         cleanup_request(&request_id);
-        return Err(format!("AI 请求失败 ({}): {}", status, error_text));
+        return Err(format!("AI 请求失败 ({}): {}", status, error_text).into());
     }
 
     // 逐行读取 SSE 流
@@ -537,7 +538,7 @@ pub async fn chat_stream(
 }
 
 /// 中止指定请求
-pub fn abort_request(request_id: &str) -> Result<(), String> {
+pub fn abort_request(request_id: &str) -> AppResult<()> {
     let requests = get_active_requests();
     let mut map = requests.lock().map_err(|e| e.to_string())?;
     if let Some(tx) = map.remove(request_id) {
@@ -545,7 +546,7 @@ pub fn abort_request(request_id: &str) -> Result<(), String> {
         info!("已中止 AI 请求: {}", request_id);
         Ok(())
     } else {
-        Err(format!("未找到活跃请求: {}", request_id))
+        Err(format!("未找到活跃请求: {}", request_id).into())
     }
 }
 
@@ -559,7 +560,7 @@ fn cleanup_request(request_id: &str) {
 // ───────────────────────── 模型列表 ─────────────────────────
 
 /// 获取可用模型列表
-pub async fn get_models() -> Result<Vec<AiModel>, String> {
+pub async fn get_models() -> AppResult<Vec<AiModel>> {
     let config = load_ai_config();
     if !config.enabled {
         return Err("AI 功能未启用".into());
@@ -668,7 +669,7 @@ fn builtin_models(provider: &str) -> Vec<AiModel> {
 pub async fn generate_image(
     prompt: String,
     size: Option<String>,
-) -> Result<serde_json::Value, String> {
+) -> AppResult<serde_json::Value> {
     let config = load_ai_config();
     if !config.enabled {
         return Err("AI 功能未启用，请在设置中开启".into());
@@ -719,7 +720,7 @@ pub async fn generate_image(
         .map_err(|e| format!("读取 AI 绘画响应失败: {e}"))?;
 
     if !status.is_success() {
-        return Err(format!("AI 绘画请求失败 ({}): {}", status, response_text));
+        return Err(format!("AI 绘画请求失败 ({}): {}", status, response_text).into());
     }
 
     let parsed: serde_json::Value =

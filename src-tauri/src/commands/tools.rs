@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 内置工具相关 Tauri 命令
 
+use crate::error::AppResult;
 use crate::models::ToolResult;
 use crate::services::tools_service;
 
@@ -123,7 +124,7 @@ pub async fn compute_hash(input: String, algorithm: String) -> ToolResult {
 
 /// 翻译文本
 #[tauri::command]
-pub async fn translate_text(text: String, from: String, to: String) -> Result<String, String> {
+pub async fn translate_text(text: String, from: String, to: String) -> AppResult<String> {
     tools_service::translate_text(&text, &from, &to).await
 }
 
@@ -137,7 +138,7 @@ pub struct WordDefinitionResult {
 
 /// 快速查词（离线优先，极高响应速度）
 #[tauri::command]
-pub async fn dict_lookup(word: String) -> Result<Option<WordDefinitionResult>, String> {
+pub async fn dict_lookup(word: String) -> AppResult<Option<WordDefinitionResult>> {
     if let Some(entry) = tokio::task::spawn_blocking(move || crate::services::dictionary::lookup(&word))
         .await.map_err(|e| format!("Dictionary task failed: {e}"))? {
         return Ok(Some(WordDefinitionResult {
@@ -154,7 +155,7 @@ pub async fn dict_lookup(word: String) -> Result<Option<WordDefinitionResult>, S
 pub async fn dict_search(
     query: String,
     limit: Option<usize>,
-) -> Result<Vec<WordDefinitionResult>, String> {
+) -> AppResult<Vec<WordDefinitionResult>> {
     let max_count = limit.unwrap_or(20).clamp(1, 100);
     let list = tokio::task::spawn_blocking(move || crate::services::dictionary::search(&query, max_count))
         .await.map_err(|e| format!("Dictionary task failed: {e}"))?;

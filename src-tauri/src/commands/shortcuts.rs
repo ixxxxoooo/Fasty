@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 快捷键相关 Tauri 命令
 
+use crate::error::AppResult;
 use crate::models::PluginShortcut;
 use crate::services::shortcut_service;
 use tauri::AppHandle;
@@ -19,7 +20,7 @@ pub fn get_launcher_shortcut() -> String {
 /// # 返回值
 /// 规范化后的快捷键，无效或冲突时返回错误
 #[tauri::command]
-pub fn set_launcher_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+pub fn set_launcher_shortcut(app: AppHandle, shortcut: String) -> AppResult<String> {
     shortcut_service::set_launcher_shortcut(&app, &shortcut)
 }
 
@@ -44,7 +45,7 @@ pub fn set_plugin_shortcut(
     plugin_id: String,
     command_name: String,
     shortcut: String,
-) -> Result<String, String> {
+) -> AppResult<String> {
     shortcut_service::set_plugin_shortcut(&app, &plugin_id, &command_name, &shortcut)
 }
 
@@ -77,7 +78,7 @@ pub fn get_super_panel_shortcut() -> String {
 /// # 返回值
 /// 规范化后的快捷键
 #[tauri::command]
-pub fn set_super_panel_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+pub fn set_super_panel_shortcut(app: AppHandle, shortcut: String) -> AppResult<String> {
     shortcut_service::set_super_panel_shortcut(&app, &shortcut)
 }
 
@@ -121,9 +122,9 @@ pub fn get_super_panel_mouse_threshold() -> u64 {
 ///
 /// @param threshold 阈值，范围 50~1500；中键触发不受此限制（按下即触发）
 #[tauri::command]
-pub fn set_super_panel_mouse_threshold(threshold: u64) -> Result<(), String> {
+pub fn set_super_panel_mouse_threshold(threshold: u64) -> AppResult<()> {
     if !(50..=1500).contains(&threshold) {
-        return Err("阈值范围: 50~1500 毫秒".to_string());
+        return Err("阈值范围: 50~1500 毫秒".to_string().into());
     }
     crate::services::settings_service::set_setting(
         "super_panel_mouse_threshold",
@@ -158,7 +159,7 @@ pub fn set_super_panel_middle_click_enabled(app: AppHandle, enabled: bool) {
 
 /// 将文本写入剪贴板并模拟 Cmd+V 替换原选中文本
 #[tauri::command]
-pub fn paste_and_replace_text(text: String) -> Result<(), String> {
+pub fn paste_and_replace_text(text: String) -> AppResult<()> {
     crate::services::window_detector::paste_and_replace_text(&text)
 }
 
@@ -173,7 +174,7 @@ pub fn paste_and_replace_text(text: String) -> Result<(), String> {
 ///
 /// @param delay_ms 延迟毫秒数，默认 250ms
 #[tauri::command]
-pub fn simulate_paste(delay_ms: Option<u64>) -> Result<(), String> {
+pub fn simulate_paste(delay_ms: Option<u64>) -> AppResult<()> {
     let delay = delay_ms.unwrap_or(250);
 
     #[cfg(target_os = "macos")]
@@ -200,7 +201,7 @@ pub fn simulate_paste(delay_ms: Option<u64>) -> Result<(), String> {
 
 /// 获取当前在 Finder 中选中的文件列表
 #[tauri::command]
-pub fn get_finder_selection() -> Result<Vec<String>, String> {
+pub fn get_finder_selection() -> AppResult<Vec<String>> {
     crate::services::window_detector::get_finder_selection()
 }
 
@@ -256,7 +257,7 @@ pub fn request_accessibility_permission() -> bool {
 
 /// 打开系统辅助功能设置页
 #[tauri::command]
-pub fn open_accessibility_settings() -> Result<(), String> {
+pub fn open_accessibility_settings() -> AppResult<()> {
     crate::services::accessibility::open_accessibility_settings()
 }
 
@@ -276,7 +277,7 @@ pub fn register_plugin_global_shortcut(
     plugin_id: String,
     shortcut: String,
     callback_id: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
     use tauri::Emitter;
 
@@ -308,7 +309,7 @@ pub fn register_plugin_global_shortcut(
 pub fn unregister_plugin_global_shortcut(
     app: AppHandle,
     shortcut: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
     let hotkey: tauri_plugin_global_shortcut::Shortcut = shortcut

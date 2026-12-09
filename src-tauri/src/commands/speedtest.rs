@@ -6,6 +6,7 @@
 //! 参考 LibreSpeed / speedtest.net / Cloudflare speed test 的原理：
 //! 持续传输固定时长，实时计算吞吐量。
 
+use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -76,7 +77,7 @@ pub async fn speed_test_download(
     url: String,
     duration_ms: Option<u64>,
     plugin_id: Option<String>,
-) -> Result<SpeedTestResult, String> {
+) -> AppResult<SpeedTestResult> {
     require_permission(plugin_id.as_deref(), "network")?;
 
     let duration = duration_ms.unwrap_or(5_000).max(1_000);
@@ -137,7 +138,7 @@ pub async fn speed_test_upload(
     url: String,
     duration_ms: Option<u64>,
     plugin_id: Option<String>,
-) -> Result<SpeedTestResult, String> {
+) -> AppResult<SpeedTestResult> {
     require_permission(plugin_id.as_deref(), "network")?;
 
     let duration = duration_ms.unwrap_or(5_000).max(1_000);
@@ -161,7 +162,7 @@ pub async fn speed_test_upload(
             .map_err(|e| format!("上传请求失败: {e}"))?;
         // 等待响应完成，确保数据已发出
         if let Err(e) = resp.bytes().await {
-            return Err(format!("上传响应读取失败: {e}"));
+            return Err(format!("上传响应读取失败: {e}").into());
         }
         total += chunk_size as u64;
         let elapsed = start.elapsed();

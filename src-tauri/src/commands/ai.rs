@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! AI 命令 — 对外暴露 ai_chat / ai_chat_stream / ai_get_models / ai_get_config / ai_abort
 
+use crate::error::AppResult;
 use crate::services::ai_service::{
     AiMessage, AiModel, AiStreamEvent, AiTool,
 };
@@ -24,7 +25,7 @@ pub async fn ai_chat(
     tools: Option<Vec<AiTool>>,
     max_tokens: Option<u32>,
     temperature: Option<f64>,
-) -> Result<AiMessage, String> {
+) -> AppResult<AiMessage> {
     require_permission(plugin_id.as_deref(), "ai")?;
     info!("[ai_chat] plugin={:?}, messages={}", plugin_id, messages.len());
 
@@ -57,7 +58,7 @@ pub async fn ai_chat_stream(
     max_tokens: Option<u32>,
     temperature: Option<f64>,
     on_event: tauri::ipc::Channel<AiStreamEvent>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     require_permission(plugin_id.as_deref(), "ai")?;
     info!("[ai_chat_stream] plugin={:?}, messages={}", plugin_id, messages.len());
 
@@ -79,7 +80,7 @@ pub async fn ai_chat_stream(
 #[tauri::command]
 pub async fn ai_get_models(
     plugin_id: Option<String>,
-) -> Result<Vec<AiModel>, String> {
+) -> AppResult<Vec<AiModel>> {
     require_permission(plugin_id.as_deref(), "ai")?;
     info!("[ai_get_models] plugin={:?}", plugin_id);
 
@@ -90,7 +91,7 @@ pub async fn ai_get_models(
 ///
 /// @returns AI 配置信息（API Key 已脱敏）
 #[tauri::command]
-pub async fn ai_get_config() -> Result<serde_json::Value, String> {
+pub async fn ai_get_config() -> AppResult<serde_json::Value> {
     Ok(crate::services::ai_service::get_ai_config_safe())
 }
 
@@ -102,7 +103,7 @@ pub async fn ai_get_config() -> Result<serde_json::Value, String> {
 pub async fn ai_abort(
     plugin_id: Option<String>,
     request_id: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "ai")?;
     info!("[ai_abort] plugin={:?}, request_id={}", plugin_id, request_id);
 
@@ -120,7 +121,7 @@ pub async fn ai_image_generate(
     plugin_id: Option<String>,
     prompt: String,
     size: Option<String>,
-) -> Result<serde_json::Value, String> {
+) -> AppResult<serde_json::Value> {
     require_permission(plugin_id.as_deref(), "ai")?;
     info!("[ai_image_generate] plugin={:?}, size={:?}", plugin_id, size);
 

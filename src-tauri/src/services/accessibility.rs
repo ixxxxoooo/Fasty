@@ -5,6 +5,7 @@
 //! 正式版为 Fasty / com.ixxxxoooo.fasty，二者在辅助功能列表中分列，可同时勾选。
 //! @author ixxxxoooo
 
+use crate::error::AppResult;
 use serde::Serialize;
 
 /// 正式版 Bundle ID
@@ -132,7 +133,7 @@ fn read_bundle_id() -> Option<String> {
 }
 
 /// 打开系统「辅助功能」设置页
-pub fn open_accessibility_settings() -> Result<(), String> {
+pub fn open_accessibility_settings() -> AppResult<()> {
     #[cfg(target_os = "macos")]
     {
         // Sequoia / Sonoma 通用 deep link；失败再回退旧路径

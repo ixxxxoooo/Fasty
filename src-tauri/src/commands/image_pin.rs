@@ -1,5 +1,6 @@
 // @author ixxxxoooo
 //! 原生钉图入口：后台解码、主线程 AppKit 面板、OCR 和编辑器安全交接。
+use crate::error::{AppError, AppResult};
 use super::image_assets;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -36,7 +37,7 @@ fn pins() -> &'static Mutex<HashMap<String, PinState>> {
     PINS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn validate(options: &PinOptions) -> Result<(), String> {
+fn validate(options: &PinOptions) -> AppResult<()> {
     if options.path.is_empty()
         || options.path.len() > 4096
         || !std::path::Path::new(&options.path).is_absolute()
@@ -142,7 +143,7 @@ fn default_pin_labels() -> HashMap<String, String> {
 pub async fn open_image_pin_standalone(
     app: tauri::AppHandle,
     path: String,
-) -> Result<String, String> {
+) -> AppResult<String> {
     let options = PinOptions {
         path,
         anchor: None,
@@ -178,7 +179,7 @@ pub async fn open_image_pin(
     window: tauri::WebviewWindow,
     options: PinOptions,
     plugin_id: Option<String>,
-) -> Result<String, String> {
+) -> AppResult<String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "fs.read")?;
     validate(&options)?;
     if options.anchor.is_some() && !window.label().starts_with("screenshot-editor-") {
@@ -212,7 +213,7 @@ async fn open_pin_inner(
     window: Option<tauri::WebviewWindow>,
     id: &str,
     options: PinOptions,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let path = options.path.clone();
     let (snapshot, decoded) = tauri::async_runtime::spawn_blocking(move || {
         let snapshot = image_assets::snapshot_image(std::path::Path::new(&path))?;
@@ -240,7 +241,7 @@ async fn open_pin_inner(
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.run_on_main_thread(move || {
         #[cfg(target_os = "macos")]
-        let result: Result<(), String> = {
+        let result: AppResult<()> = {
             let raw = decoded.0 as *mut c_void;
             std::mem::forget(decoded);
             let source = window
@@ -256,7 +257,7 @@ async fn open_pin_inner(
             }
         };
         #[cfg(not(target_os = "macos"))]
-        let result: Result<(), String> = {
+        let result: AppResult<()> = {
             let _ = window;
             Err("Native pins require macOS".into())
         };
@@ -288,7 +289,7 @@ pub async fn close_image_pin(
     window: tauri::WebviewWindow,
     id: String,
     plugin_id: Option<String>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let state = pins()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -364,7 +365,7 @@ extern "C" fn native_action(id: *const c_char, action: *const c_char) {
     }
 }
 
-async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> Result<(), String> {
+async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> AppResult<()> {
     let source = path.to_path_buf();
     let snapshot =
         tauri::async_runtime::spawn_blocking(move || image_assets::snapshot_image(&source))
@@ -399,7 +400,7 @@ async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> R
         )
     })
     .await
-    .map_err(|e| e.to_string());
+    .map_err(|e| AppError::from(e.to_string()));
     let result = match target {
         Ok(Ok(label)) => {
             if !pins()
@@ -420,7 +421,7 @@ async fn edit_pin(app: &tauri::AppHandle, id: &str, path: &std::path::Path) -> R
                         return if value.get("error").is_none() {
                             Ok(())
                         } else {
-                            Err("Editor failed to load image".to_string())
+                            Err(AppError::from("Editor failed to load image"))
                         };
                     }
                 }

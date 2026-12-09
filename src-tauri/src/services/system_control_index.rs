@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 系统控制搜索索引同步 — 按 disabledCommands 过滤 mainHide 命令
 
+use crate::error::AppResult;
 use crate::services::plugin_manager::get_plugin_manager;
 use crate::services::search_engine::get_search_engine;
 use crate::storage::database;
@@ -90,7 +91,7 @@ pub fn sync_search_index() {
 }
 
 /// 打开 macOS「自动化」隐私设置页
-pub fn open_automation_settings() -> Result<(), String> {
+pub fn open_automation_settings() -> AppResult<()> {
     #[cfg(target_os = "macos")]
     {
         let urls = [

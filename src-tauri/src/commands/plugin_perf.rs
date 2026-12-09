@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 插件性能监控 — 聚合应用窗口、进程树、插件清单与后台任务快照
 
+use crate::error::AppResult;
 use crate::commands::sysmon::{self, ProcessInfo};
 use crate::models::{BackgroundTaskInfo, PluginInfo};
 use crate::services::plugin_manager::get_plugin_manager;
@@ -446,7 +447,7 @@ fn build_plugin_rows(
 
 /// 获取插件性能监控快照（一次拉齐窗口/进程/插件/后台任务）
 #[tauri::command]
-pub async fn get_plugin_perf_snapshot(app: tauri::AppHandle) -> Result<PluginPerfSnapshot, String> {
+pub async fn get_plugin_perf_snapshot(app: tauri::AppHandle) -> AppResult<PluginPerfSnapshot> {
     let windows = collect_windows(&app);
 
     let fasty_processes = tauri::async_runtime::spawn_blocking(collect_fasty_processes)
@@ -519,7 +520,7 @@ pub fn list_app_windows(app: tauri::AppHandle) -> Vec<AppWindowInfo> {
 
 /// 从性能监控强制关闭指定窗口（launcher 除外；Fasty Browser 会清理注册表）
 #[tauri::command]
-pub fn close_app_window(label: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn close_app_window(label: String, app: tauri::AppHandle) -> AppResult<()> {
     let label = label.trim().to_string();
     if label.is_empty() {
         return Err("窗口 label 不能为空".into());
@@ -530,7 +531,7 @@ pub fn close_app_window(label: String, app: tauri::AppHandle) -> Result<(), Stri
 
     let (kind, _) = classify_window(&label);
     if !is_window_closable(&label, &kind) {
-        return Err(format!("窗口不可关闭: {label}"));
+        return Err(format!("窗口不可关闭: {label}").into());
     }
 
     // Fasty Browser / OAuth / Popup：走统一销毁，避免 hide_on_close 只藏不关
@@ -546,7 +547,7 @@ pub fn close_app_window(label: String, app: tauri::AppHandle) -> Result<(), Stri
             .map_err(|e| format!("关闭窗口失败: {e}"))?;
         Ok(())
     } else {
-        Err(format!("窗口不存在: {label}"))
+        Err(format!("窗口不存在: {label}").into())
     }
 }
 

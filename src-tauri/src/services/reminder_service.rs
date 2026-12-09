@@ -3,6 +3,7 @@
 //!
 //! 系统不解读插件业务数据；只执行已注册的 (plugin_id, reminder_id, fire_at, title, body)。
 
+use crate::error::AppResult;
 use crate::services::lock_util::LockRecover;
 use crate::storage::database;
 use serde::{Deserialize, Serialize};
@@ -47,7 +48,7 @@ pub fn schedule(
     fire_at: i64,
     title: &str,
     body: &str,
-) -> Result<(), String> {
+) -> AppResult<()> {
     if plugin_id.trim().is_empty() || reminder_id.trim().is_empty() {
         return Err("pluginId 与 id 不能为空".into());
     }
@@ -73,7 +74,7 @@ pub fn schedule(
 }
 
 /// 取消未触发（或已触发）提醒
-pub fn cancel(plugin_id: &str, reminder_id: &str) -> Result<(), String> {
+pub fn cancel(plugin_id: &str, reminder_id: &str) -> AppResult<()> {
     database::execute(
         "DELETE FROM reminders WHERE plugin_id = ?1 AND reminder_id = ?2",
         &[&plugin_id as &dyn rusqlite::ToSql, &reminder_id],
@@ -83,8 +84,8 @@ pub fn cancel(plugin_id: &str, reminder_id: &str) -> Result<(), String> {
 }
 
 /// 列出当前插件未触发提醒
-pub fn list_pending(plugin_id: &str) -> Result<Vec<ReminderItem>, String> {
-    database::query(
+pub fn list_pending(plugin_id: &str) -> AppResult<Vec<ReminderItem>> {
+    Ok(database::query(
         "SELECT reminder_id, fire_at, title, body FROM reminders
          WHERE plugin_id = ?1 AND fired = 0
          ORDER BY fire_at ASC",
@@ -98,12 +99,12 @@ pub fn list_pending(plugin_id: &str) -> Result<Vec<ReminderItem>, String> {
             })
         },
     )
-    .map_err(|e| format!("查询提醒失败: {e}"))
+    .map_err(|e| format!("查询提醒失败: {e}"))?)
 }
 
 /// 查询到期未触发项
-fn list_due(now_ms: i64) -> Result<Vec<DueReminder>, String> {
-    database::query(
+fn list_due(now_ms: i64) -> AppResult<Vec<DueReminder>> {
+    Ok(database::query(
         "SELECT plugin_id, reminder_id, fire_at, title, body FROM reminders
          WHERE fired = 0 AND fire_at <= ?1
          ORDER BY fire_at ASC
@@ -119,11 +120,11 @@ fn list_due(now_ms: i64) -> Result<Vec<DueReminder>, String> {
             })
         },
     )
-    .map_err(|e| format!("查询到期提醒失败: {e}"))
+    .map_err(|e| format!("查询到期提醒失败: {e}"))?)
 }
 
 /// 标记已触发
-fn mark_fired(plugin_id: &str, reminder_id: &str) -> Result<(), String> {
+fn mark_fired(plugin_id: &str, reminder_id: &str) -> AppResult<()> {
     database::execute(
         "UPDATE reminders SET fired = 1, updated_at = datetime('now')
          WHERE plugin_id = ?1 AND reminder_id = ?2",

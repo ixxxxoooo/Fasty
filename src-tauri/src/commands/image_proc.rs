@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 图片处理 API — 缩放/裁剪/旋转/转格式/水印/信息查询（对标 Sharp）
 
+use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
@@ -22,7 +23,7 @@ pub struct ImageInfo {
 
 /// 获取图片信息
 #[tauri::command]
-pub async fn image_get_info(plugin_id: Option<String>, path: String) -> Result<ImageInfo, String> {
+pub async fn image_get_info(plugin_id: Option<String>, path: String) -> AppResult<ImageInfo> {
     require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let metadata = std::fs::metadata(&path).map_err(|e| format!("读取文件元数据失败: {e}"))?;
@@ -65,9 +66,9 @@ pub async fn image_resize(
     width: u32,
     height: u32,
     maintain_aspect: Option<bool>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let resized = if maintain_aspect.unwrap_or(true) {
             img.resize(width, height, image::imageops::FilterType::Lanczos3)
@@ -79,7 +80,7 @@ pub async fn image_resize(
             .map_err(|e| format!("保存图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("缩放图片任务失败: {e}"))?
+    .map_err(|e| format!("缩放图片任务失败: {e}"))??)
 }
 
 /// 裁剪图片
@@ -99,9 +100,9 @@ pub async fn image_crop(
     y: u32,
     width: u32,
     height: u32,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let mut img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let cropped = img.crop(x, y, width, height);
         cropped
@@ -109,7 +110,7 @@ pub async fn image_crop(
             .map_err(|e| format!("保存裁剪图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("裁剪图片任务失败: {e}"))?
+    .map_err(|e| format!("裁剪图片任务失败: {e}"))??)
 }
 
 /// 旋转图片
@@ -123,9 +124,9 @@ pub async fn image_rotate(
     input_path: String,
     output_path: String,
     degrees: u32,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let rotated = match degrees {
             90 => img.rotate90(),
@@ -138,7 +139,7 @@ pub async fn image_rotate(
             .map_err(|e| format!("保存旋转图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("旋转图片任务失败: {e}"))?
+    .map_err(|e| format!("旋转图片任务失败: {e}"))??)
 }
 
 /// 翻转图片
@@ -152,9 +153,9 @@ pub async fn image_flip(
     input_path: String,
     output_path: String,
     horizontal: bool,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let flipped = if horizontal {
             img.fliph()
@@ -166,7 +167,7 @@ pub async fn image_flip(
             .map_err(|e| format!("保存翻转图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("翻转图片任务失败: {e}"))?
+    .map_err(|e| format!("翻转图片任务失败: {e}"))??)
 }
 
 /// 转换图片格式（通过扩展名自动判断）
@@ -180,7 +181,7 @@ pub async fn image_convert(
     input_path: String,
     output_path: String,
     quality: Option<u8>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
@@ -227,9 +228,9 @@ pub async fn image_watermark(
     text: String,
     position: Option<String>,
     opacity: Option<f64>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let pos = position.unwrap_or_else(|| "bottom-right".into());
         let alpha = opacity.unwrap_or(0.5);
 
@@ -290,7 +291,7 @@ except ImportError:
         Ok(())
     })
     .await
-    .map_err(|e| format!("水印任务失败: {e}"))?
+    .map_err(|e| format!("水印任务失败: {e}"))??)
 }
 
 /// 调整图片亮度/对比度
@@ -306,9 +307,9 @@ pub async fn image_adjust(
     output_path: String,
     brightness: Option<i32>,
     contrast: Option<f32>,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let mut result = img;
 
@@ -328,7 +329,7 @@ pub async fn image_adjust(
             .map_err(|e| format!("保存图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("调整图片任务失败: {e}"))?
+    .map_err(|e| format!("调整图片任务失败: {e}"))??)
 }
 
 /// 模糊图片
@@ -342,9 +343,9 @@ pub async fn image_blur(
     input_path: String,
     output_path: String,
     sigma: f32,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let blurred = img.blur(sigma);
         blurred
@@ -352,7 +353,7 @@ pub async fn image_blur(
             .map_err(|e| format!("保存模糊图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("模糊图片任务失败: {e}"))?
+    .map_err(|e| format!("模糊图片任务失败: {e}"))??)
 }
 
 /// 灰度化图片
@@ -361,14 +362,14 @@ pub async fn image_grayscale(
     plugin_id: Option<String>,
     input_path: String,
     output_path: String,
-) -> Result<(), String> {
+) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "image.process")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
         let gray = img.grayscale();
         gray.save(&output_path)
             .map_err(|e| format!("保存灰度图片失败: {e}"))
     })
     .await
-    .map_err(|e| format!("灰度化任务失败: {e}"))?
+    .map_err(|e| format!("灰度化任务失败: {e}"))??)
 }
