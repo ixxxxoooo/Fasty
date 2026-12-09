@@ -231,6 +231,12 @@
   overflow-y: auto;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
 }
+.result-text {
+  /* 识别结果必须可划选、可复制 */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .result-text::selection {
   background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }

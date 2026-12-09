@@ -170,19 +170,6 @@
   border-top: 1px dashed var(--color-border-light);
   background: color-mix(in srgb, var(--color-bg-primary) 60%, transparent);
 }
-.reasoning-content::-webkit-scrollbar {
-  width: 4px;
-}
-.reasoning-content::-webkit-scrollbar-track {
-  background: transparent;
-}
-.reasoning-content::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 2px;
-}
-.reasoning-content::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-tertiary);
-}
 
 .message-actions {
   display: flex;

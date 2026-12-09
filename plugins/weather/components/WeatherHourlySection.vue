@@ -65,13 +65,6 @@ const { t } = useI18n();
   overflow-x: auto;
   padding-bottom: 4px;
 }
-.hourly-scroll-container::-webkit-scrollbar {
-  height: 4px;
-}
-.hourly-scroll-container::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 4px;
-}
 .hourly-item {
   display: flex;
   flex-direction: column;

@@ -317,35 +317,9 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* 抽屉在尺寸不足时的优雅细胶囊滚动条 */
-.settings-body::-webkit-scrollbar {
-  width: 4px;
-}
-
-.settings-body::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.settings-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 4px;
-}
-
-.settings-body::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
 /* 复古奶油米白主题下的适配 */
 .theme-vintage-cream .settings-head {
   border-bottom-color: rgba(0, 0, 0, 0.06);
-}
-
-.theme-vintage-cream .settings-body::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.16);
-}
-
-.theme-vintage-cream .settings-body::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.3);
 }
 
 /* 迷你模式下的抽屉紧凑适配 */

@@ -287,6 +287,15 @@ function handleFileClick(file: FileResult) {
         v-for="(item, index) in results"
         :key="item.id"
         :ref="(el) => (itemRefs[index] = el as HTMLElement | null)"
+        v-memo="[
+          index,
+          index === selectedIndex,
+          item.title,
+          item.subtitle,
+          item.icon,
+          itemLabels[index],
+          iconCache.get(item.subtitle),
+        ]"
         :class="cn('result-item', { selected: index === selectedIndex })"
         @click="handleClick(item, index)"
       >

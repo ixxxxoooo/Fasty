@@ -2,7 +2,7 @@
 // Launcher 文件搜索 — 防抖查询与结果管理
 
 import type { FileResult } from '@/types';
-import { computed, ref, watch } from 'vue';
+import { computed, shallowRef, watch } from 'vue';
 import { searchFiles } from '@/services/tauri';
 import { useSearchStore } from '@/stores/search';
 import { useSettingsStore } from '@/stores/settings';
@@ -17,7 +17,7 @@ export function useLauncherFileSearch() {
   const searchStore = useSearchStore();
   const settingsStore = useSettingsStore();
 
-  const fileResults = ref<FileResult[]>([]);
+  const fileResults = shallowRef<FileResult[]>([]);
 
   /** 文件搜索防抖定时器 */
   let fileSearchTimer: ReturnType<typeof setTimeout> | null = null;

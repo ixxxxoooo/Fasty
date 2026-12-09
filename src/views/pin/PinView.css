@@ -199,6 +199,10 @@
   font-family: 'SF Mono', Menlo, monospace;
   font-size: 11px;
   line-height: 1.5;
+  /* 父级 user-select: none 会被继承，OCR 结果需明确支持划选与复制 */
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
 }
 
 .fade-enter-active,

@@ -2,38 +2,6 @@
   flex: 1;
   overflow-y: auto;
   padding: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s ease;
-}
-
-.search-results.is-scrolling,
-.search-results:hover {
-  scrollbar-color: rgba(140, 140, 140, 0.4) transparent;
-}
-
-/* WebKit 滚动条平滑自动隐藏 */
-.search-results::-webkit-scrollbar {
-  width: 6px;
-}
-
-.search-results::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.search-results::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 9999px;
-  transition: background-color 0.3s ease;
-}
-
-.search-results.is-scrolling::-webkit-scrollbar-thumb,
-.search-results:hover::-webkit-scrollbar-thumb {
-  background: rgba(140, 140, 140, 0.4);
-}
-
-.search-results::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 140, 140, 0.7);
 }
 
 .section-label {

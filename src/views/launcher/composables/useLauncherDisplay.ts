@@ -4,7 +4,7 @@
 import type { ComputedRef, Ref } from 'vue';
 import type { PastedImageData } from '@/components/search/SearchInput.vue';
 import type { SearchItem } from '@/types';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { getDefaultPluginItems } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
@@ -33,7 +33,7 @@ export function useLauncherDisplay(options: UseLauncherDisplayOptions) {
   const visibleCount = ref(DEFAULT_VISIBLE_COUNT);
 
   /** 后端已过滤的默认插件列表（内置 + 已启用） */
-  const defaultPluginItems = ref<SearchItem[]>(readCachedDefaultItems() ?? []);
+  const defaultPluginItems = shallowRef<SearchItem[]>(readCachedDefaultItems() ?? []);
 
   /** 默认列表是否仍在首次加载（无缓存时展示骨架，避免空白感） */
   const isListLoading = ref(false);

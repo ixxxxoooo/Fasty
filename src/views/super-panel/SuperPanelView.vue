@@ -301,24 +301,9 @@ useSuperPanelLifecycle({
   overflow-y: auto;
   overflow-x: hidden;
   max-height: 620px;
-  scrollbar-width: thin;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
   animation: sp-fade-in 0.1s ease-out;
   user-select: none;
-}
-
-.super-panel-root::-webkit-scrollbar {
-  width: 4px;
-}
-.super-panel-root::-webkit-scrollbar-thumb {
-  background: rgba(120, 120, 128, 0.25);
-  border-radius: 4px;
-}
-.super-panel-root::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 120, 128, 0.4);
-}
-.super-panel-root::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 @keyframes sp-fade-in {
@@ -390,13 +375,7 @@ useSuperPanelLifecycle({
   border-color: rgba(255, 255, 255, 0.12);
   color: #f5f5f7;
 }
-:root.dark .super-panel-root::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-}
-:root.dark .super-panel-root::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-:root.dark .sp-footer {
+:root.dark :root.dark :root.dark .sp-footer {
   border-color: rgba(255, 255, 255, 0.08);
 }
 :root.dark .sp-hint,
