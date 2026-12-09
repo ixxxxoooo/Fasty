@@ -13,6 +13,7 @@ pub mod input;
 pub mod media;
 pub mod plugin;
 pub mod plugin_perf;
+pub mod registry;
 pub mod reminder;
 pub mod screen;
 pub mod screenshot;

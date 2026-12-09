@@ -228,7 +228,7 @@ pub async fn browser_open(
                     } else {
                         "ai-portal".to_string()
                     };
-                    crate::show_window(&app_nav);
+                    crate::app::window::show_window(&app_nav);
                     let nav_payload = format!("plugin:{target_plugin}:settings");
                     let _ = app_nav.emit_to("launcher", "navigate", nav_payload);
                     return false;

@@ -294,7 +294,7 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
                             log::warn!("[system-control] 发送失败通知失败: {ne}");
                         }
                         // 失败时重新显示主窗，避免静默失败
-                        crate::show_window(&app_clone);
+                        crate::app::window::show_window(&app_clone);
                     }
                 }
             });
@@ -309,7 +309,7 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
             "Fasty".into(),
             format!("插件「{plugin_id}」未启用，快捷键无法打开"),
         );
-        crate::show_window(app);
+        crate::app::window::show_window(app);
         return;
     }
 
@@ -363,7 +363,7 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
     std::thread::spawn(move || {
         // 主窗口已改为实色打底，无需久等；最长 80ms 兜底，收到就绪信号则立即 show
         wait_for_launcher_ui_ready(80);
-        crate::show_window(&app_clone);
+        crate::app::window::show_window(&app_clone);
     });
 }
 
@@ -414,7 +414,7 @@ fn register_shortcut(
                 return;
             }
             match &handler_owner {
-                ShortcutOwner::LauncherToggle => crate::toggle_window(app),
+                ShortcutOwner::LauncherToggle => crate::app::window::toggle_window(app),
                 ShortcutOwner::OpenPlugin { plugin_id, command } => {
                     open_plugin(app, plugin_id, command)
                 }
@@ -1012,7 +1012,7 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) -> (f64, f64, &'stat
             Err(e) => {
                 log::error!("创建超级面板窗口失败: {e}");
                 // fallback: 使用 launcher 窗口
-                crate::show_window(app);
+                crate::app::window::show_window(app);
             }
         }
     }

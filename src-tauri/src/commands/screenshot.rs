@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
-use crate::point_in_monitor;
+use crate::app::window::point_in_monitor;
 use crate::services::permission_guard::require_permission;
 use tauri::{Manager, Emitter};
 use base64::Engine;
