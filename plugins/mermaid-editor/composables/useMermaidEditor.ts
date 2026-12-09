@@ -7,7 +7,13 @@ import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from '
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-import { buildAiSystemPrompt, extractMermaidCode, looksLikeMermaid, sanitizeAiMermaidReply } from '../mermaidUtils';
+import {
+  buildAiSystemPrompt,
+  extractMermaidCode,
+  looksLikeMermaid,
+  sanitizeAiMermaidReply,
+  sanitizeMermaidSvg,
+} from '../mermaidUtils';
 import { MERMAID_TEMPLATES } from '../templates';
 import { useMermaidExport } from './useMermaidExport';
 
@@ -129,7 +135,7 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
     }
     mermaid.initialize({
       startOnLoad: false,
-      securityLevel: 'loose',
+      securityLevel: 'strict',
       theme: dark ? 'dark' : 'default',
       fontFamily: 'var(--font-sans, -apple-system, BlinkMacSystemFont, sans-serif)',
     });
@@ -162,7 +168,7 @@ export function useMermaidEditor(): UseMermaidEditorReturn {
       const { svg } = await mermaid!.render(id, src);
       if (seq !== renderSeq)
         return;
-      svgHtml.value = svg;
+      svgHtml.value = sanitizeMermaidSvg(svg);
       renderError.value = '';
     }
     catch (e: unknown) {

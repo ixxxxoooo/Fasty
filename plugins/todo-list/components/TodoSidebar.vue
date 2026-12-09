@@ -3,9 +3,9 @@
 <script setup lang="ts">
 import type { TodoNavItem, TodoNavKey } from '../types';
 import { CheckCircle2, Circle, Clock, Folder, Plus } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
-defineProps<{
+const props = defineProps<{
   items: TodoNavItem[]
   activeNav: TodoNavKey
   creatingGroup: boolean
@@ -19,6 +19,11 @@ const emit = defineEmits<{
   'confirmCreate': []
   'cancelCreate': []
 }>();
+
+/** 智能列表（非分组） */
+const smartItems = computed(() => props.items.filter(i => !i.isGroup));
+/** 自定义分组 */
+const groupItems = computed(() => props.items.filter(i => i.isGroup));
 
 const groupNameEl = ref<HTMLInputElement | null>(null);
 
@@ -42,7 +47,7 @@ function smartIcon(key: TodoNavKey) {
   <aside class="todo-sidebar">
     <div class="sidebar-section">
       <button
-        v-for="item in items.filter((i) => !i.isGroup)"
+        v-for="item in smartItems"
         :key="item.key"
         type="button"
         class="nav-item"
@@ -78,7 +83,7 @@ function smartIcon(key: TodoNavKey) {
       </div>
 
       <button
-        v-for="item in items.filter((i) => i.isGroup)"
+        v-for="item in groupItems"
         :key="item.key"
         type="button"
         class="nav-item"

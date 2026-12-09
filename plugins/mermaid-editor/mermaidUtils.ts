@@ -3,6 +3,21 @@
  * Mermaid 工具函数 — 检测、清洗、导出
  */
 
+import DOMPurify from 'dompurify';
+
+/**
+ * 净化 Mermaid 渲染出的 SVG，避免通过 v-html 注入脚本 / 事件属性
+ *
+ * 保留 mermaid 依赖的 foreignObject（HTML 标签）与内联 style，剔除 script、事件处理器与 javascript: 链接。
+ */
+export function sanitizeMermaidSvg(svg: string): string {
+  return DOMPurify.sanitize(svg, {
+    USE_PROFILES: { svg: true, svgFilters: true, html: true },
+    ADD_TAGS: ['foreignObject'],
+    HTML_INTEGRATION_POINTS: { foreignobject: true },
+  }) as string;
+}
+
 /** 常见 Mermaid 图类型起始关键字 */
 const MERMAID_KEYWORDS = [
   'flowchart',
