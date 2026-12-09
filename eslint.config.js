@@ -13,6 +13,7 @@ export default antfu(
       'coverage/**',
       'public/**', // gen-sdk.ts 生成的 fasty-sdk.js
       'src-tauri/**', // Rust 后端由 cargo/clippy 校验
+      'prototype/**', // 纯静态设计原型（非产品代码）
       '.specstory/**', // 历史设计文档快照
       '.opencode/**',
       '**/*.md', // 文档内代码块不参与 lint

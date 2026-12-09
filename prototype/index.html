@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- @author ixxxxoooo -->
+<!-- Fasty 设计原型：纯静态、可交互，用于评审三套视觉方向（无需构建） -->
+<html lang="zh-CN" data-design="native" data-theme="light" data-motion="subtle" data-density="normal">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fasty · 设计原型</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="wallpaper" aria-hidden="true">
+      <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+    </div>
+
+    <!-- 原型控制台：不属于被评审的界面，样式独立于三套设计方案 -->
+    <header class="pb">
+      <div class="pb-brand"><span class="pb-logo">F</span><b>Fasty</b><em>设计原型</em></div>
+      <div class="pb-group" data-group="design"></div>
+      <div class="pb-group" data-group="theme"></div>
+      <div class="pb-group" data-group="motion"></div>
+      <div class="pb-group" data-group="density"></div>
+      <div class="pb-group pb-accents" data-group="accent"></div>
+      <div class="pb-spacer"></div>
+      <button class="pb-btn" id="pb-reset" type="button">重置</button>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="页面"></nav>
+
+    <main class="stage" id="stage"></main>
+
+    <div class="pb-hint" id="pb-hint"></div>
+    <div id="overlay-root"></div>
+    <div id="toast-root" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
