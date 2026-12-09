@@ -2,6 +2,7 @@
 /* Fasty 设计原型脚本：纯原生 JS，无依赖。负责控制台、五个页面的交互与状态 */
 (function () {
   'use strict';
+  const FP = window.FP;
 
   /* ═════════ 工具 ═════════ */
   const $ = (s, r = document) => r.querySelector(s);
@@ -59,7 +60,7 @@
     layers: '<path d="m12 2 10 6-10 6L2 8Z"/><path d="m2 16 10 6 10-6"/>',
     cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>',
   };
-  const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ''}</svg>`;
+  const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || FP.GLYPHS[n] || ''}</svg>`;
 
   /* ═════════ 全局状态 ═════════ */
   const DESIGNS = [
@@ -128,8 +129,10 @@
   };
   const TABS = [
     ['launcher', 'search', '启动器'],
+    ['plugins', 'layers', '插件'],
+    ['icons', 'sparkles', '图标'],
+    ['tray', 'grid', '托盘'],
     ['settings', 'settings', '设置'],
-    ['plugin', 'braces', '插件'],
     ['super', 'zap', '超级面板'],
     ['components', 'layers', '组件库'],
   ];
@@ -151,13 +154,16 @@
       ([id, i, l]) =>
         `<button type="button" class="${state.tab === id ? 'on' : ''}" data-act="tab" data-v="${id}">${ic(i)}${l}</button>`,
     ).join('');
+    $('.pb-logo').innerHTML = FP.appIcon(FP.IC.variant, 22, FP.IC.mode);
     const desc = DESIGNS.find((d) => d[0] === state.design)[2];
     $('#pb-hint').textContent = `${desc}　｜　${HINTS[state.tab]}`;
   }
   const HINTS = {
     launcher: '↑↓ 选择 · ↵ 打开 · ⌘K 操作面板 · 右键菜单 · 试试输入 12*8',
     settings: '切换左侧分区 · 点开关 / 下拉 / 快捷键录制 · 在「外观」里换主题',
-    plugin: '实时 JSON 格式化 · 待办可增删勾选 · 右上角切换插件',
+    plugins: '42 个插件的独立界面 · 点卡片进入 · 再点一次「插件」标签返回',
+    icons: '应用图标三选一 · 插件图标随设计方向 / 强调色联动 · 点图标复制标识',
+    tray: '点菜单栏托盘图标开合菜单 · 切换「经典菜单 / 信息面板」与图标状态',
     super: '切换文本 / 文件 / 工具三种情境 · ↑↓ 选择 · ↵ 执行',
     components: '所有基础组件的统一展示 · 右键灰色区域试菜单',
   };
@@ -233,17 +239,19 @@
       h: 250,
     },
   ];
-  const PLUGINS = [
-    { id: 'json', type: 'plugin', title: 'JSON 格式化', sub: '格式化、压缩与校验 JSON', icon: 'braces', h: 265 },
-    { id: 'todo', type: 'plugin', title: '待办事项', sub: '轻量清单，随手记录', icon: 'listcheck', h: 150 },
-    { id: 'calc', type: 'plugin', title: '计算器', sub: '表达式与单位换算', icon: 'calc', h: 30 },
-    { id: 'clip', type: 'plugin', title: '剪贴板历史', sub: '搜索与回贴最近复制的内容', icon: 'clipboard', h: 190 },
-    { id: 'weather', type: 'plugin', title: '天气', sub: '杭州 · 多云 22°C', icon: 'cloud', h: 200 },
-    { id: 'trans', type: 'plugin', title: '翻译', sub: '中英互译，支持划词', icon: 'languages', h: 285 },
-    { id: 'color', type: 'plugin', title: '取色器', sub: '屏幕取色并复制色值', icon: 'palette', h: 335 },
-  ];
+  const PLUGINS = FP.PLUGINS.map((p) => ({ id: p.id, type: 'plugin', title: p.name, sub: p.desc, icon: p.id, h: p.h }));
   const ALL = [...APPS, ...PLUGINS];
-  const RECENT_IDS = ['json', 'todo', 'safari', 'calc'];
+  const RECENT_IDS = ['json-formatter', 'todo-list', 'safari', 'translator'];
+  const FEATURED_IDS = [
+    'clipboard-history',
+    'screenshot',
+    'weather',
+    'ai-chat',
+    'calc-pad',
+    'unit-convert',
+    'color-compare',
+    'system-info',
+  ];
   const TYPE_LABEL = { app: '应用', plugin: '插件', calc: '计算' };
   const AP_ACTIONS = [
     { id: 'open', icon: 'external', label: '打开', kbd: '↵' },
@@ -308,7 +316,7 @@
     return [
       { label: '已固定', items: pinned },
       { label: '最近使用', items: recent },
-      { label: '插件', items: rest('plugin') },
+      { label: '常用插件', items: rest('plugin').filter((i) => FEATURED_IDS.includes(i.id)) },
       { label: '应用', items: rest('app') },
     ].filter((g) => g.items.length);
   }
@@ -322,7 +330,7 @@
   }
   function rowHtml(it, i, animate) {
     return `<div class="row${i === L.sel ? ' sel' : ''}${animate ? ' enter' : ''}" data-act="open" data-i="${i}" style="--h:${it.h};--i:${Math.min(i, 12)}">
-      <span class="tile${it.type === 'app' ? ' app' : ''}">${ic(it.icon)}</span>
+      ${it.type === 'plugin' ? FP.pi(it.id, 32) : `<span class="tile${it.type === 'app' ? ' app' : ''}">${ic(it.icon)}</span>`}
       <span class="meta"><span class="title">${highlight(it.title, it.type === 'calc' ? '' : L.q)}</span><span class="sub">${esc(it.sub)}</span></span>
       <span class="tag">${TYPE_LABEL[it.type]}</span><span class="kbd go">${ic('enter')}</span></div>`;
   }
@@ -363,9 +371,8 @@
     if (it.type === 'calc') {
       copyText(it.val);
       toast(`已复制结果 ${it.val}`);
-    } else if (it.id === 'json' || it.id === 'todo') {
-      P.which = it.id;
-      setTab('plugin');
+    } else if (it.type === 'plugin') {
+      FP.openPlugin(it.id);
     } else {
       toast(`已打开「${it.title}」`);
     }
@@ -625,102 +632,6 @@
     render(true);
   }
 
-  /* ═════════ 页面三：插件（JSON / 待办） ═════════ */
-  const P = { which: 'json' };
-  const J = {
-    text: '{"name":"Fasty","version":"0.9.0","features":["launcher","plugins","clipboard"],"settings":{"theme":"auto","blur":true,"opacity":0.85},"tags":null}',
-    indent: 2,
-    mode: 'pretty',
-  };
-  const T = {
-    filter: '',
-    items: [
-      { id: 1, t: '评审三套设计方向', done: false },
-      { id: 2, t: '确定强调色与圆角体系', done: false },
-      { id: 3, t: '补齐深色模式对比度', done: true },
-      { id: 4, t: '更新 ui-guidelines 文档', done: false },
-    ],
-    next: 5,
-  };
-
-  function colorJson(raw) {
-    const re = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
-    let out = '';
-    let last = 0;
-    for (const m of raw.matchAll(re)) {
-      out += esc(raw.slice(last, m.index));
-      const cls = m[1] ? (m[2] ? 'j-k' : 'j-s') : m[3] ? 'j-b' : 'j-n';
-      out += `<span class="${cls}">${esc(m[1] ? m[1] : m[0])}</span>${m[2] ? esc(m[2]) : ''}`;
-      last = m.index + m[0].length;
-    }
-    return out + esc(raw.slice(last));
-  }
-  function renderJson() {
-    const out = $('#json-out');
-    const pill = $('#json-pill');
-    if (!out) return;
-    try {
-      const v = JSON.parse(J.text);
-      out.className = '';
-      out.innerHTML = colorJson(J.mode === 'pretty' ? JSON.stringify(v, null, J.indent) : JSON.stringify(v));
-      pill.className = 'pill-state';
-      pill.innerHTML = `${ic('check')}有效 JSON`;
-    } catch (e) {
-      out.className = 'err';
-      out.textContent = e instanceof Error ? e.message : String(e);
-      pill.className = 'pill-state bad';
-      pill.innerHTML = `${ic('x')}无效`;
-    }
-  }
-  function jsonBody() {
-    return `<div class="toolbar"><div class="seg">${[2, 4].map((n) => `<button type="button" class="${J.indent === n ? 'on' : ''}" data-act="json-indent" data-v="${n}">${n} 空格</button>`).join('')}</div>
-      <button type="button" class="btn primary" data-act="json-mode" data-v="pretty">格式化</button><button type="button" class="btn" data-act="json-mode" data-v="min">压缩</button>
-      <button type="button" class="btn" data-act="json-copy">${ic('copy')}复制结果</button><button type="button" class="btn ghost" data-act="json-clear">清空</button><span style="flex:1"></span><span id="json-pill" class="pill-state"></span></div>
-      <div class="panes"><div class="pane"><div class="pane-label">输入</div><textarea id="json-in" spellcheck="false" placeholder="在此粘贴 JSON…">${esc(J.text)}</textarea></div>
-      <div class="pane"><div class="pane-label">输出</div><pre id="json-out"></pre></div></div>`;
-  }
-  function todoBody() {
-    return `<div class="todo"><div class="todo-add"><input class="inp" id="todo-in" placeholder="添加待办，回车确认…" autocomplete="off" /><button type="button" class="btn primary" data-act="todo-add">${ic('plus')}添加</button></div>
-      <div class="todo-list" id="todo-list"></div><div class="todo-stats" id="todo-stats"></div></div>`;
-  }
-  function renderTodo() {
-    const list = $('#todo-list');
-    if (!list) return;
-    const q = T.filter.trim().toLowerCase();
-    const shown = T.items.filter((i) => !q || i.t.toLowerCase().includes(q));
-    list.innerHTML = shown.length
-      ? shown
-          .map(
-            (i) =>
-              `<div class="todo-item${i.done ? ' done' : ''}"><label class="chk"><input type="checkbox" data-act="todo-tgl" data-v="${i.id}" ${i.done ? 'checked' : ''} /><i>${ic('check')}</i></label><span class="txt">${esc(i.t)}</span><button type="button" class="ibtn del" data-act="todo-del" data-v="${i.id}" data-tip="删除">${ic('trash')}</button></div>`,
-          )
-          .join('')
-      : `<div class="empty">${ic('listcheck')}<span>${q ? '没有匹配的待办' : '全部完成，真棒！'}</span></div>`;
-    const done = T.items.filter((i) => i.done).length;
-    const pct = T.items.length ? Math.round((done / T.items.length) * 100) : 0;
-    $('#todo-stats').innerHTML =
-      `<span>${T.items.length - done} 项待办 · 已完成 ${done}</span><div class="prog" style="width:140px;--p:${pct}%"><i></i></div>`;
-  }
-  function pluginHtml() {
-    const isJson = P.which === 'json';
-    return `<section class="win"><div class="ph"><button type="button" class="ibtn" data-act="tab" data-v="launcher" data-tip="返回">${ic('back')}</button><h1>${isJson ? 'JSON 格式化' : '待办事项'}</h1>
-      ${isJson ? '<span style="flex:1"></span>' : `<label class="sub-in">${ic('search')}<input id="todo-filter" placeholder="过滤待办" autocomplete="off" value="${esc(T.filter)}" /></label>`}
-      <div class="seg"><button type="button" class="${isJson ? 'on' : ''}" data-act="plugin-sw" data-v="json">JSON</button><button type="button" class="${isJson ? '' : 'on'}" data-act="plugin-sw" data-v="todo">待办</button></div>
-      <button type="button" class="ibtn" data-act="toast" data-v="已固定窗口" data-tip="固定">${ic('pin')}</button></div>
-      <div class="pbody">${isJson ? jsonBody() : todoBody()}</div></section>`;
-  }
-  function pluginKey(e) {
-    if (e.target.id === 'todo-in' && e.key === 'Enter') addTodo();
-  }
-  function addTodo() {
-    const el = $('#todo-in');
-    const t = el.value.trim();
-    if (!t) return toast('请先输入内容');
-    T.items.unshift({ id: T.next++, t, done: false });
-    el.value = '';
-    renderTodo();
-  }
-
   /* ═════════ 页面四：超级面板 ═════════ */
   const S = { mode: 'text', sel: 0 };
   const SP_ITEMS = {
@@ -826,24 +737,21 @@
       key: launcherKey,
     },
     settings: { html: settingsHtml },
-    plugin: {
-      html: pluginHtml,
-      after: () => {
-        renderJson();
-        renderTodo();
-      },
-      key: pluginKey,
-    },
     super: { html: superHtml, key: superKey },
     components: { html: componentsHtml },
+    ...FP.screens,
   };
+  let renderedTab = null;
   function render(still = false) {
     stage.toggleAttribute('data-still', still);
     const s = SCREENS[state.tab];
-    stage.innerHTML = s.html();
+    if (still && renderedTab === state.tab && stage.firstElementChild) FP.patchInner(stage, s.html());
+    else stage.innerHTML = s.html();
+    renderedTab = state.tab;
     s.after?.();
   }
   function setTab(t) {
+    if (t !== state.tab || t !== 'plugins') FP.host.stop();
     state.tab = t;
     closeCtx();
     closeDialog();
@@ -862,7 +770,15 @@
   /* ═════════ 事件委托 ═════════ */
   const ACTS = {
     set: (el) => setState(el.dataset.k, el.dataset.v),
-    tab: (el) => setTab(el.dataset.v),
+    tab: (el) => {
+      if (el.dataset.v === 'plugins' && state.tab === 'plugins') {
+        FP.host.stop();
+        FP.PC.open = null;
+        return render(false);
+      }
+      setTab(el.dataset.v);
+    },
+    ...FP.acts,
     toast: (el) => toast(el.dataset.v),
     nav: (el) => {
       ST.sec = el.dataset.v;
@@ -923,43 +839,6 @@
       closeDialog();
       toast('已清空剪贴板历史');
     },
-    'plugin-sw': (el) => {
-      P.which = el.dataset.v;
-      render(false);
-    },
-    'json-indent': (el) => {
-      J.indent = Number(el.dataset.v);
-      J.mode = 'pretty';
-      render(true);
-    },
-    'json-mode': (el) => {
-      J.mode = el.dataset.v;
-      renderJson();
-    },
-    'json-copy': (el) => {
-      copyText($('#json-out').textContent);
-      el.classList.add('copied');
-      el.lastChild.textContent = '已复制';
-      setTimeout(() => {
-        el.classList.remove('copied');
-        el.lastChild.textContent = '复制结果';
-      }, 1400);
-    },
-    'json-clear': () => {
-      J.text = '';
-      $('#json-in').value = '';
-      renderJson();
-    },
-    'todo-add': addTodo,
-    'todo-tgl': (el) => {
-      const i = T.items.find((x) => x.id === Number(el.dataset.v));
-      if (i) i.done = el.checked;
-      renderTodo();
-    },
-    'todo-del': (el) => {
-      T.items = T.items.filter((x) => x.id !== Number(el.dataset.v));
-      renderTodo();
-    },
     'sp-mode': (el) => {
       S.mode = el.dataset.v;
       S.sel = 0;
@@ -1002,14 +881,6 @@
       L.apSel = 0;
       renderApList();
     },
-    'json-in': (el) => {
-      J.text = el.value;
-      renderJson();
-    },
-    'todo-filter': (el) => {
-      T.filter = el.value;
-      renderTodo();
-    },
   };
 
   document.addEventListener('click', (e) => {
@@ -1022,14 +893,20 @@
     }
     const el = t.closest('[data-act]');
     if (el && el.tagName !== 'INPUT') ACTS[el.dataset.act]?.(el, e);
+    const pa = t.closest('[data-pa]');
+    if (pa && pa.tagName !== 'INPUT') FP.host.act(pa, e);
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el instanceof HTMLInputElement && el.dataset.act) ACTS[el.dataset.act]?.(el, e);
+    if (el instanceof HTMLInputElement && el.dataset.pa) FP.host.act(el, e);
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
-    if (el instanceof HTMLElement && INPUTS[el.id]) INPUTS[el.id](el);
+    if (!(el instanceof HTMLElement)) return;
+    if (el.dataset.pi) FP.host.input(el);
+    else if (el.dataset.in && FP.inputs[el.dataset.in]) FP.inputs[el.dataset.in](el);
+    else if (INPUTS[el.id]) INPUTS[el.id](el);
   });
   // 与正式应用一致：禁用浏览器默认右键，仅在行 / 演示区显示自定义菜单
   document.addEventListener('contextmenu', (e) => {
@@ -1064,6 +941,9 @@
     }
     SCREENS[state.tab].key?.(e);
   });
+  document.addEventListener('keydown', (e) => {
+    if (state.tab === 'plugins' && FP.PC.open && e.target instanceof HTMLElement && e.target.dataset.pi) FP.host.key(e);
+  });
   $('#pb-reset').addEventListener('click', () => {
     state = { ...DEFAULTS, tab: state.tab };
     applyState();
@@ -1071,6 +951,9 @@
     render(true);
     toast('已重置为默认设计');
   });
+
+  /* ═════════ 暴露给插件 / 页面模块的核心能力 ═════════ */
+  FP.core = { ic, esc, toast, copyText, render, renderControls, setTab, setState };
 
   /* ═════════ 启动 ═════════ */
   applyState();
