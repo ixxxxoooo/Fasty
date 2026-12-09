@@ -72,9 +72,9 @@ pub fn sync_search_index() {
     }
 
     let mut manifest = plugin.manifest.clone();
-    manifest.features.retain(|f| {
-        f.code == OPEN_CODE || !disabled.contains(&f.code)
-    });
+    manifest
+        .features
+        .retain(|f| f.code == OPEN_CODE || !disabled.contains(&f.code));
 
     let engine = get_search_engine();
     match engine.write() {

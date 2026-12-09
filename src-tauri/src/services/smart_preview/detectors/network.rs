@@ -95,9 +95,9 @@ mod tests {
     fn test_detect_url_http() {
         let previews = detect("http://insecure.example.com");
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::Url { protocol, .. } if protocol == "http")
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::Url { protocol, .. } if protocol == "http")),
             "http 协议应被正确识别"
         );
     }
@@ -106,7 +106,9 @@ mod tests {
     fn test_detect_url_no_match_plain_domain() {
         // 无协议前缀的域名不识别为 URL
         let previews = detect("example.com");
-        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::Url { .. })));
+        assert!(!previews
+            .iter()
+            .any(|p| matches!(p, SmartPreview::Url { .. })));
     }
 
     #[test]
@@ -124,16 +126,18 @@ mod tests {
     fn test_detect_email_not_plain() {
         // 非邮箱不应产生 Email 类型
         let previews = detect("not-an-email");
-        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::Email { .. })));
+        assert!(!previews
+            .iter()
+            .any(|p| matches!(p, SmartPreview::Email { .. })));
     }
 
     #[test]
     fn test_detect_ipv4() {
         let previews = detect("192.168.1.1");
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::IpAddress { version, .. } if version == "IPv4")
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::IpAddress { version, .. } if version == "IPv4")),
             "应识别为 IPv4 地址"
         );
     }

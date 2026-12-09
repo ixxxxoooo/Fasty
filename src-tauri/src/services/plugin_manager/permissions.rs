@@ -1,9 +1,9 @@
 // @author ygw
 //! 插件权限检查与全局初始化
 
-use crate::services::lock_util::LockRecover;
 use super::get_plugin_manager;
 use crate::models::PluginManifest;
+use crate::services::lock_util::LockRecover;
 use crate::services::search_engine::{get_search_engine, register_settings_item};
 
 /// 判断插件当前是否启用且已安装（用于全局快捷键触发时决定是否跳转）

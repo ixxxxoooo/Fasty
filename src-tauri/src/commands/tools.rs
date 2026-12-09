@@ -22,31 +22,6 @@ pub async fn minify_json(input: String) -> ToolResult {
         .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
 }
 
-/// 时间戳转日期
-#[tauri::command]
-pub async fn timestamp_to_date(timestamp: i64, format: Option<String>) -> ToolResult {
-    let format = format.unwrap_or_else(|| "%Y-%m-%d %H:%M:%S".to_string());
-    tokio::task::spawn_blocking(move || tools_service::timestamp_to_date(timestamp, &format))
-        .await
-        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
-}
-
-/// 日期转时间戳
-#[tauri::command]
-pub async fn date_to_timestamp(date_str: String) -> ToolResult {
-    tokio::task::spawn_blocking(move || tools_service::date_to_timestamp(&date_str))
-        .await
-        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
-}
-
-/// 获取当前时间戳
-#[tauri::command]
-pub async fn get_current_timestamp() -> ToolResult {
-    tokio::task::spawn_blocking(tools_service::get_current_timestamp)
-        .await
-        .unwrap_or_else(|e| ToolResult::err(format!("线程异常: {e}")))
-}
-
 /// 计算数学表达式
 #[tauri::command]
 pub async fn calculate(expression: String) -> ToolResult {
@@ -89,8 +64,7 @@ pub async fn convert_all(
 ) -> Option<crate::services::unit_convert::ConvertAllResult> {
     let rates = if category == "currency" {
         crate::services::exchange_rates::ensure().await
-    }
-    else {
+    } else {
         spawn_rates_refresh();
         crate::services::exchange_rates::cached_or_static()
     };
@@ -139,8 +113,11 @@ pub struct WordDefinitionResult {
 /// 快速查词（离线优先，极高响应速度）
 #[tauri::command]
 pub async fn dict_lookup(word: String) -> AppResult<Option<WordDefinitionResult>> {
-    if let Some(entry) = tokio::task::spawn_blocking(move || crate::services::dictionary::lookup(&word))
-        .await.map_err(|e| format!("Dictionary task failed: {e}"))? {
+    if let Some(entry) =
+        tokio::task::spawn_blocking(move || crate::services::dictionary::lookup(&word))
+            .await
+            .map_err(|e| format!("Dictionary task failed: {e}"))?
+    {
         return Ok(Some(WordDefinitionResult {
             word: entry.word,
             phonetic: entry.phonetic,
@@ -157,8 +134,10 @@ pub async fn dict_search(
     limit: Option<usize>,
 ) -> AppResult<Vec<WordDefinitionResult>> {
     let max_count = limit.unwrap_or(20).clamp(1, 100);
-    let list = tokio::task::spawn_blocking(move || crate::services::dictionary::search(&query, max_count))
-        .await.map_err(|e| format!("Dictionary task failed: {e}"))?;
+    let list =
+        tokio::task::spawn_blocking(move || crate::services::dictionary::search(&query, max_count))
+            .await
+            .map_err(|e| format!("Dictionary task failed: {e}"))?;
     let results = list
         .into_iter()
         .map(|entry| WordDefinitionResult {
@@ -169,4 +148,3 @@ pub async fn dict_search(
         .collect();
     Ok(results)
 }
-

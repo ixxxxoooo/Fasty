@@ -50,7 +50,7 @@ export function getFileName(path: string): string {
 }
 
 /** 解析可能为 SQLite UTC 格式的时间串 */
-export function parseDate(dateStr: string): Date {
+function parseDate(dateStr: string): Date {
   if (!dateStr)
     return new Date();
   let s = dateStr.trim();

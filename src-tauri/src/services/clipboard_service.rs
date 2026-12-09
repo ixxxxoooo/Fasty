@@ -7,8 +7,8 @@
 //! - 用指纹去重，同一剪贴板内容只处理一次（含跳过场景）
 
 use crate::error::AppResult;
-use crate::services::lock_util::LockRecover;
 use crate::models::ClipboardEntry;
+use crate::services::lock_util::LockRecover;
 use crate::storage::database;
 use log::{debug, error, info, warn};
 use std::collections::hash_map::DefaultHasher;
@@ -79,6 +79,7 @@ pub fn set_app_handle(app: AppHandle) {
 }
 
 /// 是否正在监听
+#[cfg(test)]
 pub fn is_monitoring() -> bool {
     MONITOR_RUNNING.load(Ordering::SeqCst)
 }
@@ -148,10 +149,7 @@ fn save_image_to_disk(img_data: &arboard::ImageData) -> AppResult<String> {
     }
 
     if png_bytes.len() > MAX_PNG_BYTES {
-        return Err(format!(
-            "PNG 过大: {} bytes (上限 {MAX_PNG_BYTES})",
-            png_bytes.len()
-        ).into());
+        return Err(format!("PNG 过大: {} bytes (上限 {MAX_PNG_BYTES})", png_bytes.len()).into());
     }
 
     let dir = clipboard_image_dir()?;
@@ -207,7 +205,8 @@ pub fn start_monitor() {
             }
 
             // macOS 下优先使用原生 NSPasteboard changeCount 检测剪贴板变动（零开销、支持同文本重复制）
-            let current_change_count = crate::services::window_detector::get_pasteboard_change_count();
+            let current_change_count =
+                crate::services::window_detector::get_pasteboard_change_count();
             if current_change_count != -1 {
                 if current_change_count == last_change_count {
                     poll_interval_ms = backoff_poll_interval(poll_interval_ms);
@@ -287,7 +286,9 @@ pub fn start_monitor() {
                                             "[clipboard] 检测到新图片 ({}x{}, 来源: {:?}) -> {}",
                                             width, height, src, path
                                         );
-                                        if let Some(entry) = add_entry(&path, "image", src.as_deref()) {
+                                        if let Some(entry) =
+                                            add_entry(&path, "image", src.as_deref())
+                                        {
                                             emit_clipboard_change(&entry);
                                         }
                                     }
@@ -406,11 +407,9 @@ fn enforce_days_retention(days: i64) {
 
 fn enforce_history_limit() {
     let limit = history_limit_setting();
-    let count: i64 = database::query_single(
-        "SELECT COUNT(*) FROM clipboard_history",
-        &[],
-        |row| row.get(0),
-    )
+    let count: i64 = database::query_single("SELECT COUNT(*) FROM clipboard_history", &[], |row| {
+        row.get(0)
+    })
     .ok()
     .flatten()
     .unwrap_or(0);
@@ -492,7 +491,11 @@ pub fn get_favorites(limit: i64) -> Vec<ClipboardEntry> {
 }
 
 /// 添加剪贴板条目；若已有相同内容则更新时间并置顶；成功返回条目
-pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) -> Option<ClipboardEntry> {
+pub fn add_entry(
+    content: &str,
+    content_type: &str,
+    source_app: Option<&str>,
+) -> Option<ClipboardEntry> {
     if content_type == "text" && content.chars().count() > MAX_TEXT_CHARS {
         warn!(
             "[clipboard] 文本过长已拒绝: {} chars",
@@ -531,34 +534,39 @@ pub fn add_entry(content: &str, content_type: &str, source_app: Option<&str>) ->
         .flatten();
     }
 
-    // 2. 新条目：使用标准 ISO 8601 UTC 时间插入
-    let _ = database::execute(
-        "INSERT INTO clipboard_history (content, content_type, source_app, created_at)
-         VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
-        &[&content, &content_type, &source_app],
-    );
-
-    // 文本条目同步写入 FTS5 索引（仅新记录，不做历史数据回填）
-    if content_type == "text" {
-        if let Ok(Some(id)) = database::query_single_with_write(
-            "SELECT last_insert_rowid()",
-            &[],
-            |row| row.get::<_, i64>(0),
-        ) {
-            let _ = database::execute(
+    // 2. 新条目：在同一事务内插入并取回自增 ID（避免并发写入时按 id DESC 取到他人记录）
+    let is_text = content_type == "text";
+    let inserted_id = database::with_transaction(|tx| {
+        tx.execute(
+            "INSERT INTO clipboard_history (content, content_type, source_app, created_at)
+             VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+            rusqlite::params![content, content_type, source_app],
+        )?;
+        let id = tx.last_insert_rowid();
+        // 文本条目同步写入 FTS5 索引（仅新记录，不做历史数据回填）
+        if is_text {
+            tx.execute(
                 "INSERT INTO clipboard_fts(rowid, content) VALUES (?1, ?2)",
-                &[&id, &content],
-            );
+                rusqlite::params![id, content],
+            )?;
         }
-    }
+        Ok(id)
+    });
+    let id = match inserted_id {
+        Ok(id) => id,
+        Err(e) => {
+            warn!("[clipboard] 写入剪贴板历史失败: {e}");
+            return None;
+        }
+    };
 
     enforce_history_policy();
 
     database::query_single(
         "SELECT id, content, content_type, source_app, is_pinned, is_favorited, created_at
          FROM clipboard_history
-         ORDER BY id DESC LIMIT 1",
-        &[],
+         WHERE id = ?1",
+        &[&id],
         map_clipboard_row,
     )
     .ok()
@@ -712,7 +720,13 @@ mod tests {
     #[test]
     fn test_duplicate_recopy_bumps_to_top() {
         setup();
-        let unique = format!("recopy test {}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos());
+        let unique = format!(
+            "recopy test {}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
         let e1 = add_entry(&unique, "text", Some("Chrome")).expect("初次添加成功");
         assert_eq!(e1.source_app.as_deref(), Some("Chrome"));
 
@@ -726,7 +740,9 @@ mod tests {
             "SELECT COUNT(*) FROM clipboard_history WHERE content = ?1",
             &[&unique],
             |row| row.get(0),
-        ).unwrap().unwrap();
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(count, 1);
     }
 

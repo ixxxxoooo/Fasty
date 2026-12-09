@@ -99,10 +99,9 @@ mod tests {
     fn test_detect_file_path_not_exist() {
         let previews = detect("/nonexistent/definitely/fake/path");
         assert!(
-            previews.iter().any(|p| matches!(
-                p,
-                SmartPreview::FilePath { exists: false, .. }
-            )),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::FilePath { exists: false, .. })),
             "不存在的绝对路径仍应识别，但 exists 为 false"
         );
     }

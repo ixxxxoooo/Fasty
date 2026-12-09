@@ -229,9 +229,18 @@ mod tests {
     fn test_is_app_or_system_path() {
         let home = "/Users/test";
         assert!(is_app_or_system_path("/Applications/Safari.app", home));
-        assert!(is_app_or_system_path("/Users/test/Downloads/WeChat.app/Contents/Info.plist", home));
-        assert!(!is_app_or_system_path("/Users/test/Documents/my_app_doc.docx", home));
-        assert!(!is_app_or_system_path("/Users/test/Projects/my-app/src/index.ts", home));
+        assert!(is_app_or_system_path(
+            "/Users/test/Downloads/WeChat.app/Contents/Info.plist",
+            home
+        ));
+        assert!(!is_app_or_system_path(
+            "/Users/test/Documents/my_app_doc.docx",
+            home
+        ));
+        assert!(!is_app_or_system_path(
+            "/Users/test/Projects/my-app/src/index.ts",
+            home
+        ));
     }
 
     #[test]

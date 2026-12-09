@@ -10,7 +10,7 @@ export interface ParsedDefinition {
 }
 
 /** 词性规范化映射表 */
-export const POS_MAP: Record<string, string> = {
+const POS_MAP: Record<string, string> = {
   noun: 'n.',
   verb: 'v.',
   adjective: 'adj.',

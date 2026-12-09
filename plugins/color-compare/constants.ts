@@ -152,10 +152,3 @@ export const CSS_NAMED_COLORS: Readonly<Record<string, string>> = {
   yellow: '#ffff00',
   yellowgreen: '#9acd32',
 };
-
-/** 颜色解析器按顺序尝试的匹配模式 */
-export const COLOR_TOKEN_PATTERNS: readonly RegExp[] = [
-  /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i,
-  /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i,
-  /^hsla?\(\s*([\d.]+)(?:deg)?\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%(?:\s*,\s*([\d.]+))?\s*\)$/i,
-];

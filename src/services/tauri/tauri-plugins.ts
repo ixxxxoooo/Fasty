@@ -63,11 +63,6 @@ export async function getPluginBasePath(pluginId: string): Promise<string> {
   return invoke<string>('get_plugin_base_path', { pluginId });
 }
 
-/** 匹配粘贴内容对应的插件 */
-export async function matchContent(text: string): Promise<string | null> {
-  return invoke('match_content', { text });
-}
-
 /** 匹配所有符合条件的内容（返回全部匹配 — 用于超级面板） */
 export async function matchContentAll(text: string): Promise<ContentMatchResult[]> {
   return invoke('match_content_all', { text });
@@ -81,9 +76,4 @@ export async function matchFiles(paths: string[]): Promise<ContentMatchResult[]>
 /** 匹配图片（img 类型 — 剪贴板图片粘贴触发） */
 export async function matchImage(): Promise<ContentMatchResult[]> {
   return invoke('match_image');
-}
-
-/** 匹配当前活动窗口 */
-export async function matchActiveWindow(): Promise<ContentMatchResult[]> {
-  return invoke('match_active_window');
 }

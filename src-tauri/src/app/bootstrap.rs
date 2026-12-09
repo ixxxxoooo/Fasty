@@ -93,7 +93,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
 fn bind_notification_identity() {
     #[cfg(target_os = "macos")]
     {
-        if let Err(e) = notify_rust::set_application(&services::accessibility::current_bundle_id()) {
+        if let Err(e) = notify_rust::set_application(&services::accessibility::current_bundle_id())
+        {
             log::warn!("设置通知 Bundle ID 失败（可忽略若已设置）: {e}");
         }
     }

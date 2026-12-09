@@ -17,7 +17,7 @@ import { createSource } from './sourceManager';
  * 现默认启用经实测可用的 biqug.com（2026-09 验证可搜索/抓目录/读正文）。
  * legacy 镜像多已下线，保留配置示例供站点恢复或新增镜像时快速启用。
  */
-export const BUILTIN_SOURCE_CONFIGS: BookSourceConfig[] = [
+const BUILTIN_SOURCE_CONFIGS: BookSourceConfig[] = [
   {
     id: 'biqug',
     name: '笔趣阁新源',

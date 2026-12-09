@@ -109,10 +109,13 @@ mod tests {
     fn test_timestamp_future() {
         // 2030 年的合法秒级时间戳（约 1897523123，在检测范围 < 4_102_444_800 内）
         let previews = detect("1897523123");
-        assert!(previews.iter().any(|p| match p {
-            SmartPreview::Timestamp { relative, .. } => relative.contains("后"),
-            _ => false,
-        }), "未来时间戳的相对时间应含'后'");
+        assert!(
+            previews.iter().any(|p| match p {
+                SmartPreview::Timestamp { relative, .. } => relative.contains("后"),
+                _ => false,
+            }),
+            "未来时间戳的相对时间应含'后'"
+        );
     }
 
     #[test]

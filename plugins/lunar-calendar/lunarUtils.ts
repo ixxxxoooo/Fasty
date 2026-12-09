@@ -28,9 +28,9 @@ const ZODIAC_MAP: Record<string, string> = {
 };
 
 /** 周起始日：0=周日（与中国日历习惯一致） */
-export const WEEK_START = 0;
+const WEEK_START = 0;
 /** 网格总格数（6 行 × 7 列） */
-export const GRID_CELLS = 42;
+const GRID_CELLS = 42;
 
 /**
  * 农历传统节日规则表（固定历法规则，非逐年数据）

@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 //! 有界 OCR 队列：原生 Vision 常驻进程，真实预热，超时和失效响应隔离。
-use crate::error::AppResult;
 use crate::commands::media::OcrResult;
+use crate::error::AppResult;
 use std::sync::{mpsc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;

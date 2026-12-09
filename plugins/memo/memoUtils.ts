@@ -20,7 +20,7 @@ export function stripMarkdown(text: string): string {
 }
 
 /** 从正文提取默认标题（自动剥离 Markdown 符号） */
-export function deriveTitle(content: string, untitledLabel: string): string {
+function deriveTitle(content: string, untitledLabel: string): string {
   const line = content.split('\n').find(l => l.trim());
   const s = line ? stripMarkdown(line) : '';
   return s.slice(0, 40) || untitledLabel;

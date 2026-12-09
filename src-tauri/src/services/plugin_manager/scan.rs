@@ -1,8 +1,8 @@
 // @author ygw
 //! 插件目录扫描与 manifest 读取
 
-use crate::error::AppResult;
 use super::PluginManager;
+use crate::error::AppResult;
 use crate::models::PluginManifest;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -144,8 +144,8 @@ impl PluginManager {
     /// 解析后的插件 manifest（icon 自动从 features[0].icon 填充）
     pub fn read_manifest(path: &Path) -> AppResult<PluginManifest> {
         let content = std::fs::read_to_string(path).map_err(|e| format!("读取文件失败: {e}"))?;
-        let mut manifest: PluginManifest = serde_json::from_str(&content)
-            .map_err(|e| format!("解析 JSON 失败: {e}"))?;
+        let mut manifest: PluginManifest =
+            serde_json::from_str(&content).map_err(|e| format!("解析 JSON 失败: {e}"))?;
 
         // icon 为空时自动从 features[0].icon 填充
         if manifest.icon.is_empty() {

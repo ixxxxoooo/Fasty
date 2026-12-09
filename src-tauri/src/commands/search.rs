@@ -17,9 +17,11 @@ use crate::services::{file_search, search_engine, settings_service};
 /// 匹配的搜索结果列表
 #[tauri::command]
 pub async fn search(query: String) -> AppResult<Vec<SearchItem>> {
-    Ok(tauri::async_runtime::spawn_blocking(move || search_engine::search(&query))
-        .await
-        .map_err(|e| format!("搜索线程异常: {e}"))?)
+    Ok(
+        tauri::async_runtime::spawn_blocking(move || search_engine::search(&query))
+            .await
+            .map_err(|e| format!("搜索线程异常: {e}"))?,
+    )
 }
 
 /// 搜索本地文件（仅在设置启用时生效）
@@ -40,7 +42,9 @@ pub async fn search_files(query: String) -> AppResult<Vec<FileResult>> {
         return Ok(Vec::new());
     }
 
-    Ok(tauri::async_runtime::spawn_blocking(move || file_search::search_files(&query, 8))
-        .await
-        .map_err(|e| format!("文件搜索线程异常: {e}"))?)
+    Ok(
+        tauri::async_runtime::spawn_blocking(move || file_search::search_files(&query, 8))
+            .await
+            .map_err(|e| format!("文件搜索线程异常: {e}"))?,
+    )
 }

@@ -73,7 +73,6 @@ export const PROVIDER_LOGO_URL: Record<AiProviderId, string> = {
 };
 
 export const SETTINGS_STORAGE_KEY = 'fasty-ai-portal-settings-v1';
-export const PLUGIN_ID = 'ai-portal';
 
 export const DEFAULT_SETTINGS: AiPortalSettings = {
   alwaysOnTop: false,

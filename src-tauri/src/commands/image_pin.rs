@@ -1,7 +1,7 @@
 // @author ixxxxoooo
 //! 原生钉图入口：后台解码、主线程 AppKit 面板、OCR 和编辑器安全交接。
-use crate::error::{AppError, AppResult};
 use super::image_assets;
+use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -134,16 +134,16 @@ fn default_pin_labels() -> HashMap<String, String> {
             ("busy".into(), "Recognizing…".into()),
             ("empty".into(), "No text found".into()),
             ("error".into(), "Operation failed".into()),
-            ("editError".into(), "Could not open the image editor. Please try again.".into()),
+            (
+                "editError".into(),
+                "Could not open the image editor. Please try again.".into(),
+            ),
         ])
     }
 }
 
 /// 无 Webview 源窗口时钉住（快捷键 / Quick Access 浮层）。
-pub async fn open_image_pin_standalone(
-    app: tauri::AppHandle,
-    path: String,
-) -> AppResult<String> {
+pub async fn open_image_pin_standalone(app: tauri::AppHandle, path: String) -> AppResult<String> {
     let options = PinOptions {
         path,
         anchor: None,

@@ -17,7 +17,10 @@ use crate::services::plugin_manager::check_plugin_permission;
 /// # 返回值
 /// 通过返回 Ok(())，拒绝返回错误信息
 pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> AppResult<()> {
-    let Some(id) = plugin_id.map(str::trim).filter(|s| !s.is_empty() && *s != "system") else {
+    let Some(id) = plugin_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "system")
+    else {
         return Ok(());
     };
 

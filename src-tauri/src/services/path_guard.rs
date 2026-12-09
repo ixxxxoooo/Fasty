@@ -46,7 +46,12 @@ const DENY_HOME_WRITE: &[&str] = &[
 ];
 
 /// 读写均禁止的绝对路径前缀
-const DENY_ABS_DIRS: &[&str] = &["/etc", "/private/etc", "/Library/Keychains", "/private/var/db"];
+const DENY_ABS_DIRS: &[&str] = &[
+    "/etc",
+    "/private/etc",
+    "/Library/Keychains",
+    "/private/var/db",
+];
 
 /// 仅禁止写入的绝对路径前缀（系统目录）
 const DENY_ABS_WRITE: &[&str] = &[
@@ -91,7 +96,10 @@ fn resolve_existing_prefix(path: &Path) -> PathBuf {
         if let Ok(real) = cursor.canonicalize() {
             return tail.iter().rev().fold(real, |acc, part| acc.join(part));
         }
-        match (cursor.file_name().map(|n| n.to_os_string()), cursor.parent()) {
+        match (
+            cursor.file_name().map(|n| n.to_os_string()),
+            cursor.parent(),
+        ) {
             (Some(name), Some(parent)) => {
                 tail.push(name);
                 cursor = parent.to_path_buf();
@@ -192,7 +200,10 @@ mod tests {
 
     #[test]
     fn test_normalize_collapses_parent_dir() {
-        assert_eq!(normalize_lexically(Path::new("/a/b/../c/./d")), PathBuf::from("/a/c/d"));
+        assert_eq!(
+            normalize_lexically(Path::new("/a/b/../c/./d")),
+            PathBuf::from("/a/c/d")
+        );
     }
 
     #[test]
@@ -204,25 +215,50 @@ mod tests {
     #[test]
     fn test_deny_rules_for_home() {
         let h = home();
-        assert!(is_denied(&h.join(".ssh/id_rsa"), Some(&h), AccessKind::Read));
-        assert!(is_denied(&h.join("Library/Keychains/login.keychain-db"), Some(&h), AccessKind::Read));
-        assert!(!is_denied(&h.join("Documents/a.txt"), Some(&h), AccessKind::Read));
+        assert!(is_denied(
+            &h.join(".ssh/id_rsa"),
+            Some(&h),
+            AccessKind::Read
+        ));
+        assert!(is_denied(
+            &h.join("Library/Keychains/login.keychain-db"),
+            Some(&h),
+            AccessKind::Read
+        ));
+        assert!(!is_denied(
+            &h.join("Documents/a.txt"),
+            Some(&h),
+            AccessKind::Read
+        ));
         // 仅禁写
         assert!(!is_denied(&h.join(".zshrc"), Some(&h), AccessKind::Read));
         assert!(is_denied(&h.join(".zshrc"), Some(&h), AccessKind::Write));
-        assert!(is_denied(&h.join("Library/LaunchAgents/x.plist"), Some(&h), AccessKind::Write));
+        assert!(is_denied(
+            &h.join("Library/LaunchAgents/x.plist"),
+            Some(&h),
+            AccessKind::Write
+        ));
     }
 
     #[test]
     fn test_deny_fasty_app_data() {
-        let p = PathBuf::from("/Users/tester/Library/Application Support/com.ixxxxoooo.fasty/fasty.db");
+        let p =
+            PathBuf::from("/Users/tester/Library/Application Support/com.ixxxxoooo.fasty/fasty.db");
         assert!(is_denied(&p, Some(&home()), AccessKind::Read));
     }
 
     #[test]
     fn test_system_dirs_write_only() {
-        assert!(is_denied(Path::new("/usr/local/bin/x"), None, AccessKind::Write));
-        assert!(!is_denied(Path::new("/usr/share/dict/words"), None, AccessKind::Read));
+        assert!(is_denied(
+            Path::new("/usr/local/bin/x"),
+            None,
+            AccessKind::Write
+        ));
+        assert!(!is_denied(
+            Path::new("/usr/share/dict/words"),
+            None,
+            AccessKind::Read
+        ));
     }
 
     #[test]
@@ -232,7 +268,12 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink("/etc", &link).expect("创建软链接失败");
         #[cfg(unix)]
-        assert!(guard_path(Some("p"), &link.join("hosts").to_string_lossy(), AccessKind::Read).is_err());
+        assert!(guard_path(
+            Some("p"),
+            &link.join("hosts").to_string_lossy(),
+            AccessKind::Read
+        )
+        .is_err());
     }
 
     #[test]

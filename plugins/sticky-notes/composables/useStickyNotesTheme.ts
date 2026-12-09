@@ -14,7 +14,7 @@ export interface UseStickyNotesThemeOptions {
 }
 
 /** 读取当前是否深色（html.dark / 系统偏好） */
-export function readDocumentIsDark(): boolean {
+function readDocumentIsDark(): boolean {
   if (typeof document === 'undefined')
     return false;
   const root = document.documentElement;

@@ -248,7 +248,9 @@ pub fn get_frontmost_app_name() -> Option<String> {
         if c_str.is_null() {
             return get_active_window().ok().map(|w| w.app_name);
         }
-        let name = std::ffi::CStr::from_ptr(c_str).to_string_lossy().to_string();
+        let name = std::ffi::CStr::from_ptr(c_str)
+            .to_string_lossy()
+            .to_string();
         let trimmed = name.trim().to_string();
         if trimmed.is_empty() {
             get_active_window().ok().map(|w| w.app_name)
@@ -349,7 +351,14 @@ pub fn get_active_window() -> AppResult<ActiveWindowInfo> {
     Ok(ActiveWindowInfo {
         app_name: app_name.clone(),
         bundle_id,
-        app_file: format!("{}.app", if app_file.is_empty() { &app_name } else { &app_file }),
+        app_file: format!(
+            "{}.app",
+            if app_file.is_empty() {
+                &app_name
+            } else {
+                &app_file
+            }
+        ),
         window_title,
     })
 }
@@ -433,7 +442,9 @@ pub fn get_finder_selection() -> AppResult<Vec<String>> {
 /// @param text 要回填替换的文本内容
 pub fn paste_and_replace_text(text: &str) -> AppResult<()> {
     let mut clipboard = arboard::Clipboard::new().map_err(|e| format!("初始化剪贴板失败: {e}"))?;
-    clipboard.set_text(text.to_string()).map_err(|e| format!("写入剪贴板失败: {e}"))?;
+    clipboard
+        .set_text(text.to_string())
+        .map_err(|e| format!("写入剪贴板失败: {e}"))?;
 
     // 让 Fasty 应用失焦，macOS 自动激活前一个前台应用
     deactivate_app();
@@ -450,6 +461,3 @@ pub fn paste_and_replace_text(text: &str) -> AppResult<()> {
 
     Ok(())
 }
-
-
-

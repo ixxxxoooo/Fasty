@@ -56,7 +56,7 @@ export async function getPluginRtSetting(pluginId: string, key: PluginRtKey): Pr
  * @param key 设置项名称
  * @param value 设置值
  */
-export async function setPluginRtSetting(pluginId: string, key: PluginRtKey, value: boolean): Promise<void> {
+async function setPluginRtSetting(pluginId: string, key: PluginRtKey, value: boolean): Promise<void> {
   await invoke('set_setting', {
     key: settingsKey(pluginId, key),
     value: String(value),

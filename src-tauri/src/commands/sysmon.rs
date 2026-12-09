@@ -112,7 +112,10 @@ fn build_system_info() -> FullSystemInfo {
 
     let cpu = {
         let cpus = sys.cpus();
-        let brand = cpus.first().map(|c| c.brand().to_string()).unwrap_or_default();
+        let brand = cpus
+            .first()
+            .map(|c| c.brand().to_string())
+            .unwrap_or_default();
         let frequency = cpus.first().map(|c| c.frequency()).unwrap_or(0);
         let per_core: Vec<f32> = cpus.iter().map(|c| c.cpu_usage()).collect();
         let avg = if per_core.is_empty() {
@@ -384,9 +387,7 @@ pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> AppResult<Stri
                 return Ok(format!("进程 {pid} 已终止"));
             }
             // 仍存活则再补一次 SIGKILL
-            let _ = Command::new("kill")
-                .args(["-9", &pid.to_string()])
-                .status();
+            let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
         }
 
         Err(format!(
@@ -476,11 +477,8 @@ pub fn get_listening_ports() -> Vec<PortInfo> {
     match output {
         Ok(out) => {
             let stdout = String::from_utf8_lossy(&out.stdout);
-            let mut results: Vec<PortInfo> = stdout
-                .lines()
-                .skip(1)
-                .filter_map(parse_lsof_line)
-                .collect();
+            let mut results: Vec<PortInfo> =
+                stdout.lines().skip(1).filter_map(parse_lsof_line).collect();
             results.sort_by_key(|p| p.port);
             results.dedup_by_key(|p| (p.port, p.pid));
             results
@@ -638,7 +636,8 @@ async fn query_ip_info(ip: Option<&str>) -> AppResult<IpQueryResult> {
         return Err(json["message"]
             .as_str()
             .unwrap_or("查询失败")
-            .to_string().into());
+            .to_string()
+            .into());
     }
 
     Ok(IpQueryResult {

@@ -175,10 +175,7 @@ pub fn show_notification(title: String, body: String) -> AppResult<()> {
     {
         let icon = resolve_app_notification_icon();
         let mut notification = mac_notification_sys::Notification::new();
-        notification
-            .title(&title)
-            .message(&body)
-            .asynchronous(true);
+        notification.title(&title).message(&body).asynchronous(true);
         if let Some(ref path) = icon {
             notification.app_icon(path);
         }
@@ -219,7 +216,8 @@ pub fn get_path(name: String) -> AppResult<String> {
         "config" => dirs::config_dir(),
         _ => return Err(format!("未知目录名称: {name}").into()),
     };
-    Ok(path.map(|p| p.to_string_lossy().to_string())
+    Ok(path
+        .map(|p| p.to_string_lossy().to_string())
         .ok_or_else(|| format!("无法获取目录: {name}"))?)
 }
 
@@ -573,20 +571,18 @@ pub fn show_notification_with_id(
             .map_err(|e| format!("发送通知失败: {e}"))
             .map(|handle| {
                 std::thread::spawn(move || {
-                    handle.wait_for_action(|action| {
-                        match action {
-                            "click" | "__closed" | "default" => {
-                                let _ = app2.emit(
-                                    "notification-click",
-                                    serde_json::json!({
-                                        "notificationId": nid,
-                                        "pluginId": pid,
-                                        "action": action,
-                                    }),
-                                );
-                            }
-                            _ => {}
+                    handle.wait_for_action(|action| match action {
+                        "click" | "__closed" | "default" => {
+                            let _ = app2.emit(
+                                "notification-click",
+                                serde_json::json!({
+                                    "notificationId": nid,
+                                    "pluginId": pid,
+                                    "action": action,
+                                }),
+                            );
                         }
+                        _ => {}
                     });
                 });
             })?;

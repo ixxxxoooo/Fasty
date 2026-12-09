@@ -52,7 +52,13 @@ fn to_mbps(bytes: u64, secs: f64) -> f64 {
 }
 
 /// 推送一次实时进度事件
-fn report_progress(app: &tauri::AppHandle, plugin_id: Option<&str>, phase: &str, bytes: u64, secs: f64) {
+fn report_progress(
+    app: &tauri::AppHandle,
+    plugin_id: Option<&str>,
+    phase: &str,
+    bytes: u64,
+    secs: f64,
+) {
     let _ = app.emit(
         "speed-test-progress",
         SpeedTestProgress {
@@ -110,7 +116,13 @@ pub async fn speed_test_download(
                 break;
             }
             if last_report.elapsed().as_millis() as u64 >= REPORT_INTERVAL_MS {
-                report_progress(&app, plugin_id.as_deref(), "download", total, elapsed.as_secs_f64());
+                report_progress(
+                    &app,
+                    plugin_id.as_deref(),
+                    "download",
+                    total,
+                    elapsed.as_secs_f64(),
+                );
                 last_report = Instant::now();
             }
         }
@@ -167,7 +179,13 @@ pub async fn speed_test_upload(
         total += chunk_size as u64;
         let elapsed = start.elapsed();
         if last_report.elapsed().as_millis() as u64 >= REPORT_INTERVAL_MS {
-            report_progress(&app, plugin_id.as_deref(), "upload", total, elapsed.as_secs_f64());
+            report_progress(
+                &app,
+                plugin_id.as_deref(),
+                "upload",
+                total,
+                elapsed.as_secs_f64(),
+            );
             last_report = Instant::now();
         }
     }

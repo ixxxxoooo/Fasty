@@ -8,7 +8,7 @@ import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { DEFAULT_CITY, POPULAR_CITIES } from '../weatherApi';
 
-export const STORAGE_SETTINGS_KEY = 'fasty-weather-settings-v1';
+const STORAGE_SETTINGS_KEY = 'fasty-weather-settings-v1';
 
 /** 默认设置 */
 function createDefaultSettings(): WeatherSettings {

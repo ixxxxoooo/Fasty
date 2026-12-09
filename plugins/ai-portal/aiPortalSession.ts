@@ -1,11 +1,11 @@
 // @author ixxxxoooo
 // AI 聚合入口：Provider 会话清理与列表导出
 
-import type { AiProviderDef, AiProviderId } from './types';
+import type { AiProviderId } from './types';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { openProviderWindow } from './aiPortalWindowManager';
-import { AI_PROVIDERS, getProvider } from './providers';
+import { getProvider } from './providers';
 
 /**
  * 清除指定官网本地会话（登出并重置）
@@ -40,9 +40,4 @@ try {
       logger.warn('ai-portal', '清理会话重试失败', retryErr);
     }
   }
-}
-
-/** 导出 Provider 列表供组件使用 */
-export function listProviders(): AiProviderDef[] {
-  return AI_PROVIDERS;
 }

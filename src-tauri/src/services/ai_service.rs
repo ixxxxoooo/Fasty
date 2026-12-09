@@ -254,10 +254,7 @@ pub fn build_headers(config: &AiConfig) -> HashMap<String, String> {
             headers.insert("x-api-key".into(), config.api_key.clone());
             headers.insert("anthropic-version".into(), "2023-06-01".into());
         } else {
-            headers.insert(
-                "Authorization".into(),
-                format!("Bearer {}", config.api_key),
-            );
+            headers.insert("Authorization".into(), format!("Bearer {}", config.api_key));
         }
     }
 
@@ -282,12 +279,23 @@ pub async fn chat(
         return Err("未配置 AI API Key，请在设置中填写".into());
     }
 
-    let body = build_chat_request(&config, messages, model, false, tools, max_tokens, temperature);
+    let body = build_chat_request(
+        &config,
+        messages,
+        model,
+        false,
+        tools,
+        max_tokens,
+        temperature,
+    );
     let headers = build_headers(&config);
     let url = format!("{}/chat/completions", config.base_url);
 
-    info!("AI 非流式请求: model={}, messages={}", 
-        model.unwrap_or(&config.model), messages.len());
+    info!(
+        "AI 非流式请求: model={}, messages={}",
+        model.unwrap_or(&config.model),
+        messages.len()
+    );
 
     let client = crate::commands::http::get_client();
     let mut req = client.post(&url);
@@ -315,20 +323,13 @@ pub async fn chat(
     let parsed: serde_json::Value =
         serde_json::from_str(&response_text).map_err(|e| format!("解析 AI 响应失败: {e}"))?;
 
-    let choice = parsed["choices"]
-        .get(0)
-        .ok_or("AI 响应中没有 choices")?;
+    let choice = parsed["choices"].get(0).ok_or("AI 响应中没有 choices")?;
     let message = &choice["message"];
 
     let mut result = AiMessage {
-        role: message["role"]
-            .as_str()
-            .unwrap_or("assistant")
-            .to_string(),
+        role: message["role"].as_str().unwrap_or("assistant").to_string(),
         content: message["content"].as_str().map(|s| s.to_string()),
-        reasoning_content: message["reasoning_content"]
-            .as_str()
-            .map(|s| s.to_string()),
+        reasoning_content: message["reasoning_content"].as_str().map(|s| s.to_string()),
         tool_calls: None,
         tool_call_id: None,
     };
@@ -367,7 +368,15 @@ pub async fn chat_stream(
     }
 
     let request_id = uuid::Uuid::new_v4().to_string();
-    let body = build_chat_request(&config, messages, model, true, tools, max_tokens, temperature);
+    let body = build_chat_request(
+        &config,
+        messages,
+        model,
+        true,
+        tools,
+        max_tokens,
+        temperature,
+    );
     let headers = build_headers(&config);
     let url = format!("{}/chat/completions", config.base_url);
 
@@ -399,10 +408,7 @@ pub async fn chat_stream(
 
     let status = response.status();
     if !status.is_success() {
-        let error_text = response
-            .text()
-            .await
-            .unwrap_or_else(|_| "未知错误".into());
+        let error_text = response.text().await.unwrap_or_else(|_| "未知错误".into());
         cleanup_request(&request_id);
         return Err(format!("AI 请求失败 ({}): {}", status, error_text).into());
     }
@@ -602,10 +608,7 @@ pub async fn get_models() -> AppResult<Vec<AiModel>> {
             Ok(models)
         }
         Ok(response) => {
-            warn!(
-                "获取模型列表失败 ({}), 返回内置列表",
-                response.status()
-            );
+            warn!("获取模型列表失败 ({}), 返回内置列表", response.status());
             Ok(builtin_models(&config.provider))
         }
         Err(e) => {
@@ -666,10 +669,7 @@ fn builtin_models(provider: &str) -> Vec<AiModel> {
 ///
 /// # 返回值
 /// JSON: `{ path, prompt, size }`
-pub async fn generate_image(
-    prompt: String,
-    size: Option<String>,
-) -> AppResult<serde_json::Value> {
+pub async fn generate_image(prompt: String, size: Option<String>) -> AppResult<serde_json::Value> {
     let config = load_ai_config();
     if !config.enabled {
         return Err("AI 功能未启用，请在设置中开启".into());
@@ -725,9 +725,7 @@ pub async fn generate_image(
 
     let parsed: serde_json::Value =
         serde_json::from_str(&response_text).map_err(|e| format!("解析 AI 绘画响应失败: {e}"))?;
-    let data = parsed["data"]
-        .get(0)
-        .ok_or("AI 绘画响应中没有 data")?;
+    let data = parsed["data"].get(0).ok_or("AI 绘画响应中没有 data")?;
 
     // 保存图片到 ~/.fasty/ai-images/（与截图 ~/.fasty/screenshots 同一规范）
     let dir = dirs::home_dir()
@@ -803,7 +801,15 @@ mod tests {
     fn test_build_chat_request_override_max_tokens() {
         let config = dummy_config();
         let messages = vec![];
-        let req = build_chat_request(&config, &messages, Some("custom-model"), false, None, Some(4096), Some(0.2));
+        let req = build_chat_request(
+            &config,
+            &messages,
+            Some("custom-model"),
+            false,
+            None,
+            Some(4096),
+            Some(0.2),
+        );
         assert_eq!(req["model"], "custom-model");
         assert_eq!(req["max_tokens"], 4096);
         assert_eq!(req["temperature"], 0.2);
@@ -822,4 +828,3 @@ mod tests {
         assert!(json.contains("\"type\":\"done\""));
     }
 }
-

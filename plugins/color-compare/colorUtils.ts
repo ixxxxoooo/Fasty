@@ -55,7 +55,7 @@ export function rgbToHsl(r: number, g: number, b: number): readonly [number, num
 }
 
 /** HSL → RGB（0-255） */
-export function hslToRgb(h: number, s: number, l: number): readonly [number, number, number] {
+function hslToRgb(h: number, s: number, l: number): readonly [number, number, number] {
   const sn = s / 100;
   const ln = l / 100;
   const chroma = (1 - Math.abs(2 * ln - 1)) * sn;

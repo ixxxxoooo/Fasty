@@ -306,15 +306,12 @@ pub fn init_database_at_path(db_path: &Path) -> SqliteResult<()> {
 /// WAL 模式支持 1 Writer + N Reader 并发；写操作独占写锁，读操作从
 /// 只读连接池轮询获取，互不阻塞。
 pub fn init_database(app_handle: &AppHandle) -> SqliteResult<()> {
-    let app_data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| {
-            rusqlite::Error::SqliteFailure(
-                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN),
-                Some(format!("无法获取应用数据目录: {e}")),
-            )
-        })?;
+    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| {
+        rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN),
+            Some(format!("无法获取应用数据目录: {e}")),
+        )
+    })?;
 
     let db_path = app_data_dir.join("fasty.db");
     init_database_at_path(&db_path)
@@ -396,7 +393,11 @@ where
 }
 
 /// 查询单个值（使用只读连接，不阻塞写操作）
-pub fn query_single<T, F>(sql: &str, params: &[&dyn rusqlite::ToSql], mut map_row: F) -> SqliteResult<Option<T>>
+pub fn query_single<T, F>(
+    sql: &str,
+    params: &[&dyn rusqlite::ToSql],
+    mut map_row: F,
+) -> SqliteResult<Option<T>>
 where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,
 {
@@ -411,35 +412,6 @@ where
 }
 
 // ───────────────── 兼容 API（旧代码渐进迁移） ─────────────────
-
-/// 使用写连接执行查询（需要在写事务上下文中读取时使用）
-#[allow(dead_code)]
-pub fn query_with_write<T, F>(sql: &str, params: &[&dyn rusqlite::ToSql], map_row: F) -> SqliteResult<Vec<T>>
-where
-    F: FnMut(&Row<'_>) -> SqliteResult<T>,
-{
-    let conn = get_connection();
-    let conn = conn.lock_or_recover();
-    let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params, map_row)?;
-    rows.collect()
-}
-
-/// 使用写连接查询单个值
-#[allow(dead_code)]
-pub fn query_single_with_write<T, F>(sql: &str, params: &[&dyn rusqlite::ToSql], mut map_row: F) -> SqliteResult<Option<T>>
-where
-    F: FnMut(&Row<'_>) -> SqliteResult<T>,
-{
-    let conn = get_connection();
-    let conn = conn.lock_or_recover();
-    let mut stmt = conn.prepare(sql)?;
-    let mut rows = stmt.query_map(params, &mut map_row)?;
-    match rows.next() {
-        Some(row) => Ok(Some(row?)),
-        None => Ok(None),
-    }
-}
 
 #[cfg(test)]
 /// 确保测试环境数据库已初始化（进程内单例，含写连接+只读连接池）
@@ -540,13 +512,9 @@ mod tests {
     fn test_wal_mode_enabled() {
         ensure_test_db();
         // 只读连接也能查询 PRAGMA
-        let mode: String = query_single(
-            "PRAGMA journal_mode",
-            &[],
-            |row| row.get(0),
-        )
-        .expect("查询失败")
-        .unwrap();
+        let mode: String = query_single("PRAGMA journal_mode", &[], |row| row.get(0))
+            .expect("查询失败")
+            .unwrap();
         assert_eq!(mode.to_uppercase(), "WAL");
     }
 
@@ -568,7 +536,13 @@ mod tests {
             |row| row.get(0),
         )
         .expect("查询索引失败");
-        assert!(indexes.iter().any(|n| n == "idx_clip_created"), "缺少 idx_clip_created 索引");
-        assert!(indexes.iter().any(|n| n == "idx_clip_type"), "缺少 idx_clip_type 索引");
+        assert!(
+            indexes.iter().any(|n| n == "idx_clip_created"),
+            "缺少 idx_clip_created 索引"
+        );
+        assert!(
+            indexes.iter().any(|n| n == "idx_clip_type"),
+            "缺少 idx_clip_type 索引"
+        );
     }
 }

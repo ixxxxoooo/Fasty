@@ -3,6 +3,7 @@
 
 pub mod ai;
 pub mod app;
+pub mod browser;
 pub mod clipboard;
 pub mod db;
 pub mod force_keyboard;
@@ -26,7 +27,6 @@ pub mod sysmon;
 pub mod system;
 pub mod system_control;
 pub mod tools;
-pub mod browser;
 pub mod web_quick;
 pub mod window;
 

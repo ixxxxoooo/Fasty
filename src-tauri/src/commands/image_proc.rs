@@ -157,11 +157,7 @@ pub async fn image_flip(
     require_permission(plugin_id.as_deref(), "image.process")?;
     Ok(tauri::async_runtime::spawn_blocking(move || {
         let img = image::open(&input_path).map_err(|e| format!("打开图片失败: {e}"))?;
-        let flipped = if horizontal {
-            img.fliph()
-        } else {
-            img.flipv()
-        };
+        let flipped = if horizontal { img.fliph() } else { img.flipv() };
         flipped
             .save(&output_path)
             .map_err(|e| format!("保存翻转图片失败: {e}"))
@@ -237,8 +233,7 @@ pub async fn image_watermark(
         // 使用 Python/PIL 或 macOS sips + ImageMagick
         // 最简方案：复制原图 + 用 convert（如已安装）或 sips
         // 先复制文件，确保输出路径存在
-        std::fs::copy(&input_path, &output_path)
-            .map_err(|e| format!("复制图片失败: {e}"))?;
+        std::fs::copy(&input_path, &output_path).map_err(|e| format!("复制图片失败: {e}"))?;
 
         // 尝试使用 macOS 自带的 sips（不支持水印，降级提示）
         // 改用 Python + Pillow（macOS 自带 python3）
@@ -314,14 +309,10 @@ pub async fn image_adjust(
         let mut result = img;
 
         if let Some(b) = brightness {
-            result = image::DynamicImage::ImageRgba8(
-                image::imageops::brighten(&result, b),
-            );
+            result = image::DynamicImage::ImageRgba8(image::imageops::brighten(&result, b));
         }
         if let Some(c) = contrast {
-            result = image::DynamicImage::ImageRgba8(
-                image::imageops::contrast(&result, c),
-            );
+            result = image::DynamicImage::ImageRgba8(image::imageops::contrast(&result, c));
         }
 
         result

@@ -1,8 +1,8 @@
 // @author ixxxxoooo
 //! macOS 应用扫描器 — 扫描本地 .app 并注册到搜索引擎
 
-use crate::services::lock_util::LockRecover;
 use crate::models::AppInfo;
+use crate::services::lock_util::LockRecover;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -121,10 +121,7 @@ impl AppScanner {
                 if entry_path.extension().and_then(|e| e.to_str()) == Some("app") {
                     match Self::read_app_info(&entry_path) {
                         Some(app) => self.apps.push(app),
-                        None => log::debug!(
-                            "无法读取应用信息: {}",
-                            entry_path.to_string_lossy()
-                        ),
+                        None => log::debug!("无法读取应用信息: {}", entry_path.to_string_lossy()),
                     }
                 }
             }
@@ -192,6 +189,7 @@ impl AppScanner {
     ///
     /// # 返回值
     /// 已扫描的应用列表引用
+    #[cfg(test)]
     pub fn get_apps(&self) -> &[AppInfo] {
         &self.apps
     }

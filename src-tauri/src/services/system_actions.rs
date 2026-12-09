@@ -112,7 +112,10 @@ fn confirm_message(code: &str) -> (&'static str, &'static str) {
     let zh = prefer_chinese();
     match (code, zh) {
         ("emptytrash", true) => ("确定要清空废纸篓吗？此操作不可撤销。", "清空废纸篓"),
-        ("emptytrash", false) => ("Are you sure you want to empty the Trash? This cannot be undone.", "Empty Trash"),
+        ("emptytrash", false) => (
+            "Are you sure you want to empty the Trash? This cannot be undone.",
+            "Empty Trash",
+        ),
         ("logout", true) => ("确定要注销当前用户吗？", "注销"),
         ("logout", false) => ("Are you sure you want to log out?", "Log Out"),
         ("restart", true) => ("确定要重启 Mac 吗？", "重启"),
@@ -175,7 +178,8 @@ fn run_osascript(script: &str) -> AppResult<()> {
                 "系统操作失败（请允许 Fasty 控制 Finder / 系统事件）",
                 "System action failed (allow Fasty to control Finder / System Events)"
             )
-        ).into());
+        )
+        .into());
     }
     Ok(())
 }
@@ -221,7 +225,8 @@ fn show_trash() -> AppResult<String> {
 
 /// 用户主目录废纸篓路径
 fn home_trash_dir() -> AppResult<std::path::PathBuf> {
-    let home = std::env::var("HOME").map_err(|_| msg("无法获取用户目录", "Cannot resolve home directory"))?;
+    let home = std::env::var("HOME")
+        .map_err(|_| msg("无法获取用户目录", "Cannot resolve home directory"))?;
     Ok(std::path::PathBuf::from(home).join(".Trash"))
 }
 
@@ -437,9 +442,7 @@ enum VolumeEjectClass {
 
 /// 用 diskutil 判断是否为外部/可移除/可弹出镜像（排除内部系统卷）
 fn classify_volume_for_eject(path: &str) -> VolumeEjectClass {
-    let out = Command::new("diskutil")
-        .args(["info", path])
-        .output();
+    let out = Command::new("diskutil").args(["info", path]).output();
     let Ok(out) = out else {
         return VolumeEjectClass::Deny("diskutil 执行失败");
     };
@@ -488,9 +491,10 @@ fn is_uuid_like_volume_name(name: &str) -> bool {
         return false;
     }
     let lens = [8usize, 4, 4, 4, 12];
-    parts.iter().zip(lens.iter()).all(|(p, &n)| {
-        p.len() == n && p.chars().all(|c| c.is_ascii_hexdigit())
-    })
+    parts
+        .iter()
+        .zip(lens.iter())
+        .all(|(p, &n)| p.len() == n && p.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 /// 解析 AppleScript 返回的磁盘名列表（逗号分隔或单行）
@@ -679,7 +683,9 @@ mod tests {
         assert!(is_eject_excluded("2024-01-15-123456.backup"));
         assert!(is_eject_excluded("0-0-0-x.backup"));
         assert!(is_eject_excluded("17FD0954-36E1-5F0C-980D-21950F16407C"));
-        assert!(is_uuid_like_volume_name("F7A11CC9-0378-57B3-B30E-0F29FA6BB5B7"));
+        assert!(is_uuid_like_volume_name(
+            "F7A11CC9-0378-57B3-B30E-0F29FA6BB5B7"
+        ));
     }
 
     #[test]

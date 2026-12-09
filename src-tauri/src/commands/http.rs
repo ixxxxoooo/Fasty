@@ -80,7 +80,10 @@ pub async fn http_request(
         req = req.body(body);
     }
 
-    let resp = req.send().await.map_err(|e| format!("HTTP 请求失败: {e}"))?;
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| format!("HTTP 请求失败: {e}"))?;
 
     let status = resp.status().as_u16();
     let headers: HashMap<String, String> = resp
@@ -88,7 +91,10 @@ pub async fn http_request(
         .iter()
         .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
         .collect();
-    let body = resp.text().await.map_err(|e| format!("读取响应体失败: {e}"))?;
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| format!("读取响应体失败: {e}"))?;
 
     Ok(HttpResponse {
         status,

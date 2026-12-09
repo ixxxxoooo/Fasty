@@ -13,13 +13,7 @@
  * （barrel re-export）
  */
 
-export {
-  cleanNovelContent,
-  decodeBase64Utf8,
-  decodeObfuscatedContent,
-  extractContentInner,
-  normalizeUrl,
-} from './sourceContentUtils';
+export { cleanNovelContent, decodeBase64Utf8, decodeObfuscatedContent } from './sourceContentUtils';
 
 export {
   batchDownloadBook,
@@ -31,12 +25,4 @@ export {
   searchOnlineBooks,
 } from './sourceFetch';
 
-export { getSourceConfig, registerSourceConfig } from './sourceRegistry';
-
-export {
-  detectCatalogDir,
-  parseBookIntroAndCover,
-  parseLegacySearchHtml,
-  parseModernSearchHtml,
-  parseTocRows,
-} from './sourceSearchParsers';
+export { registerSourceConfig } from './sourceRegistry';

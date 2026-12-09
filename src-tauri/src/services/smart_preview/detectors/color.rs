@@ -51,10 +51,7 @@ fn normalize_hex(hex: &str) -> String {
     let hex = hex.trim_start_matches('#');
     if hex.len() == 3 {
         let chars: Vec<char> = hex.chars().collect();
-        format!(
-            "#{0}{0}{1}{1}{2}{2}",
-            chars[0], chars[1], chars[2]
-        )
+        format!("#{0}{0}{1}{1}{2}{2}", chars[0], chars[1], chars[2])
     } else {
         format!("#{}", &hex[..6.min(hex.len())])
     }
@@ -114,9 +111,9 @@ mod tests {
     fn test_detect_color_rgb() {
         let previews = detect("rgb(255, 128, 0)");
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff8000")
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff8000")),
             "rgb(255,128,0) 应转为 #ff8000"
         );
     }
@@ -137,9 +134,9 @@ mod tests {
         // #RGB 三位缩写应展开为 #RRGGBB
         let previews = detect("#f60");
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff6600")
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff6600")),
             "#f60 应展开为 #ff6600"
         );
     }
@@ -149,9 +146,9 @@ mod tests {
         // hsl(30, 100%, 50%) 应转换为 #ff8000
         let previews = detect("hsl(30, 100%, 50%)");
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff8000")
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::Color { hex, .. } if hex == "#ff8000")),
             "hsl(30,100%,50%) 应转换为 #ff8000"
         );
     }

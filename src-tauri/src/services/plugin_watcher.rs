@@ -80,7 +80,9 @@ pub fn start_plugin_watcher(app_handle: AppHandle) {
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     // 超时 → 检查是否有待处理的变更且已过防抖窗口
-                    if !pending.is_empty() && last_event.elapsed() >= Duration::from_millis(DEBOUNCE_MS) {
+                    if !pending.is_empty()
+                        && last_event.elapsed() >= Duration::from_millis(DEBOUNCE_MS)
+                    {
                         let ids: Vec<String> = pending.drain().collect();
                         process_plugin_changes(&ids, &app_handle);
                     }
@@ -104,7 +106,11 @@ fn extract_plugin_id(path: &std::path::Path, user_dir: &std::path::Path) -> Opti
 
 /// 处理一批插件变更：增量 rescan + 更新搜索索引 + 通知前端
 fn process_plugin_changes(plugin_ids: &[String], app_handle: &AppHandle) {
-    info!("插件热更新: 检测到 {} 个插件变更: {:?}", plugin_ids.len(), plugin_ids);
+    info!(
+        "插件热更新: 检测到 {} 个插件变更: {:?}",
+        plugin_ids.len(),
+        plugin_ids
+    );
 
     let user_dir = PluginManager::user_plugins_dir();
 

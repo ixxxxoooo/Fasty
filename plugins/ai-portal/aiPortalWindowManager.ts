@@ -70,32 +70,6 @@ export async function focusProviderWindow(providerId: AiProviderId): Promise<voi
   }
 }
 
-/** 隐藏指定窗口 */
-export async function hideProviderWindow(providerId: AiProviderId): Promise<void> {
-  const provider = getProvider(providerId);
-  if (!provider)
-    return;
-  try {
-    await fasty.browser.hide(provider.windowId);
-  }
-  catch (e: unknown) {
-    logger.debug('ai-portal', '隐藏窗口失败', e);
-  }
-}
-
-/** 关闭并销毁指定窗口 */
-export async function closeProviderWindow(providerId: AiProviderId): Promise<void> {
-  const provider = getProvider(providerId);
-  if (!provider)
-    return;
-  try {
-    await fasty.browser.close(provider.windowId);
-  }
-  catch (e: unknown) {
-    logger.debug('ai-portal', '关闭窗口失败', e);
-  }
-}
-
 /** 重新加载会话网页 */
 export async function reloadProviderSession(providerId: AiProviderId): Promise<void> {
   const provider = getProvider(providerId);

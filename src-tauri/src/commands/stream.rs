@@ -6,8 +6,8 @@ use crate::services::stream_process::{run_streaming, StreamSink};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::Mutex;
 use tauri::Emitter;
+use tokio::sync::Mutex;
 
 // ─────────────────────── 连接管理 ───────────────────────
 
@@ -32,7 +32,15 @@ struct DownloadHandle {
 
 /// 生成唯一连接 ID
 fn gen_id(prefix: &str) -> String {
-    format!("{}_{}", prefix, uuid::Uuid::new_v4().to_string().split('-').next().unwrap_or("0"))
+    format!(
+        "{}_{}",
+        prefix,
+        uuid::Uuid::new_v4()
+            .to_string()
+            .split('-')
+            .next()
+            .unwrap_or("0")
+    )
 }
 
 // ─────────────────────── WebSocket ───────────────────────
@@ -66,10 +74,10 @@ pub async fn websocket_connect(
     let conn_id = gen_id("ws");
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
 
-    CONNECTIONS.lock().await.insert(
-        conn_id.clone(),
-        ConnectionHandle { cancel: cancel_tx },
-    );
+    CONNECTIONS
+        .lock()
+        .await
+        .insert(conn_id.clone(), ConnectionHandle { cancel: cancel_tx });
 
     let id = conn_id.clone();
     let app2 = app.clone();
@@ -80,12 +88,15 @@ pub async fn websocket_connect(
 
         match connect_async(&url).await {
             Ok((ws_stream, _)) => {
-                let _ = app2.emit("ws-message", WsMessage {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "open".into(),
-                    data: None,
-                });
+                let _ = app2.emit(
+                    "ws-message",
+                    WsMessage {
+                        plugin_id: plugin_id.clone(),
+                        id: id.clone(),
+                        event: "open".into(),
+                        data: None,
+                    },
+                );
 
                 let (mut write, mut read) = ws_stream.split();
                 // 存储 write 端用于发送（简化：通过 channel 转发）
@@ -150,12 +161,15 @@ pub async fn websocket_connect(
                 CONNECTIONS.lock().await.remove(&id);
             }
             Err(e) => {
-                let _ = app2.emit("ws-message", WsMessage {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "error".into(),
-                    data: Some(format!("连接失败: {e}")),
-                });
+                let _ = app2.emit(
+                    "ws-message",
+                    WsMessage {
+                        plugin_id: plugin_id.clone(),
+                        id: id.clone(),
+                        event: "error".into(),
+                        data: Some(format!("连接失败: {e}")),
+                    },
+                );
                 CONNECTIONS.lock().await.remove(&id);
             }
         }
@@ -165,8 +179,9 @@ pub async fn websocket_connect(
 }
 
 /// WebSocket 发送通道映射
-static WS_SENDERS: std::sync::LazyLock<Arc<Mutex<HashMap<String, tokio::sync::mpsc::Sender<String>>>>> =
-    std::sync::LazyLock::new(|| Arc::new(Mutex::new(HashMap::new())));
+static WS_SENDERS: std::sync::LazyLock<
+    Arc<Mutex<HashMap<String, tokio::sync::mpsc::Sender<String>>>>,
+> = std::sync::LazyLock::new(|| Arc::new(Mutex::new(HashMap::new())));
 
 /// 通过 WebSocket 连接发送消息
 #[tauri::command]
@@ -177,7 +192,10 @@ pub async fn websocket_send(id: String, message: String) -> AppResult<()> {
         .get(&id)
         .cloned()
         .ok_or_else(|| format!("WebSocket 连接不存在: {id}"))?;
-    Ok(sender.send(message).await.map_err(|e| format!("发送失败: {e}"))?)
+    Ok(sender
+        .send(message)
+        .await
+        .map_err(|e| format!("发送失败: {e}"))?)
 }
 
 /// 关闭 WebSocket 连接
@@ -224,10 +242,10 @@ pub async fn sse_connect(
     let conn_id = gen_id("sse");
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
 
-    CONNECTIONS.lock().await.insert(
-        conn_id.clone(),
-        ConnectionHandle { cancel: cancel_tx },
-    );
+    CONNECTIONS
+        .lock()
+        .await
+        .insert(conn_id.clone(), ConnectionHandle { cancel: cancel_tx });
 
     let id = conn_id.clone();
 
@@ -244,13 +262,16 @@ pub async fn sse_connect(
 
         match req.send().await {
             Ok(resp) => {
-                let _ = app.emit("sse-event", SseEvent {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "open".into(),
-                    event_type: None,
-                    data: None,
-                });
+                let _ = app.emit(
+                    "sse-event",
+                    SseEvent {
+                        plugin_id: plugin_id.clone(),
+                        id: id.clone(),
+                        event: "open".into(),
+                        event_type: None,
+                        data: None,
+                    },
+                );
 
                 let mut stream = resp.bytes_stream();
                 let mut buffer = String::new();
@@ -305,23 +326,29 @@ pub async fn sse_connect(
                     }
                 }
 
-                let _ = app.emit("sse-event", SseEvent {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "close".into(),
-                    event_type: None,
-                    data: None,
-                });
+                let _ = app.emit(
+                    "sse-event",
+                    SseEvent {
+                        plugin_id: plugin_id.clone(),
+                        id: id.clone(),
+                        event: "close".into(),
+                        event_type: None,
+                        data: None,
+                    },
+                );
                 CONNECTIONS.lock().await.remove(&id);
             }
             Err(e) => {
-                let _ = app.emit("sse-event", SseEvent {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "error".into(),
-                    event_type: None,
-                    data: Some(format!("SSE 连接失败: {e}")),
-                });
+                let _ = app.emit(
+                    "sse-event",
+                    SseEvent {
+                        plugin_id: plugin_id.clone(),
+                        id: id.clone(),
+                        event: "error".into(),
+                        event_type: None,
+                        data: Some(format!("SSE 连接失败: {e}")),
+                    },
+                );
                 CONNECTIONS.lock().await.remove(&id);
             }
         }
@@ -375,10 +402,10 @@ pub async fn stream_command(
     let stream_id = gen_id("cmd");
     let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
 
-    CONNECTIONS.lock().await.insert(
-        stream_id.clone(),
-        ConnectionHandle { cancel: cancel_tx },
-    );
+    CONNECTIONS
+        .lock()
+        .await
+        .insert(stream_id.clone(), ConnectionHandle { cancel: cancel_tx });
 
     let id = stream_id.clone();
     let sink_id = stream_id.clone();
@@ -488,15 +515,18 @@ pub async fn download_file(
                 let file = match tokio::fs::File::create(&save_path).await {
                     Ok(f) => f,
                     Err(e) => {
-                        let _ = app.emit("download-progress", DownloadProgress {
-                    plugin_id: plugin_id.clone(),
-                            id: id.clone(),
-                            event: "error".into(),
-                            downloaded: 0,
-                            total,
-                            save_path: Some(save_path.clone()),
-                            error: Some(format!("创建文件失败: {e}")),
-                        });
+                        let _ = app.emit(
+                            "download-progress",
+                            DownloadProgress {
+                                plugin_id: plugin_id.clone(),
+                                id: id.clone(),
+                                event: "error".into(),
+                                downloaded: 0,
+                                total,
+                                save_path: Some(save_path.clone()),
+                                error: Some(format!("创建文件失败: {e}")),
+                            },
+                        );
                         return;
                     }
                 };
@@ -584,15 +614,18 @@ pub async fn download_file(
                 DOWNLOADS.lock().await.remove(&id);
             }
             Err(e) => {
-                let _ = app.emit("download-progress", DownloadProgress {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "error".into(),
-                    downloaded: 0,
-                    total: 0,
-                    save_path: Some(save_path),
-                    error: Some(format!("下载请求失败: {e}")),
-                });
+                let _ = app.emit(
+                    "download-progress",
+                    DownloadProgress {
+                        plugin_id: plugin_id.clone(),
+                        id: id.clone(),
+                        event: "error".into(),
+                        downloaded: 0,
+                        total: 0,
+                        save_path: Some(save_path),
+                        error: Some(format!("下载请求失败: {e}")),
+                    },
+                );
                 DOWNLOADS.lock().await.remove(&id);
             }
         }
@@ -606,7 +639,9 @@ pub async fn download_file(
 pub async fn download_pause(id: String) -> AppResult<()> {
     let downloads = DOWNLOADS.lock().await;
     if let Some(handle) = downloads.get(&id) {
-        handle.paused.store(true, std::sync::atomic::Ordering::Relaxed);
+        handle
+            .paused
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     } else {
         Err(format!("下载任务不存在: {id}").into())
@@ -618,7 +653,9 @@ pub async fn download_pause(id: String) -> AppResult<()> {
 pub async fn download_resume(id: String) -> AppResult<()> {
     let downloads = DOWNLOADS.lock().await;
     if let Some(handle) = downloads.get(&id) {
-        handle.paused.store(false, std::sync::atomic::Ordering::Relaxed);
+        handle
+            .paused
+            .store(false, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     } else {
         Err(format!("下载任务不存在: {id}").into())

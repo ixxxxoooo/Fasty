@@ -69,7 +69,7 @@ const ALLOWED_MESSAGE_ORIGINS = new Set([
  * 清除桥接器权限缓存
  * @param pluginId 插件 ID，不传则清除全部
  */
-export function clearBridgePermissionCache(pluginId?: string): void {
+function clearBridgePermissionCache(pluginId?: string): void {
   if (pluginId) {
     for (const key of _bridgePermissionCache.keys()) {
       if (key.startsWith(`${pluginId}:`))

@@ -143,7 +143,7 @@ export function useKeyboard(shortcuts: ShortcutConfig[]) {
  * 判断是否为 Mac 平台
  * @returns 是否为 Mac
  */
-export function isMac(): boolean {
+function isMac(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 

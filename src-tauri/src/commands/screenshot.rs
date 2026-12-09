@@ -1,16 +1,16 @@
 // @author ixxxxoooo
 //! 截图工具 API — 区域截图、窗口截图、全屏截图、保存截图
 
-use crate::error::AppResult;
 use crate::app::window::point_in_monitor;
+use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
-use tauri::{Manager, Emitter};
+use crate::services::screenshot_capture::{self, CaptureMode};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
-use crate::services::screenshot_capture::{self, CaptureMode};
+use tauri::{Emitter, Manager};
 
 use crate::commands::db::{db_get_sync, db_list_sync, db_put_sync, db_remove_sync};
 
@@ -70,9 +70,13 @@ fn load_after_capture_mode() -> AfterCaptureMode {
 }
 
 fn load_editor_placement() -> EditorPlacement {
-    let raw = db_get_sync(None, PLUGIN_ID.to_string(), EDITOR_PLACEMENT_KEY.to_string())
-        .ok()
-        .flatten();
+    let raw = db_get_sync(
+        None,
+        PLUGIN_ID.to_string(),
+        EDITOR_PLACEMENT_KEY.to_string(),
+    )
+    .ok()
+    .flatten();
     parse_editor_placement(raw.as_deref())
 }
 
@@ -264,7 +268,9 @@ fn save_history_record(path: &str) -> AppResult<(u32, u32)> {
 
     let thumbnail = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
     let id = uuid::Uuid::new_v4().to_string();
-    let created_at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f").to_string();
+    let created_at = chrono::Local::now()
+        .format("%Y-%m-%d %H:%M:%S%.3f")
+        .to_string();
 
     let record = ScreenshotRecord {
         id: id.clone(),
@@ -275,8 +281,7 @@ fn save_history_record(path: &str) -> AppResult<(u32, u32)> {
         created_at,
     };
 
-    let value =
-        serde_json::to_string(&record).map_err(|e| format!("序列化历史记录失败: {e}"))?;
+    let value = serde_json::to_string(&record).map_err(|e| format!("序列化历史记录失败: {e}"))?;
     db_put_sync(
         None, // 内部系统调用
         PLUGIN_ID.to_string(),
@@ -289,13 +294,16 @@ fn save_history_record(path: &str) -> AppResult<(u32, u32)> {
 /// 有界串行队列避免连续截图并行解码多张大图，失败不阻塞截图展示。
 fn queue_history(app: tauri::AppHandle, path: String) {
     type HistoryJob = (tauri::AppHandle, String);
-    static QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HistoryJob>> = std::sync::OnceLock::new();
+    static QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HistoryJob>> =
+        std::sync::OnceLock::new();
     let queue = QUEUE.get_or_init(|| {
         let (sender, receiver) = std::sync::mpsc::sync_channel::<HistoryJob>(8);
         std::thread::spawn(move || {
             for (app, path) in receiver {
                 match save_history_record(&path) {
-                    Ok(_) => { let _ = app.emit("screenshot-history-updated", ()); },
+                    Ok(_) => {
+                        let _ = app.emit("screenshot-history-updated", ());
+                    }
                     Err(error) => log::warn!("Screenshot history failed: {error}"),
                 }
             }
@@ -368,17 +376,6 @@ pub async fn capture_window(
 #[tauri::command]
 pub fn get_image_dimensions(path: String) -> AppResult<(u32, u32)> {
     Ok(image::image_dimensions(&path).map_err(|e| format!("获取图片尺寸失败: {e}"))?)
-}
-
-/// 读取截图文件并返回 base64 数据 URL
-///
-/// @param path 文件路径
-/// @returns `data:image/png;base64,...` 格式字符串
-#[tauri::command]
-pub fn read_image_as_base64(path: String) -> AppResult<String> {
-    let bytes = fs::read(&path).map_err(|e| format!("读取文件失败: {e}"))?;
-    let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-    Ok(format!("data:image/png;base64,{b64}"))
 }
 
 /// 保存 base64 图片数据到文件
@@ -552,7 +549,9 @@ pub fn open_editor_window_ex(
     content_anchor: Option<crate::services::editor_geometry::ContentAnchor>,
     from_overlay: bool,
 ) -> AppResult<String> {
-    app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())?;
+    app.asset_protocol_scope()
+        .allow_file(path)
+        .map_err(|e| e.to_string())?;
     let label = format!(
         "screenshot-editor-{}",
         std::time::SystemTime::now()
@@ -570,7 +569,13 @@ pub fn open_editor_window_ex(
     let (mon_w, mon_h, sf, mon_x, mon_y) = if let Some(mon) = monitor_under_cursor(app) {
         let sf = mon.scale_factor();
         let size = mon.size().to_logical::<f64>(sf);
-        (size.width, size.height, sf, mon.position().x, mon.position().y)
+        (
+            size.width,
+            size.height,
+            sf,
+            mon.position().x,
+            mon.position().y,
+        )
     } else {
         (1440.0, 900.0, 2.0, 0, 0)
     };
@@ -703,13 +708,7 @@ fn position_editor_over_content(
 
 #[cfg(target_os = "macos")]
 extern "C" {
-    fn fasty_set_window_frame(
-        nswindow: *mut std::ffi::c_void,
-        x: f64,
-        y: f64,
-        w: f64,
-        h: f64,
-    );
+    fn fasty_set_window_frame(nswindow: *mut std::ffi::c_void, x: f64, y: f64, w: f64, h: f64);
 }
 
 #[cfg(test)]

@@ -47,11 +47,7 @@ pub async fn read_file(path: String, plugin_id: Option<String>) -> AppResult<Str
 
 /// 写入文件内容
 #[tauri::command]
-pub async fn write_file(
-    path: String,
-    content: String,
-    plugin_id: Option<String>,
-) -> AppResult<()> {
+pub async fn write_file(path: String, content: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
     let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Write)?;
     Ok(tauri::async_runtime::spawn_blocking(move || {
@@ -71,7 +67,9 @@ pub async fn read_dir(path: String, plugin_id: Option<String>) -> AppResult<Vec<
         let mut result = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|e| format!("读取目录项失败: {e}"))?;
-            let metadata = entry.metadata().map_err(|e| format!("获取元数据失败: {e}"))?;
+            let metadata = entry
+                .metadata()
+                .map_err(|e| format!("获取元数据失败: {e}"))?;
             result.push(DirEntry {
                 name: entry.file_name().to_string_lossy().to_string(),
                 path: entry.path().to_string_lossy().to_string(),
@@ -96,10 +94,7 @@ pub async fn file_exists(path: String, plugin_id: Option<String>) -> AppResult<b
 
 /// 获取文件元数据（大小、类型、修改时间等）
 #[tauri::command]
-pub async fn file_metadata(
-    path: String,
-    plugin_id: Option<String>,
-) -> AppResult<FileMetadata> {
+pub async fn file_metadata(path: String, plugin_id: Option<String>) -> AppResult<FileMetadata> {
     require_permission(plugin_id.as_deref(), "fs.read")?;
     let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Read)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -131,11 +126,7 @@ pub async fn file_metadata(
 ///
 /// @requires fs.write
 #[tauri::command]
-pub async fn fs_rename(
-    from: String,
-    to: String,
-    plugin_id: Option<String>,
-) -> AppResult<()> {
+pub async fn fs_rename(from: String, to: String, plugin_id: Option<String>) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
     let from = guard_path(plugin_id.as_deref(), &from, AccessKind::Write)?;
     let to = guard_path(plugin_id.as_deref(), &to, AccessKind::Write)?;
@@ -150,11 +141,7 @@ pub async fn fs_rename(
 ///
 /// @requires fs.write
 #[tauri::command]
-pub async fn fs_copy(
-    from: String,
-    to: String,
-    plugin_id: Option<String>,
-) -> AppResult<u64> {
+pub async fn fs_copy(from: String, to: String, plugin_id: Option<String>) -> AppResult<u64> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
     let from = guard_path(plugin_id.as_deref(), &from, AccessKind::Read)?;
     let to = guard_path(plugin_id.as_deref(), &to, AccessKind::Write)?;
@@ -228,7 +215,6 @@ pub async fn fs_write_binary(
     .map_err(|e| format!("写入二进制任务失败: {e}"))??)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,8 +235,16 @@ mod tests {
         let dir = tempfile::tempdir().expect("创建临时目录失败");
         let path = dir.path().join("exists.txt");
         std::fs::File::create(&path).expect("创建文件失败");
-        assert!(tauri::async_runtime::block_on(file_exists(path.to_string_lossy().to_string(), None)).unwrap());
-        assert!(!tauri::async_runtime::block_on(file_exists("/tmp/nonexistent_fasty_test_xyz.txt".to_string(), None)).unwrap());
+        assert!(tauri::async_runtime::block_on(file_exists(
+            path.to_string_lossy().to_string(),
+            None
+        ))
+        .unwrap());
+        assert!(!tauri::async_runtime::block_on(file_exists(
+            "/tmp/nonexistent_fasty_test_xyz.txt".to_string(),
+            None
+        ))
+        .unwrap());
     }
 
     #[test]
@@ -259,8 +253,11 @@ mod tests {
         let _f1 = std::fs::File::create(dir.path().join("a.txt")).unwrap();
         let _f2 = std::fs::File::create(dir.path().join("b.txt")).unwrap();
         std::fs::create_dir(dir.path().join("subdir")).unwrap();
-        let entries = tauri::async_runtime::block_on(read_dir(dir.path().to_string_lossy().to_string(), None))
-            .expect("读取目录失败");
+        let entries = tauri::async_runtime::block_on(read_dir(
+            dir.path().to_string_lossy().to_string(),
+            None,
+        ))
+        .expect("读取目录失败");
         assert_eq!(entries.len(), 3);
         assert_eq!(entries.iter().filter(|e| e.is_file).count(), 2);
         assert_eq!(entries.iter().filter(|e| e.is_dir).count(), 1);
@@ -272,8 +269,9 @@ mod tests {
         let path = dir.path().join("meta.txt");
         let mut f = std::fs::File::create(&path).unwrap();
         f.write_all(b"hello").unwrap();
-        let meta = tauri::async_runtime::block_on(file_metadata(path.to_string_lossy().to_string(), None))
-            .expect("获取元数据失败");
+        let meta =
+            tauri::async_runtime::block_on(file_metadata(path.to_string_lossy().to_string(), None))
+                .expect("获取元数据失败");
         assert_eq!(meta.size, 5);
         assert!(meta.is_file);
         assert!(!meta.is_dir);
@@ -281,7 +279,10 @@ mod tests {
 
     #[test]
     fn test_read_nonexistent_file() {
-        let result = tauri::async_runtime::block_on(read_file("/tmp/nonexistent_fasty_file_xyz.txt".to_string(), None));
+        let result = tauri::async_runtime::block_on(read_file(
+            "/tmp/nonexistent_fasty_file_xyz.txt".to_string(),
+            None,
+        ));
         assert!(result.is_err());
     }
 }

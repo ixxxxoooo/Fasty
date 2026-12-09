@@ -2,7 +2,7 @@
 // Launcher 自动粘贴 / 自动清空搜索框 — 纯函数（便于单测）
 
 /** 关闭标记 */
-export const AUTO_BEHAVIOR_OFF = 'off';
+const AUTO_BEHAVIOR_OFF = 'off';
 
 /**
  * 解析自动粘贴时间窗口（毫秒）

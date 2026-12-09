@@ -69,7 +69,7 @@ export function fuzzyScore(query: string, text: string): number {
  * @param query 用户输入
  * @param cmd 命令条目
  */
-export function commandMatchScore(query: string, cmd: SearchableCommand): number {
+function commandMatchScore(query: string, cmd: SearchableCommand): number {
   const q = query.trim().toLowerCase();
   if (!q)
     return 0;

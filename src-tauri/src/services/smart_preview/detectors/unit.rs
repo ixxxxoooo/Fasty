@@ -44,8 +44,10 @@ mod tests {
     fn test_detect_unit_celsius() {
         let previews = detect("100°C");
         assert!(
-            previews.iter().any(|p| matches!(p, SmartPreview::UnitConversion { conversions, .. }
-                    if conversions.iter().any(|c| c.contains("212 °F")))),
+            previews.iter().any(
+                |p| matches!(p, SmartPreview::UnitConversion { conversions, .. }
+                    if conversions.iter().any(|c| c.contains("212 °F")))
+            ),
             "100°C 应换算为 212 °F"
         );
     }

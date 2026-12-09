@@ -338,18 +338,6 @@ pub struct PluginManifest {
     pub background: Option<BackgroundConfig>,
 }
 
-/// 插件列表精简项（用于前端列表展示，避免序列化完整 manifest）
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PluginListItem {
-    pub id: String,
-    pub name: String,
-    pub icon: String,
-    pub version: String,
-    pub enabled: bool,
-    pub installed: bool,
-    pub is_builtin: bool,
-}
-
 /// 插件信息（运行时状态）
 /// builtin 由扫描来源决定，不存在于 plugin.json 中
 /// @author ixxxxoooo
@@ -392,15 +380,6 @@ pub struct FileResult {
     /// "file" | "folder"
     pub file_type: String,
     pub size: Option<u64>,
-}
-
-/// 插件向搜索框推送的结果项
-#[allow(dead_code)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MainPushResult {
-    pub icon: String,
-    pub title: String,
-    pub text: String,
 }
 
 /// 取色器结果

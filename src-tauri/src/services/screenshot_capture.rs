@@ -80,9 +80,7 @@ fn capture_blocking(mode: CaptureMode, path: &Path) -> AppResult<Option<ContentA
                 return Ok(());
             }
             if status != 1 {
-                return Err(
-                    "Screen capture failed; check Screen Recording permission".into(),
-                );
+                return Err("Screen capture failed; check Screen Recording permission".into());
             }
             log::info!("ScreenCaptureKit unavailable; using system screencapture");
         }
@@ -123,16 +121,22 @@ fn capture_area_frozen(path: &Path, window_only: bool) -> AppResult<Option<Conte
     let mut w = 0.0_f64;
     let mut h = 0.0_f64;
     let status = unsafe {
-        fasty_freeze_area_capture(path_c.as_ptr(), window_only as i32, &mut x, &mut y, &mut w, &mut h)
+        fasty_freeze_area_capture(
+            path_c.as_ptr(),
+            window_only as i32,
+            &mut x,
+            &mut y,
+            &mut w,
+            &mut h,
+        )
     };
     match status {
         0 => {
             if !path.is_file() {
                 return Err("Freeze capture produced no file".into());
             }
-            let anchor = anchor_from_drag((x, y), (x + w, y + h)).ok_or_else(|| {
-                "Selection too small / 选区过小".to_string()
-            })?;
+            let anchor = anchor_from_drag((x, y), (x + w, y + h))
+                .ok_or_else(|| "Selection too small / 选区过小".to_string())?;
             log::info!(
                 "Freeze area capture ok: anchor=({x:.1},{y:.1} {w:.1}x{h:.1}) path={}",
                 path.display()

@@ -4,8 +4,8 @@
 //! 所有快捷键注册后全局生效，并持久化到数据库
 
 use crate::error::AppResult;
-use crate::services::lock_util::LockRecover;
 use crate::models::PluginShortcut;
+use crate::services::lock_util::LockRecover;
 use crate::services::{plugin_manager, settings_service};
 use crate::storage::database;
 use global_hotkey::hotkey::HotKeyParseError as ShortcutParseError;
@@ -54,11 +54,6 @@ pub fn set_shortcuts_suspended(suspended: bool) {
     log::debug!("[shortcut] 全局快捷键挂起={suspended}");
 }
 
-/// 当前是否处于挂起状态
-pub fn is_shortcuts_suspended() -> bool {
-    SHORTCUTS_SUSPENDED.load(Ordering::SeqCst)
-}
-
 /// 快捷键归属类型（用于冲突检测与触发行为）
 #[derive(Debug, Clone, PartialEq)]
 enum ShortcutOwner {
@@ -80,7 +75,11 @@ static REGISTRY: OnceLock<Mutex<ShortcutRegistry>> = OnceLock::new();
 
 /// 获取全局快捷键注册表
 fn registry() -> &'static Mutex<ShortcutRegistry> {
-    REGISTRY.get_or_init(|| Mutex::new(ShortcutRegistry { owners: HashMap::new() }))
+    REGISTRY.get_or_init(|| {
+        Mutex::new(ShortcutRegistry {
+            owners: HashMap::new(),
+        })
+    })
 }
 
 /// 解析并规范化快捷键字符串
@@ -91,9 +90,7 @@ fn registry() -> &'static Mutex<ShortcutRegistry> {
 /// # 返回值
 /// 规范化的快捷键字符串（如 "alt+Space"），无效则返回错误
 pub fn normalize_shortcut(shortcut: &str) -> AppResult<String> {
-    let parsed: Shortcut = shortcut
-        .parse()
-        .map_err(|e| format!("快捷键无效：{e}"))?;
+    let parsed: Shortcut = shortcut.parse().map_err(|e| format!("快捷键无效：{e}"))?;
     Ok(parsed.into_string())
 }
 
@@ -205,17 +202,23 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
         let app_clone = app.clone();
         std::thread::spawn(move || {
             let result = match cmd.as_str() {
-                "area" => tauri::async_runtime::block_on(crate::commands::screenshot::capture_area(
-                    app_clone.clone(),
-                    None,
-                    Some(true),
-                )),
-                "fullscreen" => tauri::async_runtime::block_on(
-                    crate::commands::screenshot::capture_fullscreen(app_clone.clone(), None, Some(true)),
+                "area" => tauri::async_runtime::block_on(
+                    crate::commands::screenshot::capture_area(app_clone.clone(), None, Some(true)),
                 ),
-                "window" => tauri::async_runtime::block_on(
-                    crate::commands::screenshot::capture_window(app_clone.clone(), None, Some(true)),
-                ),
+                "fullscreen" => {
+                    tauri::async_runtime::block_on(crate::commands::screenshot::capture_fullscreen(
+                        app_clone.clone(),
+                        None,
+                        Some(true),
+                    ))
+                }
+                "window" => {
+                    tauri::async_runtime::block_on(crate::commands::screenshot::capture_window(
+                        app_clone.clone(),
+                        None,
+                        Some(true),
+                    ))
+                }
                 _ => return,
             };
             if let Err(e) = result {
@@ -377,11 +380,7 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
 ///
 /// # 返回值
 /// 规范化后的快捷键，注册失败返回错误信息
-fn register_shortcut(
-    app: &AppHandle,
-    shortcut: &str,
-    owner: ShortcutOwner,
-) -> AppResult<String> {
+fn register_shortcut(app: &AppHandle, shortcut: &str, owner: ShortcutOwner) -> AppResult<String> {
     let canonical = normalize_shortcut(shortcut)?;
 
     // 冲突检测：同一快捷键已被其他操作占用时报错
@@ -403,7 +402,9 @@ fn register_shortcut(
         let _ = app.global_shortcut().unregister(canonical.as_str());
     }
 
-    let parsed: Shortcut = canonical.parse().map_err(|e: ShortcutParseError| e.to_string())?;
+    let parsed: Shortcut = canonical
+        .parse()
+        .map_err(|e: ShortcutParseError| e.to_string())?;
     let handler_owner = owner.clone();
     app.global_shortcut()
         .on_shortcut(parsed, move |app, _shortcut, event| {
@@ -426,7 +427,10 @@ fn register_shortcut(
         })
         .map_err(|e| format!("注册全局快捷键失败：{e}"))?;
 
-    registry().lock_or_recover().owners.insert(canonical.clone(), owner);
+    registry()
+        .lock_or_recover()
+        .owners
+        .insert(canonical.clone(), owner);
     Ok(canonical)
 }
 
@@ -599,7 +603,10 @@ mod tests {
 
     #[test]
     fn test_normalize_shortcut() {
-        assert_eq!(normalize_shortcut("Option+Space").ok(), Some("alt+Space".into()));
+        assert_eq!(
+            normalize_shortcut("Option+Space").ok(),
+            Some("alt+Space".into())
+        );
         assert_eq!(
             normalize_shortcut("Command+Shift+K").ok(),
             Some("shift+super+KeyK".into())

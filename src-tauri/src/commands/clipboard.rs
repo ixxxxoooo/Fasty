@@ -53,7 +53,10 @@ pub async fn search_clipboard(
 ) -> AppResult<Vec<ClipboardEntry>> {
     require_permission(plugin_id.as_deref(), "clipboard.read")?;
     tokio::task::spawn_blocking(move || {
-        Ok(clipboard_service::search_history(&query, limit.unwrap_or(50)))
+        Ok(clipboard_service::search_history(
+            &query,
+            limit.unwrap_or(50),
+        ))
     })
     .await
     .map_err(|e| format!("线程异常: {e}"))?
@@ -170,12 +173,6 @@ pub async fn write_image_file_to_clipboard(
 #[tauri::command]
 pub fn set_clipboard_monitor(enabled: bool) {
     clipboard_service::set_monitor_enabled(enabled);
-}
-
-/// 查询剪贴板监听是否运行中
-#[tauri::command]
-pub fn is_clipboard_monitoring() -> bool {
-    clipboard_service::is_monitoring()
 }
 
 /// 读取剪贴板中的图片（返回 base64 编码的 PNG）

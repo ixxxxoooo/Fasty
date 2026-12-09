@@ -2,7 +2,7 @@
 // 原生控件也使用应用语言包，外部插件不能注入宿主按钮文案。
 import i18n from '@/locales';
 
-export function nativePinLabels(): Record<string, string> {
+function nativePinLabels(): Record<string, string> {
   const t = i18n.global.t;
   return {
     title: t('pinView.nativeTitle'),

@@ -7,7 +7,7 @@ import { ref } from 'vue';
 import { logger } from '@/utils/logger';
 import { fetchWeatherData } from '../weatherApi';
 
-export const STORAGE_DATA_KEY = 'fasty-weather-data-v1';
+const STORAGE_DATA_KEY = 'fasty-weather-data-v1';
 
 export interface UseWeatherDataOptions {
   settings: Ref<WeatherSettings>

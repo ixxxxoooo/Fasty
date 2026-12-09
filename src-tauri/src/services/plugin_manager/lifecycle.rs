@@ -1,9 +1,9 @@
 // @author ygw
 //! 插件生命周期管理 — 初始化、CRUD 与数据库持久化
 
-use crate::error::AppResult;
 use super::PluginManager;
-use crate::models::{PluginInfo, PluginListItem, PluginManifest};
+use crate::error::AppResult;
+use crate::models::{PluginInfo, PluginManifest};
 use crate::services::search_engine::get_search_engine;
 use crate::storage::database;
 use log::info;
@@ -31,10 +31,8 @@ impl PluginManager {
         self.plugins = manifests
             .into_iter()
             .map(|manifest| {
-                let (enabled, installed) = db_states
-                    .get(&manifest.id)
-                    .copied()
-                    .unwrap_or((true, true));
+                let (enabled, installed) =
+                    db_states.get(&manifest.id).copied().unwrap_or((true, true));
                 let builtin = Self::is_builtin(&manifest);
 
                 PluginInfo {
@@ -75,17 +73,13 @@ impl PluginManager {
 
     /// 从数据库读取所有插件的启用/安装状态
     fn load_db_states() -> HashMap<String, (bool, bool)> {
-        let rows = database::query(
-            "SELECT id, enabled, installed FROM plugins",
-            &[],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, i64>(1)? != 0,
-                    row.get::<_, i64>(2)? != 0,
-                ))
-            },
-        )
+        let rows = database::query("SELECT id, enabled, installed FROM plugins", &[], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)? != 0,
+                row.get::<_, i64>(2)? != 0,
+            ))
+        })
         .unwrap_or_default();
 
         rows.into_iter()
@@ -117,22 +111,6 @@ impl PluginManager {
         self.plugins.clone()
     }
 
-    /// 获取精简插件列表（不含完整 manifest，供前端列表展示）
-    pub fn get_plugin_list_lite(&self) -> Vec<PluginListItem> {
-        self.plugins
-            .iter()
-            .map(|p| PluginListItem {
-                id: p.manifest.id.clone(),
-                name: p.manifest.name.clone(),
-                icon: p.manifest.icon.clone(),
-                version: p.manifest.version.clone(),
-                enabled: p.enabled,
-                installed: p.installed,
-                is_builtin: p.builtin,
-            })
-            .collect()
-    }
-
     /// 根据 ID 获取单个插件
     ///
     /// # 参数
@@ -140,7 +118,6 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 匹配的插件信息，不存在则返回 None
-    #[allow(dead_code)]
     pub fn get_plugin(&self, id: &str) -> Option<PluginInfo> {
         self.plugins.iter().find(|p| p.manifest.id == id).cloned()
     }
@@ -329,18 +306,19 @@ mod tests {
         );
     }
 
+    // 状态变更类测试使用无内容匹配规则的插件，避免与匹配类测试在共享 DB 上竞态
     #[test]
     fn test_enable_disable_plugin() {
         ensure_test_db();
         let mut pm = PluginManager::new();
         pm.init();
 
-        pm.disable_plugin("json-formatter").expect("禁用失败");
-        let plugin = pm.get_plugin("json-formatter").unwrap();
+        pm.disable_plugin("flip-clock").expect("禁用失败");
+        let plugin = pm.get_plugin("flip-clock").unwrap();
         assert!(!plugin.enabled);
 
-        pm.enable_plugin("json-formatter").expect("启用失败");
-        let plugin = pm.get_plugin("json-formatter").unwrap();
+        pm.enable_plugin("flip-clock").expect("启用失败");
+        let plugin = pm.get_plugin("flip-clock").unwrap();
         assert!(plugin.enabled);
     }
 
@@ -350,13 +328,13 @@ mod tests {
         let mut pm = PluginManager::new();
         pm.init();
 
-        pm.uninstall_plugin("calc-pad").expect("卸载失败");
-        let plugin = pm.get_plugin("calc-pad").unwrap();
+        pm.uninstall_plugin("weather").expect("卸载失败");
+        let plugin = pm.get_plugin("weather").unwrap();
         assert!(!plugin.installed);
         assert!(!plugin.enabled);
 
-        pm.reinstall_plugin("calc-pad").expect("重装失败");
-        let plugin = pm.get_plugin("calc-pad").unwrap();
+        pm.reinstall_plugin("weather").expect("重装失败");
+        let plugin = pm.get_plugin("weather").unwrap();
         assert!(plugin.installed);
         assert!(plugin.enabled);
     }

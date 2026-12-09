@@ -81,19 +81,6 @@ export function renderMarkdown(text: string): string {
 }
 
 /**
- * 渲染 Markdown 文本为安全的 HTML（行内）
- *
- * @param text 原始 Markdown 文本
- * @returns 经 DOMPurify 净化的 HTML 字符串
- */
-export function renderMarkdownInline(text: string): string {
-  if (!text)
-    return '';
-  const raw = md.renderInline(text);
-  return DOMPurify.sanitize(raw, PURIFY_CONFIG) as string;
-}
-
-/**
  * 获取底层 MarkdownIt 实例（仅在需要自定义插件时使用）
  */
 export function getMarkdownIt(): typeof md {

@@ -10,11 +10,9 @@ fn is_dark_mode() -> bool {
         .args(["read", "-g", "AppleInterfaceStyle"])
         .output();
     match out {
-        Ok(o) if o.status.success() => {
-            String::from_utf8_lossy(&o.stdout)
-                .trim()
-                .eq_ignore_ascii_case("Dark")
-        }
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout)
+            .trim()
+            .eq_ignore_ascii_case("Dark"),
         _ => false,
     }
 }

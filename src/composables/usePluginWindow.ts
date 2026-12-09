@@ -24,21 +24,6 @@ export function getCurrent(): WebviewWindow {
   return getCurrentWebviewWindow();
 }
 
-/** 隐藏当前窗口 */
-export async function hide(): Promise<void> {
-  await getCurrentWebviewWindow().hide();
-}
-
-/** 显示当前窗口 */
-export async function show(): Promise<void> {
-  await getCurrentWebviewWindow().show();
-}
-
-/** 关闭当前窗口 */
-export async function close(): Promise<void> {
-  await getCurrentWebviewWindow().close();
-}
-
 /** 设置当前窗口是否置顶 */
 export async function setAlwaysOnTop(alwaysOnTop: boolean): Promise<void> {
   await getCurrentWebviewWindow().setAlwaysOnTop(alwaysOnTop);
@@ -56,17 +41,4 @@ export async function setSize(width: number, height: number): Promise<void> {
  */
 export function createWebview(label: string, options: CreatePluginWebviewOptions): WebviewWindow {
   return new WebviewWindow(label, options);
-}
-
-/** 插件窗口操作集合（便于按需解构） */
-export function usePluginWindow() {
-  return {
-    getCurrent,
-    hide,
-    show,
-    close,
-    setAlwaysOnTop,
-    setSize,
-    createWebview,
-  };
 }

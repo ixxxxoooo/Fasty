@@ -30,7 +30,7 @@ function t(key: string): string {
 }
 
 /** 写入剪贴板 */
-export async function writeClipboardText(text: string): Promise<void> {
+async function writeClipboardText(text: string): Promise<void> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -60,7 +60,7 @@ export async function writeClipboardText(text: string): Promise<void> {
 }
 
 /** 读取剪贴板 */
-export async function readClipboardText(): Promise<string> {
+async function readClipboardText(): Promise<string> {
   try {
     if (navigator.clipboard?.readText) {
       return await navigator.clipboard.readText();
@@ -77,7 +77,7 @@ export async function readClipboardText(): Promise<string> {
 }
 
 /** 打开外部链接 */
-export async function openExternalUrl(url: string): Promise<void> {
+async function openExternalUrl(url: string): Promise<void> {
   if (!url)
     return;
   try {

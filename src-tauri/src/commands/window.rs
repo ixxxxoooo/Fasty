@@ -8,11 +8,10 @@ use tauri::{AppHandle, Emitter, Manager};
 /// 显示主窗口（launcher）
 #[tauri::command]
 pub fn show_main_window(app: AppHandle) -> AppResult<()> {
-    let win = app
-        .get_webview_window("launcher")
-        .ok_or("找不到主窗口")?;
+    let win = app.get_webview_window("launcher").ok_or("找不到主窗口")?;
     win.show().map_err(|e| format!("显示主窗口失败: {e}"))?;
-    win.set_focus().map_err(|e| format!("聚焦主窗口失败: {e}"))?;
+    win.set_focus()
+        .map_err(|e| format!("聚焦主窗口失败: {e}"))?;
     // show/focus 后再切，避免被 WebView 文档输入源盖掉
     crate::services::force_keyboard::apply_on_launcher_show();
     let _ = win.emit("fasty:window-shown", ());
@@ -24,11 +23,7 @@ pub fn show_main_window(app: AppHandle) -> AppResult<()> {
 /// @param width 宽度（逻辑像素）
 /// @param height 高度（逻辑像素）
 #[tauri::command]
-pub fn set_window_size(
-    window: tauri::WebviewWindow,
-    width: f64,
-    height: f64,
-) -> AppResult<()> {
+pub fn set_window_size(window: tauri::WebviewWindow, width: f64, height: f64) -> AppResult<()> {
     Ok(window
         .set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }))
         .map_err(|e| format!("设置窗口大小失败: {e}"))?)
@@ -38,10 +33,7 @@ pub fn set_window_size(
 ///
 /// @param flag 是否置顶
 #[tauri::command]
-pub fn set_window_always_on_top(
-    window: tauri::WebviewWindow,
-    flag: bool,
-) -> AppResult<()> {
+pub fn set_window_always_on_top(window: tauri::WebviewWindow, flag: bool) -> AppResult<()> {
     Ok(window
         .set_always_on_top(flag)
         .map_err(|e| format!("设置置顶失败: {e}"))?)
@@ -167,9 +159,7 @@ pub fn show_save_dialog(options: SaveDialogOptions) -> Option<String> {
         }
     }
 
-    dialog
-        .save_file()
-        .map(|p| p.to_string_lossy().to_string())
+    dialog.save_file().map(|p| p.to_string_lossy().to_string())
 }
 
 /// 获取当前是否深色主题
@@ -218,4 +208,3 @@ pub fn set_expend_height(window: tauri::WebviewWindow, height: u32) -> AppResult
 pub fn notify_launcher_ui_ready() {
     crate::services::shortcut_service::mark_launcher_ui_ready();
 }
-

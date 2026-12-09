@@ -29,7 +29,10 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
         let window_info = crate::services::window_detector::get_active_window().ok();
 
         // 3. 获取选中文本或 Finder 选中文件
-        let is_finder = window_info.as_ref().map(|w| w.app_name == "Finder").unwrap_or(false);
+        let is_finder = window_info
+            .as_ref()
+            .map(|w| w.app_name == "Finder")
+            .unwrap_or(false);
         let finder_files = if is_finder {
             crate::services::window_detector::get_finder_selection().unwrap_or_default()
         } else {
@@ -68,11 +71,13 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
 
         // 5. 智能预览检测
         let previews = if !finder_files.is_empty() {
-            vec![crate::services::smart_preview::SmartPreview::FinderSelection {
-                count: finder_files.len(),
-                paths: finder_files.clone(),
-                summary: format!("已在访达中选中 {} 个文件/文件夹", finder_files.len()),
-            }]
+            vec![
+                crate::services::smart_preview::SmartPreview::FinderSelection {
+                    count: finder_files.len(),
+                    paths: finder_files.clone(),
+                    summary: format!("已在访达中选中 {} 个文件/文件夹", finder_files.len()),
+                },
+            ]
         } else if !selected.is_empty() {
             crate::services::smart_preview::detect(&selected)
         } else {
@@ -92,18 +97,22 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
             };
 
             // 显示并聚焦超级面板窗口，计算最佳弹出方向
-            let (_adj_x, _adj_y, dir_x, dir_y, applied_h) = show_super_panel_window(&app_main, target_x, target_y);
+            let (_adj_x, _adj_y, dir_x, dir_y, applied_h) =
+                show_super_panel_window(&app_main, target_x, target_y);
 
             // 发送数据事件，将选区、匹配项及弹出方向与真实高度传递给前端
-            let _ = app_main.emit("super-panel-show-v2", serde_json::json!({
-                "selectedText": selected,
-                "windowInfo": window_info,
-                "matches": results,
-                "previews": previews,
-                "cursorPosition": { "x": target_x, "y": target_y },
-                "direction": { "x": dir_x, "y": dir_y },
-                "initialHeight": applied_h,
-            }));
+            let _ = app_main.emit(
+                "super-panel-show-v2",
+                serde_json::json!({
+                    "selectedText": selected,
+                    "windowInfo": window_info,
+                    "matches": results,
+                    "previews": previews,
+                    "cursorPosition": { "x": target_x, "y": target_y },
+                    "direction": { "x": dir_x, "y": dir_y },
+                    "initialHeight": applied_h,
+                }),
+            );
         });
     });
 }
@@ -163,9 +172,14 @@ fn attach_super_panel_focus_handler(win: &tauri::WebviewWindow) {
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_millis() as u64;
-                let elapsed = now.saturating_sub(SUPER_PANEL_LAST_SHOWN.load(std::sync::atomic::Ordering::SeqCst));
+                let elapsed = now.saturating_sub(
+                    SUPER_PANEL_LAST_SHOWN.load(std::sync::atomic::Ordering::SeqCst),
+                );
                 if elapsed < 650 {
-                    log::info!("超级面板显示后处于保护期 ({}ms < 650ms)，忽略失焦，自动重新聚焦", elapsed);
+                    log::info!(
+                        "超级面板显示后处于保护期 ({}ms < 650ms)，忽略失焦，自动重新聚焦",
+                        elapsed
+                    );
                     let w_focus = w.clone();
                     tauri::async_runtime::spawn(async move {
                         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -247,14 +261,26 @@ pub fn get_all_screen_bounds() -> Vec<ScreenBounds> {
         vec![ScreenBounds {
             x: rect.origin.x,
             y: rect.origin.y,
-            width: if rect.size.width > 0.0 { rect.size.width } else { 1920.0 },
-            height: if rect.size.height > 0.0 { rect.size.height } else { 1080.0 },
+            width: if rect.size.width > 0.0 {
+                rect.size.width
+            } else {
+                1920.0
+            },
+            height: if rect.size.height > 0.0 {
+                rect.size.height
+            } else {
+                1080.0
+            },
         }]
     }
 }
 
 /// 根据全局光标坐标定位其所属的显示器
-pub fn find_screen_for_cursor(screens: &[ScreenBounds], cursor_x: f64, cursor_y: f64) -> ScreenBounds {
+pub fn find_screen_for_cursor(
+    screens: &[ScreenBounds],
+    cursor_x: f64,
+    cursor_y: f64,
+) -> ScreenBounds {
     // 1. 优先判定光标精准落在哪个显示器矩形内 [x, x+w) × [y, y+h)
     for screen in screens {
         if cursor_x >= screen.x
@@ -276,7 +302,9 @@ pub fn find_screen_for_cursor(screens: &[ScreenBounds], cursor_x: f64, cursor_y:
         let center_b_y = b.y + b.height / 2.0;
         let dist_b = (cursor_x - center_b_x).powi(2) + (cursor_y - center_b_y).powi(2);
 
-        dist_a.partial_cmp(&dist_b).unwrap_or(std::cmp::Ordering::Equal)
+        dist_a
+            .partial_cmp(&dist_b)
+            .unwrap_or(std::cmp::Ordering::Equal)
     }) {
         return closest;
     }
@@ -305,7 +333,7 @@ pub fn calc_super_panel_position(
 ) -> (f64, f64, &'static str, &'static str) {
     const MARGIN: f64 = 8.0;
     const MARGIN_TOP: f64 = 28.0; // 避让 macOS 菜单栏与顶部呼吸感
-    const OFFSET: f64 = 6.0;     // 距离光标 6px，严格满足 <=10px 业界标准且避免遮挡指针
+    const OFFSET: f64 = 6.0; // 距离光标 6px，严格满足 <=10px 业界标准且避免遮挡指针
 
     let screen_left = screen.x + MARGIN;
     let screen_right = screen.x + screen.width - MARGIN;
@@ -358,9 +386,13 @@ pub fn calc_super_panel_position(
 /// @param x 光标 X 坐标（屏幕逻辑点）
 /// @param y 光标 Y 坐标（屏幕逻辑点）
 /// @return (adj_x, adj_y, dir_x, dir_y, applied_height)
-fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) -> (f64, f64, &'static str, &'static str, f64) {
-    use tauri::WebviewWindowBuilder;
+fn show_super_panel_window(
+    app: &AppHandle,
+    x: f64,
+    y: f64,
+) -> (f64, f64, &'static str, &'static str, f64) {
     use tauri::WebviewUrl;
+    use tauri::WebviewWindowBuilder;
 
     let panel_width = 390.0_f64;
     let mut panel_height = 320.0_f64;
@@ -382,7 +414,8 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) -> (f64, f64, &'stat
     let screen = find_screen_for_cursor(&screens, x, y);
 
     // 2. 智能计算弹出方向与防越界坐标
-    let (adj_x, adj_y, dir_x, dir_y) = calc_super_panel_position(&screen, x, y, panel_width, panel_height);
+    let (adj_x, adj_y, dir_x, dir_y) =
+        calc_super_panel_position(&screen, x, y, panel_width, panel_height);
 
     mark_super_panel_shown();
 
@@ -393,21 +426,18 @@ fn show_super_panel_window(app: &AppHandle, x: f64, y: f64) -> (f64, f64, &'stat
         let _ = win.set_focus();
     } else {
         // 首次创建超级面板窗口
-        let mut builder = WebviewWindowBuilder::new(
-            app,
-            "super-panel",
-            WebviewUrl::App("/#/super-panel".into()),
-        )
-        .title("Super Panel")
-        .inner_size(panel_width, panel_height)
-        .position(adj_x, adj_y)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .shadow(true)
-        .visible(true)
-        .focused(true);
+        let mut builder =
+            WebviewWindowBuilder::new(app, "super-panel", WebviewUrl::App("/#/super-panel".into()))
+                .title("Super Panel")
+                .inner_size(panel_width, panel_height)
+                .position(adj_x, adj_y)
+                .decorations(false)
+                .transparent(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .shadow(true)
+                .visible(true)
+                .focused(true);
 
         #[cfg(target_os = "macos")]
         {
@@ -447,19 +477,16 @@ pub fn prewarm_super_panel_window(app: &AppHandle) {
     let panel_width = 390.0_f64;
     let panel_height = 320.0_f64;
 
-    let mut builder = WebviewWindowBuilder::new(
-        app,
-        "super-panel",
-        WebviewUrl::App("/#/super-panel".into()),
-    )
-    .title("Super Panel")
-    .inner_size(panel_width, panel_height)
-    .decorations(false)
-    .transparent(true)
-    .always_on_top(true)
-    .skip_taskbar(true)
-    .shadow(true)
-    .visible(false);
+    let mut builder =
+        WebviewWindowBuilder::new(app, "super-panel", WebviewUrl::App("/#/super-panel".into()))
+            .title("Super Panel")
+            .inner_size(panel_width, panel_height)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .shadow(true)
+            .visible(false);
 
     #[cfg(target_os = "macos")]
     {
@@ -489,10 +516,30 @@ mod tests {
     #[test]
     fn test_find_screen_for_cursor_multi_monitor() {
         let screens = vec![
-            ScreenBounds { x: -1920.0, y: 0.0, width: 1920.0, height: 1080.0 }, // 左侧副屏
-            ScreenBounds { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 },     // 主屏
-            ScreenBounds { x: 1920.0, y: 0.0, width: 1920.0, height: 1080.0 },  // 右侧副屏
-            ScreenBounds { x: 0.0, y: -1080.0, width: 1920.0, height: 1080.0 }, // 上方副屏
+            ScreenBounds {
+                x: -1920.0,
+                y: 0.0,
+                width: 1920.0,
+                height: 1080.0,
+            }, // 左侧副屏
+            ScreenBounds {
+                x: 0.0,
+                y: 0.0,
+                width: 1920.0,
+                height: 1080.0,
+            }, // 主屏
+            ScreenBounds {
+                x: 1920.0,
+                y: 0.0,
+                width: 1920.0,
+                height: 1080.0,
+            }, // 右侧副屏
+            ScreenBounds {
+                x: 0.0,
+                y: -1080.0,
+                width: 1920.0,
+                height: 1080.0,
+            }, // 上方副屏
         ];
 
         // 光标在左侧副屏
@@ -514,7 +561,12 @@ mod tests {
 
     #[test]
     fn test_calc_super_panel_position_normal() {
-        let screen = ScreenBounds { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        let screen = ScreenBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1080.0,
+        };
         let (x, y, dir_x, dir_y) = calc_super_panel_position(&screen, 200.0, 200.0, 390.0, 320.0);
         // 空间充足：默认向右下方展开（带 6px offset，严格 <=10px）
         assert_eq!(x, 206.0);
@@ -527,7 +579,12 @@ mod tests {
 
     #[test]
     fn test_calc_super_panel_position_right_edge_reversal() {
-        let screen = ScreenBounds { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        let screen = ScreenBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1080.0,
+        };
         // 靠近右边缘（如 x=1800，右侧仅剩 120px，不足 390px）
         let (x, y, dir_x, dir_y) = calc_super_panel_position(&screen, 1800.0, 200.0, 390.0, 320.0);
         // 自动反转为向左展开：1800 - 390 - 6 = 1404
@@ -541,7 +598,12 @@ mod tests {
 
     #[test]
     fn test_calc_super_panel_position_bottom_edge_reversal() {
-        let screen = ScreenBounds { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        let screen = ScreenBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1080.0,
+        };
         // 靠近底边缘（如 y=950，下方仅剩 130px，不足 320px）
         let (x, y, dir_x, dir_y) = calc_super_panel_position(&screen, 200.0, 950.0, 390.0, 320.0);
         // 水平向右展开：206
@@ -556,7 +618,12 @@ mod tests {
 
     #[test]
     fn test_calc_super_panel_position_corner_double_reversal() {
-        let screen = ScreenBounds { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        let screen = ScreenBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1080.0,
+        };
         // 处于右下角（如 x=1850, y=1000）
         let (x, y, dir_x, dir_y) = calc_super_panel_position(&screen, 1850.0, 1000.0, 390.0, 320.0);
         // 水平向左反转：1850 - 390 - 6 = 1454
@@ -572,7 +639,12 @@ mod tests {
     #[test]
     fn test_calc_super_panel_position_secondary_monitor_negative_bounds() {
         // 左侧副屏：x 范围 [-1920, 0]，y 范围 [0, 1080]
-        let screen = ScreenBounds { x: -1920.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        let screen = ScreenBounds {
+            x: -1920.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1080.0,
+        };
 
         // 位于左侧副屏中央
         let (x, y, dir_x, dir_y) = calc_super_panel_position(&screen, -1000.0, 300.0, 390.0, 320.0);
@@ -584,7 +656,8 @@ mod tests {
         assert!(x < 0.0);
 
         // 位于左侧副屏右下角（靠近主屏分界线与底边）：应向左、向上反转展开
-        let (rx, ry, rdir_x, rdir_y) = calc_super_panel_position(&screen, -50.0, 1000.0, 390.0, 320.0);
+        let (rx, ry, rdir_x, rdir_y) =
+            calc_super_panel_position(&screen, -50.0, 1000.0, 390.0, 320.0);
         assert_eq!(rx, -50.0 - 390.0 - 6.0); // -446.0
         assert_eq!(ry, 1000.0 - 320.0 - 6.0); // 674.0
         assert_eq!(rdir_x, "left");

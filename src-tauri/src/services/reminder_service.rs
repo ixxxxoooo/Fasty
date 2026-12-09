@@ -211,11 +211,7 @@ pub fn init_reminder_service(handle: AppHandle) {
         .spawn(move || {
             log::info!("提醒调度线程已启动");
             loop {
-                if let Some(app) = app_handle_slot()
-                    .lock()
-                    .ok()
-                    .and_then(|g| g.clone())
-                {
+                if let Some(app) = app_handle_slot().lock().ok().and_then(|g| g.clone()) {
                     tick(&app);
                 }
                 std::thread::sleep(Duration::from_millis(REMINDER_TICK_MS));

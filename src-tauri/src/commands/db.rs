@@ -116,7 +116,6 @@ pub(crate) fn db_put_sync(
 }
 
 /// 读取键值对（同步内部 API）
-#[allow(dead_code)]
 pub(crate) fn db_get_sync(
     caller_plugin_id: Option<String>,
     plugin_id: String,
@@ -146,12 +145,9 @@ pub(crate) fn db_list_sync(
     db_list_blocking(&plugin_id, prefix)
 }
 
-/// 清空插件所有数据（同步内部 API）
-#[allow(dead_code)]
-pub(crate) fn db_clear_sync(
-    caller_plugin_id: Option<String>,
-    plugin_id: String,
-) -> AppResult<()> {
+/// 清空插件所有数据（同步内部 API，仅测试使用）
+#[cfg(test)]
+pub(crate) fn db_clear_sync(caller_plugin_id: Option<String>, plugin_id: String) -> AppResult<()> {
     verify_caller(caller_plugin_id.as_deref(), &plugin_id)?;
     db_clear_blocking(&plugin_id)
 }
@@ -246,7 +242,7 @@ mod tests {
         db_clear_sync as db_clear, db_get_sync as db_get, db_list_sync as db_list,
         db_put_sync as db_put, db_remove_sync as db_remove,
     };
-use crate::storage::database;
+    use crate::storage::database;
     use std::sync::Mutex;
 
     /// 系统调用者（None = 放行）
@@ -258,14 +254,23 @@ use crate::storage::database;
     fn setup() -> std::sync::MutexGuard<'static, ()> {
         let guard = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         database::ensure_test_db();
-        let _ = database::execute("DELETE FROM plugin_data WHERE plugin_id = 'test-plugin'", &[]);
+        let _ = database::execute(
+            "DELETE FROM plugin_data WHERE plugin_id = 'test-plugin'",
+            &[],
+        );
         guard
     }
 
     #[test]
     fn test_db_put_and_get() {
         let _g = setup();
-        db_put(SYS, "test-plugin".into(), "key1".into(), r#"{"name":"test"}"#.into()).unwrap();
+        db_put(
+            SYS,
+            "test-plugin".into(),
+            "key1".into(),
+            r#"{"name":"test"}"#.into(),
+        )
+        .unwrap();
         let value = db_get(SYS, "test-plugin".into(), "key1".into()).unwrap();
         assert_eq!(value.as_deref(), Some(r#"{"name":"test"}"#));
     }
@@ -334,7 +339,13 @@ use crate::storage::database;
     fn test_db_isolation() {
         let _g = setup();
         let _ = database::execute("DELETE FROM plugin_data WHERE plugin_id = 'plugin-b'", &[]);
-        db_put(SYS, "test-plugin".into(), "shared-key".into(), "val-a".into()).unwrap();
+        db_put(
+            SYS,
+            "test-plugin".into(),
+            "shared-key".into(),
+            "val-a".into(),
+        )
+        .unwrap();
         db_put(SYS, "plugin-b".into(), "shared-key".into(), "val-b".into()).unwrap();
 
         let a = db_get(SYS, "test-plugin".into(), "shared-key".into()).unwrap();
@@ -349,7 +360,13 @@ use crate::storage::database;
     fn test_db_caller_isolation() {
         let _g = setup();
         // 插件 A 写自己的数据 → OK
-        db_put(Some("test-plugin".into()), "test-plugin".into(), "k".into(), "v".into()).unwrap();
+        db_put(
+            Some("test-plugin".into()),
+            "test-plugin".into(),
+            "k".into(),
+            "v".into(),
+        )
+        .unwrap();
         // 插件 A 读自己的数据 → OK
         let v = db_get(Some("test-plugin".into()), "test-plugin".into(), "k".into()).unwrap();
         assert_eq!(v.as_deref(), Some("v"));

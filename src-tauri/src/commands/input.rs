@@ -3,7 +3,7 @@
 
 use crate::error::AppResult;
 use crate::services::permission_guard::require_permission;
-use enigo::{Enigo, Keyboard, Settings, Key, Direction};
+use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use std::thread;
 use std::time::Duration;
 
@@ -16,8 +16,7 @@ use std::time::Duration;
 pub fn paste_text(plugin_id: Option<String>, text: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "input.simulate")?;
     // 写入剪贴板
-    let mut board =
-        arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;
+    let mut board = arboard::Clipboard::new().map_err(|e| format!("剪贴板初始化失败: {e}"))?;
     board
         .set_text(&text)
         .map_err(|e| format!("写入剪贴板失败: {e}"))?;
@@ -60,8 +59,8 @@ pub fn paste_file(plugin_id: Option<String>, path: String) -> AppResult<()> {
 #[tauri::command]
 pub fn type_string(plugin_id: Option<String>, text: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "input.simulate")?;
-    let mut enigo = Enigo::new(&Settings::default())
-        .map_err(|e| format!("初始化输入模拟失败: {e}"))?;
+    let mut enigo =
+        Enigo::new(&Settings::default()).map_err(|e| format!("初始化输入模拟失败: {e}"))?;
     enigo
         .text(&text)
         .map_err(|e| format!("模拟输入失败: {e}"))?;
@@ -70,8 +69,8 @@ pub fn type_string(plugin_id: Option<String>, text: String) -> AppResult<()> {
 
 /// 模拟 Cmd+V 粘贴操作
 fn simulate_paste() -> AppResult<()> {
-    let mut enigo = Enigo::new(&Settings::default())
-        .map_err(|e| format!("初始化输入模拟失败: {e}"))?;
+    let mut enigo =
+        Enigo::new(&Settings::default()).map_err(|e| format!("初始化输入模拟失败: {e}"))?;
     enigo
         .key(Key::Meta, Direction::Press)
         .map_err(|e| format!("模拟按键失败: {e}"))?;

@@ -60,10 +60,7 @@ pub fn snapshot_image(source: &Path) -> AppResult<PathBuf> {
 }
 
 #[tauri::command]
-pub async fn store_image_asset(
-    app: tauri::AppHandle,
-    request: Request<'_>,
-) -> AppResult<String> {
+pub async fn store_image_asset(app: tauri::AppHandle, request: Request<'_>) -> AppResult<String> {
     let bytes = match request.body() {
         InvokeBody::Raw(bytes) => bytes.clone(),
         InvokeBody::Json(value) => serde_json::from_value::<Vec<u8>>(

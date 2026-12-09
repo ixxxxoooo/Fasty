@@ -13,6 +13,8 @@ impl PluginManager {
     ///
     /// # 返回值
     /// 第一个匹配的 plugin_id，无匹配则 None
+    #[cfg(test)]
+    #[cfg(test)]
     pub fn match_content(&self, text: &str) -> Option<String> {
         let trimmed = text.trim();
         if trimmed.is_empty() {
@@ -130,7 +132,8 @@ impl PluginManager {
             for feature in &plugin.manifest.features {
                 for cmd in &feature.cmds {
                     if let FeatureCmd::Matcher(matcher) = cmd {
-                        if matcher.match_type == "files" && Self::matches_file_list(paths, matcher) {
+                        if matcher.match_type == "files" && Self::matches_file_list(paths, matcher)
+                        {
                             results.push(Self::build_match_result(plugin, feature, matcher));
                         }
                     }
@@ -247,11 +250,8 @@ impl PluginManager {
                         if matcher.match_type == "window" {
                             if let Some(wm) = matcher.match_pattern.as_window_match() {
                                 if Self::matches_window(window_info, wm) {
-                                    results.push(Self::build_match_result(
-                                        plugin,
-                                        feature,
-                                        matcher,
-                                    ));
+                                    results
+                                        .push(Self::build_match_result(plugin, feature, matcher));
                                 }
                             }
                         }

@@ -17,9 +17,6 @@ export const PRIORITY_I18N_KEYS = [
   'todoList.priorityUrgent',
 ] as const;
 
-/** 到期提醒轮询间隔（毫秒）— 已迁移至宿主 ReminderService，保留常量供对账参考 */
-export const REMINDER_CHECK_INTERVAL_MS = 15_000;
-
 /** 提前提醒预设（毫秒） */
 export const REMIND_BEFORE_PRESETS = [
   { key: 'atDue', ms: 0 },

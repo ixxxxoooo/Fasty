@@ -42,7 +42,10 @@ pub fn convert_all(
     live: bool,
     updated_at: Option<u64>,
 ) -> Option<ConvertAllResult> {
-    let cat = CATEGORY_ORDER.iter().copied().find(|c| c.id() == category)?;
+    let cat = CATEGORY_ORDER
+        .iter()
+        .copied()
+        .find(|c| c.id() == category)?;
 
     if cat == Category::Currency {
         let from_spec = currency_alias(from)?;
@@ -64,27 +67,39 @@ pub fn convert_all(
                 }
             })
             .collect();
-        return Some(ConvertAllResult { items, updated_at, live });
+        return Some(ConvertAllResult {
+            items,
+            updated_at,
+            live,
+        });
     }
 
     if cat == Category::Temperature {
         let from_key = from.to_lowercase();
         let celsius = to_celsius(value, &from_key)?;
-        let items = [("c", "摄氏度", "Celsius", "°C"), ("f", "华氏度", "Fahrenheit", "°F"), ("k", "开尔文", "Kelvin", "K")]
-            .into_iter()
-            .map(|(id, zh, en, sym)| {
-                let v = from_celsius(celsius, id).unwrap_or(f64::NAN);
-                ConvertItem {
-                    unit: id.to_string(),
-                    name_zh: zh.to_string(),
-                    name_en: en.to_string(),
-                    symbol: sym.to_string(),
-                    value: v,
-                    text: fmt_unit(v),
-                }
-            })
-            .collect();
-        return Some(ConvertAllResult { items, updated_at: None, live: true });
+        let items = [
+            ("c", "摄氏度", "Celsius", "°C"),
+            ("f", "华氏度", "Fahrenheit", "°F"),
+            ("k", "开尔文", "Kelvin", "K"),
+        ]
+        .into_iter()
+        .map(|(id, zh, en, sym)| {
+            let v = from_celsius(celsius, id).unwrap_or(f64::NAN);
+            ConvertItem {
+                unit: id.to_string(),
+                name_zh: zh.to_string(),
+                name_en: en.to_string(),
+                symbol: sym.to_string(),
+                value: v,
+                text: fmt_unit(v),
+            }
+        })
+        .collect();
+        return Some(ConvertAllResult {
+            items,
+            updated_at: None,
+            live: true,
+        });
     }
 
     // 优先按目录 id 命中，再回退别名（避免仅依赖别名表）
@@ -92,7 +107,11 @@ pub fn convert_all(
     let from_spec = UNITS
         .iter()
         .find(|s| s.category == cat && s.id == from)
-        .or_else(|| UNITS.iter().find(|s| s.category == cat && s.id == from_lower))
+        .or_else(|| {
+            UNITS
+                .iter()
+                .find(|s| s.category == cat && s.id == from_lower)
+        })
         .or_else(|| {
             let alias = unit_alias_map();
             let id = *alias.get(&from_lower)?;
@@ -116,7 +135,11 @@ pub fn convert_all(
         })
         .collect();
 
-    Some(ConvertAllResult { items, updated_at: None, live: true })
+    Some(ConvertAllResult {
+        items,
+        updated_at: None,
+        live: true,
+    })
 }
 
 // ─────────────────────────── 自然语言即时答案 ───────────────────────────
@@ -150,8 +173,7 @@ fn parse_left(left: &str) -> Option<(f64, Option<String>)> {
     for c in s.chars() {
         if c.is_ascii_digit() || c == '.' || c == ',' {
             num.push(c);
-        }
-        else {
+        } else {
             break;
         }
     }
@@ -170,8 +192,25 @@ fn parse_left(left: &str) -> Option<(f64, Option<String>)> {
 
 /// 中文/英文分隔词（按长度优先匹配）
 const SEPARATORS: [&str; 19] = [
-    "等于多少", "等于几", "是多少", "是几", "换算成", "换算为", "换为", "换成", "转成", "转为",
-    "折合", "等于", "换", "转", "=", "→", "->", " to ", " in ",
+    "等于多少",
+    "等于几",
+    "是多少",
+    "是几",
+    "换算成",
+    "换算为",
+    "换为",
+    "换成",
+    "转成",
+    "转为",
+    "折合",
+    "等于",
+    "换",
+    "转",
+    "=",
+    "→",
+    "->",
+    " to ",
+    " in ",
 ];
 
 fn parse(query: &str) -> Option<Parsed> {
@@ -190,7 +229,11 @@ fn parse(query: &str) -> Option<Parsed> {
             if to.is_empty() {
                 return None;
             }
-            return Some(Parsed { value, from, to: Some(to) });
+            return Some(Parsed {
+                value,
+                from,
+                to: Some(to),
+            });
         }
     }
 
@@ -203,7 +246,11 @@ fn parse(query: &str) -> Option<Parsed> {
         let aliases = unit_alias_map();
         let whole_known = aliases.contains_key(from_token) || currency_alias(from_token).is_some();
         if !whole_known {
-            for cut in from_token.char_indices().map(|(i, _)| i).chain(std::iter::once(from_token.len())) {
+            for cut in from_token
+                .char_indices()
+                .map(|(i, _)| i)
+                .chain(std::iter::once(from_token.len()))
+            {
                 if cut == 0 {
                     continue;
                 }
@@ -215,12 +262,20 @@ fn parse(query: &str) -> Option<Parsed> {
                 let head_ok = aliases.contains_key(head) || currency_alias(head).is_some();
                 let tail_ok = aliases.contains_key(tail) || currency_alias(tail).is_some();
                 if head_ok && tail_ok {
-                    return Some(Parsed { value, from: Some(head.to_string()), to: Some(tail.to_string()) });
+                    return Some(Parsed {
+                        value,
+                        from: Some(head.to_string()),
+                        to: Some(tail.to_string()),
+                    });
                 }
             }
         }
     }
-    Some(Parsed { value, from, to: None })
+    Some(Parsed {
+        value,
+        from,
+        to: None,
+    })
 }
 
 /// 简易数值格式化：保留最多 `decimals` 位，去除多余 0
@@ -247,8 +302,7 @@ fn fmt_unit(value: f64) -> String {
     let abs = value.abs();
     if abs != 0.0 && (abs < 0.0001 || abs >= 1e12) {
         format!("{value:.4e}")
-    }
-    else {
+    } else {
         fmt(value, 6)
     }
 }
@@ -409,7 +463,11 @@ pub fn convert(query: &str, rates: &HashMap<String, f64>) -> Option<ConvertOutco
         let to_spec = match parsed.to.as_deref().and_then(|t| resolve(t)) {
             Some(Resolved::Currency(c)) => c,
             None if parsed.to.is_none() => {
-                if from_spec.code == "CNY" { currency_alias("usd")? } else { currency_alias("cny")? }
+                if from_spec.code == "CNY" {
+                    currency_alias("usd")?
+                } else {
+                    currency_alias("cny")?
+                }
             }
             _ => return None,
         };
@@ -420,7 +478,11 @@ pub fn convert(query: &str, rates: &HashMap<String, f64>) -> Option<ConvertOutco
         let v = parsed.value * rate_of(rates, to_spec.code) / from_rate;
         let mut results = vec![format!("{:.2} {}", v, to_spec.zh)];
         if parsed.to.is_none() {
-            let extra = if from_spec.code == "CNY" { "eur" } else { "eur" };
+            let extra = if from_spec.code == "CNY" {
+                "eur"
+            } else {
+                "eur"
+            };
             if let Some(e) = currency_alias(extra) {
                 let ev = parsed.value * rate_of(rates, e.code) / from_rate;
                 results.push(format!("{:.2} {}", ev, e.zh));
@@ -453,7 +515,9 @@ pub fn convert(query: &str, rates: &HashMap<String, f64>) -> Option<ConvertOutco
         let results = [("f", "°F"), ("c", "°C"), ("k", "K")]
             .into_iter()
             .filter(|(k, _)| *k != from_key)
-            .filter_map(|(k, label)| from_celsius(celsius, k).map(|v| format!("{} {}", fmt(v, 1), label)))
+            .filter_map(|(k, label)| {
+                from_celsius(celsius, k).map(|v| format!("{} {}", fmt(v, 1), label))
+            })
             .collect();
         return Some(ConvertOutcome {
             input,
@@ -468,11 +532,12 @@ pub fn convert(query: &str, rates: &HashMap<String, f64>) -> Option<ConvertOutco
         let to_spec = if let Some(to_token) = parsed.to.as_deref() {
             match resolve(to_token) {
                 Some(Resolved::Unit(u)) if u.category == from_spec.category => u,
-                Some(Resolved::Temp(_)) if from_spec.category == Category::Temperature => return None,
+                Some(Resolved::Temp(_)) if from_spec.category == Category::Temperature => {
+                    return None
+                }
                 _ => return None,
             }
-        }
-        else {
+        } else {
             // 无目标：取同类默认对照单位（中文友好）
             let target = counterpart(from_spec.category, from_spec.id);
             let to_spec = UNITS

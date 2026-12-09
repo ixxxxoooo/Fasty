@@ -35,7 +35,13 @@ pub(crate) fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Err
 
     let menu = Menu::with_items(
         app,
-        &[&show_item, &settings_item, &separator, &restart_item, &quit_item],
+        &[
+            &show_item,
+            &settings_item,
+            &separator,
+            &restart_item,
+            &quit_item,
+        ],
     )?;
 
     // with_id 注册到 App 管理器；退出时必须 remove_tray_by_id，否则 macOS 上易残留幽灵图标

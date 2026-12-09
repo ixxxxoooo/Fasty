@@ -83,10 +83,7 @@ impl SearchEngine {
         let max_len = 3.min(chars.len());
         for len in 1..=max_len {
             let prefix: String = chars[..len].iter().collect();
-            self.prefix_index
-                .entry(prefix)
-                .or_default()
-                .push(idx);
+            self.prefix_index.entry(prefix).or_default().push(idx);
         }
     }
 
@@ -156,8 +153,7 @@ impl SearchEngine {
     fn make_indexed(item: SearchItem) -> IndexedItem {
         let title_lower = item.title.to_lowercase();
         let subtitle_lower = item.subtitle.to_lowercase();
-        let keywords_lower: Vec<String> =
-            item.keywords.iter().map(|k| k.to_lowercase()).collect();
+        let keywords_lower: Vec<String> = item.keywords.iter().map(|k| k.to_lowercase()).collect();
         let mut pinyin_sources: Vec<&str> = vec![item.title.as_str()];
         for k in &item.keywords {
             pinyin_sources.push(k.as_str());
@@ -190,8 +186,7 @@ impl SearchEngine {
     /// - `plugin_id`: 插件 ID
     pub fn unregister_plugin_dynamic(&mut self, plugin_id: &str) {
         self.items.retain(|idx| {
-            !(idx.item.plugin_id.as_deref() == Some(plugin_id)
-                && idx.item.item_type == "web-quick")
+            !(idx.item.plugin_id.as_deref() == Some(plugin_id) && idx.item.item_type == "web-quick")
         });
         self.rebuild_prefix_index();
     }
@@ -221,18 +216,25 @@ impl SearchEngine {
 
             // 插件名称 / ID 也纳入关键词，避免仅依赖 cmds 时漏搜
             if !manifest.name.is_empty()
-                && !keywords.iter().any(|k| k.eq_ignore_ascii_case(&manifest.name))
+                && !keywords
+                    .iter()
+                    .any(|k| k.eq_ignore_ascii_case(&manifest.name))
             {
                 keywords.push(manifest.name.clone());
             }
             if !manifest.id.is_empty()
-                && !keywords.iter().any(|k| k.eq_ignore_ascii_case(&manifest.id))
+                && !keywords
+                    .iter()
+                    .any(|k| k.eq_ignore_ascii_case(&manifest.id))
             {
                 keywords.push(manifest.id.clone());
             }
 
             // 第一个关键词作为标题，所有关键词作为搜索词
-            let title = keywords.first().cloned().unwrap_or_else(|| feature.code.clone());
+            let title = keywords
+                .first()
+                .cloned()
+                .unwrap_or_else(|| feature.code.clone());
 
             let item_id = if manifest.features.len() == 1 {
                 manifest.id.clone()
@@ -425,8 +427,9 @@ impl SearchEngine {
 
             // 4. 仅当快速匹配未命中时才使用 fuzzy（昂贵操作）
             if best_score == 0 {
-                if let Some(score) =
-                    self.fuzzy_matcher.fuzzy_match(&idx.title_lower, &query_lower)
+                if let Some(score) = self
+                    .fuzzy_matcher
+                    .fuzzy_match(&idx.title_lower, &query_lower)
                 {
                     best_score = best_score.max(score);
                 }
@@ -451,9 +454,7 @@ impl SearchEngine {
 
                 if best_score == 0 {
                     for kw in &idx.keywords_lower {
-                        if let Some(score) =
-                            self.fuzzy_matcher.fuzzy_match(kw, &query_lower)
-                        {
+                        if let Some(score) = self.fuzzy_matcher.fuzzy_match(kw, &query_lower) {
                             best_score = best_score.max(score);
                             if best_score > 50 {
                                 break;
@@ -586,13 +587,11 @@ mod tests {
     fn test_clock_search() {
         let engine = create_engine_with_plugins();
         let results = engine.search("时钟");
+        assert!(!results.is_empty(), "搜索「时钟」应有结果");
         assert!(
-            !results.is_empty(),
-            "搜索「时钟」应有结果"
-        );
-        assert!(
-            results.iter().any(|r| r.id == "flip-clock"
-                || r.plugin_id.as_deref() == Some("flip-clock")),
+            results
+                .iter()
+                .any(|r| r.id == "flip-clock" || r.plugin_id.as_deref() == Some("flip-clock")),
             "应命中 flip-clock，实际: {:?}",
             results.iter().map(|r| &r.id).collect::<Vec<_>>()
         );

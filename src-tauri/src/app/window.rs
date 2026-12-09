@@ -43,7 +43,14 @@ pub(crate) fn show_window(app: &tauri::AppHandle) {
 }
 
 /// 判断物理坐标点是否落在显示器矩形内（半开区间 [x, x+w) × [y, y+h)）
-pub(crate) fn point_in_monitor(px: i32, py: i32, mon_x: i32, mon_y: i32, mon_w: u32, mon_h: u32) -> bool {
+pub(crate) fn point_in_monitor(
+    px: i32,
+    py: i32,
+    mon_x: i32,
+    mon_y: i32,
+    mon_w: u32,
+    mon_h: u32,
+) -> bool {
     px >= mon_x
         && py >= mon_y
         && px < mon_x.saturating_add(mon_w as i32)
@@ -97,10 +104,8 @@ fn position_on_cursor_monitor(window: &tauri::WebviewWindow) {
         _ => {
             // 拿不到显示器列表时回退：有保存位置则用，否则系统居中
             if let Some((x, y)) = saved {
-                let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
-                    x,
-                    y,
-                }));
+                let _ = window
+                    .set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
             } else {
                 let _ = window.center();
             }
@@ -127,17 +132,13 @@ fn position_on_cursor_monitor(window: &tauri::WebviewWindow) {
             })
         })
         .or_else(|| {
-            window
-                .primary_monitor()
-                .ok()
-                .flatten()
-                .and_then(|primary| {
-                    let name = primary.name();
-                    monitors
-                        .iter()
-                        .find(|m| m.name() == name)
-                        .or(monitors.first())
-                })
+            window.primary_monitor().ok().flatten().and_then(|primary| {
+                let name = primary.name();
+                monitors
+                    .iter()
+                    .find(|m| m.name() == name)
+                    .or(monitors.first())
+            })
         })
         .or(monitors.first());
 
@@ -214,12 +215,15 @@ fn save_window_geometry(window: &tauri::WebviewWindow) {
         if !ops.is_empty() {
             let batch: Vec<(&str, Vec<&dyn rusqlite::ToSql>)> = ops
                 .iter()
-                .map(|(k, v)| (sql, vec![k as &dyn rusqlite::ToSql, v as &dyn rusqlite::ToSql]))
+                .map(|(k, v)| {
+                    (
+                        sql,
+                        vec![k as &dyn rusqlite::ToSql, v as &dyn rusqlite::ToSql],
+                    )
+                })
                 .collect();
-            let batch_refs: Vec<(&str, &[&dyn rusqlite::ToSql])> = batch
-                .iter()
-                .map(|(s, p)| (*s, p.as_slice()))
-                .collect();
+            let batch_refs: Vec<(&str, &[&dyn rusqlite::ToSql])> =
+                batch.iter().map(|(s, p)| (*s, p.as_slice())).collect();
             let _ = database::execute_batch_ops(&batch_refs);
         }
     });

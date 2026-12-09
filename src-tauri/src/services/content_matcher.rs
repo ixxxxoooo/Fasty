@@ -4,8 +4,8 @@
 //! 预编译 regex 缓存，避免每次匹配都重新编译正则表达式。
 //! 支持 regex / over / img / files / window 五种匹配类型。
 
-use crate::services::lock_util::LockRecover;
 use crate::models::CmdMatcher;
+use crate::services::lock_util::LockRecover;
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};

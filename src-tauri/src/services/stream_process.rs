@@ -37,7 +37,11 @@ impl StreamEventKind {
 pub type StreamSink = Arc<dyn Fn(StreamEventKind, Option<String>, Option<i32>) + Send + Sync>;
 
 /// 逐行读取管道并通过 sink 推送
-fn spawn_line_reader<R>(pipe: R, kind: StreamEventKind, sink: StreamSink) -> std::thread::JoinHandle<()>
+fn spawn_line_reader<R>(
+    pipe: R,
+    kind: StreamEventKind,
+    sink: StreamSink,
+) -> std::thread::JoinHandle<()>
 where
     R: std::io::Read + Send + 'static,
 {
@@ -72,7 +76,11 @@ pub fn run_streaming(
     {
         Ok(c) => c,
         Err(e) => {
-            sink(StreamEventKind::Error, Some(format!("启动命令失败: {e}")), None);
+            sink(
+                StreamEventKind::Error,
+                Some(format!("启动命令失败: {e}")),
+                None,
+            );
             return None;
         }
     };
@@ -178,13 +186,17 @@ mod tests {
         let (sink, events) = collecting_sink();
         let (tx, rx) = tokio::sync::watch::channel(false);
         let start = Instant::now();
-        let handle = std::thread::spawn(move || {
-            run_streaming("sleep", &["30".into()], rx, sink)
-        });
+        let handle = std::thread::spawn(move || run_streaming("sleep", &["30".into()], rx, sink));
         std::thread::sleep(Duration::from_millis(200));
         tx.send(true).unwrap();
         handle.join().unwrap();
-        assert!(start.elapsed() < Duration::from_secs(5), "取消后进程应被及时终止");
-        assert_eq!(events.lock().unwrap().last().unwrap().0, StreamEventKind::Exit);
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "取消后进程应被及时终止"
+        );
+        assert_eq!(
+            events.lock().unwrap().last().unwrap().0,
+            StreamEventKind::Exit
+        );
     }
 }

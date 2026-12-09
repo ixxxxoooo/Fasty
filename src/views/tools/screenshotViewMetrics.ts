@@ -8,14 +8,14 @@
 // - 显示尺寸（display）：逻辑尺寸 × 适配比例 × 用户缩放。
 
 /** 容器内边距（CSS 像素），为画布四周留白 */
-export const FIT_PADDING = 20;
+const FIT_PADDING = 20;
 /** 容器最小可用边长，避免容器尚未布局时算出 0 */
-export const MIN_CONTAINER_SIZE = 10;
+const MIN_CONTAINER_SIZE = 10;
 /** 适配比例下限 */
-export const MIN_FIT_SCALE = 0.01;
+const MIN_FIT_SCALE = 0.01;
 /** 用户缩放范围 */
-export const MIN_USER_SCALE = 0.1;
-export const MAX_USER_SCALE = 8;
+const MIN_USER_SCALE = 0.1;
+const MAX_USER_SCALE = 8;
 
 export interface ViewSize {
   width: number

@@ -8,10 +8,10 @@ use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::process::Command;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tauri::{Emitter, Manager};
+use std::sync::Mutex;
 use tauri::webview::NewWindowResponse;
+use tauri::{Emitter, Manager};
 
 /// 桌面 Safari UA：降低 Google / OpenAI 等对「内嵌 WebView」的拦截概率
 const DESKTOP_SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
@@ -63,10 +63,6 @@ pub struct BrowserOptions {
     pub initialization_script: Option<String>,
 }
 
-/// 兼容别名
-#[allow(dead_code)]
-pub type UbrowserOptions = BrowserOptions;
-
 /// 浏览器窗口信息
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct BrowserInfo {
@@ -75,10 +71,6 @@ pub struct BrowserInfo {
     /// 当前 URL
     pub url: String,
 }
-
-/// 兼容别名
-#[allow(dead_code)]
-pub type UbrowserInfo = BrowserInfo;
 
 /// 活跃浏览器窗口映射
 static BROWSER_WINDOWS: std::sync::LazyLock<Mutex<HashMap<String, String>>> =
@@ -123,7 +115,11 @@ pub async fn browser_open(
         .unwrap_or_else(|| {
             format!(
                 "fbrowser_{}",
-                uuid::Uuid::new_v4().to_string().split('-').next().unwrap_or("0")
+                uuid::Uuid::new_v4()
+                    .to_string()
+                    .split('-')
+                    .next()
+                    .unwrap_or("0")
             )
         });
 
@@ -140,7 +136,9 @@ pub async fn browser_open(
         }
         if opts.always_on_top.unwrap_or(false) {
             let _ = existing_win.set_always_on_top(true);
-            BROWSER_PINNED.lock_or_recover().insert(window_id.clone(), true);
+            BROWSER_PINNED
+                .lock_or_recover()
+                .insert(window_id.clone(), true);
         }
         return Ok(window_id);
     }
@@ -254,8 +252,16 @@ pub async fn browser_open(
         } else {
             format!("fbrowser_popup_{seq}")
         };
-        let title = if is_oauth { "登录授权" } else { "Fasty Browser" };
-        let (w, h) = if is_oauth { (520.0, 740.0) } else { (960.0, 720.0) };
+        let title = if is_oauth {
+            "登录授权"
+        } else {
+            "Fasty Browser"
+        };
+        let (w, h) = if is_oauth {
+            (520.0, 740.0)
+        } else {
+            (960.0, 720.0)
+        };
 
         let mut child = tauri::WebviewWindowBuilder::new(
             &app_popup,
@@ -295,28 +301,26 @@ pub async fn browser_open(
         let w = webview.clone();
         let app_resize = app.clone();
         let win_id_resize = window_id.clone();
-        webview.on_window_event(move |event| {
-            match event {
-                tauri::WindowEvent::CloseRequested { api, .. } if hide_on_close => {
-                    api.prevent_close();
-                    let _ = w.hide();
-                }
-                tauri::WindowEvent::Resized(size) => {
-                    let scale = w.scale_factor().unwrap_or(1.0) as f64;
-                    if scale <= 0.0 {
-                        return;
-                    }
-                    let width = (size.width as f64 / scale).round();
-                    let height = (size.height as f64 / scale).round();
-                    let payload = serde_json::json!({
-                        "id": win_id_resize,
-                        "width": width,
-                        "height": height,
-                    });
-                    let _ = app_resize.emit("browser-resized", payload);
-                }
-                _ => {}
+        webview.on_window_event(move |event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } if hide_on_close => {
+                api.prevent_close();
+                let _ = w.hide();
             }
+            tauri::WindowEvent::Resized(size) => {
+                let scale = w.scale_factor().unwrap_or(1.0) as f64;
+                if scale <= 0.0 {
+                    return;
+                }
+                let width = (size.width as f64 / scale).round();
+                let height = (size.height as f64 / scale).round();
+                let payload = serde_json::json!({
+                    "id": win_id_resize,
+                    "width": width,
+                    "height": height,
+                });
+                let _ = app_resize.emit("browser-resized", payload);
+            }
+            _ => {}
         });
     }
 
@@ -329,11 +333,7 @@ pub async fn browser_open(
 
 /// 在指定浏览器窗口中导航到新 URL
 #[tauri::command]
-pub async fn browser_navigate(
-    id: String,
-    url: String,
-    app: tauri::AppHandle,
-) -> AppResult<()> {
+pub async fn browser_navigate(id: String, url: String, app: tauri::AppHandle) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
@@ -352,9 +352,7 @@ fn cleanup_browser_registry(id: &str) {
 /// 强制销毁浏览器窗口（绕过 hide_on_close，供性能监控等管理入口使用）
 pub fn destroy_browser_window(id: &str, app: &tauri::AppHandle) -> AppResult<()> {
     if let Some(window) = app.get_webview_window(id) {
-        window
-            .destroy()
-            .map_err(|e| format!("销毁窗口失败: {e}"))?;
+        window.destroy().map_err(|e| format!("销毁窗口失败: {e}"))?;
     }
     cleanup_browser_registry(id);
     Ok(())
@@ -441,11 +439,7 @@ pub fn browser_list() -> Vec<BrowserInfo> {
 
 /// 设置浏览器窗口置顶
 #[tauri::command]
-pub fn browser_set_always_on_top(
-    id: String,
-    flag: bool,
-    app: tauri::AppHandle,
-) -> AppResult<()> {
+pub fn browser_set_always_on_top(id: String, flag: bool, app: tauri::AppHandle) -> AppResult<()> {
     let window = app
         .get_webview_window(&id)
         .ok_or_else(|| format!("浏览器窗口不存在: {id}"))?;
@@ -459,4 +453,3 @@ pub fn browser_set_always_on_top(
     ));
     Ok(())
 }
-

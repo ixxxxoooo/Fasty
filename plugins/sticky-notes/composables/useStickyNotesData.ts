@@ -15,7 +15,7 @@ export { mergeNotePools, normalizeQueryParam, resolveStickyNotesQuery } from '..
 const database = createPluginDatabase('sticky-notes');
 
 export const STORAGE_KEY = 'fasty-sticky-notes-data-v3';
-export const SETTINGS_KEY = 'fasty-sticky-notes-settings-v3';
+const SETTINGS_KEY = 'fasty-sticky-notes-settings-v3';
 
 export interface UseStickyNotesDataOptions {
   route: { query?: Record<string, unknown> } | null

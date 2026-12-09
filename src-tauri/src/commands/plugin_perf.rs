@@ -1,8 +1,8 @@
 // @author ixxxxoooo
 //! 插件性能监控 — 聚合应用窗口、进程树、插件清单与后台任务快照
 
-use crate::error::AppResult;
 use crate::commands::sysmon::{self, ProcessInfo};
+use crate::error::AppResult;
 use crate::models::{BackgroundTaskInfo, PluginInfo};
 use crate::services::plugin_manager::get_plugin_manager;
 use serde::Serialize;
@@ -165,9 +165,7 @@ fn window_display_name(label: &str, title: &str, kind: &str) -> String {
             return name.to_string();
         }
     }
-    if !title.trim().is_empty()
-        && title != "Fasty Browser"
-        && !title.eq_ignore_ascii_case("fasty")
+    if !title.trim().is_empty() && title != "Fasty Browser" && !title.eq_ignore_ascii_case("fasty")
     {
         return title.to_string();
     }
@@ -542,9 +540,7 @@ pub fn close_app_window(label: String, app: tauri::AppHandle) -> AppResult<()> {
 
     if let Some(window) = app.get_webview_window(&label) {
         log::info!("[plugin_perf] 强制关闭窗口: {label} (kind={kind})");
-        window
-            .destroy()
-            .map_err(|e| format!("关闭窗口失败: {e}"))?;
+        window.destroy().map_err(|e| format!("关闭窗口失败: {e}"))?;
         Ok(())
     } else {
         Err(format!("窗口不存在: {label}").into())

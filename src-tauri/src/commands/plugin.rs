@@ -2,10 +2,8 @@
 //! 插件管理相关 Tauri 命令
 
 use crate::error::AppResult;
+use crate::models::{ContentMatchResult, PluginInfo, SearchItem};
 use crate::services::lock_util::LockRecover;
-use crate::models::{
-    ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, PluginListItem, SearchItem,
-};
 use crate::services::plugin_manager::{
     get_plugin_manager, wait_plugin_manager_ready, PluginManager,
 };
@@ -23,19 +21,6 @@ pub async fn get_plugins() -> Vec<PluginInfo> {
         let pm = get_plugin_manager();
         let pm = pm.lock_or_recover();
         pm.get_plugin_list()
-    })
-    .await
-    .unwrap_or_default()
-}
-
-/// 获取精简插件列表（不含完整 manifest）
-#[tauri::command]
-pub async fn get_plugins_lite() -> Vec<PluginListItem> {
-    tokio::task::spawn_blocking(|| {
-        wait_plugin_manager_ready(5000);
-        let pm = get_plugin_manager();
-        let pm = pm.lock_or_recover();
-        pm.get_plugin_list_lite()
     })
     .await
     .unwrap_or_default()
@@ -166,20 +151,6 @@ pub fn reinstall_plugin(id: String) -> AppResult<()> {
     pm.reinstall_plugin(&id)
 }
 
-/// 根据文本内容匹配插件
-///
-/// # 参数
-/// - `text`: 待匹配文本
-///
-/// # 返回值
-/// 匹配的 plugin_id，无匹配则 None
-#[tauri::command]
-pub fn match_content(text: String) -> Option<String> {
-    let pm = get_plugin_manager();
-    let pm = pm.lock_or_recover();
-    pm.match_content(&text)
-}
-
 /// 执行 mainHide 命令 — 用于搜索结果直接触发（如截图）
 ///
 /// 类似快捷键触发逻辑，但由前端搜索结果激活
@@ -190,9 +161,7 @@ pub fn match_content(text: String) -> Option<String> {
 /// - `command_name`: 命令名
 #[tauri::command]
 pub fn execute_main_hide_command(app: tauri::AppHandle, plugin_id: String, command_name: String) {
-    log::info!(
-        "执行 mainHide 命令: {plugin_id}:{command_name}"
-    );
+    log::info!("执行 mainHide 命令: {plugin_id}:{command_name}");
     crate::services::shortcut_service::execute_main_hide(&app, &plugin_id, &command_name);
 }
 
@@ -242,8 +211,8 @@ pub fn install_third_party_plugin(source_path: String) -> AppResult<String> {
         return Err("插件目录中未找到 plugin.json".into());
     }
 
-    let manifest = PluginManager::read_manifest(&plugin_json)
-        .map_err(|e| format!("plugin.json 无效: {e}"))?;
+    let manifest =
+        PluginManager::read_manifest(&plugin_json).map_err(|e| format!("plugin.json 无效: {e}"))?;
 
     let user_dir = PluginManager::user_plugins_dir();
     std::fs::create_dir_all(&user_dir).map_err(|e| format!("创建插件目录失败: {e}"))?;
@@ -342,42 +311,6 @@ pub fn match_image() -> Vec<ContentMatchResult> {
     pm.match_image()
 }
 
-/// 匹配当前活动窗口（window 类型匹配）
-///
-/// # 返回值
-/// 所有匹配当前窗口的插件功能
-#[tauri::command]
-pub fn match_active_window() -> Vec<ContentMatchResult> {
-    let window_info = match crate::services::window_detector::get_active_window() {
-        Ok(info) => info,
-        Err(e) => {
-            log::warn!("获取活动窗口失败: {e}");
-            return Vec::new();
-        }
-    };
-    let pm = get_plugin_manager();
-    let pm = pm.lock_or_recover();
-    pm.match_window(&window_info)
-}
-
-/// 获取当前活动窗口信息
-///
-/// # 返回值
-/// 活动窗口信息（应用名、Bundle ID、窗口标题）
-#[tauri::command]
-pub fn get_active_window_info() -> AppResult<ActiveWindowInfo> {
-    crate::services::window_detector::get_active_window()
-}
-
-/// 获取选中文本（通过模拟 Cmd+C 并读取剪贴板）
-///
-/// # 返回值
-/// 选中的文本内容
-#[tauri::command]
-pub fn get_selected_text() -> AppResult<String> {
-    crate::services::window_detector::get_selected_text()
-}
-
 /// 注册后台任务
 ///
 /// # 参数
@@ -413,14 +346,6 @@ pub fn stop_background_tasks(plugin_id: String) -> AppResult<()> {
     let mut mgr = mgr.lock().map_err(|e| e.to_string())?;
     mgr.stop_plugin_tasks(&plugin_id);
     Ok(())
-}
-
-/// 获取所有后台任务列表
-#[tauri::command]
-pub fn list_background_tasks() -> Vec<BackgroundTaskInfo> {
-    let mgr = crate::services::background_worker::get_worker_manager();
-    let mgr = mgr.lock_or_recover();
-    mgr.list_tasks()
 }
 
 /// 递归复制目录

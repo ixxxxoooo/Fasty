@@ -83,11 +83,6 @@ export interface SmartPreview {
   conversions?: string[]
 }
 
-/** 智能预览检测 */
-export async function smartPreviewDetect(text: string): Promise<SmartPreview[]> {
-  return invoke('smart_preview_detect', { text });
-}
-
 /** 辅助功能权限诊断 */
 export interface AccessibilityStatus {
   trusted: boolean
@@ -95,11 +90,6 @@ export interface AccessibilityStatus {
   is_app_bundle: boolean
   bundle_id: string | null
   hint: string
-}
-
-/** 检查辅助功能权限 */
-export async function checkAccessibilityPermission(): Promise<boolean> {
-  return invoke('check_accessibility_permission');
 }
 
 /** 获取辅助功能权限诊断详情 */
@@ -150,19 +140,4 @@ export async function setSuperPanelMiddleClickEnabled(enabled: boolean): Promise
 /** 模拟 Cmd+V 粘贴替换选中文本 */
 export async function pasteAndReplaceText(text: string): Promise<void> {
   return invoke('paste_and_replace_text', { text });
-}
-
-/** 让 Fasty 失焦并延时模拟 Cmd+V 粘贴到目标应用（默认 120ms） */
-export async function simulatePaste(delayMs?: number): Promise<void> {
-  return invoke('simulate_paste', { delay_ms: delayMs });
-}
-
-/** 获取 Finder 中选中的文件列表 */
-export async function getFinderSelection(): Promise<string[]> {
-  return invoke('get_finder_selection');
-}
-
-/** 主动调起超级面板 */
-export async function triggerSuperPanel(): Promise<void> {
-  return invoke('trigger_super_panel');
 }

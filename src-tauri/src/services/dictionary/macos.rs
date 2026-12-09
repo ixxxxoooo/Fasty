@@ -220,7 +220,8 @@ pub mod sys {
             if ('\u{4e00}'..='\u{9fa5}').contains(&c) {
                 cn_chars.push(c);
                 prev_is_cn = true;
-            } else if prev_is_cn && (c == '；' || c == ';' || c == '，' || c == ',' || c == '、') {
+            } else if prev_is_cn && (c == '；' || c == ';' || c == '，' || c == ',' || c == '、')
+            {
                 cn_chars.push('；');
                 prev_is_cn = false;
             } else if !('\u{4e00}'..='\u{9fa5}').contains(&c) && !c.is_alphanumeric() {
@@ -228,7 +229,8 @@ pub mod sys {
             }
         }
 
-        let clean_cn = cn_chars.trim_matches(|c: char| c == '；' || c == ';' || c == ' ' || c == '，');
+        let clean_cn =
+            cn_chars.trim_matches(|c: char| c == '；' || c == ';' || c == ' ' || c == '，');
         if clean_cn.is_empty() {
             // 如果第一行没有提取出中文，直接截取首行前 30 个字
             return first.chars().take(30).collect();

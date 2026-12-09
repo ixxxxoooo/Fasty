@@ -6,12 +6,6 @@ use crate::models::PluginShortcut;
 use crate::services::shortcut_service;
 use tauri::AppHandle;
 
-/// 获取当前唤起 Launcher 的全局快捷键
-#[tauri::command]
-pub fn get_launcher_shortcut() -> String {
-    shortcut_service::get_launcher_shortcut()
-}
-
 /// 更新唤起 Launcher 的全局快捷键
 ///
 /// # 参数
@@ -56,18 +50,6 @@ pub fn set_plugin_shortcut(
 #[tauri::command]
 pub fn set_shortcuts_suspended(suspended: bool) {
     shortcut_service::set_shortcuts_suspended(suspended);
-}
-
-/// 查询全局快捷键是否处于挂起状态（录制快捷键时使用）
-#[tauri::command]
-pub fn is_shortcuts_suspended() -> bool {
-    shortcut_service::is_shortcuts_suspended()
-}
-
-/// 获取超级面板的全局快捷键
-#[tauri::command]
-pub fn get_super_panel_shortcut() -> String {
-    shortcut_service::get_super_panel_shortcut()
 }
 
 /// 更新超级面板的全局快捷键
@@ -199,34 +181,7 @@ pub fn simulate_paste(delay_ms: Option<u64>) -> AppResult<()> {
     Ok(())
 }
 
-/// 获取当前在 Finder 中选中的文件列表
-#[tauri::command]
-pub fn get_finder_selection() -> AppResult<Vec<String>> {
-    crate::services::window_detector::get_finder_selection()
-}
-
-/// 立即主动触发超级面板弹出
-#[tauri::command]
-pub fn trigger_super_panel(app: AppHandle) {
-    crate::services::shortcut_service::trigger_super_panel_v2(&app);
-}
-
-/// 智能预览检测
-///
-/// @param text 待检测的文本
-/// @returns 检测到的预览类型列表
-#[tauri::command]
-pub fn smart_preview_detect(text: String) -> Vec<crate::services::smart_preview::SmartPreview> {
-    crate::services::smart_preview::detect(&text)
-}
-
 // ─────────────────────── 辅助功能权限 ───────────────────────
-
-/// 检查 macOS 辅助功能权限（布尔快捷接口）
-#[tauri::command]
-pub fn check_accessibility_permission() -> bool {
-    crate::services::accessibility::get_accessibility_status().trusted
-}
 
 /// 获取辅助功能权限诊断详情（路径 / 是否 .app / 排查说明）
 #[tauri::command]
@@ -240,7 +195,8 @@ pub fn request_accessibility_permission() -> bool {
     #[cfg(target_os = "macos")]
     {
         // 先弹系统 prompt，再打开设置页方便用户勾选正确二进制
-        let granted = macos_accessibility_client::accessibility::application_is_trusted_with_prompt();
+        let granted =
+            macos_accessibility_client::accessibility::application_is_trusted_with_prompt();
         let _ = crate::services::accessibility::open_accessibility_settings();
         // prompt 当下往往仍返回 false（需用户勾选后重启），以实时查询为准
         if granted {
@@ -278,12 +234,11 @@ pub fn register_plugin_global_shortcut(
     shortcut: String,
     callback_id: String,
 ) -> AppResult<()> {
-    use tauri_plugin_global_shortcut::GlobalShortcutExt;
     use tauri::Emitter;
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
-    let hotkey: tauri_plugin_global_shortcut::Shortcut = shortcut
-        .parse()
-        .map_err(|e| format!("无效的快捷键: {e}"))?;
+    let hotkey: tauri_plugin_global_shortcut::Shortcut =
+        shortcut.parse().map_err(|e| format!("无效的快捷键: {e}"))?;
 
     let pid = plugin_id.clone();
     let cid = callback_id.clone();
@@ -292,10 +247,13 @@ pub fn register_plugin_global_shortcut(
     app.global_shortcut()
         .on_shortcut(hotkey, move |_app, _shortcut, event| {
             if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                let _ = app2.emit("plugin-shortcut-triggered", serde_json::json!({
-                    "pluginId": pid,
-                    "callbackId": cid,
-                }));
+                let _ = app2.emit(
+                    "plugin-shortcut-triggered",
+                    serde_json::json!({
+                        "pluginId": pid,
+                        "callbackId": cid,
+                    }),
+                );
             }
         })
         .map_err(|e| format!("注册全局快捷键失败: {e}"))?;
@@ -306,15 +264,11 @@ pub fn register_plugin_global_shortcut(
 
 /// 注销插件级全局快捷键
 #[tauri::command]
-pub fn unregister_plugin_global_shortcut(
-    app: AppHandle,
-    shortcut: String,
-) -> AppResult<()> {
+pub fn unregister_plugin_global_shortcut(app: AppHandle, shortcut: String) -> AppResult<()> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
-    let hotkey: tauri_plugin_global_shortcut::Shortcut = shortcut
-        .parse()
-        .map_err(|e| format!("无效的快捷键: {e}"))?;
+    let hotkey: tauri_plugin_global_shortcut::Shortcut =
+        shortcut.parse().map_err(|e| format!("无效的快捷键: {e}"))?;
 
     app.global_shortcut()
         .unregister(hotkey)

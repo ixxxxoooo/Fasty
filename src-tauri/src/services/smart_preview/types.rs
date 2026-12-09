@@ -58,10 +58,7 @@ pub enum SmartPreview {
         is_text: bool,
     },
     /// URL 编码字符
-    UrlEncoded {
-        original: String,
-        decoded: String,
-    },
+    UrlEncoded { original: String, decoded: String },
     /// JWT Token 结构
     Jwt {
         token: String,
@@ -70,15 +67,9 @@ pub enum SmartPreview {
         expired: Option<bool>,
     },
     /// 代码片段
-    CodeSnippet {
-        language: String,
-        line_count: usize,
-    },
+    CodeSnippet { language: String, line_count: usize },
     /// 手机号码
-    PhoneNumber {
-        original: String,
-        formatted: String,
-    },
+    PhoneNumber { original: String, formatted: String },
     /// 单位/货币换算
     UnitConversion {
         from_val: f64,

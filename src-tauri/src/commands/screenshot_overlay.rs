@@ -35,9 +35,7 @@ fn pending_collapse() -> &'static Mutex<Option<OverlayState>> {
 }
 
 fn set_pending_collapse(state: OverlayState) {
-    *pending_collapse()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = Some(state);
+    *pending_collapse().lock().unwrap_or_else(|e| e.into_inner()) = Some(state);
 }
 
 fn take_pending_collapse() -> Option<OverlayState> {
@@ -61,8 +59,6 @@ extern "C" {
         callback: extern "C" fn(*const c_char, *const c_char),
     ) -> i32;
     fn fasty_overlay_close(id: *const c_char);
-    #[allow(dead_code)]
-    fn fasty_overlay_close_all();
 }
 
 struct DecodedImage(usize);
@@ -95,32 +91,6 @@ fn overlay_labels() -> HashMap<&'static str, String> {
             ("close", "Close".into()),
         ])
     }
-}
-
-/// 主线程静默关闭全部浮层（调试/清场用）
-#[allow(dead_code)]
-pub async fn dismiss_all_overlays(app: &tauri::AppHandle) -> AppResult<()> {
-    clear_pending_collapse();
-    {
-        overlays()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
-    }
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
-        #[cfg(target_os = "macos")]
-        unsafe {
-            fasty_overlay_close_all();
-        }
-        let _ = tx.send(());
-    })
-    .map_err(|e| e.to_string())?;
-    tokio::time::timeout(std::time::Duration::from_secs(3), rx)
-        .await
-        .map_err(|_| "Dismiss overlays timed out".to_string())?
-        .map_err(|e| e.to_string())?;
-    Ok(())
 }
 
 /// 展示截图 Quick Access 浮层（主线程 AppKit）。

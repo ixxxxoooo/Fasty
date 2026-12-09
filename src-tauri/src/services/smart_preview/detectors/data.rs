@@ -28,7 +28,10 @@ pub fn detect_json(text: &str) -> Option<SmartPreview> {
 
 /// 检测数学表达式
 pub fn detect_math(text: &str) -> Option<SmartPreview> {
-    if text.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-') {
+    if text
+        .chars()
+        .all(|c| c.is_ascii_digit() || c == '.' || c == '-')
+    {
         return None;
     }
 
@@ -110,16 +113,18 @@ mod tests {
     fn test_detect_json_invalid() {
         // 非 JSON 不应触发
         let previews = detect("{not valid json}");
-        assert!(!previews.iter().any(|p| matches!(p, SmartPreview::Json { .. })));
+        assert!(!previews
+            .iter()
+            .any(|p| matches!(p, SmartPreview::Json { .. })));
     }
 
     #[test]
     fn test_detect_math_basic() {
         let previews = detect("3 * (4 + 5)");
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::MathExpr { result, .. } if result == "27")
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::MathExpr { result, .. } if result == "27")),
             "3*(4+5) 应计算为 27"
         );
     }
@@ -160,8 +165,8 @@ mod tests {
     #[test]
     fn test_detect_empty_text() {
         let previews = detect("   ");
-        assert!(previews.iter().any(
-            |p| matches!(p, SmartPreview::PlainText { char_count: 0, .. })
-        ));
+        assert!(previews
+            .iter()
+            .any(|p| matches!(p, SmartPreview::PlainText { char_count: 0, .. })));
     }
 }

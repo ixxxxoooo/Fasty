@@ -120,12 +120,17 @@ pub fn get_auto_start_plugin_ids() -> Vec<String> {
         // 从 "plugin_rt:{id}:auto_start" 中提取 plugin_id
         let stripped = key.strip_prefix(prefix)?;
         let id = stripped.strip_suffix(suffix)?;
-        if id.is_empty() { None } else { Some(id.to_string()) }
+        if id.is_empty() {
+            None
+        } else {
+            Some(id.to_string())
+        }
     })
     .collect()
 }
 
 /// 重置指定设置为默认值
+#[cfg(test)]
 pub fn reset_setting(key: &str) {
     if let Some((_, default_value)) = DEFAULT_SETTINGS.iter().find(|(k, _)| *k == key) {
         set_setting(key, default_value);
@@ -152,14 +157,20 @@ mod tests {
         assert_eq!(get_setting("language"), Some("zh-CN".to_string()));
         assert_eq!(get_setting("shortcut"), Some("Option+Space".to_string()));
         assert_eq!(get_setting("result_count"), Some("10".to_string()));
-        assert_eq!(get_setting("file_search_enabled"), Some("false".to_string()));
+        assert_eq!(
+            get_setting("file_search_enabled"),
+            Some("false".to_string())
+        );
     }
 
     #[test]
     fn test_set_and_get() {
         setup();
         set_setting("test_custom_key", "custom_value");
-        assert_eq!(get_setting("test_custom_key"), Some("custom_value".to_string()));
+        assert_eq!(
+            get_setting("test_custom_key"),
+            Some("custom_value".to_string())
+        );
     }
 
     #[test]
@@ -167,7 +178,9 @@ mod tests {
         setup();
         set_setting("theme", "light");
         let settings = get_all_settings();
-        assert!(settings.iter().any(|s| s.key == "theme" && s.value == "light"));
+        assert!(settings
+            .iter()
+            .any(|s| s.key == "theme" && s.value == "light"));
     }
 
     #[test]

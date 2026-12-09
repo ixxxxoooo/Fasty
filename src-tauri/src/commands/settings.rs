@@ -21,7 +21,9 @@ fn guard_setting_access(plugin_id: Option<&str>, key: &str, permission: &str) ->
     }
     if settings_service::is_sensitive_key(key) {
         log::warn!("插件 {plugin_id:?} 试图访问敏感设置键 {key}，已拒绝");
-        return Err(AppError::denied(format!("权限拒绝：插件不能访问敏感设置 \"{key}\"")));
+        return Err(AppError::denied(format!(
+            "权限拒绝：插件不能访问敏感设置 \"{key}\""
+        )));
     }
     require_permission(plugin_id, permission)
 }
@@ -51,12 +53,6 @@ pub fn get_all_settings() -> Vec<SettingItem> {
     settings_service::get_all_settings()
 }
 
-/// 重置指定设置
-#[tauri::command]
-pub fn reset_setting(key: String) {
-    settings_service::reset_setting(&key);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,7 +70,9 @@ mod tests {
 
     #[test]
     fn test_plugin_without_permission_denied() {
-        assert!(guard_setting_access(Some("nonexistent-plugin-xyz"), "theme", "settings.read").is_err());
+        assert!(
+            guard_setting_access(Some("nonexistent-plugin-xyz"), "theme", "settings.read").is_err()
+        );
     }
 
     #[test]

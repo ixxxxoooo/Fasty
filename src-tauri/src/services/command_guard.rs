@@ -45,7 +45,10 @@ pub fn validate_command(plugin_id: Option<&str>, cmd: &str, args: &[String]) -> 
     if args.len() > MAX_ARG_COUNT {
         return Err(format!("参数个数超过上限 {MAX_ARG_COUNT}").into());
     }
-    if args.iter().any(|a| a.len() > MAX_ARG_LEN || a.contains('\0')) {
+    if args
+        .iter()
+        .any(|a| a.len() > MAX_ARG_LEN || a.contains('\0'))
+    {
         return Err("参数过长或包含非法字符".into());
     }
     if !is_host_caller(plugin_id) && cmd.contains('/') && !cmd.starts_with('/') {

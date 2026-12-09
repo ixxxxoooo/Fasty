@@ -32,9 +32,3 @@ export async function getAppIcon(path: string): Promise<string | null> {
   logger.debug('tauri', `getAppIcon: ${path}`);
   return invoke<string | null>('get_app_icon', { path });
 }
-
-/** 刷新应用列表 */
-export async function refreshApps(): Promise<void> {
-  logger.info('tauri', 'refreshApps');
-  return invoke('refresh_apps');
-}

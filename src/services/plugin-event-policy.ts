@@ -27,7 +27,7 @@ const GLOBAL_BROADCAST_EVENTS = new Set(['fasty:window-shown', 'screenshot-histo
 const SENSITIVE_SETTING_SUFFIXES = ['_api_key', '_secret', '_password', '_token'];
 
 /** 判断设置键是否敏感，敏感键变更不得推送给插件 */
-export function isSensitiveSettingKey(key: unknown): boolean {
+function isSensitiveSettingKey(key: unknown): boolean {
   if (typeof key !== 'string')
     return true;
   const lower = key.toLowerCase();

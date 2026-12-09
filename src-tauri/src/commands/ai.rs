@@ -2,9 +2,7 @@
 //! AI 命令 — 对外暴露 ai_chat / ai_chat_stream / ai_get_models / ai_get_config / ai_abort
 
 use crate::error::AppResult;
-use crate::services::ai_service::{
-    AiMessage, AiModel, AiStreamEvent, AiTool,
-};
+use crate::services::ai_service::{AiMessage, AiModel, AiStreamEvent, AiTool};
 use crate::services::permission_guard::require_permission;
 use log::info;
 
@@ -27,7 +25,11 @@ pub async fn ai_chat(
     temperature: Option<f64>,
 ) -> AppResult<AiMessage> {
     require_permission(plugin_id.as_deref(), "ai")?;
-    info!("[ai_chat] plugin={:?}, messages={}", plugin_id, messages.len());
+    info!(
+        "[ai_chat] plugin={:?}, messages={}",
+        plugin_id,
+        messages.len()
+    );
 
     crate::services::ai_service::chat(
         &messages,
@@ -60,7 +62,11 @@ pub async fn ai_chat_stream(
     on_event: tauri::ipc::Channel<AiStreamEvent>,
 ) -> AppResult<String> {
     require_permission(plugin_id.as_deref(), "ai")?;
-    info!("[ai_chat_stream] plugin={:?}, messages={}", plugin_id, messages.len());
+    info!(
+        "[ai_chat_stream] plugin={:?}, messages={}",
+        plugin_id,
+        messages.len()
+    );
 
     crate::services::ai_service::chat_stream(
         &messages,
@@ -78,9 +84,7 @@ pub async fn ai_chat_stream(
 /// @param plugin_id 调用方插件 ID
 /// @returns 模型信息列表
 #[tauri::command]
-pub async fn ai_get_models(
-    plugin_id: Option<String>,
-) -> AppResult<Vec<AiModel>> {
+pub async fn ai_get_models(plugin_id: Option<String>) -> AppResult<Vec<AiModel>> {
     require_permission(plugin_id.as_deref(), "ai")?;
     info!("[ai_get_models] plugin={:?}", plugin_id);
 
@@ -100,12 +104,12 @@ pub async fn ai_get_config() -> AppResult<serde_json::Value> {
 /// @param plugin_id 调用方插件 ID
 /// @param request_id 要中止的请求 ID
 #[tauri::command]
-pub async fn ai_abort(
-    plugin_id: Option<String>,
-    request_id: String,
-) -> AppResult<()> {
+pub async fn ai_abort(plugin_id: Option<String>, request_id: String) -> AppResult<()> {
     require_permission(plugin_id.as_deref(), "ai")?;
-    info!("[ai_abort] plugin={:?}, request_id={}", plugin_id, request_id);
+    info!(
+        "[ai_abort] plugin={:?}, request_id={}",
+        plugin_id, request_id
+    );
 
     crate::services::ai_service::abort_request(&request_id)
 }
@@ -123,7 +127,10 @@ pub async fn ai_image_generate(
     size: Option<String>,
 ) -> AppResult<serde_json::Value> {
     require_permission(plugin_id.as_deref(), "ai")?;
-    info!("[ai_image_generate] plugin={:?}, size={:?}", plugin_id, size);
+    info!(
+        "[ai_image_generate] plugin={:?}, size={:?}",
+        plugin_id, size
+    );
 
     crate::services::ai_service::generate_image(prompt, size).await
 }

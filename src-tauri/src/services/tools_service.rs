@@ -3,7 +3,6 @@
 
 use crate::error::AppResult;
 use crate::models::ToolResult;
-use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use serde_json::Value;
 
 // ==================== JSON 工具 ====================
@@ -69,78 +68,6 @@ fn reindent_json(pretty: &str, indent: usize) -> String {
 
 // ==================== 时间戳工具 ====================
 
-/// 时间戳转日期字符串
-pub fn timestamp_to_date(timestamp: i64, format: &str) -> ToolResult {
-    let (secs, nsecs) = normalize_timestamp(timestamp);
-
-    match Utc.timestamp_opt(secs, nsecs) {
-        chrono::LocalResult::Single(dt) => {
-            let formatted = dt.format(format).to_string();
-            ToolResult::ok(formatted)
-        }
-        chrono::LocalResult::None => ToolResult::err("时间戳超出有效范围"),
-        chrono::LocalResult::Ambiguous(a, _) => {
-            ToolResult::ok(a.format(format).to_string())
-        }
-    }
-}
-
-/// 日期字符串转时间戳
-pub fn date_to_timestamp(date_str: &str) -> ToolResult {
-    let trimmed = date_str.trim();
-
-    // 尝试解析为纯数字时间戳
-    if let Ok(ts) = trimmed.parse::<i64>() {
-        return ToolResult::ok(ts.to_string());
-    }
-
-    // 常见日期格式
-    let formats = [
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M:%SZ",
-        "%Y-%m-%d %H:%M:%S%.f",
-        "%Y-%m-%dT%H:%M:%S%.f",
-        "%Y-%m-%d",
-    ];
-
-    for fmt in &formats {
-        if let Ok(naive) = NaiveDateTime::parse_from_str(trimmed, fmt) {
-            let dt: DateTime<Utc> = Utc.from_utc_datetime(&naive);
-            return ToolResult::ok(dt.timestamp().to_string());
-        }
-    }
-
-    // 尝试 RFC3339
-    if let Ok(dt) = DateTime::parse_from_rfc3339(trimmed) {
-        return ToolResult::ok(dt.timestamp().to_string());
-    }
-
-    ToolResult::err(format!("无法解析日期: {trimmed}"))
-}
-
-/// 获取当前时间戳（秒和毫秒）
-pub fn get_current_timestamp() -> ToolResult {
-    let now = Local::now();
-    let secs = now.timestamp();
-    let millis = now.timestamp_millis();
-    ToolResult::ok(format!(
-        "{{\"seconds\": {secs}, \"milliseconds\": {millis}}}"
-    ))
-}
-
-/// 将时间戳规范化为秒和纳秒（支持秒级和毫秒级）
-fn normalize_timestamp(timestamp: i64) -> (i64, u32) {
-    if timestamp.abs() > 1_000_000_000_000 {
-        // 毫秒级时间戳
-        let secs = timestamp / 1000;
-        let millis = timestamp % 1000;
-        (secs, (millis * 1_000_000) as u32)
-    } else {
-        (timestamp, 0)
-    }
-}
-
 // ==================== 计算器 ====================
 
 /// 计算数学表达式
@@ -154,10 +81,7 @@ pub fn calculate(expression: &str) -> ToolResult {
     match parser.parse_expression() {
         Ok(result) => {
             if parser.has_remaining() {
-                return ToolResult::err(format!(
-                    "表达式解析未完成，剩余: {}",
-                    parser.remaining()
-                ));
+                return ToolResult::err(format!("表达式解析未完成，剩余: {}", parser.remaining()));
             }
             ToolResult::ok(format_number(result))
         }
@@ -357,9 +281,7 @@ pub fn compute_hash(input: &str, algorithm: &str) -> ToolResult {
     // macOS 使用 shasum 和 md5 命令
     let result = match algorithm.to_lowercase().as_str() {
         "md5" => {
-            let child = Command::new("md5")
-                .args(["-s", input])
-                .output();
+            let child = Command::new("md5").args(["-s", input]).output();
             match child {
                 Ok(out) => {
                     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -407,7 +329,11 @@ pub async fn translate_text(text: &str, from: &str, to: &str) -> AppResult<Strin
     let has_cjk = text.chars().any(|c| matches!(c, '\u{4E00}'..='\u{9FFF}'));
 
     let actual_from = if from == "auto" {
-        if has_cjk { "zh-CN" } else { "en" }
+        if has_cjk {
+            "zh-CN"
+        } else {
+            "en"
+        }
     } else if from == "zh" {
         "zh-CN"
     } else {
@@ -415,7 +341,11 @@ pub async fn translate_text(text: &str, from: &str, to: &str) -> AppResult<Strin
     };
 
     let actual_to = if to == "auto" {
-        if actual_from.starts_with("zh") { "en" } else { "zh-CN" }
+        if actual_from.starts_with("zh") {
+            "en"
+        } else {
+            "zh-CN"
+        }
     } else if to == "zh" {
         "zh-CN"
     } else {
@@ -474,36 +404,6 @@ mod tests {
         assert!(result.success);
         assert!(!result.data.contains('\n'));
         assert_eq!(result.data, r#"{"a":1,"b":2}"#);
-    }
-
-    #[test]
-    fn test_timestamp_to_date_seconds() {
-        let result = timestamp_to_date(1_700_000_000, "%Y-%m-%d %H:%M:%S");
-        assert!(result.success);
-        assert!(!result.data.is_empty());
-    }
-
-    #[test]
-    fn test_timestamp_to_date_millis() {
-        let result = timestamp_to_date(1_700_000_000_000, "%Y-%m-%d");
-        assert!(result.success);
-        assert!(result.data.contains("2023") || result.data.contains("2024"));
-    }
-
-    #[test]
-    fn test_date_to_timestamp() {
-        let result = date_to_timestamp("2024-01-01 00:00:00");
-        assert!(result.success);
-        let ts: i64 = result.data.parse().unwrap();
-        assert!(ts > 0);
-    }
-
-    #[test]
-    fn test_get_current_timestamp() {
-        let result = get_current_timestamp();
-        assert!(result.success);
-        assert!(result.data.contains("seconds"));
-        assert!(result.data.contains("milliseconds"));
     }
 
     #[test]

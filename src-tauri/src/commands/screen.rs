@@ -20,9 +20,7 @@ pub struct DisplayInfo {
 /// 获取主显示器信息
 #[tauri::command]
 pub fn get_primary_display(app: AppHandle) -> AppResult<DisplayInfo> {
-    let win = app
-        .get_webview_window("launcher")
-        .ok_or("找不到主窗口")?;
+    let win = app.get_webview_window("launcher").ok_or("找不到主窗口")?;
     let monitor = win
         .primary_monitor()
         .map_err(|e| format!("获取主显示器失败: {e}"))?
@@ -42,9 +40,7 @@ pub fn get_primary_display(app: AppHandle) -> AppResult<DisplayInfo> {
 /// 获取所有显示器信息
 #[tauri::command]
 pub fn get_all_displays(app: AppHandle) -> AppResult<Vec<DisplayInfo>> {
-    let win = app
-        .get_webview_window("launcher")
-        .ok_or("找不到主窗口")?;
+    let win = app.get_webview_window("launcher").ok_or("找不到主窗口")?;
     let monitors = win
         .available_monitors()
         .map_err(|e| format!("获取显示器列表失败: {e}"))?;
@@ -103,19 +99,28 @@ pub fn get_cursor_position() -> AppResult<CursorPosition> {
 /// @param save_path 可选保存路径，不传则返回临时文件路径
 /// @returns 截图文件路径
 #[tauri::command]
-pub async fn screen_capture(plugin_id: Option<String>, save_path: Option<String>) -> AppResult<String> {
+pub async fn screen_capture(
+    plugin_id: Option<String>,
+    save_path: Option<String>,
+) -> AppResult<String> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     let final_path = save_path.map(std::path::PathBuf::from);
     // 即使用户指定了已有路径，也先捕获到唯一临时文件，取消绝不返回旧图。
     let temp = crate::services::screenshot_capture::unique_image_path(&std::env::temp_dir());
-    let captured = crate::services::screenshot_capture::capture(crate::services::screenshot_capture::CaptureMode::Area, temp).await?;
+    let captured = crate::services::screenshot_capture::capture(
+        crate::services::screenshot_capture::CaptureMode::Area,
+        temp,
+    )
+    .await?;
     let path = captured.path;
     if let Some(target) = final_path {
         let result = tauri::async_runtime::spawn_blocking(move || {
             let copy = std::fs::copy(&path, &target).map_err(|e| e.to_string());
             let _ = std::fs::remove_file(path);
             copy.map(|_| target.to_string_lossy().into_owned())
-        }).await.map_err(|e| e.to_string())?;
+        })
+        .await
+        .map_err(|e| e.to_string())?;
         return Ok(result?);
     }
     Ok(path.to_string_lossy().into_owned())
@@ -123,7 +128,9 @@ pub async fn screen_capture(plugin_id: Option<String>, save_path: Option<String>
 
 /// 屏幕取色器 — macOS 使用 NSColorSampler (通过 osascript 调用)
 #[tauri::command]
-pub async fn screen_color_pick(plugin_id: Option<String>) -> AppResult<crate::models::ColorPickResult> {
+pub async fn screen_color_pick(
+    plugin_id: Option<String>,
+) -> AppResult<crate::models::ColorPickResult> {
     require_permission(plugin_id.as_deref(), "screen.capture")?;
     let script = r#"
         use framework "AppKit"

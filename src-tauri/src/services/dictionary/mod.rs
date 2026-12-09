@@ -116,20 +116,22 @@ pub mod macos;
 
 /// 查询单个单词或词组（以极简本地离线词库为主，系统官方词典标准音标与生僻词兜底为辅）
 pub fn lookup(query: &str) -> Option<WordEntry> {
-    let clean = query.trim().trim_matches(|c: char| !c.is_alphabetic() && !c.is_whitespace()).to_lowercase();
+    let clean = query
+        .trim()
+        .trim_matches(|c: char| !c.is_alphabetic() && !c.is_whitespace())
+        .to_lowercase();
     if clean.is_empty() {
         return None;
     }
 
     let local_direct = query_db_word(&clean);
-    let sys_direct = macos::sys::lookup_system_dictionary(query.trim())
-        .or_else(|| {
-            if clean != query.trim() {
-                macos::sys::lookup_system_dictionary(&clean)
-            } else {
-                None
-            }
-        });
+    let sys_direct = macos::sys::lookup_system_dictionary(query.trim()).or_else(|| {
+        if clean != query.trim() {
+            macos::sys::lookup_system_dictionary(&clean)
+        } else {
+            None
+        }
+    });
 
     if let Some(merged) = merge_entries(query.trim(), sys_direct, local_direct) {
         return Some(merged);
@@ -249,7 +251,9 @@ fn search_chinese(query: &str, limit: usize) -> Vec<WordEntry> {
         Err(_) => Vec::new(),
     };
 
-    let pos_markers = ["n. ", "v. ", "vt. ", "vi. ", "a. ", "adj. ", "adv. ", "prep. ", "conj. ", "pron. "];
+    let pos_markers = [
+        "n. ", "v. ", "vt. ", "vi. ", "a. ", "adj. ", "adv. ", "prep. ", "conj. ", "pron. ",
+    ];
     let mut scored: Vec<(i32, WordEntry)> = Vec::new();
 
     for entry in rows {
@@ -277,7 +281,10 @@ fn search_chinese(query: &str, limit: usize) -> Vec<WordEntry> {
                 };
                 let after_idx = pos_idx + q.len();
                 let is_sep_after = if after_idx < def.len() {
-                    def[after_idx..].chars().next().map_or(true, is_cjk_separator)
+                    def[after_idx..]
+                        .chars()
+                        .next()
+                        .map_or(true, is_cjk_separator)
                 } else {
                     true
                 };
@@ -300,7 +307,10 @@ fn search_chinese(query: &str, limit: usize) -> Vec<WordEntry> {
         }
     }
 
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.word.len().cmp(&b.1.word.len())));
+    scored.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.word.len().cmp(&b.1.word.len()))
+    });
     scored.into_iter().take(limit).map(|(_, e)| e).collect()
 }
 
@@ -348,7 +358,10 @@ fn search_english(query: &str, limit: usize) -> Vec<WordEntry> {
     };
 
     for item in prefix_rows {
-        if list.iter().any(|existing: &WordEntry| existing.word.eq_ignore_ascii_case(&item.word)) {
+        if list
+            .iter()
+            .any(|existing: &WordEntry| existing.word.eq_ignore_ascii_case(&item.word))
+        {
             continue;
         }
         list.push(item);
@@ -384,7 +397,10 @@ fn search_english(query: &str, limit: usize) -> Vec<WordEntry> {
         };
 
         for item in sub_rows {
-            if list.iter().any(|existing: &WordEntry| existing.word.eq_ignore_ascii_case(&item.word)) {
+            if list
+                .iter()
+                .any(|existing: &WordEntry| existing.word.eq_ignore_ascii_case(&item.word))
+            {
                 continue;
             }
             list.push(item);
@@ -419,7 +435,9 @@ fn search_english(query: &str, limit: usize) -> Vec<WordEntry> {
             let mut scored = Vec::new();
             for entry in cands {
                 let w = entry.word.to_lowercase();
-                if (w.len() as isize - q_lower.len() as isize).abs() <= 1 && levenshtein_dist_le1(&w, &q_lower) {
+                if (w.len() as isize - q_lower.len() as isize).abs() <= 1
+                    && levenshtein_dist_le1(&w, &q_lower)
+                {
                     scored.push(entry);
                 }
             }
@@ -435,7 +453,23 @@ fn search_english(query: &str, limit: usize) -> Vec<WordEntry> {
 
 /// 是否为中文释义中的词素分隔符
 fn is_cjk_separator(c: char) -> bool {
-    matches!(c, ',' | '，' | ';' | '；' | ' ' | '、' | '。' | '\r' | '\n' | '[' | ']' | '(' | ')' | '（' | '）')
+    matches!(
+        c,
+        ',' | '，'
+            | ';'
+            | '；'
+            | ' '
+            | '、'
+            | '。'
+            | '\r'
+            | '\n'
+            | '['
+            | ']'
+            | '('
+            | ')'
+            | '（'
+            | '）'
+    )
 }
 
 /// 快速判断两个字符串的编辑距离是否 <= 1
@@ -463,7 +497,11 @@ fn levenshtein_dist_le1(s1: &str, s2: &str) -> bool {
         return diff == 1;
     }
 
-    let (short, long) = if l1 < l2 { (&chars1, &chars2) } else { (&chars2, &chars1) };
+    let (short, long) = if l1 < l2 {
+        (&chars1, &chars2)
+    } else {
+        (&chars2, &chars1)
+    };
     let mut i = 0;
     let mut j = 0;
     let mut diff = 0;
@@ -567,7 +605,11 @@ mod tests {
     fn test_search_chinese_reverse() {
         let results = search("苹果", 10);
         assert!(!results.is_empty(), "中文搜'苹果'应有匹配结果");
-        assert_eq!(results[0].word.to_lowercase(), "apple", "搜'苹果'时'apple'应排在第一位");
+        assert_eq!(
+            results[0].word.to_lowercase(),
+            "apple",
+            "搜'苹果'时'apple'应排在第一位"
+        );
     }
 
     #[test]
@@ -595,7 +637,10 @@ mod tests {
     fn test_lookup_brief_cn_and_phonetics() {
         let entry = lookup("apple").expect("apple 应能查到");
         assert!(!entry.brief_cn.is_empty(), "brief_cn 不能为空");
-        assert!(entry.brief_cn.contains("苹果"), "brief_cn 应包含纯净中文'苹果'");
+        assert!(
+            entry.brief_cn.contains("苹果"),
+            "brief_cn 应包含纯净中文'苹果'"
+        );
         // brief_cn 不应包含外国人拼音注音 píngguǒ
         assert!(!entry.brief_cn.contains("píngguǒ"), "brief_cn 不应包含拼音");
     }

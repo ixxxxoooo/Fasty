@@ -46,18 +46,3 @@ export async function fetchHolidayYear(year: number): Promise<HolidayDataMap> {
     return {};
   }
 }
-
-/**
- * 将 API 返回的「补班日」条目标记为 holiday=false（timor.tech 已内置该标记）
- * @param item API 条目
- * @returns 归一化后的条目
- */
-export function normalizeHolidayItem(item: ApiHolidayItem): ApiHolidayItem {
-  return {
-    holiday: item.holiday,
-    name: item.name ?? '',
-    date: item.date,
-    after: item.after,
-    target: item.target,
-  };
-}

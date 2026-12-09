@@ -35,7 +35,8 @@ pub fn detect_code_snippet(text: &str) -> Option<SmartPreview> {
         lang = "Python";
     } else if text.contains("fn ") || text.contains("pub fn ") || text.contains("impl ") {
         lang = "Rust";
-    } else if text.starts_with("<!DOCTYPE") || (text.contains("<html") && text.contains("</html>")) {
+    } else if text.starts_with("<!DOCTYPE") || (text.contains("<html") && text.contains("</html>"))
+    {
         lang = "HTML";
     }
 
@@ -81,10 +82,7 @@ pub fn detect(text: &str) -> Option<SmartPreview> {
         return None;
     }
 
-    let english_chars = trimmed
-        .chars()
-        .filter(|c| c.is_ascii_alphabetic())
-        .count();
+    let english_chars = trimmed.chars().filter(|c| c.is_ascii_alphabetic()).count();
     let cjk_chars = trimmed.chars().filter(|c| is_cjk(*c)).count();
 
     let en_ratio = english_chars as f64 / total_chars as f64;
@@ -128,10 +126,10 @@ mod tests {
         let code = "const x = 1;\nconst y = 2;\nconsole.log(x + y);";
         let previews = detect(code);
         assert!(
-            previews.iter().any(
-                |p| matches!(p, SmartPreview::CodeSnippet { language, .. }
-                    if language.contains("JavaScript"))
-            ),
+            previews
+                .iter()
+                .any(|p| matches!(p, SmartPreview::CodeSnippet { language, .. }
+                    if language.contains("JavaScript"))),
             "应识别为 JavaScript/TypeScript 代码"
         );
     }
