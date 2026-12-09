@@ -2025,7 +2025,7 @@
   U['flip-clock'] = {
     init: () => ({ sec: true, style: 'flip', prev: '' }),
     every: [1000, () => {}],
-    html(S) {
+    view(S, withCtl) {
       const d = new Date();
       const p = (n) => String(n).padStart(2, '0');
       const cur = `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
@@ -2033,15 +2033,23 @@
       S.prev = cur;
       const digit = (c, i) => `<span class="fd ${old && old[i] !== c ? 'flip' : ''}"><i>${c}</i><b>${c}</b></span>`;
       const grp = (a, b) => `<div class="fgrp">${digit(cur[a], a)}${digit(cur[b], b)}</div>`;
-      return `<div class="pl-pad clock-pg ${S.style}"><div class="clock">${grp(0, 1)}<span class="colon">:</span>${grp(2, 3)}${S.sec ? `<span class="colon">:</span>${grp(4, 5)}` : ''}</div><p class="date">${d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
-        <div class="pl-line center">${seg(
-          [
-            ['flip', '翻页'],
-            ['plain', '简约'],
-          ],
-          S.style,
-          'style',
-        )}<label class="pl-opt">${tg('sec', S.sec)}<span>显示秒</span></label></div></div>`;
+      const ctl = withCtl
+        ? `<div class="pl-line center">${seg(
+            [
+              ['flip', '翻页'],
+              ['plain', '简约'],
+            ],
+            S.style,
+            'style',
+          )}<label class="pl-opt">${tg('sec', S.sec)}<span>显示秒</span></label></div>`
+        : '';
+      return `<div class="pl-pad clock-pg ${S.style}${withCtl ? '' : ' pop'}"><div class="clock">${grp(0, 1)}<span class="colon">:</span>${grp(2, 3)}${S.sec ? `<span class="colon">:</span>${grp(4, 5)}` : ''}</div><p class="date">${d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>${ctl}</div>`;
+    },
+    html(S) {
+      return this.view(S, true);
+    },
+    pop(S) {
+      return this.view(S, false);
     },
     acts: {
       style: (e, S) => {
@@ -2200,6 +2208,16 @@
         });
       },
     ],
+    rows(S, mini) {
+      return S.rows
+        .map((r) => {
+          const ch = ((r.p - r.o) / r.o) * 100;
+          const up = ch >= 0;
+          const cls = up === S.redUp ? 'rise' : 'fall';
+          return `<div class="pl-item stk"><div class="meta"><span class="title">${r.n}</span><span class="sub mono">${r.c}</span></div>${mini ? '' : `<span class="${cls}">${spark(r.h, 90, 26)}</span>`}<div class="px ${cls}"><b>${r.p.toFixed(2)}</b><small>${up ? '+' : ''}${ch.toFixed(2)}%</small></div></div>`;
+        })
+        .join('');
+    },
     html(S) {
       return `<div class="pl-pad"><div class="toolbar">${seg(
         [
@@ -2208,14 +2226,10 @@
         ],
         S.redUp ? 'y' : 'n',
         'up',
-      )}<span class="grow"></span><span class="chip ok">交易中 · 每 1.5s 刷新</span></div><div class="pl-list">${S.rows
-        .map((r) => {
-          const ch = ((r.p - r.o) / r.o) * 100;
-          const up = ch >= 0;
-          const cls = up === S.redUp ? 'rise' : 'fall';
-          return `<div class="pl-item stk"><div class="meta"><span class="title">${r.n}</span><span class="sub mono">${r.c}</span></div><span class="${cls}">${spark(r.h, 90, 26)}</span><div class="px ${cls}"><b>${r.p.toFixed(2)}</b><small>${up ? '+' : ''}${ch.toFixed(2)}%</small></div></div>`;
-        })
-        .join('')}</div></div>`;
+      )}<span class="grow"></span><span class="chip ok">交易中 · 每 1.5s 刷新</span></div><div class="pl-list">${this.rows(S, false)}</div></div>`;
+    },
+    pop(S) {
+      return `<div class="pl-list pl-scroll stk-pop">${this.rows(S, true)}</div>`;
     },
     acts: {
       up: (e, S) => {
@@ -2237,26 +2251,31 @@
         el.style.setProperty('--ey', (dy * 4).toFixed(1));
       });
     },
-    html(S) {
+    stage(S) {
       const sc = { s: 0.75, m: 1, l: 1.3 }[S.size];
-      return `<div class="pl-pad pet-pg"><div class="pet-stage">${S.say ? `<div class="bubble">${S.say}</div>` : ''}<div class="pet ${S.mood}" data-pa="poke" style="--sc:${sc}"><svg viewBox="0 0 200 230"><g class="neck"><rect x="94" y="58" width="12" height="46" rx="5" class="m"/><g class="eyes"><rect x="52" y="22" width="44" height="40" rx="14" class="body"/><rect x="104" y="22" width="44" height="40" rx="14" class="body"/><circle cx="74" cy="42" r="14" fill="#fff"/><circle cx="126" cy="42" r="14" fill="#fff"/><circle class="pup" cx="74" cy="42" r="7"/><circle class="pup" cx="126" cy="42" r="7"/></g></g><rect x="46" y="98" width="108" height="80" rx="14" class="body"/><rect x="62" y="116" width="76" height="34" rx="8" class="panel"/><circle cx="78" cy="133" r="5" class="led"/><rect x="92" y="130" width="34" height="6" rx="3" class="m"/><rect x="26" y="112" width="18" height="46" rx="8" class="arm l"/><rect x="156" y="112" width="18" height="46" rx="8" class="arm r"/><rect x="30" y="176" width="62" height="34" rx="12" class="m"/><rect x="108" y="176" width="62" height="34" rx="12" class="m"/><g class="wheels"><circle cx="48" cy="195" r="5" class="wh"/><circle cx="76" cy="195" r="5" class="wh"/><circle cx="124" cy="195" r="5" class="wh"/><circle cx="152" cy="195" r="5" class="wh"/></g></svg></div></div>
-        <div class="pl-line center">${seg(
-          [
-            ['happy', '开心'],
-            ['sleep', '睡觉'],
-            ['wow', '惊讶'],
-          ],
-          S.mood,
-          'mood',
-        )}${seg(
-          [
-            ['s', '小'],
-            ['m', '中'],
-            ['l', '大'],
-          ],
-          S.size,
-          'size',
-        )}<label class="pl-opt">${tg('top', S.top)}<span>保持置顶</span></label></div><p class="muted center">移动鼠标，它的眼睛会跟着你；点击它试试</p></div>`;
+      return `<div class="pet-stage">${S.say ? `<div class="bubble">${S.say}</div>` : ''}<div class="pet ${S.mood}" data-pa="poke" style="--sc:${sc}"><svg viewBox="0 0 200 230"><g class="neck"><rect x="94" y="58" width="12" height="46" rx="5" class="m"/><g class="eyes"><rect x="52" y="22" width="44" height="40" rx="14" class="body"/><rect x="104" y="22" width="44" height="40" rx="14" class="body"/><circle cx="74" cy="42" r="14" fill="#fff"/><circle cx="126" cy="42" r="14" fill="#fff"/><circle class="pup" cx="74" cy="42" r="7"/><circle class="pup" cx="126" cy="42" r="7"/></g></g><rect x="46" y="98" width="108" height="80" rx="14" class="body"/><rect x="62" y="116" width="76" height="34" rx="8" class="panel"/><circle cx="78" cy="133" r="5" class="led"/><rect x="92" y="130" width="34" height="6" rx="3" class="m"/><rect x="26" y="112" width="18" height="46" rx="8" class="arm l"/><rect x="156" y="112" width="18" height="46" rx="8" class="arm r"/><rect x="30" y="176" width="62" height="34" rx="12" class="m"/><rect x="108" y="176" width="62" height="34" rx="12" class="m"/><g class="wheels"><circle cx="48" cy="195" r="5" class="wh"/><circle cx="76" cy="195" r="5" class="wh"/><circle cx="124" cy="195" r="5" class="wh"/><circle cx="152" cy="195" r="5" class="wh"/></g></svg></div></div>`;
+    },
+    html(S) {
+      return `<div class="pl-pad pet-pg">${this.stage(S)}<div class="pl-line center">${seg(
+        [
+          ['happy', '开心'],
+          ['sleep', '睡觉'],
+          ['wow', '惊讶'],
+        ],
+        S.mood,
+        'mood',
+      )}${seg(
+        [
+          ['s', '小'],
+          ['m', '中'],
+          ['l', '大'],
+        ],
+        S.size,
+        'size',
+      )}<label class="pl-opt">${tg('top', S.top)}<span>保持置顶</span></label></div><p class="muted center">移动鼠标，它的眼睛会跟着你；点击它试试</p></div>`;
+    },
+    pop(S) {
+      return `<div class="pet-pg pet-pop">${this.stage(S)}</div>`;
     },
     acts: {
       mood: (e, S) => {

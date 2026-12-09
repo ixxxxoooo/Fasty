@@ -46,6 +46,7 @@
     plus: '<path d="M5 12h14M12 5v14"/>',
     enter: '<path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>',
     updown: '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
+    more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
     external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     image:
@@ -175,7 +176,7 @@
   const HINTS = {
     launcher: '↑↓ 选择 · ↵ 打开 · ⌘K 操作面板 · 右键菜单 · 试试输入 12*8',
     settings: '切换左侧分区 · 点开关 / 下拉 / 快捷键录制 · 在「外观」里换主题',
-    plugins: '42 个插件的独立界面 · 点卡片进入 · 再点一次「插件」标签返回',
+    plugins: '点卡片进入插件 · ⌘D 或右上角按钮分离为独立窗口（可拖拽 / 缩放 / 置顶）· 便签、桌宠、时钟、自选股默认悬浮',
     icons: '应用图标三选一 · 插件图标风格在「设置 → 外观」切换（默认极简扁平）· 点图标复制标识',
     tray: '点菜单栏托盘图标开合菜单 · 切换「经典菜单 / 信息面板」与图标状态',
     super: '切换文本 / 文件 / 工具三种情境 · ↑↓ 选择 · ↵ 执行',
@@ -195,21 +196,26 @@
   function closeCtx() {
     overlay.querySelectorAll('.ctx').forEach((n) => n.remove());
   }
+  let ctxItems = [];
   function showCtx(x, y, items) {
     closeCtx();
+    ctxItems = items;
     const el = document.createElement('div');
     el.className = 'ctx';
     el.innerHTML = items
-      .map((it) =>
-        it === '-'
-          ? '<hr />'
-          : `<button type="button" class="${it.danger ? 'danger' : ''}" data-act="ctx-pick" data-v="${esc(it.label)}">${ic(it.icon || 'check')}<span class="grow">${esc(it.label)}</span>${it.kbd ? `<span class="kbd">${it.kbd}</span>` : ''}</button>`,
-      )
+      .map((it, i) => {
+        if (it === '-') return '<hr />';
+        const lead =
+          it.check !== undefined
+            ? `<span class="ctx-ck">${it.check ? ic('check') : ''}</span>`
+            : ic(it.icon || 'check');
+        return `<button type="button" class="${it.danger ? 'danger' : ''}" data-act="ctx-pick" data-i="${i}" data-v="${esc(it.label)}">${lead}<span class="grow">${esc(it.label)}</span>${it.kbd ? `<span class="kbd">${it.kbd}</span>` : ''}</button>`;
+      })
       .join('');
     overlay.appendChild(el);
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
-    el.style.top = `${Math.min(y, innerHeight - r.height - 8)}px`;
+    el.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
   }
   const ROW_MENU = [
     { icon: 'external', label: '打开', kbd: '↵' },
@@ -489,6 +495,7 @@
       clipRec: true,
       sensitive: true,
       analytics: false,
+      autoDetachAll: false,
       sync: false,
     },
     sel: { lang: 'zh', pos: 'center', keep: '7d' },
@@ -549,6 +556,12 @@
         grp(
           '窗口',
           srow('layers', '在所有桌面显示', '切换空间时保持可见', tgl('spaces')) +
+            srow(
+              'external',
+              '插件默认以独立窗口打开',
+              '打开插件时直接弹出悬浮窗，而不是内嵌在启动器里',
+              tgl('autoDetachAll'),
+            ) +
             srow('grid', '唤起位置', '启动器出现的位置', dd('pos')) +
             srow('languages', '界面语言', '修改后立即生效', dd('lang')),
         ) +
@@ -778,7 +791,7 @@
     s.after?.();
   }
   function setTab(t) {
-    if (t !== state.tab || t !== 'plugins') FP.host.stop();
+    if (t !== state.tab || t !== 'plugins') FP.host.stopEmbedded();
     state.tab = t;
     closeCtx();
     closeDialog();
@@ -807,7 +820,7 @@
     set: (el) => setState(el.dataset.k, el.dataset.v),
     tab: (el) => {
       if (el.dataset.v === 'plugins' && state.tab === 'plugins') {
-        FP.host.stop();
+        FP.host.stopEmbedded();
         FP.PC.open = null;
         return render(false);
       }
@@ -863,8 +876,10 @@
     },
     'ap-run': (el) => runAction(apFiltered()[Number(el.dataset.i)]),
     'ctx-pick': (el) => {
+      const it = ctxItems[Number(el.dataset.i)];
       closeCtx();
-      toast(el.dataset.v);
+      if (it && it.run) it.run();
+      else toast(el.dataset.v);
     },
     'dlg-open': showDialog,
     'dlg-close': (el, e) => {
@@ -977,7 +992,7 @@
     SCREENS[state.tab].key?.(e);
   });
   document.addEventListener('keydown', (e) => {
-    if (state.tab === 'plugins' && FP.PC.open && e.target instanceof HTMLElement && e.target.dataset.pi) FP.host.key(e);
+    if (e.target instanceof HTMLElement && e.target.dataset.pi) FP.host.key(e);
   });
   $('#pb-reset').addEventListener('click', () => {
     state = { ...DEFAULTS, tab: state.tab };
@@ -988,7 +1003,19 @@
   });
 
   /* ═════════ 暴露给插件 / 页面模块的核心能力 ═════════ */
-  FP.core = { ic, esc, toast, copyText, render, renderControls, setTab, setState };
+  FP.core = {
+    ic,
+    esc,
+    toast,
+    copyText,
+    render,
+    renderControls,
+    setTab,
+    setState,
+    showCtx,
+    flag: (k) => ST.on[k],
+    tab: () => state.tab,
+  };
 
   /* ═════════ 启动 ═════════ */
   applyState();

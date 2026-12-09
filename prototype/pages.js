@@ -54,90 +54,104 @@
     patchChildren(el, t);
   };
 
-  /* ═════════ 插件宿主 ═════════ */
+  /* ═════════ 插件宿主（多实例：内嵌窗口与独立弹窗可同时存在不同插件） ═════════ */
   FP.PS = {};
   FP.PC = { cat: 'all', q: '', open: null };
-  const H = (FP.host = { id: null, running: null, timers: [], offs: [] });
-  const api = {
-    redraw() {
-      const el = $('#pl-body');
-      if (el && H.id) FP.patchInner(el, U[H.id].html(FP.PS[H.id]));
-    },
-    toast: (m) => FP.core.toast(m),
-    copy(t) {
-      FP.core.copyText(String(t));
-      FP.core.toast('已复制到剪贴板');
-    },
-    every(ms, fn) {
-      H.timers.push(setInterval(fn, ms));
-    },
-    clearEvery() {
-      H.timers.filter((t) => t.custom !== false).forEach(clearInterval);
-      H.timers = [];
-      H.syncEvery();
-    },
-    later(ms, fn) {
-      const t = setTimeout(fn, ms);
-      H.offs.push(() => clearTimeout(t));
-    },
-    on(target, type, fn) {
-      target.addEventListener(type, fn);
-      H.offs.push(() => target.removeEventListener(type, fn));
-    },
-  };
-  H.syncEvery = function () {
-    const u = U[H.id];
+  const H = (FP.host = { inst: {} });
+  const inst = (id) => (H.inst[id] = H.inst[id] || { timers: [], offs: [], running: false, api: null });
+  const idOf = (el) => el?.closest?.('[data-plid]')?.dataset.plid || null;
+  /* 弹窗里的小组件插件可提供更紧凑的 pop() 视图 */
+  const bodyHtml = (id, el) => (el?.dataset.pop && U[id].pop ? U[id].pop(FP.PS[id]) : U[id].html(FP.PS[id]));
+  const redraw = (id) =>
+    document.querySelectorAll(`[data-plid="${id}"]`).forEach((el) => FP.patchInner(el, bodyHtml(id, el)));
+  function syncEvery(id) {
+    const u = U[id];
     if (!u?.every) return;
-    H.timers.push(
+    inst(id).timers.push(
       setInterval(() => {
-        u.every[1](FP.PS[H.id]);
-        api.redraw();
+        u.every[1](FP.PS[id]);
+        redraw(id);
       }, u.every[0]),
     );
+  }
+  function makeApi(id) {
+    const I = inst(id);
+    return {
+      redraw: () => redraw(id),
+      toast: (m) => FP.core.toast(m),
+      copy(t) {
+        FP.core.copyText(String(t));
+        FP.core.toast('已复制到剪贴板');
+      },
+      every(ms, fn) {
+        I.timers.push(setInterval(fn, ms));
+      },
+      clearEvery() {
+        I.timers.forEach(clearInterval);
+        I.timers = [];
+        syncEvery(id);
+      },
+      later(ms, fn) {
+        const t = setTimeout(fn, ms);
+        I.offs.push(() => clearTimeout(t));
+      },
+      on(target, type, fn) {
+        target.addEventListener(type, fn);
+        I.offs.push(() => target.removeEventListener(type, fn));
+      },
+    };
+  }
+  H.start = function (id) {
+    const I = inst(id);
+    if (!id || I.running || !U[id]) return;
+    I.running = true;
+    I.api = makeApi(id);
+    U[id].mount?.(FP.PS[id], I.api);
+    syncEvery(id);
   };
-  H.start = function () {
+  H.stop = function (id) {
+    const I = H.inst[id];
+    if (!I) return;
+    I.timers.forEach(clearInterval);
+    I.timers = [];
+    I.offs.forEach((f) => f());
+    I.offs = [];
+    I.running = false;
+  };
+  /* 只停掉内嵌显示的那个插件；已弹出的独立窗口不受影响 */
+  H.stopEmbedded = function () {
     const id = FP.PC.open;
-    if (!id || H.running === id) return;
-    H.stop();
-    H.running = id;
-    H.id = id;
-    const u = U[id];
-    u.mount?.(FP.PS[id], api);
-    H.syncEvery();
-  };
-  H.stop = function () {
-    H.timers.forEach(clearInterval);
-    H.timers = [];
-    H.offs.forEach((f) => f());
-    H.offs = [];
-    H.running = null;
-    H.id = null;
+    if (id && !(FP.pop && FP.pop.has(id))) H.stop(id);
   };
   H.act = function (el, ev) {
-    const u = U[H.id];
+    const id = idOf(el);
+    const u = U[id];
     const fn = u?.acts?.[el.dataset.pa];
     if (!fn) return;
-    const r = fn(el, FP.PS[H.id], api, ev);
-    if (!u.noRedraw && r !== 'skip') api.redraw();
+    const r = fn(el, FP.PS[id], inst(id).api || makeApi(id), ev);
+    if (!u.noRedraw && r !== 'skip') redraw(id);
   };
   H.input = function (el) {
-    const u = U[H.id];
-    const fn = u?.ins?.[el.dataset.pi];
+    const id = idOf(el);
+    const fn = U[id]?.ins?.[el.dataset.pi];
     if (!fn) return;
-    if (fn(el, FP.PS[H.id], api) !== 'skip') api.redraw();
+    if (fn(el, FP.PS[id], inst(id).api || makeApi(id)) !== 'skip') redraw(id);
   };
   H.key = function (e) {
-    const u = U[H.id];
+    const id = idOf(e.target);
     const k = e.target?.dataset?.pi;
+    const u = U[id];
     if (!u || !k || !u.keys?.[k]) return;
-    if (u.keys[k](e, FP.PS[H.id], api)) {
+    if (u.keys[k](e, FP.PS[id], inst(id).api || makeApi(id))) {
       e.preventDefault();
-      api.redraw();
+      redraw(id);
     }
   };
   FP.openPlugin = function (id) {
     if (!U[id]) return FP.core.toast('该插件暂无原型');
     FP.PS[id] = FP.PS[id] || U[id].init?.() || {};
+    if (FP.pop?.has(id)) return FP.pop.focus(id); // 单例：已有独立窗口则直接聚焦
+    if (FP.pop?.preferPopup(id)) return FP.pop.open(id);
     FP.PC.open = id;
     FP.core.setTab('plugins');
   };
@@ -148,21 +162,23 @@
     if (C.open) {
       const p = FP.byId[C.open];
       const S = FP.PS[C.open];
-      return `<section class="win plwin"><div class="ph"><button type="button" class="ibtn" data-act="pc-back" data-tip="返回插件中心">${ic('back')}</button>${FP.pi(C.open, 26)}<h1>${p.name}</h1><span class="ph-desc">${p.desc}</span><span class="grow"></span><button type="button" class="ibtn" data-act="toast" data-v="已固定窗口" data-tip="固定">${ic('pin')}</button><button type="button" class="ibtn" data-act="toast" data-v="插件设置" data-tip="设置">${ic('settings')}</button></div><div class="pbody pl-body" id="pl-body">${U[C.open].html(S)}</div></section>`;
+      return `<section class="win plwin"><div class="ph"><button type="button" class="ibtn" data-act="pc-back" data-tip="返回插件中心">${ic('back')}</button>${FP.pi(C.open, 26)}<h1>${p.name}</h1><span class="ph-desc">${p.desc}</span><span class="grow"></span><button type="button" class="ibtn" data-act="pop-detach" data-v="${C.open}" data-tip="分离为独立窗口 ⌘D">${ic('external')}</button><button type="button" class="ibtn" data-act="pop-menu" data-v="${C.open}" data-tip="更多操作">${ic('more')}</button></div><div class="pbody pl-body" id="pl-body" data-plid="${C.open}">${U[C.open].html(S)}</div></section>`;
     }
     const q = C.q.toLowerCase();
     const list = FP.PLUGINS.filter(
-      (p) => (C.cat === 'all' || p.cat === C.cat) && (!q || (p.name + p.desc + p.id).toLowerCase().includes(q)),
+      (p) =>
+        (C.cat === 'all' || (C.cat === 'pop' ? FP.pop.isAuto(p.id) : p.cat === C.cat)) &&
+        (!q || (p.name + p.desc + p.id).toLowerCase().includes(q)),
     );
-    const cats = [['all', '全部'], ...Object.entries(FP.CATS).map(([k, v]) => [k, v.name])];
+    const cats = [['all', '全部'], ['pop', '独立窗口'], ...Object.entries(FP.CATS).map(([k, v]) => [k, v.name])];
     return `<section class="win plcenter"><div class="pc-head"><label class="sub-in big grow">${ic('search')}<input id="pc-q" data-in="pc-q" value="${esc(C.q)}" placeholder="搜索 ${FP.PLUGINS.length} 个插件…" autocomplete="off" /></label><span class="chip">${list.length} 个</span></div>
       <div class="pl-chips pc-cats">${cats.map(([v, l]) => `<button type="button" class="chip ${C.cat === v ? 'accent' : ''}" data-act="pc-cat" data-v="${v}">${l}</button>`).join('')}</div>
-      <div class="pc-grid pl-scroll">${list.map((p) => `<button type="button" class="pc-card" data-act="pc-open" data-v="${p.id}">${FP.pi(p.id, 44)}<b>${p.name}</b><small>${p.desc}</small><span class="cat-dot" style="--h:${FP.CATS[p.cat].h}">${FP.CATS[p.cat].name}</span></button>`).join('') || `<div class="empty">${ic('search')}<span>没有匹配的插件</span></div>`}</div></section>`;
+      <div class="pc-grid pl-scroll">${list.map((p) => `<button type="button" class="pc-card" data-act="pc-open" data-v="${p.id}">${FP.pi(p.id, 44)}<b>${p.name}</b><small>${p.desc}</small>${FP.pop.isAuto(p.id) ? `<span class="pc-pop" data-tip="默认以独立窗口打开">${ic('external')}</span>` : ''}<span class="cat-dot" style="--h:${FP.CATS[p.cat].h}">${FP.CATS[p.cat].name}</span></button>`).join('') || `<div class="empty">${ic('search')}<span>没有匹配的插件</span></div>`}</div></section>`;
   }
   Object.assign(FP.acts, {
     'pc-open': (el) => FP.openPlugin(el.dataset.v),
     'pc-back': () => {
-      H.stop();
+      H.stop(FP.PC.open);
       FP.PC.open = null;
       FP.core.render(false);
     },
@@ -190,7 +206,7 @@
     const list = FP.PLUGINS.filter(
       (p) => (I.cat === 'all' || p.cat === I.cat) && (!q || (p.name + p.id).toLowerCase().includes(q)),
     );
-    const cats = [['all', '全部'], ...Object.entries(FP.CATS).map(([k, v]) => [k, v.name])];
+    const cats = [['all', '全部'], ['pop', '独立窗口'], ...Object.entries(FP.CATS).map(([k, v]) => [k, v.name])];
     const dockItems = [
       ['folder', 205],
       ['globe', 215],
@@ -411,7 +427,7 @@
   };
 
   FP.screens = {
-    plugins: { html: pluginsHtml, after: () => H.start(), key: (e) => H.key(e) },
+    plugins: { html: pluginsHtml, after: () => H.start(FP.PC.open), key: (e) => H.key(e) },
     icons: { html: iconsHtml },
     tray: { html: trayHtml },
   };

@@ -1,0 +1,245 @@
+/* @author ixxxxoooo */
+/* 插件「弹窗模式」：独立悬浮窗（标准 / 迷你 / 无标题栏）与内嵌窗口的配套样式 */
+
+#pop-root {
+  position: fixed;
+  inset: 0;
+  z-index: 45; /* 高于页签(40)、低于原型控制台(50)，保证随时可以切换外观 */
+  pointer-events: none;
+}
+
+/* ════════════════════ 窗口本体 ════════════════════ */
+.pop-win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--bg1);
+  border: var(--win-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  animation: win-in var(--d3) var(--ease);
+  transition: box-shadow var(--d2) var(--ease-std);
+}
+.pop-win.active {
+  box-shadow: var(--win-shadow);
+}
+.pop-win.dragging {
+  transition: none;
+  user-select: none;
+}
+.pop-win.out {
+  pointer-events: none;
+  animation: pop-out var(--d2) var(--ease-std) forwards;
+}
+.pop-win.nudge {
+  animation: pop-nudge var(--d3) var(--ease);
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes pop-nudge {
+  40% {
+    transform: scale(1.012);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* 标准 / 迷你标题栏 */
+.pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 8px 0 12px;
+  flex-shrink: 0;
+  border-bottom: 0.5px solid var(--sep);
+  background: var(--head-bg);
+  cursor: default;
+  user-select: none;
+}
+.pop-head b {
+  font-size: 13px;
+  font-weight: var(--title-weight);
+  letter-spacing: -0.011em;
+  white-space: nowrap;
+  color: var(--t2);
+  transition: color var(--d2) var(--ease-std);
+}
+.pop-win.active .pop-head b {
+  color: var(--t1);
+}
+.pop-win.compact .pop-head {
+  height: 26px;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+}
+.pop-win.compact .pop-head b {
+  font-size: 11px;
+}
+.pop-btn.sm {
+  width: 20px;
+  height: 20px;
+}
+.pop-btn.sm .ic {
+  font-size: 12px;
+}
+.pop-btn.pin .ic {
+  transition: transform var(--d2) var(--ease);
+}
+.pop-win.is-top .pop-btn.pin {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.pop-win.is-top .pop-btn.pin .ic {
+  transform: rotate(-30deg);
+}
+.pop-btn.close:hover {
+  color: #fff;
+  background: var(--error);
+}
+
+/* 无标题栏：悬停时才出现的浮动控制条 */
+.pop-ctl {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--ring-line);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--d2) var(--ease-std),
+    transform var(--d2) var(--ease);
+  pointer-events: none;
+}
+.pop-win:hover .pop-ctl,
+.pop-win:focus-within .pop-ctl {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.pop-ctl .pop-btn {
+  width: 22px;
+  height: 22px;
+}
+
+.pop-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pop-win.none {
+  cursor: grab;
+}
+.pop-win.none.dragging {
+  cursor: grabbing;
+}
+
+/* 缩放手柄 */
+.pop-rs {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity var(--d2) var(--ease-std);
+  background: linear-gradient(
+    135deg,
+    transparent 52%,
+    var(--t3) 52% 58%,
+    transparent 58% 70%,
+    var(--t3) 70% 76%,
+    transparent 76%
+  );
+}
+.pop-win:hover .pop-rs {
+  opacity: 0.55;
+}
+
+/* 异形挂件（桌宠）：没有窗体，只有内容 */
+.pop-win.shape {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  backdrop-filter: none;
+}
+.pop-win.shape .pop-ctl {
+  top: -2px;
+  right: -2px;
+}
+
+/* ════════════════════ 小组件在弹窗里的紧凑视图 ════════════════════ */
+.pop-win .pl-pad.clock-pg.pop {
+  flex: 1;
+  justify-content: center;
+}
+.stk-pop {
+  padding: 2px 0;
+}
+.stk-pop .pl-item.stk {
+  padding: 6px 12px;
+}
+.pop-win.compact .stk-pop .pl-item.stk .px b {
+  font-size: 13px;
+}
+.pet-pg.pet-pop {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+/* ════════════════════ 插件中心 / 菜单配套 ════════════════════ */
+.pc-card {
+  position: relative;
+}
+.pc-pop {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-sm);
+  color: var(--t3);
+  font-size: 12px;
+  background: var(--fill-h);
+}
+.ctx-ck {
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.ctx .ctx-ck .ic {
+  width: 100%;
+  height: 100%;
+}
+
+/* 桌宠弹窗：去掉演示用的底板，只保留机器人本体 */
+.pop-win .pet-pop .pet-stage {
+  height: 100%;
+  background: none;
+}
