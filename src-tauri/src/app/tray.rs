@@ -5,6 +5,7 @@
 //! 打开 Fasty / 最近使用 ▸ / 剪贴板历史 / 截图 ▸ / 暂停剪贴板记录 / 切换深色模式 /
 //! 偏好设置… / 检查更新… / 关于 Fasty / 重新启动 / 退出 Fasty
 
+use super::tray_panel;
 use super::window::{show_window, toggle_window};
 use crate::models::SearchItem;
 use crate::services::{clipboard_service, settings_service, shortcut_service};
@@ -346,6 +347,25 @@ fn build_menu(
     })
 }
 
+/// 信息面板动作 → 与经典菜单共用同一套处理（动作字符串由前端 TrayPanelView 发出）
+fn handle_panel_action(app: &tauri::AppHandle, action: &str) {
+    match action {
+        "show" => handle_menu_event(app, ID_SHOW),
+        "settings" => handle_menu_event(app, ID_SETTINGS),
+        "update" => handle_menu_event(app, ID_UPDATE),
+        "quit" => handle_menu_event(app, ID_QUIT),
+        "pause-clipboard" => handle_menu_event(app, ID_PAUSE_CLIPBOARD),
+        "dark-mode" => handle_menu_event(app, ID_DARK_MODE),
+        other => {
+            if let Some(plugin_id) = other.strip_prefix("plugin:") {
+                handle_menu_event(app, &format!("{RECENT_PREFIX}{plugin_id}"));
+            } else {
+                log::warn!("未知的托盘面板动作: {other}");
+            }
+        }
+    }
+}
+
 /// 初始化系统托盘（含截图、剪贴板、深色模式、重启、退出菜单）
 pub(crate) fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let text = labels();
@@ -374,14 +394,26 @@ pub(crate) fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Err
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = event
             {
-                toggle_window(tray.app_handle());
+                if tray_panel::panel_enabled() {
+                    // 信息面板样式：锚定到图标矩形（物理像素）
+                    let pos = rect.position.to_physical::<f64>(1.0);
+                    let size = rect.size.to_physical::<f64>(1.0);
+                    tray_panel::toggle_panel(
+                        tray.app_handle(),
+                        (pos.x, pos.y, size.width, size.height),
+                    );
+                } else {
+                    toggle_window(tray.app_handle());
+                }
             }
         })
         .build(app)?;
 
     watch_settings(app, pause_item, recent_menu);
+    tray_panel::listen_panel_actions(app.handle(), handle_panel_action);
     Ok(())
 }

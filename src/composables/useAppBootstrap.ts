@@ -87,9 +87,10 @@ export function useAppBootstrap() {
   const isScreenshotEditor = computed(() => route.path === '/screenshot-editor');
   const isDetachWindow = ref(false);
   const isSuperPanel = computed(() => route.path === '/super-panel');
+  const isTrayPanel = computed(() => route.path === '/tray-panel');
 
   const isBareShell = computed(() => {
-    if (isPin.value || isSuperPanel.value || isScreenshotEditor.value)
+    if (isPin.value || isSuperPanel.value || isTrayPanel.value || isScreenshotEditor.value)
       return true;
     if (!isDetachWindow.value)
       return false;

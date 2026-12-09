@@ -3,4 +3,5 @@
 
 pub mod bootstrap;
 pub mod tray;
+pub mod tray_panel;
 pub mod window;

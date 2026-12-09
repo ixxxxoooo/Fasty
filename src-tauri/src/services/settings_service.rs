@@ -11,6 +11,7 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("design", "native"),
     ("icon_style", "minimal"),
     ("motion", "rich"),
+    ("tray_style", "menu"),
     ("language", "zh-CN"),
     // 空 = 不强制切换输入源（Alfred Force Keyboard 同款）
     ("force_keyboard", ""),

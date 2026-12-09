@@ -41,6 +41,11 @@ const router = createRouter({
       name: 'super-panel',
       component: () => import('@/views/super-panel/SuperPanelView.vue'),
     },
+    {
+      path: '/tray-panel',
+      name: 'tray-panel',
+      component: () => import('@/views/tray-panel/TrayPanelView.vue'),
+    },
   ],
 });
 
@@ -49,6 +54,10 @@ router.beforeEach(async (to, from, next) => {
   try {
     const win = getCurrentWebviewWindow();
     if (win.label === 'super-panel' && to.path !== '/super-panel') {
+      next(false);
+      return;
+    }
+    if (win.label === 'tray-panel' && to.path !== '/tray-panel') {
       next(false);
       return;
     }

@@ -42,6 +42,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const iconStyle = ref<IconStyle>(DEFAULT_ICON_STYLE);
   /** 动画档位（默认丰富） */
   const motion = ref<MotionMode>(DEFAULT_MOTION);
+  /** 托盘样式：menu=经典菜单 / panel=信息面板（左键弹出浮层，右键仍为菜单） */
+  const trayStyle = ref<'menu' | 'panel'>('menu');
   const language = ref('zh-CN');
   /** 强制键盘输入源 ID；空字符串 = 不切换 */
   const forceKeyboard = ref('');
@@ -157,6 +159,11 @@ export const useSettingsStore = defineStore('settings', () => {
       case 'motion':
         if (isMotionMode(value)) {
           motion.value = value;
+        }
+        break;
+      case 'tray_style':
+        if (value === 'menu' || value === 'panel') {
+          trayStyle.value = value;
         }
         break;
       case 'language':
@@ -350,6 +357,7 @@ export const useSettingsStore = defineStore('settings', () => {
     design,
     iconStyle,
     motion,
+    trayStyle,
     language,
     forceKeyboard,
     compactMode,

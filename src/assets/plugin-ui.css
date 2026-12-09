@@ -1,0 +1,64 @@
+/* @author ixxxxoooo */
+/* 插件内部界面的设计方向适配层（对应原型 plugins.css 中 data-design 分支）。
+   仅作用于宿主容器 .plugin-content，默认「原生质感」不做任何覆盖，
+   只让 极简扁平 / 现代鲜明 两种方向下的主按钮、工具栏、图标按钮与标题跟随设计 Token。
+   注意：选择器特异性高于各插件 scoped 样式（0,2,0），无需 !important。 */
+
+/* ── 主按钮：极简=单色实心，鲜明=渐变 + 彩色投影 ── */
+:root:is([data-design='minimal'], [data-design='vivid'])
+  .plugin-content
+  :is(
+    .btn.primary,
+    .primary-btn,
+    .btn-primary,
+    .wc-btn-primary,
+    .modal-primary-btn,
+    .mini-btn.primary,
+    .cap-btn.primary,
+    .action-primary,
+    .send-btn,
+    .search-submit-btn
+  ):not(:disabled) {
+  background: var(--surface-btn-primary);
+  color: var(--color-btn-primary-fg);
+  border-color: transparent;
+}
+:root[data-design='vivid']
+  .plugin-content
+  :is(
+    .btn.primary,
+    .primary-btn,
+    .btn-primary,
+    .wc-btn-primary,
+    .modal-primary-btn,
+    .mini-btn.primary,
+    .cap-btn.primary,
+    .action-primary,
+    .send-btn,
+    .search-submit-btn
+  ):not(:disabled) {
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent) 32%, transparent);
+}
+
+/* ── 工具栏图标按钮：强调态（tool-btn.primary） ── */
+:root[data-design='minimal'] .plugin-content .tool-btn.primary {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+:root[data-design='vivid'] .plugin-content .tool-btn.primary {
+  background: var(--surface-btn-primary);
+  color: var(--color-btn-primary-fg);
+}
+
+/* ── 工具栏：极简去底色仅留发丝线；鲜明加大按钮圆角 ── */
+:root[data-design='minimal'] .plugin-content .toolbar {
+  background: transparent;
+}
+:root[data-design='vivid'] .plugin-content :is(.tool-btn, .icon-btn, .action-btn) {
+  border-radius: var(--radius-md);
+}
+
+/* ── 插件窗口标题字重跟随设计方向 ── */
+:root[data-design='vivid'] .plugin-title {
+  font-weight: var(--weight-bold);
+}

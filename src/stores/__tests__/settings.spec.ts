@@ -55,3 +55,21 @@ describe('useSettingsStore AI & Custom Providers', () => {
     expect(store.aiCustomProviders).toHaveLength(0);
   });
 });
+
+describe('useSettingsStore 托盘样式', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('默认为经典菜单', () => {
+    expect(useSettingsStore().trayStyle).toBe('menu');
+  });
+
+  it('仅接受 menu / panel，非法值被忽略', async () => {
+    const store = useSettingsStore();
+    await store.updateSetting('tray_style', 'panel');
+    expect(store.trayStyle).toBe('panel');
+    await store.updateSetting('tray_style', 'weird');
+    expect(store.trayStyle).toBe('panel');
+  });
+});

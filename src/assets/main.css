@@ -3,6 +3,7 @@
 @import 'tailwindcss';
 @import './appearance.css';
 @import './design.css';
+@import './plugin-ui.css';
 
 /* Design Tokens — 浅色（默认） */
 :root {

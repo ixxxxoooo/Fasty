@@ -89,8 +89,39 @@ const motionOptions = computed(() => [
   },
 ]);
 
-/** 更新外观类设置（主题 / 图标风格 / 动画） */
-async function updateAppearance(key: 'theme' | 'design' | 'icon_style' | 'motion', value: string) {
+/** 界面密度选项（对应 compact_mode 布尔设置） */
+const densityOptions = computed(() => [
+  {
+    value: 'false',
+    label: t('settings.appearance.densityNormal'),
+    desc: t('settings.appearance.densityNormalDesc'),
+  },
+  {
+    value: 'true',
+    label: t('settings.appearance.densityCompact'),
+    desc: t('settings.appearance.densityCompactDesc'),
+  },
+]);
+
+/** 托盘样式选项 */
+const trayStyleOptions = computed(() => [
+  {
+    value: 'menu',
+    label: t('settings.appearance.trayMenu'),
+    desc: t('settings.appearance.trayMenuDesc'),
+  },
+  {
+    value: 'panel',
+    label: t('settings.appearance.trayPanel'),
+    desc: t('settings.appearance.trayPanelDesc'),
+  },
+]);
+
+/** 更新外观类设置（主题 / 设计方向 / 图标风格 / 动画 / 密度 / 托盘样式） */
+async function updateAppearance(
+  key: 'theme' | 'design' | 'icon_style' | 'motion' | 'compact_mode' | 'tray_style',
+  value: string,
+) {
   try {
     await settingsStore.updateSetting(key, value);
   }
@@ -209,6 +240,48 @@ async function updateAppearance(key: 'theme' | 'design' | 'icon_style' | 'motion
           class="theme-option"
           :class="[{ active: settingsStore.motion === opt.value }]"
           @click="updateAppearance('motion', opt.value)"
+        >
+          <span class="theme-label">{{ opt.label }}</span>
+          <span class="theme-desc">{{ opt.desc }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3 class="group-title">
+        {{ $t('settings.appearance.density') }}
+      </h3>
+      <p class="group-desc">
+        {{ $t('settings.appearance.densityDesc') }}
+      </p>
+      <div class="theme-picker">
+        <button
+          v-for="opt in densityOptions"
+          :key="opt.value"
+          class="theme-option"
+          :class="[{ active: String(settingsStore.compactMode) === opt.value }]"
+          @click="updateAppearance('compact_mode', opt.value)"
+        >
+          <span class="theme-label">{{ opt.label }}</span>
+          <span class="theme-desc">{{ opt.desc }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3 class="group-title">
+        {{ $t('settings.appearance.trayStyle') }}
+      </h3>
+      <p class="group-desc">
+        {{ $t('settings.appearance.trayStyleDesc') }}
+      </p>
+      <div class="theme-picker">
+        <button
+          v-for="opt in trayStyleOptions"
+          :key="opt.value"
+          class="theme-option"
+          :class="[{ active: settingsStore.trayStyle === opt.value }]"
+          @click="updateAppearance('tray_style', opt.value)"
         >
           <span class="theme-label">{{ opt.label }}</span>
           <span class="theme-desc">{{ opt.desc }}</span>
