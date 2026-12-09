@@ -9,6 +9,23 @@
         "label": "launcher",
         "title": "Fasty Dev"
       }
-    ]
+    ],
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$HOME/.fasty/clipboard/**",
+            "$HOME/.fasty/screenshots/**",
+            "$HOME/.fasty/image-assets/**",
+            "$HOME/.fasty/plugins/**",
+            "$HOME/.fasty/ai-images/**",
+            "$RESOURCE/plugins/**",
+            "$RESOURCE/_up_/plugins/**",
+            "**/plugins/**"
+          ]
+        }
+      }
+    }
   }
 }
