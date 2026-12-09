@@ -68,6 +68,11 @@
     ['minimal', '极简扁平', '极简扁平 · 无模糊无渐变，靠发丝线与左侧指示条表达层级'],
     ['vivid', '现代鲜明', '现代鲜明 · 渐变选中态 + 彩色图标底 + 大圆角与彩色光晕'],
   ];
+  const ICON_STYLES = [
+    ['minimal', '极简扁平', '细线描边，克制安静（默认）'],
+    ['vivid', '现代鲜明', '淡彩底配彩色线条，分类一目了然'],
+    ['native', '原生质感', '渐变方块配高光，贴近 macOS'],
+  ];
   const ACCENTS = [
     ['#007aff', '蓝'],
     ['#af52de', '紫'],
@@ -78,13 +83,14 @@
   ];
   const DEFAULTS = {
     design: 'native',
+    icons: 'minimal',
     theme: 'light',
-    motion: 'subtle',
+    motion: 'rich',
     density: 'normal',
     accent: '#007aff',
     tab: 'launcher',
   };
-  const STORE_KEY = 'fasty-prototype-v1';
+  const STORE_KEY = 'fasty-prototype-v2';
 
   let state = { ...DEFAULTS };
   try {
@@ -97,6 +103,7 @@
   function applyState() {
     const h = document.documentElement;
     h.dataset.design = state.design;
+    h.dataset.icons = state.icons;
     h.dataset.theme = state.theme === 'system' ? (mq.matches ? 'dark' : 'light') : state.theme;
     h.dataset.motion = state.motion;
     h.dataset.density = state.density;
@@ -116,6 +123,11 @@
       ['light', '浅色'],
       ['dark', '深色'],
       ['system', '跟随'],
+    ],
+    icons: [
+      ['minimal', '极简扁平'],
+      ['vivid', '现代鲜明'],
+      ['native', '原生质感'],
     ],
     motion: [
       ['off', '无动效'],
@@ -139,7 +151,9 @@
 
   function renderControls() {
     Object.keys(GROUPS).forEach((g) => {
-      $(`[data-group="${g}"]`).innerHTML = GROUPS[g]
+      const box = $(`[data-group="${g}"]`);
+      if (!box) return; // 图标风格只在「设置 → 外观」里选择，顶部控制台没有对应容器
+      box.innerHTML = GROUPS[g]
         .map(
           ([v, l]) =>
             `<button type="button" class="${state[g] === v ? 'on' : ''}" data-act="set" data-k="${g}" data-v="${v}">${l}</button>`,
@@ -162,7 +176,7 @@
     launcher: '↑↓ 选择 · ↵ 打开 · ⌘K 操作面板 · 右键菜单 · 试试输入 12*8',
     settings: '切换左侧分区 · 点开关 / 下拉 / 快捷键录制 · 在「外观」里换主题',
     plugins: '42 个插件的独立界面 · 点卡片进入 · 再点一次「插件」标签返回',
-    icons: '应用图标三选一 · 插件图标随设计方向 / 强调色联动 · 点图标复制标识',
+    icons: '应用图标三选一 · 插件图标风格在「设置 → 外观」切换（默认极简扁平）· 点图标复制标识',
     tray: '点菜单栏托盘图标开合菜单 · 切换「经典菜单 / 信息面板」与图标状态',
     super: '切换文本 / 文件 / 工具三种情境 · ↑↓ 选择 · ↵ 执行',
     components: '所有基础组件的统一展示 · 右键灰色区域试菜单',
@@ -334,6 +348,7 @@
       <span class="meta"><span class="title">${highlight(it.title, it.type === 'calc' ? '' : L.q)}</span><span class="sub">${esc(it.sub)}</span></span>
       <span class="tag">${TYPE_LABEL[it.type]}</span><span class="kbd go">${ic('enter')}</span></div>`;
   }
+  let enterTimer = 0;
   function renderLauncherList(animate = true) {
     const el = $('#list');
     if (!el) return;
@@ -353,6 +368,8 @@
       return;
     }
     let n = 0;
+    clearTimeout(enterTimer);
+    enterTimer = setTimeout(() => el.querySelectorAll('.row.enter').forEach((r) => r.classList.remove('enter')), 900);
     el.innerHTML = groups
       .map(
         (g) =>
@@ -543,7 +560,7 @@
     ],
     appearance: () => [
       '外观',
-      '主题、强调色与动效',
+      '主题、强调色、图标与动画',
       grp(
         '主题',
         `<div class="themes">${[
@@ -567,8 +584,15 @@
           ),
         ) +
         grp(
+          '图标风格',
+          `<div class="themes icon-styles">${ICON_STYLES.map(
+            ([v, t, d]) =>
+              `<button type="button" class="theme-card istyle-card${state.icons === v ? ' on' : ''}" data-act="set" data-k="icons" data-v="${v}"><span class="istyle-row">${['json-formatter', 'clipboard-history', 'ai-chat', 'weather'].map((id) => FP.pi(id, 30, v)).join('')}</span><b>${t}</b><small>${d}</small></button>`,
+          ).join('')}</div>`,
+        ) +
+        grp(
           '动效与密度',
-          srow('zap', '动效', '关闭后将移除所有过渡', seg('motion')) +
+          srow('zap', '动画', '丰富：更长更柔的过渡；柔和：简短过渡；无动效：关闭', seg('motion')) +
             srow('layers', '界面密度', '紧凑模式可显示更多内容', seg('density')) +
             srow('sparkles', '设计方向', '三套视觉方案对比', seg('design')),
         ),
@@ -735,6 +759,7 @@
         $('#q')?.focus();
       },
       key: launcherKey,
+      stable: true,
     },
     settings: { html: settingsHtml },
     super: { html: superHtml, key: superKey },
@@ -745,8 +770,10 @@
   function render(still = false) {
     stage.toggleAttribute('data-still', still);
     const s = SCREENS[state.tab];
-    if (still && renderedTab === state.tab && stage.firstElementChild) FP.patchInner(stage, s.html());
-    else stage.innerHTML = s.html();
+    if (still && renderedTab === state.tab && stage.firstElementChild) {
+      if (s.stable) return; // 纯 CSS 驱动的页面（启动器）无需重建
+      FP.patchInner(stage, s.html());
+    } else stage.innerHTML = s.html();
     renderedTab = state.tab;
     s.after?.();
   }
@@ -760,11 +787,19 @@
     renderControls();
     render(false);
   }
+  /* 外观切换：先冻结过渡，一次性落到新样式；界面按「原地打补丁」刷新，不重建 DOM、不重放入场动画，所以不会抖动 */
+  let switchTimer = 0;
   function setState(k, v) {
+    if (state[k] === v) return;
+    document.documentElement.setAttribute('data-switching', '');
     state[k] = v;
     applyState();
     renderControls();
     render(true);
+    cancelAnimationFrame(switchTimer);
+    switchTimer = requestAnimationFrame(() => {
+      switchTimer = requestAnimationFrame(() => document.documentElement.removeAttribute('data-switching'));
+    });
   }
 
   /* ═════════ 事件委托 ═════════ */

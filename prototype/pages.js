@@ -208,7 +208,16 @@
         <div class="mock dock-mock"><div class="dock">${dockItems}<span class="dsep"></span><button type="button" class="di fasty" data-act="i-bounce">${FP.appIcon(I.variant, 54, I.mode)}</button><span class="di"><span class="tile app trash" style="--h:215;--s:54px">${ic('trash')}</span></span></div><small>Dock · 点击图标试试弹跳</small></div>
         <div class="mock lp-mock"><div class="lp-cell">${FP.appIcon(I.variant, 72, I.mode)}<b>Fasty</b></div><small>启动台</small></div>
         <div class="mock note-mock"><div class="notif">${FP.appIcon(I.variant, 36, I.mode)}<div><b>Fasty</b><span>剪贴板已记录 12 条新内容</span></div><em>现在</em></div><small>通知</small></div></div></div>
-      <div class="lcard"><h3>插件图标 · ${FP.PLUGINS.length} 个</h3><div class="pl-line wrap"><label class="sub-in grow">${ic('search')}<input id="i-q" data-in="i-q" value="${esc(I.q)}" placeholder="搜索图标" autocomplete="off" /></label>${seg(
+      <div class="lcard"><h3>插件图标 · ${FP.PLUGINS.length} 个</h3><div class="pl-line wrap"><label class="sub-in grow">${ic('search')}<input id="i-q" data-in="i-q" value="${esc(I.q)}" placeholder="搜索图标" autocomplete="off" /></label><div class="seg">${[
+        ['minimal', '极简扁平'],
+        ['vivid', '现代鲜明'],
+        ['native', '原生质感'],
+      ]
+        .map(
+          ([v, l]) =>
+            `<button type="button" class="${document.documentElement.dataset.icons === v ? 'on' : ''}" data-act="set" data-k="icons" data-v="${v}">${l}</button>`,
+        )
+        .join('')}</div>${seg(
         [
           [32, '小'],
           [48, '中'],

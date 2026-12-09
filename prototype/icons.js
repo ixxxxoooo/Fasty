@@ -138,10 +138,10 @@
   FP.byId = Object.fromEntries(FP.PLUGINS.map((p) => [p.id, p]));
 
   /** 插件图标：外观由 CSS 依设计方向决定（渐变 / 线框 / 彩底） */
-  FP.pi = function (id, size = 40) {
+  FP.pi = function (id, size = 40, style = '') {
     const p = FP.byId[id];
     if (!p) return '';
-    return `<span class="pi" style="--h:${p.h};--s:${size}px" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24">${G[id]}</svg></span>`;
+    return `<span class="pi"${style ? ` data-ist="${style}"` : ''} style="--h:${p.h};--s:${size}px" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24">${G[id]}</svg></span>`;
   };
 
   /* ═════════ 应用图标 ═════════ */

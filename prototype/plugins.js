@@ -517,20 +517,86 @@
     while (j < m) out.push(['+', b[j++]]);
     return out;
   }
+  /* 把线性 diff 按「修改块」配对成左右两列：同一块里的删除行与新增行并排对齐 */
+  function sideRows(d) {
+    const rows = [];
+    let i = 0;
+    let ln = 1;
+    let rn = 1;
+    while (i < d.length) {
+      if (d[i][0] === '=') {
+        rows.push({ t: '=', l: d[i][1], r: d[i][1], ln: ln++, rn: rn++ });
+        i++;
+        continue;
+      }
+      const dels = [];
+      const adds = [];
+      while (i < d.length && d[i][0] !== '=') (d[i][0] === '-' ? dels : adds).push(d[i++][1]);
+      const n = Math.max(dels.length, adds.length);
+      for (let k = 0; k < n; k++) {
+        const hasL = dels[k] !== undefined;
+        const hasR = adds[k] !== undefined;
+        rows.push({
+          t: hasL && hasR ? '~' : hasL ? '-' : '+',
+          l: dels[k],
+          r: adds[k],
+          ln: hasL ? ln++ : null,
+          rn: hasR ? rn++ : null,
+        });
+      }
+    }
+    return rows;
+  }
+  /* 修改行内：去掉公共前后缀，高亮中间真正变化的片段 */
+  function inlineMark(x, y) {
+    let p = 0;
+    while (p < x.length && p < y.length && x[p] === y[p]) p++;
+    let q = 0;
+    while (q < x.length - p && q < y.length - p && x[x.length - 1 - q] === y[y.length - 1 - q]) q++;
+    const f = (t) => {
+      const mid = t.slice(p, t.length - q);
+      return `${esc(t.slice(0, p))}${mid ? `<mark>${esc(mid)}</mark>` : ''}${esc(t.slice(t.length - q))}`;
+    };
+    return [f(x), f(y)];
+  }
+  function sideCell(side, text, num, mark) {
+    const body = text === undefined ? '' : mark || esc(text) || '&nbsp;';
+    return `<div class="sd-c ${side}${text === undefined ? ' void' : ''}"><i>${num ?? ''}</i><code>${body}</code></div>`;
+  }
   U['text-diff'] = {
     init: () => ({
+      mode: 'cmp',
       a: 'name: fasty\nversion: 0.8.0\ntheme: light\nblur: true\nplugins: 40',
-      b: 'name: fasty\nversion: 0.9.0\ntheme: auto\nblur: true\nplugins: 44\nicon: new',
+      b: 'name: fasty\nversion: 0.9.0\ntheme: auto\nblur: true\nplugins: 42\nicon: new',
     }),
     html(S) {
       const d = lcsDiff(S.a.split('\n'), S.b.split('\n'));
-      const add = d.filter((x) => x[0] === '+').length;
-      const del = d.filter((x) => x[0] === '-').length;
-      return `<div class="pl-split-v"><div class="panes short">${pane('原文', ta('a', S.a))}${pane('新文', ta('b', S.b))}</div>
-        <div class="pl-diff-head"><span class="chip ok">+${add} 新增</span><span class="chip bad">−${del} 删除</span><span class="chip">${d.length - add - del} 未变</span>${btn(`${ic('updown')}交换`, 'swap', 'ghost')}</div>
-        <div class="pl-diff">${d.map(([t, s], i) => `<div class="df ${t === '+' ? 'add' : t === '-' ? 'del' : ''}"><i>${i + 1}</i><b>${t === '=' ? '' : t}</b><code>${esc(s) || '&nbsp;'}</code></div>`).join('')}</div></div>`;
+      const rows = sideRows(d);
+      const add = rows.filter((x) => x.t === '+' || x.t === '~').length;
+      const del = rows.filter((x) => x.t === '-' || x.t === '~').length;
+      const same = rows.filter((x) => x.t === '=').length;
+      const head = `<div class="pl-diff-head">${seg(
+        [
+          ['cmp', '左右对比'],
+          ['edit', '编辑文本'],
+        ],
+        S.mode,
+        'mode',
+      )}<span class="grow"></span><span class="chip ok">+${add} 新增</span><span class="chip bad">−${del} 删除</span><span class="chip">${same} 未变</span>${btn(`${ic('updown')}交换`, 'swap', 'ghost')}</div>`;
+      if (S.mode === 'edit')
+        return `<div class="pl-split-v">${head}<div class="panes grow-panes">${pane('原文', ta('a', S.a))}${pane('新文', ta('b', S.b))}</div></div>`;
+      const body = rows
+        .map((r) => {
+          const [ml, mr] = r.t === '~' ? inlineMark(r.l, r.r) : [null, null];
+          return `<div class="sd-row ${r.t === '=' ? '' : `chg-${r.t === '~' ? 'mod' : r.t === '+' ? 'add' : 'del'}`}">${sideCell('l', r.l, r.ln, ml)}${sideCell('r', r.r, r.rn, mr)}</div>`;
+        })
+        .join('');
+      return `<div class="pl-split-v">${head}<div class="sd"><div class="sd-top"><span>原文</span><span>新文</span></div><div class="sd-body">${body}</div></div></div>`;
     },
     acts: {
+      mode: (e, S) => {
+        S.mode = e.dataset.v;
+      },
       swap: (e, S) => {
         [S.a, S.b] = [S.b, S.a];
       },

@@ -1,7 +1,7 @@
 /* @author ixxxxoooo */
 /* 图标 / 托盘 / 插件中心 样式 */
 
-/* ════════════════════ 插件图标（随设计方向切换材质） ════════════════════ */
+/* ════════════════════ 插件图标（独立于设计方向：极简扁平 / 现代鲜明 / 原生质感，默认极简扁平） ════════════════════ */
 .pi {
   --s: 40px;
   position: relative;
@@ -20,7 +20,8 @@
   height: 56%;
   stroke-width: 1.9;
 }
-html[data-design='native'] .pi {
+html[data-icons='native'] .pi:not([data-ist]),
+.pi[data-ist='native'] {
   background: linear-gradient(160deg, hsl(var(--h, 215) 88% 64%), hsl(calc(var(--h, 215) + 26) 78% 46%));
   color: #fff;
   box-shadow:
@@ -28,29 +29,41 @@ html[data-design='native'] .pi {
     inset 0 1px 0 rgba(255, 255, 255, 0.38),
     0 1px 2px rgba(0, 0, 0, 0.22);
 }
-html[data-design='native'] .pi .ic {
+html[data-icons='native'] .pi:not([data-ist]) .ic,
+.pi[data-ist='native'] .ic {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
 }
-html[data-design='minimal'] .pi {
+html[data-icons='minimal'] .pi:not([data-ist]),
+.pi[data-ist='minimal'] {
   background: transparent;
   color: var(--t1);
   box-shadow: inset 0 0 0 1px var(--sep);
   border-radius: calc(var(--s) * 0.22);
 }
-html[data-design='minimal'] .pi .ic {
+html[data-icons='minimal'] .pi:not([data-ist]) .ic,
+.pi[data-ist='minimal'] .ic {
   stroke-width: 1.5;
 }
-html[data-design='vivid'] .pi {
+html[data-icons='vivid'] .pi:not([data-ist]),
+.pi[data-ist='vivid'] {
   background: hsl(var(--h, 215) 95% 93%);
   color: hsl(var(--h, 215) 72% 42%);
   border-radius: calc(var(--s) * 0.3);
 }
-html[data-design='vivid'] .pi .ic {
+html[data-icons='vivid'] .pi:not([data-ist]) .ic,
+.pi[data-ist='vivid'] .ic {
   stroke-width: 2.1;
 }
-html[data-design='vivid'][data-theme='dark'] .pi {
+html[data-theme='dark'][data-icons='vivid'] .pi:not([data-ist]),
+html[data-theme='dark'] .pi[data-ist='vivid'] {
   background: hsl(var(--h, 215) 42% 22%);
   color: hsl(var(--h, 215) 90% 76%);
+}
+/* 极简图标落在强调色选中行上：描边与字形跟随选中态前景色，保证对比度 */
+html[data-icons='minimal'] .row.sel .pi:not([data-ist]),
+html[data-icons='minimal'] .sp-item.sel .pi:not([data-ist]) {
+  color: var(--sel-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-fg) 40%, transparent);
 }
 .ig-item:hover .pi,
 .pc-card:hover .pi {
