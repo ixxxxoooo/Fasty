@@ -1,17 +1,16 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import type { Component } from 'vue';
 import type { FeatureCmd, PluginInfo } from '@/types';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { ChevronDown, ChevronRight, FolderPlus, Puzzle, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 import { formatShortcut } from '@/composables/useKeyboard';
 import { getPluginShortcuts, pickPluginDirectory } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
-import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 const { t } = useI18n();
 const pluginsStore = usePluginsStore();
@@ -61,10 +60,6 @@ async function loadPluginShortcutsForDisplay() {
   }
 }
 
-/** 获取插件图标组件 */
-function getPluginIcon(iconName: string): Component {
-  return getPluginIconComponent(iconName);
-}
 /** 切换插件展开状态 */
 function toggleExpand(id: string) {
   expandedPluginId.value = expandedPluginId.value === id ? null : id;
@@ -177,9 +172,7 @@ onUnmounted(() => {
     <ul v-else class="plugin-list">
       <li v-for="plugin in installedPlugins" :key="plugin.id" class="plugin-item">
         <div class="plugin-header" @click="toggleExpand(plugin.id)">
-          <div class="plugin-icon-wrap">
-            <component :is="getPluginIcon(plugin.icon || 'puzzle')" :size="20" />
-          </div>
+          <PluginIcon :icon="plugin.icon || 'puzzle'" :plugin-id="plugin.id" :size="36" />
           <div class="plugin-info">
             <div class="plugin-name-row">
               <span class="plugin-name">{{ plugin.name }}</span>

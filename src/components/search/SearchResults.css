@@ -122,10 +122,6 @@
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
-.result-icon {
-  flex-shrink: 0;
-}
-
 /* 应用图标：原样展示，不包边框 */
 .result-app-icon {
   width: 32px;

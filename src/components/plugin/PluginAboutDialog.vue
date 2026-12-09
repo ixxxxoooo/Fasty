@@ -2,10 +2,10 @@
 <!-- 插件信息「关于」弹窗 — 展示插件图标、名称、版本、作者、描述、类型、权限 -->
 <script setup lang="ts">
 import type { PluginInfo } from '@/types';
-import { Package, Shield, X } from 'lucide-vue-next';
+import { Shield, X } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getPluginIconComponent } from '@/utils/pluginIcons';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 
 const props = defineProps<{
   /** 是否显示 */
@@ -19,13 +19,6 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-
-/** 插件图标组件 */
-const iconComponent = computed(() => {
-  if (!props.plugin?.icon)
-    return null;
-  return getPluginIconComponent(props.plugin.icon);
-});
 
 /** 插件类型文本 */
 const pluginType = computed(() => {
@@ -60,10 +53,7 @@ function onOverlayClick(e: MouseEvent) {
 
         <!-- 图标 + 名称 -->
         <div class="plugin-about-header">
-          <div class="plugin-about-icon">
-            <component :is="iconComponent" v-if="iconComponent" :size="32" />
-            <Package v-else :size="32" />
-          </div>
+          <PluginIcon :icon="plugin.icon || 'puzzle'" :plugin-id="plugin.id" :size="56" />
           <h2 class="plugin-about-name">
             {{ plugin.name }}
           </h2>
@@ -181,17 +171,6 @@ function onOverlayClick(e: MouseEvent) {
   align-items: center;
   gap: 12px;
   margin-bottom: 20px;
-}
-
-.plugin-about-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-secondary));
-  color: var(--color-accent);
 }
 
 .plugin-about-name {

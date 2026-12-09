@@ -1,16 +1,15 @@
 <!-- @author ixxxxoooo -->
 <!-- 搜索结果列表 — 高亮仅跟随键盘，鼠标点击直接选中 -->
 <script setup lang="ts">
-import type { Component } from 'vue';
 import type { FileResult, SearchItem } from '@/types';
 import { AppWindow, Search } from 'lucide-vue-next';
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import FileIcon from '@/components/common/FileIcon.vue';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 import { getAppIcon } from '@/services/tauri';
 import { cn } from '@/utils/cn';
 import { logger } from '@/utils/logger';
-import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 interface Props {
   results: SearchItem[]
@@ -88,14 +87,6 @@ const MAX_ICON_CACHE = 100;
 let activeIconLoads = 0;
 const MAX_CONCURRENT_ICON_LOADS = 3;
 const iconLoadQueue: string[] = [];
-
-/**
- * 获取 Lucide 图标组件
- * @param iconName 图标名称
- */
-function getLucideIcon(iconName: string): Component {
-  return getPluginIconComponent(iconName);
-}
 
 /**
  * 获取类型标签文本
@@ -315,9 +306,13 @@ function handleFileClick(file: FileResult) {
           <FileIcon :name="item.title" file-type="file" :size="20" />
         </div>
         <!-- 插件/设置图标：有背景框 -->
-        <div v-else class="result-icon-wrap">
-          <component :is="getLucideIcon(item.icon)" :size="20" class="result-icon" />
-        </div>
+        <PluginIcon
+          v-else
+          :icon="item.icon"
+          :plugin-id="item.plugin_id"
+          :size="32"
+          :on-accent="index === selectedIndex"
+        />
 
         <!-- 内容区域：统一格式 — 名称在上，副标题/路径在下 -->
         <div class="result-content">

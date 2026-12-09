@@ -13,6 +13,7 @@ import { setLocale } from '@/locales';
 import { hideWindow } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
+import { applyIconStyle, applyMotion } from '@/utils/appearance';
 import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
 import { logger } from '@/utils/logger';
 import { openPluginPage } from '@/utils/openPlugin';
@@ -193,11 +194,15 @@ export function useAppBootstrap() {
       void settingsStore.loadSettings().then(() => {
         applyTheme(settingsStore.theme);
         applyCompact(settingsStore.compactMode);
+        applyIconStyle(settingsStore.iconStyle);
+        applyMotion(settingsStore.motion);
         setLocale(settingsStore.language as LocaleKey);
         writeBootUiCache({
           theme: settingsStore.theme,
           language: settingsStore.language,
           compactMode: settingsStore.compactMode,
+          iconStyle: settingsStore.iconStyle,
+          motion: settingsStore.motion,
         });
         logger.debug('app', `设置已加载: theme=${settingsStore.theme}, language=${settingsStore.language}`);
       });
@@ -205,11 +210,15 @@ export function useAppBootstrap() {
     else {
       applyTheme(settingsStore.theme);
       applyCompact(settingsStore.compactMode);
+      applyIconStyle(settingsStore.iconStyle);
+      applyMotion(settingsStore.motion);
       setLocale(settingsStore.language as LocaleKey);
       writeBootUiCache({
         theme: settingsStore.theme,
         language: settingsStore.language,
         compactMode: settingsStore.compactMode,
+        iconStyle: settingsStore.iconStyle,
+        motion: settingsStore.motion,
       });
     }
 
@@ -268,6 +277,20 @@ export function useAppBootstrap() {
     (compact) => {
       applyCompact(compact);
       writeBootUiCache({ compactMode: compact });
+    },
+  );
+  watch(
+    () => settingsStore.iconStyle,
+    (style) => {
+      applyIconStyle(style);
+      writeBootUiCache({ iconStyle: style });
+    },
+  );
+  watch(
+    () => settingsStore.motion,
+    (mode) => {
+      applyMotion(mode);
+      writeBootUiCache({ motion: mode });
     },
   );
   watch(

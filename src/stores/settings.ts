@@ -1,9 +1,11 @@
 // @author ixxxxoooo
+import type { IconStyle, MotionMode } from '@/utils/appearance';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setLauncherShortcut, setSetting } from '@/services/tauri';
+import { DEFAULT_ICON_STYLE, DEFAULT_MOTION, isIconStyle, isMotionMode } from '@/utils/appearance';
 import { logger } from '@/utils/logger';
 
 /** 是否已订阅 setting-changed（避免重复 listen） */
@@ -27,6 +29,10 @@ const THEME_VALUES: ThemeMode[] = ['light', 'dark', 'system'];
 
 export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<ThemeMode>('system');
+  /** 插件图标风格（默认极简扁平） */
+  const iconStyle = ref<IconStyle>(DEFAULT_ICON_STYLE);
+  /** 动画档位（默认丰富） */
+  const motion = ref<MotionMode>(DEFAULT_MOTION);
   const language = ref('zh-CN');
   /** 强制键盘输入源 ID；空字符串 = 不切换 */
   const forceKeyboard = ref('');
@@ -127,6 +133,16 @@ export const useSettingsStore = defineStore('settings', () => {
       case 'theme':
         if (THEME_VALUES.includes(value as ThemeMode)) {
           theme.value = value as ThemeMode;
+        }
+        break;
+      case 'icon_style':
+        if (isIconStyle(value)) {
+          iconStyle.value = value;
+        }
+        break;
+      case 'motion':
+        if (isMotionMode(value)) {
+          motion.value = value;
         }
         break;
       case 'language':
@@ -317,6 +333,8 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     disposeSettingChangedListener,
     theme,
+    iconStyle,
+    motion,
     language,
     forceKeyboard,
     compactMode,

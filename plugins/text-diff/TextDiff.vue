@@ -1,19 +1,24 @@
 <!-- @author ixxxxoooo -->
-<!-- 文本对比工具 — 左右分栏 CodeMirror 编辑器 + 差异高亮 -->
+<!-- 文本对比工具 — 「左右对比」并排对齐视图 + 「编辑文本」CodeMirror 双栏编辑 -->
 <script setup lang="ts">
 import { ArrowLeftRight, Check, Copy, Trash2 } from 'lucide-vue-next';
 import AppSelect from '@/components/common/AppSelect.vue';
+import PluginEmptyState from '@/components/common/PluginEmptyState.vue';
 import { useTextDiff } from './composables/useTextDiff';
+import TextDiffCompare from './TextDiffCompare.vue';
 
 const {
-  leftText,
-  rightText,
   language,
+  mode,
   copied,
   leftRef,
   rightRef,
   languages,
-  diffStats,
+  rows,
+  stats,
+  hasContent,
+  identical,
+  setMode,
   swapTexts,
   copyDiffResult,
   handleClear,
@@ -25,36 +30,45 @@ const {
     <!-- 工具栏 -->
     <div class="toolbar">
       <div class="toolbar-left">
-        <AppSelect v-model="language" :options="languages" size="sm" />
+        <div class="seg" role="tablist">
+          <button
+            role="tab"
+            :aria-selected="mode === 'compare'"
+            :class="{ on: mode === 'compare' }"
+            @click="setMode('compare')"
+          >
+            {{ $t('textDiff.modeCompare') }}
+          </button>
+          <button role="tab" :aria-selected="mode === 'edit'" :class="{ on: mode === 'edit' }" @click="setMode('edit')">
+            {{ $t('textDiff.modeEdit') }}
+          </button>
+        </div>
+        <AppSelect v-if="mode === 'edit'" v-model="language" :options="languages" size="sm" />
+      </div>
+      <div class="toolbar-right">
+        <template v-if="mode === 'compare' && hasContent">
+          <span v-if="identical" class="chip same">{{ $t('textDiff.identical') }}</span>
+          <template v-else>
+            <span class="chip added">+{{ stats.added }} {{ $t('textDiff.statAdded') }}</span>
+            <span class="chip removed">−{{ stats.removed }} {{ $t('textDiff.statRemoved') }}</span>
+            <span class="chip">{{ stats.same }} {{ $t('textDiff.statSame') }}</span>
+          </template>
+        </template>
         <button class="tool-btn" :title="$t('textDiff.swap')" @click="swapTexts">
           <ArrowLeftRight :size="14" />
         </button>
-        <button
-          class="tool-btn"
-          :disabled="!leftText && !rightText"
-          :title="$t('textDiff.copyDiff')"
-          @click="copyDiffResult"
-        >
+        <button class="tool-btn" :disabled="!hasContent" :title="$t('textDiff.copyDiff')" @click="copyDiffResult">
           <Check v-if="copied" :size="14" class="copied-icon" />
           <Copy v-else :size="14" />
         </button>
-        <button class="tool-btn" :title="$t('common.clear')" @click="handleClear">
+        <button class="tool-btn" :disabled="!hasContent" :title="$t('common.clear')" @click="handleClear">
           <Trash2 :size="14" />
         </button>
       </div>
-      <div class="toolbar-right">
-        <span v-if="diffStats.same && (leftText || rightText)" class="diff-badge same">
-          {{ $t('textDiff.identical') }}
-        </span>
-        <template v-else-if="diffStats.removed > 0 || diffStats.added > 0">
-          <span class="diff-badge removed">-{{ diffStats.removed }}</span>
-          <span class="diff-badge added">+{{ diffStats.added }}</span>
-        </template>
-      </div>
     </div>
 
-    <!-- 编辑器区域 -->
-    <div class="editors-container">
+    <!-- 编辑模式：左右 CodeMirror -->
+    <div v-if="mode === 'edit'" class="editors-container">
       <div class="editor-panel">
         <div class="panel-label">
           {{ $t('textDiff.original') }}
@@ -69,6 +83,12 @@ const {
         <div ref="rightRef" class="editor-wrapper" />
       </div>
     </div>
+
+    <!-- 对比模式：空内容时引导去编辑 -->
+    <PluginEmptyState v-else-if="!hasContent" vertical>
+      {{ $t('textDiff.emptyHint') }}
+    </PluginEmptyState>
+    <TextDiffCompare v-else :rows="rows" />
   </div>
 </template>
 
@@ -83,31 +103,47 @@ const {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: var(--space-3) var(--space-5);
   border-bottom: 0.5px solid var(--color-separator);
   flex-shrink: 0;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
-.toolbar-left {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
+.toolbar-left,
 .toolbar-right {
   display: flex;
-  gap: 4px;
+  gap: var(--space-2);
   align-items: center;
 }
 
-.lang-select {
-  padding: 4px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+/* 分段控件（macOS Segmented Control） */
+.seg {
+  display: inline-flex;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-hover);
+}
+
+.seg button {
+  padding: var(--space-2) var(--space-6);
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-normal) var(--ease-standard),
+    color var(--duration-normal) var(--ease-standard),
+    box-shadow var(--duration-normal) var(--ease-standard);
+}
+
+.seg button.on {
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-sm);
 }
 
 /* 纯图标幽灵按钮，对齐剪贴板 action-btn */
@@ -133,7 +169,7 @@ const {
 }
 
 .tool-btn:disabled {
-  opacity: 0.35;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -141,25 +177,22 @@ const {
   color: var(--color-success);
 }
 
-.diff-badge {
+.chip {
   font-size: var(--text-xs);
-  font-weight: 600;
-  font-family: var(--font-mono);
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-fill-hover);
+  color: var(--color-text-secondary);
 }
 
-.diff-badge.same {
+.chip.same,
+.chip.added {
   background: color-mix(in srgb, var(--color-success) 12%, transparent);
   color: var(--color-success);
 }
 
-.diff-badge.added {
-  background: color-mix(in srgb, var(--color-success) 12%, transparent);
-  color: var(--color-success);
-}
-
-.diff-badge.removed {
+.chip.removed {
   background: color-mix(in srgb, var(--color-error) 12%, transparent);
   color: var(--color-error);
 }
@@ -178,14 +211,13 @@ const {
 }
 
 .panel-label {
-  padding: 4px 12px;
+  padding: var(--space-2) var(--space-6);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-tertiary);
   background: var(--color-bg-secondary);
   border-bottom: 0.5px solid var(--color-separator);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: var(--tracking-wide);
 }
 
 .editor-wrapper {
@@ -193,22 +225,14 @@ const {
   overflow: hidden;
 }
 
+/* 封装第三方库 CodeMirror：需穿透其内部节点撑满高度 */
 .editor-wrapper :deep(.cm-editor) {
   height: 100%;
 }
 
 .editor-divider {
-  width: 1px;
-  background: var(--color-border);
+  width: 0.5px;
+  background: var(--color-separator);
   flex-shrink: 0;
-}
-
-/* 差异行高亮 */
-:deep(.diff-line-added) {
-  background-color: rgba(52, 199, 89, 0.15) !important;
-}
-
-:deep(.diff-line-removed) {
-  background-color: rgba(255, 59, 48, 0.15) !important;
 }
 </style>

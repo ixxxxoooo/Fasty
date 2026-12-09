@@ -1,11 +1,22 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import type { ThemeMode } from '@/stores/settings';
+import type { IconStyle, MotionMode } from '@/utils/appearance';
 import { Palette } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 import { useSettingsStore } from '@/stores/settings';
 import { logger } from '@/utils/logger';
+
+/** 图标风格预览用的示例插件（icon 名称 + 插件 ID，覆盖不同分类色相） */
+const ICON_PREVIEW_SAMPLES = [
+  { icon: 'braces', pluginId: 'json-formatter' },
+  { icon: 'sticky-note', pluginId: 'sticky-notes' },
+  { icon: 'globe', pluginId: 'ip-query' },
+  { icon: 'bot', pluginId: 'ai-chat' },
+] as const;
+const ICON_PREVIEW_SIZE = 30;
 
 const { t } = useI18n();
 const settingsStore = useSettingsStore();
@@ -21,13 +32,51 @@ const themeOptions = computed(() => [
   { value: 'dark' as ThemeMode, label: t('settings.appearance.dark'), desc: t('settings.appearance.darkDesc') },
 ]);
 
-/** 更新主题设置 */
-async function updateTheme(theme: ThemeMode) {
+/** 图标风格选项 */
+const iconStyleOptions = computed(() => [
+  {
+    value: 'minimal' as IconStyle,
+    label: t('settings.appearance.iconMinimal'),
+    desc: t('settings.appearance.iconMinimalDesc'),
+  },
+  {
+    value: 'vivid' as IconStyle,
+    label: t('settings.appearance.iconVivid'),
+    desc: t('settings.appearance.iconVividDesc'),
+  },
+  {
+    value: 'native' as IconStyle,
+    label: t('settings.appearance.iconNative'),
+    desc: t('settings.appearance.iconNativeDesc'),
+  },
+]);
+
+/** 动画档位选项 */
+const motionOptions = computed(() => [
+  {
+    value: 'off' as MotionMode,
+    label: t('settings.appearance.motionOff'),
+    desc: t('settings.appearance.motionOffDesc'),
+  },
+  {
+    value: 'subtle' as MotionMode,
+    label: t('settings.appearance.motionSubtle'),
+    desc: t('settings.appearance.motionSubtleDesc'),
+  },
+  {
+    value: 'rich' as MotionMode,
+    label: t('settings.appearance.motionRich'),
+    desc: t('settings.appearance.motionRichDesc'),
+  },
+]);
+
+/** 更新外观类设置（主题 / 图标风格 / 动画） */
+async function updateAppearance(key: 'theme' | 'icon_style' | 'motion', value: string) {
   try {
-    await settingsStore.updateSetting('theme', theme);
+    await settingsStore.updateSetting(key, value);
   }
   catch (e) {
-    logger.error('settings', '更新主题失败', e);
+    logger.error('settings', `更新外观设置失败: ${key}`, e);
   }
 }
 </script>
@@ -56,13 +105,65 @@ async function updateTheme(theme: ThemeMode) {
           :key="opt.value"
           class="theme-option"
           :class="[{ active: settingsStore.theme === opt.value }]"
-          @click="updateTheme(opt.value)"
+          @click="updateAppearance('theme', opt.value)"
         >
           <span class="theme-swatch" :class="`theme-swatch--${opt.value}`" aria-hidden="true">
             <i class="swatch-bar" />
             <i class="swatch-line" />
             <i class="swatch-line short" />
           </span>
+          <span class="theme-label">{{ opt.label }}</span>
+          <span class="theme-desc">{{ opt.desc }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3 class="group-title">
+        {{ $t('settings.appearance.iconStyle') }}
+      </h3>
+      <p class="group-desc">
+        {{ $t('settings.appearance.iconStyleDesc') }}
+      </p>
+      <div class="theme-picker">
+        <button
+          v-for="opt in iconStyleOptions"
+          :key="opt.value"
+          class="theme-option"
+          :class="[{ active: settingsStore.iconStyle === opt.value }]"
+          @click="updateAppearance('icon_style', opt.value)"
+        >
+          <span class="icon-preview" aria-hidden="true">
+            <PluginIcon
+              v-for="sample in ICON_PREVIEW_SAMPLES"
+              :key="sample.pluginId"
+              :icon="sample.icon"
+              :plugin-id="sample.pluginId"
+              :size="ICON_PREVIEW_SIZE"
+              :variant="opt.value"
+            />
+          </span>
+          <span class="theme-label">{{ opt.label }}</span>
+          <span class="theme-desc">{{ opt.desc }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3 class="group-title">
+        {{ $t('settings.appearance.motion') }}
+      </h3>
+      <p class="group-desc">
+        {{ $t('settings.appearance.motionDesc') }}
+      </p>
+      <div class="theme-picker">
+        <button
+          v-for="opt in motionOptions"
+          :key="opt.value"
+          class="theme-option"
+          :class="[{ active: settingsStore.motion === opt.value }]"
+          @click="updateAppearance('motion', opt.value)"
+        >
           <span class="theme-label">{{ opt.label }}</span>
           <span class="theme-desc">{{ opt.desc }}</span>
         </button>
@@ -160,5 +261,24 @@ async function updateTheme(theme: ThemeMode) {
 }
 .swatch-line.short {
   width: 60%;
+}
+
+/* 分组说明文字 */
+.group-desc {
+  padding-top: var(--space-5);
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* 图标风格预览：4 个示例图标一排，窄卡片内不换行 */
+.icon-preview {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-4) 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
 }
 </style>

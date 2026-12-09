@@ -1,13 +1,12 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
-import type { Component } from 'vue';
 import type { PluginInfo } from '@/types';
 import { ArrowLeft, CheckCircle2, Download, Search } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 import { usePluginsStore } from '@/stores/plugins';
 import { logger } from '@/utils/logger';
-import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 const { t } = useI18n();
 const pluginsStore = usePluginsStore();
@@ -67,10 +66,6 @@ const marketPlugins = computed(() => {
   }
   return list;
 });
-/** 获取插件图标组件 */
-function getPluginIcon(iconName: string): Component {
-  return getPluginIconComponent(iconName);
-}
 /** 重新安装插件 */
 async function handleReinstall(id: string) {
   try {
@@ -102,9 +97,7 @@ async function handleReinstall(id: string) {
 
       <div class="detail-body">
         <div class="detail-hero">
-          <div class="detail-icon-wrap">
-            <component :is="getPluginIcon(detailPlugin.icon || 'puzzle')" :size="36" />
-          </div>
+          <PluginIcon :icon="detailPlugin.icon || 'puzzle'" :plugin-id="detailPlugin.id" :size="56" />
           <div class="detail-info">
             <h3 class="detail-name">
               {{ detailPlugin.name }}
@@ -218,9 +211,7 @@ async function handleReinstall(id: string) {
       <div v-else class="market-grid">
         <div v-for="plugin in marketPlugins" :key="plugin.id" class="market-card" @click="openPluginDetail(plugin)">
           <div class="market-card-header">
-            <div class="market-card-icon">
-              <component :is="getPluginIcon(plugin.icon || 'puzzle')" :size="22" />
-            </div>
+            <PluginIcon :icon="plugin.icon || 'puzzle'" :plugin-id="plugin.id" :size="40" />
             <div class="market-card-meta">
               <span class="market-card-name">{{ plugin.name }}</span>
               <span class="market-card-version">v{{ plugin.version }} · {{ plugin.author }}</span>

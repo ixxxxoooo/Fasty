@@ -1,0 +1,61 @@
+/* @author ixxxxoooo */
+/* 外观档位（设置 > 外观）：动画档位 + 插件图标风格 Token。
+   由 src/utils/appearance.ts 写入 <html data-motion / data-icons / data-switching> 驱动 */
+
+/* ════════════════════ 动画档位 ════════════════════
+   · 只通过时长 / 缓动变量区分档位，不改变 animation-name，切换时不会让已有元素重放动画（避免抖动）
+   · 柔和档即 main.css 的默认 Token，无需额外覆盖
+   · 丰富档使用「先快后慢」的无回弹曲线，布局属性（宽高、位移）绝不过冲 */
+:root[data-motion='rich'] {
+  --duration-fast: 0.18s;
+  --duration-normal: 0.3s;
+  --duration-slow: 0.46s;
+  --ease-standard: cubic-bezier(0.3, 0.7, 0.3, 1);
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 无动效：时长归零但保留 animation-name，元素直接落到终态 */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* 切换外观的瞬间冻结过渡：所有元素一次性落到新样式，不出现「有的在动有的不动」的错落 */
+:root[data-switching] *,
+:root[data-switching] *::before,
+:root[data-switching] *::after {
+  transition: none !important;
+}
+
+/* ════════════════════ 插件图标 Token ════════════════════
+   色相由插件分类决定（--picon-h，见 src/utils/pluginHue.ts），明度 / 饱和度随深浅色自适应 */
+:root {
+  /* 极简扁平：描边方块，字形细线 */
+  --picon-minimal-stroke: 1.5;
+  --picon-minimal-radius: 0.22;
+  --picon-minimal-ring: inset 0 0 0 1px var(--color-separator);
+
+  /* 现代鲜明：分类色淡底 + 深色字形（与背景混合，深浅色通用） */
+  --picon-vivid-stroke: 2.1;
+  --picon-vivid-radius: 0.3;
+  --picon-vivid-sat: 85%;
+  --picon-vivid-bg-mix: 16%;
+  --picon-vivid-fg-mix: 72%;
+
+  /* 原生质感：分类色渐变 + 高光描边 */
+  --picon-native-stroke: 1.9;
+  --picon-native-radius: 0.225;
+  --picon-native-sat-top: 88%;
+  --picon-native-sat-bottom: 78%;
+  --picon-native-light-top: 64%;
+  --picon-native-light-bottom: 46%;
+  --picon-native-hue-shift: 26;
+  --picon-native-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 1px 2px rgba(0, 0, 0, 0.22);
+  --picon-native-glyph-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}

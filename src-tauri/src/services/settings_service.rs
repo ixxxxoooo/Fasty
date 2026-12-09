@@ -7,6 +7,9 @@ use crate::storage::database;
 /// 默认设置项
 const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("theme", "system"),
+    // 外观：插件图标风格（minimal/vivid/native）与动画档位（off/subtle/rich）
+    ("icon_style", "minimal"),
+    ("motion", "rich"),
     ("language", "zh-CN"),
     // 空 = 不强制切换输入源（Alfred Force Keyboard 同款）
     ("force_keyboard", ""),
