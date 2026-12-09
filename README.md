@@ -319,7 +319,16 @@ storage（SQLite）+ models（serde 结构体）
 
 权限支持精确匹配、前缀匹配（`shell` 覆盖 `shell.execute`）与 `filesystem` → `fs.read` + `fs.write` 的等价映射。第三方插件经 `postMessage` 桥接，能力同样受 `permissions` 白名单管控。
 
-**当前安全边界（已知取舍）：** `db.rs`、`window.rs` 等非敏感命令模块不携带 `plugin_id`（依赖前端自律）；`db_*` 理论上可在任意 `plugin_id` 命名空间读写。在第三方沙箱进一步收紧前，此边界由「内置插件可信」前提覆盖。
+**纵深防御（本轮重构新增）：**
+
+- **桥接强制注入身份**：`plugin-bridge.ts` 对所有 `invoke` 型 API 一律注入可信 `pluginId`（不再依赖 `injectPluginId` 白名单），第三方沙箱无法伪造调用方，Rust 侧 `require_permission` 对全部命令生效。
+- **设置访问**：`get_setting` / `set_setting` 需 `settings.read` / `settings.write`，且插件无法触碰敏感键（如 `ai_api_key`）；`setting-changed` 事件仅转发给声明了 `settings.read` 的插件。
+- **路径沙箱**（`path_guard.rs`）：插件 `fs.*` 命令统一经 `guard_path`（拒绝 `~/.ssh`、`/etc` 等敏感目录，写操作额外保护系统与应用数据目录）。
+- **命令校验**（`command_guard.rs`）：`exec_command` / `spawn_process` / `stream_command` 统一校验命令长度、参数个数、NUL 字符，插件不得使用相对路径命令。
+- **CSP**：生产 CSP 已收紧（`object-src 'none'`、`base-uri 'self'`、`form-action 'self'`），asset 协议范围限定在 `plugins/**`。
+- **契约测试**：`api-registry/__tests__/` 校验「注册表 ↔ SDK ↔ `fasty` 对象 ↔ `fasty-sdk.js` ↔ 内置插件 manifest 权限」四方一致，权限声明遗漏会在 CI 中直接失败。
+
+**当前安全边界（已知取舍）：** `window.rs` 等非敏感命令模块不携带 `plugin_id`；`db_*` 以 `caller_plugin_id` 做命名空间隔离（宿主调用放行）。内置插件仍视为可信，第三方沙箱的能力以桥接权限白名单为准。
 
 ### 并发与后台线程模型
 

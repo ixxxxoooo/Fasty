@@ -199,6 +199,9 @@ Fasty 采用**双轨制插件架构**（内置核心原生插件 + 外部第三�
    - 网络错误：展示缓存数据 + 重试按钮
    - 存储错误：localStorage fallback + 用户提示
    - 插件崩溃：`onErrorCaptured` 捕获 + 错误占位组件
+5. **Rust 后端统一错误类型**：命令与服务层返回 `crate::error::AppResult<T>`（`AppError`，基于 `thiserror`），按语义使用 `PermissionDenied` / `InvalidArgument` / `Io` / `Database` 等变体；`AppError` 序列化为字符串，保持前端 `invoke` reject 契约不变；禁止用 `unwrap_or_default()` 静默吞掉数据库/IO 错误。
+6. **新增底层命令必须同步四处**：Rust command（并在 `commands/registry.rs` 登记）→ `api-registry` 条目（含 `permission`）→ `fasty-object.ts` → `fasty-sdk.js`（`scripts/gen-sdk.ts`）；`api-registry/__tests__/` 契约测试会校验一致性与内置插件 manifest 的权限声明。
+7. **公共复用能力优先**：复制反馈用 `useCopyFeedback`、组件内延时用 `useScopedTimeout`、空状态用 `PluginEmptyState`、相对时间用 `@/utils/time` 的 `formatRelativeTime`，禁止各插件重复实现。
 
 #### 日志规范
 
