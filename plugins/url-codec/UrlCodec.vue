@@ -2,9 +2,9 @@
 <!-- URL 编解码 — 编码/解码 URL，支持组件级编解码 -->
 <script setup lang="ts">
 import { ArrowDownUp, Check, Copy, Trash2 } from 'lucide-vue-next';
-import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { fasty } from '@/services/fasty-api';
+import { useCopyFeedback } from '@/composables/useCopyFeedback';
 import { logger } from '@/utils/logger';
 
 const { t } = useI18n();
@@ -12,8 +12,7 @@ const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const input = ref('');
 const mode = ref<'encode' | 'decode'>('encode');
-const copiedField = ref('');
-let copyTimer: ReturnType<typeof setTimeout> | null = null;
+const { copiedField, copyText } = useCopyFeedback();
 
 watch(input, (v) => {
   pluginData.content = v;
@@ -72,14 +71,6 @@ const isEncoded = computed(() => {
   }
 });
 
-function copyText(text: string, field: string) {
-  fasty.clipboard.write(text);
-  copiedField.value = field;
-  if (copyTimer)
-    clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
-}
-
 function swap() {
   input.value = output.value;
   mode.value = mode.value === 'encode' ? 'decode' : 'encode';
@@ -90,11 +81,6 @@ onMounted(() => {
     input.value = pluginData.content;
   if (isEncoded.value)
     mode.value = 'decode';
-});
-
-onUnmounted(() => {
-  if (copyTimer)
-    clearTimeout(copyTimer);
 });
 </script>
 

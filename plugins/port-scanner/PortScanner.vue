@@ -4,6 +4,8 @@
 import { Activity, AlertTriangle, Check, Loader2, Search } from 'lucide-vue-next';
 import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import PluginEmptyState from '@/components/common/PluginEmptyState.vue';
+import { useCopyFeedback } from '@/composables/useCopyFeedback';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -26,8 +28,7 @@ const listeningPorts = ref<PortInfo[]>([]);
 const isQuerying = ref(false);
 const isLoadingAll = ref(false);
 const activeTab = ref<'query' | 'listening'>('query');
-const copiedField = ref('');
-let copyTimer: ReturnType<typeof setTimeout> | null = null;
+const { copiedField, copyText } = useCopyFeedback();
 /** 子输入框取消监听函数 */
 let subInputUnlisten: (() => void) | null = null;
 
@@ -81,14 +82,6 @@ async function loadListening() {
   finally {
     isLoadingAll.value = false;
   }
-}
-
-function copyText(text: string, field: string) {
-  fasty.clipboard.write(text);
-  copiedField.value = field;
-  if (copyTimer)
-    clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
 }
 
 /** 状态颜色 */
@@ -155,16 +148,21 @@ onUnmounted(() => {
 
     <!-- 查询结果 -->
     <div v-if="activeTab === 'query'" class="result-area">
-      <div v-if="isQuerying" class="empty-state">
-        <Loader2 :size="18" class="spin" /> {{ $t('portScanner.scanning') }}
-      </div>
-      <div v-else-if="queryResults.length === 0 && queryInput" class="empty-state">
-        <AlertTriangle :size="18" />
+      <PluginEmptyState v-if="isQuerying">
+        <template #icon>
+          <Loader2 :size="18" class="spin" />
+        </template>
+        {{ $t('portScanner.scanning') }}
+      </PluginEmptyState>
+      <PluginEmptyState v-else-if="queryResults.length === 0 && queryInput">
+        <template #icon>
+          <AlertTriangle :size="18" />
+        </template>
         <span>{{ $t('portScanner.portNotInUse', { port: queryInput }) }}</span>
-      </div>
-      <div v-else-if="queryResults.length === 0" class="empty-state">
+      </PluginEmptyState>
+      <PluginEmptyState v-else-if="queryResults.length === 0">
         {{ $t('portScanner.startHint') }}
-      </div>
+      </PluginEmptyState>
       <table v-else class="port-table">
         <thead>
           <tr>
@@ -204,9 +202,12 @@ onUnmounted(() => {
 
     <!-- 全部监听端口 -->
     <div v-if="activeTab === 'listening'" class="result-area">
-      <div v-if="isLoadingAll" class="empty-state">
-        <Loader2 :size="18" class="spin" /> {{ $t('common.loading') }}
-      </div>
+      <PluginEmptyState v-if="isLoadingAll">
+        <template #icon>
+          <Loader2 :size="18" class="spin" />
+        </template>
+        {{ $t('common.loading') }}
+      </PluginEmptyState>
       <table v-else-if="listeningPorts.length > 0" class="port-table">
         <thead>
           <tr>
@@ -237,9 +238,9 @@ onUnmounted(() => {
           </tr>
         </tbody>
       </table>
-      <div v-else class="empty-state">
+      <PluginEmptyState v-else>
         {{ $t('portScanner.noListeningPorts') }}
-      </div>
+      </PluginEmptyState>
     </div>
   </div>
 </template>
@@ -350,17 +351,6 @@ onUnmounted(() => {
 .copied {
   color: var(--color-success);
   margin-left: 4px;
-}
-
-.empty-state {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--color-text-tertiary);
-  padding: 32px;
-  font-size: 13px;
 }
 
 .spin {

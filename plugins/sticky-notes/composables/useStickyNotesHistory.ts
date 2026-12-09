@@ -5,6 +5,7 @@ import type { Ref } from 'vue';
 import type { StickyNoteItem } from '../constants';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { formatRelativeTime as formatRelativeTimeAt } from '@/utils/time';
 import { getNextRandomColor } from '../constants';
 
 export interface UseStickyNotesHistoryOptions {
@@ -22,7 +23,7 @@ export function useStickyNotesHistory(options: UseStickyNotesHistoryOptions) {
   const { allNotes, currentNoteId, showHistory, saveAllData, broadcastSync, applyNoteToEditor, closeOtherPopovers }
     = options;
 
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const searchQuery = ref('');
 
   function toggleHistoryDrawer() {
@@ -45,20 +46,9 @@ export function useStickyNotesHistory(options: UseStickyNotesHistoryOptions) {
     return list.filter(item => (item.content || '').toLowerCase().includes(q));
   });
 
+  /** 按当前界面语言格式化相对时间 */
   function formatRelativeTime(ts: number): string {
-    if (!ts)
-      return '';
-    const diff = Date.now() - ts;
-    const minute = 60 * 1000;
-    const hour = 60 * minute;
-    const day = 24 * hour;
-    if (diff < minute)
-      return t('stickyNotes.justNow');
-    if (diff < hour)
-      return t('stickyNotes.minutesAgo', { m: Math.max(1, Math.floor(diff / minute)) });
-    if (diff < day)
-      return t('stickyNotes.hoursAgo', { h: Math.max(1, Math.floor(diff / hour)) });
-    return t('stickyNotes.daysAgo', { d: Math.max(1, Math.floor(diff / day)) });
+    return formatRelativeTimeAt(ts, locale.value);
   }
 
   function getNoteSummary(content: string): string {

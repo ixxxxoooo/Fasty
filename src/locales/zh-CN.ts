@@ -1862,10 +1862,6 @@ console.log(greeting);
     emptyNotes: '暂无历史便签',
     openInNewWindow: '在新窗口打开',
     currentBadge: '当前',
-    justNow: '刚刚',
-    minutesAgo: '{m} 分钟前',
-    hoursAgo: '{h} 小时前',
-    daysAgo: '{d} 天前',
     noteCount: '{count} 个便签',
     colors: {
       yellow: '经典黄',

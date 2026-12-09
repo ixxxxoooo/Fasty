@@ -4,8 +4,10 @@
 import type { AiChatData, AiChatSession, AiDrawRecord } from '../aiChatStore';
 import { Bot, Image as ImageIcon, MessageSquare, Palette, Plus, Trash2 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
-import { formatRelativeTime, sortedSessions, truncateText } from '../aiChatStore';
+import { formatRelativeTime as formatRelativeTimeAt } from '@/utils/time';
+import { sortedSessions, truncateText } from '../aiChatStore';
 
 const props = defineProps<{
   data: AiChatData
@@ -14,7 +16,6 @@ const props = defineProps<{
   selectedImageId: string | null
   isStreaming: boolean
 }>();
-
 const emit = defineEmits<{
   'update:activeTab': [tab: 'chat' | 'draw']
   'update:selectedImageId': [id: string | null]
@@ -23,6 +24,11 @@ const emit = defineEmits<{
   'deleteSession': [id: string, e: Event]
   'deleteImage': [record: AiDrawRecord, e?: Event]
 }>();
+const { locale } = useI18n();
+/** 按当前界面语言格式化相对时间 */
+function formatRelativeTime(ts: number): string {
+  return formatRelativeTimeAt(ts, locale.value);
+}
 
 const sessions = computed<AiChatSession[]>(() => sortedSessions(props.data));
 const drawRecords = computed<AiDrawRecord[]>(() => props.data.drawRecords);

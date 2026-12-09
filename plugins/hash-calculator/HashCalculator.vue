@@ -3,6 +3,8 @@
 <script setup lang="ts">
 import { Check, Copy, Hash, Loader2 } from 'lucide-vue-next';
 import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import PluginEmptyState from '@/components/common/PluginEmptyState.vue';
+import { useCopyFeedback } from '@/composables/useCopyFeedback';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
@@ -17,8 +19,7 @@ interface HashResult {
 const input = ref('');
 const results = ref<HashResult[]>([]);
 const isComputing = ref(false);
-const copiedField = ref('');
-let copyTimer: ReturnType<typeof setTimeout> | null = null;
+const { copiedField, copyText } = useCopyFeedback();
 let computeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const algorithms = [
@@ -59,14 +60,6 @@ async function computeAll() {
   }
 }
 
-function copyText(text: string, field: string) {
-  fasty.clipboard.write(text);
-  copiedField.value = field;
-  if (copyTimer)
-    clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
-}
-
 function copyAll() {
   const text = results.value.map(r => `${r.label}: ${r.value}`).join('\n');
   copyText(text, 'all');
@@ -79,8 +72,6 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  if (copyTimer)
-    clearTimeout(copyTimer);
   if (computeTimer)
     clearTimeout(computeTimer);
 });
@@ -109,12 +100,15 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-else-if="isComputing" class="empty-state">
-      <Loader2 :size="16" class="spin" /> {{ $t('hash.computing') }}
-    </div>
-    <div v-else-if="!input" class="empty-state">
+    <PluginEmptyState v-else-if="isComputing">
+      <template #icon>
+        <Loader2 :size="16" class="spin" />
+      </template>
+      {{ $t('hash.computing') }}
+    </PluginEmptyState>
+    <PluginEmptyState v-else-if="!input">
       {{ $t('hash.autoComputeHint') }}
-    </div>
+    </PluginEmptyState>
   </div>
 </template>
 
@@ -219,15 +213,6 @@ onUnmounted(() => {
 .copied {
   color: var(--color-success);
   flex-shrink: 0;
-}
-.empty-state {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--color-text-tertiary);
-  font-size: 13px;
 }
 .spin {
   animation: spin 1s linear infinite;

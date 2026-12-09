@@ -4,6 +4,7 @@
 import { Building2, Check, Clock, Copy, Globe, Loader2, MapPin, Navigation, Wifi } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useCopyFeedback } from '@/composables/useCopyFeedback';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -31,8 +32,7 @@ const publicIp = ref<IpResult | null>(null);
 const queryResult = ref<IpResult | null>(null);
 const isLoadingPublic = ref(false);
 const isLoadingQuery = ref(false);
-const copiedField = ref('');
-let copyTimer: ReturnType<typeof setTimeout> | null = null;
+const { copiedField, copyText } = useCopyFeedback();
 /** 子输入框取消监听函数 */
 let subInputUnlisten: (() => void) | null = null;
 
@@ -96,14 +96,6 @@ async function queryIp() {
 }
 
 /** 复制文本 */
-function copyText(text: string, field: string) {
-  fasty.clipboard.write(text);
-  copiedField.value = field;
-  if (copyTimer)
-    clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
-}
-
 /** 格式化坐标 */
 function formatCoord(lat: number, lon: number): string {
   return `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E`;

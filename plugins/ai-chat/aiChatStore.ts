@@ -162,21 +162,3 @@ export function truncateText(text: string, max = 60): string {
   const trimmed = text.trim();
   return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
 }
-
-/** 相对时间格式化（用于会话列表 / 图片列表） */
-export function formatRelativeTime(ts: number): string {
-  const diff = Date.now() - ts;
-  const minute = 60 * 1000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
-  if (diff < minute)
-    return '刚刚';
-  if (diff < hour)
-    return `${Math.floor(diff / minute)} 分钟前`;
-  if (diff < day)
-    return `${Math.floor(diff / hour)} 小时前`;
-  if (diff < 30 * day)
-    return `${Math.floor(diff / day)} 天前`;
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}

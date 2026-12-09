@@ -1,6 +1,6 @@
 // @author ixxxxoooo
 import { describe, expect, it } from 'vitest';
-import { detectInputType, parseTimestampInput, timestampToMillis } from '../time';
+import { detectInputType, formatRelativeTime, parseTimestampInput, timestampToMillis } from '../time';
 
 describe('detectInputType', () => {
   it('空输入返回 empty', () => {
@@ -72,5 +72,34 @@ describe('parseTimestampInput', () => {
   it('无效输入返回 null', () => {
     expect(parseTimestampInput('')).toBeNull();
     expect(parseTimestampInput('not-a-date')).toBeNull();
+  });
+});
+
+describe('formatRelativeTime', () => {
+  const NOW = new Date('2026-06-15T12:00:00').getTime();
+  const MINUTE = 60 * 1000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  it('无效时间戳返回空串', () => {
+    expect(formatRelativeTime(0, 'en-US', NOW)).toBe('');
+    expect(formatRelativeTime(Number.NaN, 'en-US', NOW)).toBe('');
+  });
+
+  it('按量级输出分钟 / 小时 / 天（英文）', () => {
+    expect(formatRelativeTime(NOW - 5 * MINUTE, 'en-US', NOW)).toBe('5 minutes ago');
+    expect(formatRelativeTime(NOW - 3 * HOUR, 'en-US', NOW)).toBe('3 hours ago');
+    expect(formatRelativeTime(NOW - 4 * DAY, 'en-US', NOW)).toBe('4 days ago');
+  });
+
+  it('随 locale 本地化（中文）', () => {
+    expect(formatRelativeTime(NOW - 5 * MINUTE, 'zh-CN', NOW)).toContain('分钟前');
+  });
+
+  it('未来时间按「刚刚」处理，超过 30 天回退为日期', () => {
+    expect(formatRelativeTime(NOW + HOUR, 'en-US', NOW)).toBe(
+      new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' }).format(0, 'second'),
+    );
+    expect(formatRelativeTime(new Date('2026-04-01T08:00:00').getTime(), 'en-US', NOW)).toBe('2026-04-01');
   });
 });

@@ -2,8 +2,9 @@
 <!-- UUID 生成器 — 批量生成 UUID，居中卡片展示，点击即复制 -->
 <script setup lang="ts">
 import { Check, Copy, Fingerprint, RefreshCw, Trash2 } from 'lucide-vue-next';
-import { inject, onMounted, onUnmounted, ref } from 'vue';
-import { fasty } from '@/services/fasty-api';
+import { inject, onMounted, ref } from 'vue';
+import PluginEmptyState from '@/components/common/PluginEmptyState.vue';
+import { useCopyFeedback } from '@/composables/useCopyFeedback';
 
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
@@ -11,8 +12,7 @@ const count = ref(5);
 const uppercase = ref(false);
 const withHyphens = ref(true);
 const uuids = ref<string[]>([]);
-const copiedField = ref('');
-let copyTimer: ReturnType<typeof setTimeout> | null = null;
+const { copiedField, copyText } = useCopyFeedback();
 
 /** 生成 UUID v4 */
 function generateUUID(): string {
@@ -45,14 +45,6 @@ function generate() {
  * @param text 待复制文本
  * @param field 反馈标记（行索引或 all）
  */
-function copyText(text: string, field: string) {
-  fasty.clipboard.write(text);
-  copiedField.value = field;
-  if (copyTimer)
-    clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedField.value = ''), 1500);
-}
-
 /** 复制全部 UUID */
 function copyAll() {
   copyText(uuids.value.join('\n'), 'all');
@@ -60,11 +52,6 @@ function copyAll() {
 
 onMounted(() => {
   generate();
-});
-
-onUnmounted(() => {
-  if (copyTimer)
-    clearTimeout(copyTimer);
 });
 </script>
 
@@ -97,10 +84,12 @@ onUnmounted(() => {
     </div>
 
     <div class="uuid-stage">
-      <div v-if="uuids.length === 0" class="empty-state">
-        <Fingerprint :size="28" class="empty-icon" />
+      <PluginEmptyState v-if="uuids.length === 0" vertical>
+        <template #icon>
+          <Fingerprint :size="28" class="empty-icon" />
+        </template>
         <span>{{ $t('uuid.emptyHint') }}</span>
-      </div>
+      </PluginEmptyState>
 
       <div v-else class="uuid-list" :class="{ single: uuids.length === 1 }">
         <div
@@ -289,20 +278,5 @@ onUnmounted(() => {
 }
 .copied-icon {
   color: var(--color-success);
-}
-
-/* ─── 空状态 ─── */
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  color: var(--color-text-tertiary);
-  font-size: var(--text-base);
-}
-.empty-icon {
-  opacity: 0.4;
 }
 </style>

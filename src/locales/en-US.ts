@@ -1848,10 +1848,6 @@ export default {
     emptyNotes: 'No notes found',
     openInNewWindow: 'Open in new window',
     currentBadge: 'Current',
-    justNow: 'Just now',
-    minutesAgo: '{m}m ago',
-    hoursAgo: '{h}h ago',
-    daysAgo: '{d}d ago',
     noteCount: '{count} notes',
     colors: {
       yellow: 'Classic Yellow',
