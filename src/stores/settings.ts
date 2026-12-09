@@ -8,6 +8,8 @@ import { logger } from '@/utils/logger';
 
 /** 是否已订阅 setting-changed（避免重复 listen） */
 let settingChangedBound = false;
+/** setting-changed 事件的取消订阅函数 */
+let unlistenSettingChanged: (() => void) | null = null;
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -77,10 +79,21 @@ export const useSettingsStore = defineStore('settings', () => {
     settingChangedBound = true;
     void listen<{ key: string, value: string }>('setting-changed', (event) => {
       applySetting(event.payload.key, event.payload.value);
-    }).catch((e: unknown) => {
-      settingChangedBound = false;
-      logger.warn('settings', '订阅 setting-changed 失败', e);
-    });
+    })
+      .then((unlisten) => {
+        unlistenSettingChanged = unlisten;
+      })
+      .catch((e: unknown) => {
+        settingChangedBound = false;
+        logger.warn('settings', '订阅 setting-changed 失败', e);
+      });
+  }
+
+  /** 取消 setting-changed 订阅（Store 销毁 / 测试清理时调用） */
+  function disposeSettingChangedListener(): void {
+    unlistenSettingChanged?.();
+    unlistenSettingChanged = null;
+    settingChangedBound = false;
   }
 
   /** 从后端加载所有设置 */
@@ -302,6 +315,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   return {
+    disposeSettingChangedListener,
     theme,
     language,
     forceKeyboard,

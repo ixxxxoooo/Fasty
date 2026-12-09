@@ -17,6 +17,7 @@ import SuperPanelMicroActions from '@/components/super-panel/SuperPanelMicroActi
 import SuperPanelSpotlightCard from '@/components/super-panel/SuperPanelSpotlightCard.vue';
 import { useSuperPanelActions } from '@/composables/super-panel/useSuperPanelActions';
 import { useSuperPanelLayout } from '@/composables/super-panel/useSuperPanelLayout';
+import { useScopedTimeout } from '@/composables/useScopedTimeout';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSuperPanelAi } from './composables/useSuperPanelAi';
 import { useSuperPanelClipboard } from './composables/useSuperPanelClipboard';
@@ -81,13 +82,17 @@ const displaySnippet = computed(() => {
   return text.length > 50 ? `${text.slice(0, 50)}...` : text;
 });
 
+/** 轻提示显示时长 */
+const TOAST_DURATION_MS = 1200;
+
 // ─── 基础工具 ───
 
+const toastTimeout = useScopedTimeout();
 function showToast(msg: string) {
   toastMessage.value = msg;
-  setTimeout(() => {
+  toastTimeout.schedule(() => {
     toastMessage.value = '';
-  }, 1200);
+  }, TOAST_DURATION_MS);
 }
 
 async function closePanel() {

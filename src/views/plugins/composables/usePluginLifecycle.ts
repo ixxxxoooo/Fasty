@@ -14,7 +14,7 @@ import { clearPermissionCache, getCurrentPluginId, setCurrentPluginId } from '@/
 import { logger } from '@/utils/logger';
 import { preloadPluginComponent } from '@/utils/pluginRegistry';
 import { hideRouteCover } from '@/utils/routeCover';
-import { findExistingPluginWindow, isPluginSingleton } from '@/utils/windowSingleton';
+import { activateWindow, findExistingPluginWindow, isPluginSingleton } from '@/utils/windowSingleton';
 
 type PluginsStore = ReturnType<typeof usePluginsStore>;
 type RtSettings = ReturnType<typeof usePluginRuntimeSettings>;
@@ -196,12 +196,7 @@ export function usePluginLifecycle(options: UsePluginLifecycleOptions) {
         if (!isCurrent())
           return;
         if (existingWin) {
-          if (typeof existingWin.unminimize === 'function')
-            await existingWin.unminimize();
-          if (typeof existingWin.show === 'function')
-            await existingWin.show();
-          if (typeof existingWin.setFocus === 'function')
-            await existingWin.setFocus();
+          await activateWindow(existingWin);
           const mainWin = getCurrentWebviewWindow();
           if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main')) {
             await mainWin.hide();

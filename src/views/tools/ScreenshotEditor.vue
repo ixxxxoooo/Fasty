@@ -4,6 +4,8 @@
 import { Check, Pin, X } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useScopedTimeout } from '@/composables/useScopedTimeout';
+import { COPY_FEEDBACK_DURATION_MS } from '@/utils/constants';
 import OcrPanel from './components/OcrPanel.vue';
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue';
 import { useScreenshotCanvas } from './composables/useScreenshotCanvas';
@@ -73,9 +75,10 @@ const {
   textInputValue,
 } = canvas;
 
+const copiedTimeout = useScopedTimeout();
 function showCopied(f: string) {
   copiedField.value = f;
-  setTimeout(() => (copiedField.value = ''), 1500);
+  copiedTimeout.schedule(() => (copiedField.value = ''), COPY_FEEDBACK_DURATION_MS);
 }
 
 const ocr = useScreenshotOcr({ editFilePath, showCopied });

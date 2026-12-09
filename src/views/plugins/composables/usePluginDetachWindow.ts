@@ -10,7 +10,12 @@ import { computed, ref } from 'vue';
 import { formatShortcut } from '@/composables/useKeyboard';
 import { hideWindow } from '@/services/tauri';
 import { logger } from '@/utils/logger';
-import { findExistingPluginWindow, isPluginSingleton } from '@/utils/windowSingleton';
+import {
+  activateWindow,
+  findExistingPluginWindow,
+  isPluginSingleton,
+  runExclusivePluginWindowOp,
+} from '@/utils/windowSingleton';
 import { resolveDetachWindowChrome } from './detachWindowChrome';
 
 type PluginsStore = ReturnType<typeof usePluginsStore>;
@@ -82,17 +87,23 @@ export function usePluginDetachWindow(options: UsePluginDetachWindowOptions) {
       return;
     isOpeningWindow.value = true;
     try {
+      // 按插件串行，防止快速连点同时创建两个单例窗口
+      await runExclusivePluginWindowOp(pluginId.value, detachCore);
+    }
+    finally {
+      isOpeningWindow.value = false;
+    }
+  }
+
+  /** 分离核心流程（由 detachToNewWindow 串行调度） */
+  async function detachCore() {
+    try {
       const isSingleton = isPluginSingleton(pluginId.value);
       if (isSingleton) {
         const existingWin = await findExistingPluginWindow(pluginId.value);
         if (existingWin) {
           logger.info('pluginView', `插件 ${pluginId.value} 单例窗口已存在，直接激活聚焦点`);
-          if (typeof existingWin.unminimize === 'function')
-            await existingWin.unminimize();
-          if (typeof existingWin.show === 'function')
-            await existingWin.show();
-          if (typeof existingWin.setFocus === 'function')
-            await existingWin.setFocus();
+          await activateWindow(existingWin);
           const mainWin = getCurrentWebviewWindow();
           if (mainWin && (mainWin.label === 'launcher' || mainWin.label === 'main')) {
             await mainWin.hide();
@@ -191,9 +202,6 @@ export function usePluginDetachWindow(options: UsePluginDetachWindowOptions) {
     }
     catch (e) {
       logger.error('pluginView', '分离插件窗口异常', e);
-    }
-    finally {
-      isOpeningWindow.value = false;
     }
   }
 

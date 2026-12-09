@@ -72,6 +72,36 @@ export async function findExistingPluginWindow(pluginId: string): Promise<Webvie
   }
 }
 
+/** 唤醒窗口：解除最小化 → 显示 → 聚焦（单一入口，避免各处重复实现） */
+export async function activateWindow(win: WebviewWindow): Promise<void> {
+  if (typeof win.unminimize === 'function')
+    await win.unminimize();
+  if (typeof win.show === 'function')
+    await win.show();
+  if (typeof win.setFocus === 'function')
+    await win.setFocus();
+}
+
+/** 各插件正在进行的窗口操作队列（按插件 ID 串行） */
+const pendingWindowOps = new Map<string, Promise<unknown>>();
+
+/**
+ * 按插件 ID 串行执行「查找 → 聚焦/新建」窗口操作
+ *
+ * 快速连点时第二次调用会等待第一次完成，从而能查到刚创建的单例窗口，避免开出两个窗口。
+ */
+export function runExclusivePluginWindowOp<T>(pluginId: string, task: () => Promise<T>): Promise<T> {
+  const previous = pendingWindowOps.get(pluginId) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  const cleanup = (): void => {
+    if (pendingWindowOps.get(pluginId) === next)
+      pendingWindowOps.delete(pluginId);
+  };
+  pendingWindowOps.set(pluginId, next);
+  next.then(cleanup, cleanup);
+  return next;
+}
+
 /**
  * 若插件独立窗口已存在，则将其唤醒激活（解除最小化、置顶并聚焦）
  * @param pluginId 插件 ID
@@ -86,12 +116,7 @@ export async function focusPluginWindowIfOpen(pluginId: string): Promise<boolean
     return false;
 
   try {
-    if (typeof win.unminimize === 'function')
-      await win.unminimize();
-    if (typeof win.show === 'function')
-      await win.show();
-    if (typeof win.setFocus === 'function')
-      await win.setFocus();
+    await activateWindow(win);
     return true;
   }
   catch (e: unknown) {

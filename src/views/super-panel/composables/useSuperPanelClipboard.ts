@@ -8,8 +8,12 @@ import type { ContentMatchResult } from '@/types';
 import { invoke } from '@tauri-apps/api/core';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useScopedTimeout } from '@/composables/useScopedTimeout';
 import { getClipboardHistory, pasteAndReplaceText } from '@/services/tauri';
 import { logger } from '@/utils/logger';
+
+/** 复制成功后延迟关闭面板，给轻提示留出展示时间 */
+const CLOSE_AFTER_COPY_DELAY_MS = 400;
 
 export interface UseSuperPanelClipboardOptions {
   selectedText: Ref<string>
@@ -21,6 +25,7 @@ export interface UseSuperPanelClipboardOptions {
 
 export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
   const { selectedText, latestClipboard, showToast, closePanel, t } = options;
+  const closeTimeout = useScopedTimeout();
 
   /** 是否需要透传选中文本给插件（剪贴板历史作为历史管理工具，绝不透传选中文本，避免污染搜索框） */
   function getPluginExtraQuery(targetPluginId: string): Record<string, string> | undefined {
@@ -33,7 +38,7 @@ export function useSuperPanelClipboard(options: UseSuperPanelClipboardOptions) {
     try {
       await navigator.clipboard.writeText(text);
       showToast(t('superPanel.action.copied'));
-      setTimeout(() => void closePanel(), 400);
+      closeTimeout.schedule(() => void closePanel(), CLOSE_AFTER_COPY_DELAY_MS);
     }
     catch (e: unknown) {
       logger.warn('super-panel', '写入剪贴板失败', e);

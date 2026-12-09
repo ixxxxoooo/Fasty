@@ -11,6 +11,7 @@ const ROOT_SELECTOR = '.super-panel-root';
 let lastAppliedHeight = 0;
 let adjustRafId: number | null = null;
 let resizeObserver: ResizeObserver | null = null;
+let observedRoot: Element | null = null;
 let popupDirY: 'down' | 'up' = 'down';
 
 /**
@@ -73,14 +74,16 @@ export function useSuperPanelLayout(watchSources: WatchSource<unknown>[] = []) {
     if (!root)
       return;
 
-    if (resizeObserver) {
-      resizeObserver.disconnect();
-    }
+    // 同一根节点已在观察时直接复用，避免多处调用造成 observer 反复重建
+    if (resizeObserver && observedRoot === root)
+      return;
+    resizeObserver?.disconnect();
 
     resizeObserver = new ResizeObserver(() => {
       void adjustWindowHeight();
     });
     resizeObserver.observe(root);
+    observedRoot = root;
   }
 
   /** 清理布局相关资源 */
@@ -88,6 +91,7 @@ export function useSuperPanelLayout(watchSources: WatchSource<unknown>[] = []) {
     if (resizeObserver) {
       resizeObserver.disconnect();
       resizeObserver = null;
+      observedRoot = null;
     }
     if (adjustRafId !== null) {
       cancelAnimationFrame(adjustRafId);

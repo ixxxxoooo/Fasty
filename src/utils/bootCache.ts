@@ -44,6 +44,15 @@ export function readBootUiCache(): Partial<BootUiCache> {
   }
 }
 
+/** 启动语言：优先取上次缓存，其次按系统语言推断，保证首帧与后续设置一致 */
+export function resolveBootLocale(): 'en-US' | 'zh-CN' {
+  const cached = readBootUiCache().language;
+  if (cached === 'zh-CN' || cached === 'en-US')
+    return cached;
+  const system = typeof navigator !== 'undefined' ? navigator.language : '';
+  return system.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
+}
+
 /** 持久化 UI 设置缓存 */
 export function writeBootUiCache(partial: Partial<BootUiCache>) {
   try {

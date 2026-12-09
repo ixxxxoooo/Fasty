@@ -166,3 +166,29 @@ describe('windowSingleton.ts & openPlugin.ts', () => {
     });
   });
 });
+
+describe('runExclusivePluginWindowOp', () => {
+  it('同一插件的窗口操作严格串行执行', async () => {
+    const { runExclusivePluginWindowOp } = await import('../windowSingleton');
+    const order: string[] = [];
+    const slow = runExclusivePluginWindowOp('serial-plugin', async () => {
+      order.push('a:start');
+      await new Promise(resolve => setTimeout(resolve, 20));
+      order.push('a:end');
+    });
+    const fast = runExclusivePluginWindowOp('serial-plugin', async () => {
+      order.push('b:start');
+    });
+    await Promise.all([slow, fast]);
+    expect(order).toEqual(['a:start', 'a:end', 'b:start']);
+  });
+
+  it('前一个操作失败不会阻塞后续操作', async () => {
+    const { runExclusivePluginWindowOp } = await import('../windowSingleton');
+    const failing = runExclusivePluginWindowOp('fail-plugin', async () => {
+      throw new Error('boom');
+    });
+    await expect(failing).rejects.toThrow('boom');
+    await expect(runExclusivePluginWindowOp('fail-plugin', async () => 'ok')).resolves.toBe('ok');
+  });
+});

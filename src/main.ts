@@ -2,9 +2,9 @@ import { createPinia } from 'pinia';
 // @author ixxxxoooo
 import { createApp } from 'vue';
 import App from './App.vue';
-import i18n from './locales';
+import i18n, { setLocale } from './locales';
 import router from './router';
-import { applyBootThemeEarly } from './utils/bootCache';
+import { applyBootThemeEarly, resolveBootLocale } from './utils/bootCache';
 import { setupDesktopInteraction } from './utils/desktopInteraction';
 import { logger } from './utils/logger';
 import './assets/main.css';
@@ -31,4 +31,11 @@ app.config.warnHandler = (msg, instance, trace) => {
 app.use(createPinia());
 app.use(i18n);
 app.use(router);
-app.mount('#app');
+
+/** 挂载前先对齐首屏语言（取启动缓存 / 系统语言），避免先渲染英文再切换中文的闪烁 */
+async function bootstrap(): Promise<void> {
+  await setLocale(resolveBootLocale());
+  app.mount('#app');
+}
+
+void bootstrap();
