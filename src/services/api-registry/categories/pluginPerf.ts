@@ -9,10 +9,12 @@ export const pluginPerfApi: Record<string, ApiDefinition> = {
   },
   'pluginPerf.listWindows': {
     invoke: 'list_app_windows',
+    permission: 'window.manage',
     mapArgs: () => ({}),
   },
   'pluginPerf.closeWindow': {
     invoke: 'close_app_window',
+    permission: 'window.manage',
     mapArgs: (label: string) => ({ label }),
   },
 };

@@ -23,14 +23,17 @@ export const screenshotApi: Record<string, ApiDefinition> = {
   },
   'screenshot.getHistory': {
     invoke: 'get_screenshot_history',
+    permission: 'screen.capture',
     mapArgs: (limit?: number) => ({ limit }),
   },
   'screenshot.delete': {
     invoke: 'delete_screenshot',
+    permission: 'screen.capture',
     mapArgs: (id: string) => ({ id }),
   },
   'screenshot.openEditor': {
     invoke: 'open_screenshot_editor',
+    permission: 'screen.capture',
     mapArgs: (
       path: string,
       width?: number,

@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import { logger } from '@/utils/logger';
 import { api } from './api-caller';
+import { callerPluginId, requirePermission } from './permission';
 
 const settingsGet = api('settings.get');
 
@@ -27,7 +28,9 @@ export async function getSetting(key: string): Promise<string | null> {
  * @param value 设置值
  */
 export async function setSetting(key: string, value: string): Promise<void> {
-  await invoke('set_setting', { key, value });
+  const pluginId = callerPluginId();
+  await requirePermission('settings.write', pluginId);
+  await invoke('set_setting', { key, value, pluginId });
   try {
     await emit('setting-changed', { key, value });
   }

@@ -155,6 +155,14 @@ describe('reliability regressions', () => {
       expect(await canForwardPluginEvent('a', event, {})).toBe(false);
     }
   });
+  it('setting-changed requires settings.read and hides sensitive keys', async () => {
+    mock.invoke.mockResolvedValue(true);
+    expect(await canForwardPluginEvent('a', 'setting-changed', { key: 'theme', value: 'dark' })).toBe(true);
+    expect(await canForwardPluginEvent('a', 'setting-changed', { key: 'ai_api_key', value: 'secret' })).toBe(false);
+    expect(await canForwardPluginEvent('a', 'setting-changed', {})).toBe(false);
+    mock.invoke.mockResolvedValue(false);
+    expect(await canForwardPluginEvent('a', 'setting-changed', { key: 'theme', value: 'dark' })).toBe(false);
+  });
   it('a completed older save does not mark newer memo edits as saved', async () => {
     const write = deferred<object>();
     mock.invoke.mockImplementation((command: string) => (command === 'db_put' ? write.promise : Promise.resolve(null)));

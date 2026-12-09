@@ -15,6 +15,7 @@ export const inputApi: Record<string, ApiDefinition> = {
   },
   typeString: {
     invoke: 'type_string',
+    permission: 'input.simulate',
     mapArgs: (text: string) => ({ text }),
   },
   simulatePaste: {

@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "计算文本的 MD5、SHA-1、SHA-256、SHA-512 哈希值",
   "category": "development",
-  "permissions": [],
+  "permissions": ["clipboard.write"],
   "pluginSetting": {
     "height": 480
   },

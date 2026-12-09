@@ -41,6 +41,15 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("ai_image_model", ""),
 ];
 
+/// 判断设置键是否敏感（API 密钥、口令等）；敏感键只允许宿主读写，插件一律拒绝
+pub fn is_sensitive_key(key: &str) -> bool {
+    let lower = key.to_lowercase();
+    ["_api_key", "_secret", "_password", "_token"]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+        || lower == "api_key"
+}
+
 /// 获取指定设置值
 pub fn get_setting(key: &str) -> Option<String> {
     if let Ok(Some(value)) = database::query_single(
@@ -159,6 +168,15 @@ mod tests {
         set_setting("theme", "light");
         let settings = get_all_settings();
         assert!(settings.iter().any(|s| s.key == "theme" && s.value == "light"));
+    }
+
+    #[test]
+    fn test_sensitive_key_detection() {
+        assert!(is_sensitive_key("ai_api_key"));
+        assert!(is_sensitive_key("AI_API_KEY"));
+        assert!(is_sensitive_key("custom_secret"));
+        assert!(!is_sensitive_key("ai_max_tokens"));
+        assert!(!is_sensitive_key("theme"));
     }
 
     #[test]

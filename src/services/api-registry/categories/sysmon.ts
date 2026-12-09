@@ -9,18 +9,22 @@ export const sysmonApi: Record<string, ApiDefinition> = {
   },
   'sysmon.getProcesses': {
     invoke: 'get_processes',
+    permission: 'system.monitor',
     mapArgs: (sortBy?: string, limit?: number) => ({ sortBy, limit }),
   },
   'sysmon.scanPorts': {
     invoke: 'scan_ports',
+    permission: 'system.monitor',
     mapArgs: (start: number, end: number) => ({ start, end }),
   },
   'sysmon.queryPort': {
     invoke: 'query_port',
+    permission: 'system.monitor',
     mapArgs: (port: number) => ({ port }),
   },
   'sysmon.getListeningPorts': {
     invoke: 'get_listening_ports',
+    permission: 'system.monitor',
     mapArgs: () => ({}),
   },
   'sysmon.getLocalIps': {

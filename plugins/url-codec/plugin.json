@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "URL 编码与解码，支持 encodeURIComponent 和 encodeURI",
   "category": "development",
-  "permissions": [],
+  "permissions": ["clipboard.write"],
   "pluginSetting": {
     "height": 480
   },

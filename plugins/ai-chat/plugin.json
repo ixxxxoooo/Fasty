@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "AI 对话助手，支持流式输出、多模型切换、对话历史、AI 绘画",
   "category": "utility",
-  "permissions": ["ai", "fs.write", "shell.execute"],
+  "permissions": ["ai", "fs.write", "shell.execute", "settings.read", "clipboard.write"],
   "pluginSetting": {
     "height": 560
   },

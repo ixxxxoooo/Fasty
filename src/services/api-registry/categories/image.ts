@@ -18,10 +18,12 @@ export const imageApi: Record<string, ApiDefinition> = {
   },
   'image.getInfo': {
     invoke: 'image_get_info',
+    permission: 'image.process',
     mapArgs: (path: string) => ({ path }),
   },
   'image.resize': {
     invoke: 'image_resize',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, width: number, height: number, maintainAspect?: boolean) => ({
       inputPath,
       outputPath,
@@ -32,6 +34,7 @@ export const imageApi: Record<string, ApiDefinition> = {
   },
   'image.crop': {
     invoke: 'image_crop',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, x: number, y: number, width: number, height: number) => ({
       inputPath,
       outputPath,
@@ -43,18 +46,22 @@ export const imageApi: Record<string, ApiDefinition> = {
   },
   'image.rotate': {
     invoke: 'image_rotate',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, degrees: number) => ({ inputPath, outputPath, degrees }),
   },
   'image.flip': {
     invoke: 'image_flip',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, horizontal: boolean) => ({ inputPath, outputPath, horizontal }),
   },
   'image.convert': {
     invoke: 'image_convert',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, quality?: number) => ({ inputPath, outputPath, quality }),
   },
   'image.watermark': {
     invoke: 'image_watermark',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, text: string, position?: string, opacity?: number) => ({
       inputPath,
       outputPath,
@@ -65,6 +72,7 @@ export const imageApi: Record<string, ApiDefinition> = {
   },
   'image.adjust': {
     invoke: 'image_adjust',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, brightness?: number, contrast?: number) => ({
       inputPath,
       outputPath,
@@ -74,14 +82,17 @@ export const imageApi: Record<string, ApiDefinition> = {
   },
   'image.blur': {
     invoke: 'image_blur',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string, sigma: number) => ({ inputPath, outputPath, sigma }),
   },
   'image.grayscale': {
     invoke: 'image_grayscale',
+    permission: 'image.process',
     mapArgs: (inputPath: string, outputPath: string) => ({ inputPath, outputPath }),
   },
   'image.getDimensions': {
     invoke: 'get_image_dimensions',
+    permission: 'image.process',
     mapArgs: (path: string) => ({ path }),
   },
 };

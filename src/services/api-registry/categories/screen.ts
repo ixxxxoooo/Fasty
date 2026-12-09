@@ -15,6 +15,7 @@ export const screenApi: Record<string, ApiDefinition> = {
   },
   getCursorPosition: {
     invoke: 'get_cursor_position',
+    permission: 'context.read',
     mapArgs: () => ({}),
   },
   screenCapture: {

@@ -5,10 +5,14 @@ import type { ApiDefinition, SdkMethodMeta } from '../types';
 export const settingsApi: Record<string, ApiDefinition> = {
   'settings.get': {
     invoke: 'get_setting',
+    permission: 'settings.read',
+    injectPluginId: true,
     mapArgs: (key: string) => ({ key }),
   },
   'settings.set': {
     invoke: 'set_setting',
+    permission: 'settings.write',
+    injectPluginId: true,
     mapArgs: (key: string, value: string) => ({ key, value }),
   },
 };

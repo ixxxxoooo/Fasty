@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "查询端口占用、扫描端口范围、查看监听端口",
   "category": "system",
-  "permissions": ["shell"],
+  "permissions": ["shell", "system.monitor", "clipboard.write"],
   "pluginSetting": {
     "height": 500
   },

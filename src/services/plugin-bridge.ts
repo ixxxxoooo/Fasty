@@ -140,12 +140,10 @@ function buildApiHandlers(
       // 参数映射
       const params = def.mapArgs(...args);
       applyHostPinLabels(method, params);
-      // 注入 pluginId
-      if (def.injectPluginId) {
-        params.pluginId = pluginId;
-      }
-      // 执行调用
+      // 外部插件的每次 invoke 都由宿主注入可信 pluginId（覆盖插件自带的同名参数），
+      // 使 Rust 侧 require_permission / 数据隔离能识别调用方，不会被当作系统调用放行
       if (def.invoke) {
+        params.pluginId = pluginId;
         return invoke(def.invoke, params);
       }
       if (def.emitEvent) {

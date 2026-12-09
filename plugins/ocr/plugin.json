@@ -8,7 +8,14 @@
   "author": "ixxxxoooo",
   "description": "极便捷的 OCR 文字识别工具，截图/粘贴/选图一键提取文字",
   "category": "utility",
-  "permissions": ["media.ocr", "clipboard.read", "clipboard.write", "input.simulate"],
+  "permissions": [
+    "media.ocr",
+    "clipboard.read",
+    "clipboard.write",
+    "input.simulate",
+    "image.process",
+    "screen.capture"
+  ],
   "pluginSetting": {
     "height": 520
   },

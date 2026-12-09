@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "轻量备忘录，支持置顶、搜索和快速编辑",
   "category": "utility",
-  "permissions": [],
+  "permissions": ["media.tts"],
   "pluginSetting": {
     "height": 500
   },

@@ -5,6 +5,7 @@ import type { ApiDefinition, SdkMethodMeta } from '../types';
 export const shortcutsApi: Record<string, ApiDefinition> = {
   registerGlobalShortcut: {
     invoke: 'register_plugin_global_shortcut',
+    permission: 'shortcut.register',
     injectPluginId: true,
     mapArgs: (shortcut: string, callbackId: string) => ({ shortcut, callbackId }),
   },

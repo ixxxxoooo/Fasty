@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "自动记录剪贴板历史，支持搜索、收藏、分类查看",
   "category": "utility",
-  "permissions": ["clipboard.read", "fs.read", "clipboard.write", "input.simulate"],
+  "permissions": ["clipboard.read", "fs.read", "clipboard.write", "input.simulate", "settings.read", "settings.write"],
   "pluginSetting": {
     "height": 544
   },

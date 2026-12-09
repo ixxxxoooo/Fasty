@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "SQL 格式化与压缩，支持 MySQL / TiDB / StarRocks / Spark / Presto 等方言语法高亮",
   "category": "development",
-  "permissions": [],
+  "permissions": ["clipboard.write"],
   "pluginSetting": {
     "height": 544
   },

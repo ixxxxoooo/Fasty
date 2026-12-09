@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "Base64 编码与解码工具，支持文本与 Base64 互转",
   "category": "development",
-  "permissions": [],
+  "permissions": ["clipboard.write"],
   "pluginSetting": {
     "height": 500
   },

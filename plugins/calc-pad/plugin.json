@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "多行计算器，支持变量赋值和实时结果预览",
   "category": "utility",
-  "permissions": [],
+  "permissions": ["clipboard.write"],
   "pluginSetting": {
     "height": 500
   },

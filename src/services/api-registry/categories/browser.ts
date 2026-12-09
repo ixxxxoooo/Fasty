@@ -5,38 +5,47 @@ import type { ApiDefinition, SdkMethodMeta } from '../types';
 export const browserApi: Record<string, ApiDefinition> = {
   'browser.open': {
     invoke: 'browser_open',
+    permission: 'browser.execute',
     mapArgs: (url: string, options?: unknown) => ({ url, options }),
   },
   'browser.navigate': {
     invoke: 'browser_navigate',
+    permission: 'browser.execute',
     mapArgs: (id: string, url: string) => ({ id, url }),
   },
   'browser.close': {
     invoke: 'browser_close',
+    permission: 'browser.execute',
     mapArgs: (id: string) => ({ id }),
   },
   'browser.setSize': {
     invoke: 'browser_set_size',
+    permission: 'browser.execute',
     mapArgs: (id: string, width: number, height: number) => ({ id, width, height }),
   },
   'browser.eval': {
     invoke: 'browser_eval',
+    permission: 'browser.execute',
     mapArgs: (id: string, script: string) => ({ id, script }),
   },
   'browser.show': {
     invoke: 'browser_show',
+    permission: 'browser.execute',
     mapArgs: (id: string) => ({ id }),
   },
   'browser.hide': {
     invoke: 'browser_hide',
+    permission: 'browser.execute',
     mapArgs: (id: string) => ({ id }),
   },
   'browser.list': {
     invoke: 'browser_list',
+    permission: 'browser.execute',
     mapArgs: () => ({}),
   },
   'browser.setAlwaysOnTop': {
     invoke: 'browser_set_always_on_top',
+    permission: 'browser.execute',
     mapArgs: (id: string, flag: boolean) => ({ id, flag }),
   },
 };

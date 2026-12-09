@@ -7,7 +7,7 @@
   "author": "ixxxxoooo",
   "description": "时间戳与日期格式互转，支持多种常见格式",
   "category": "development",
-  "permissions": [],
+  "permissions": ["clipboard.write"],
   "pluginSetting": {
     "height": 500
   },

@@ -5,6 +5,7 @@ import type { ApiDefinition, SdkMethodMeta } from '../types';
 export const mediaApi: Record<string, ApiDefinition> = {
   'tts.speak': {
     invoke: 'tts_speak',
+    permission: 'media.tts',
     mapArgs: (text: string, rate?: number, voice?: string) => ({ text, rate, voice }),
   },
   'tts.stop': {

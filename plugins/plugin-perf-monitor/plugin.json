@@ -7,7 +7,7 @@
   "description": "Monitor Fasty plugin runtime: process tree, windows, CPU/memory, background tasks",
   "category": "system",
   "icon": "gauge",
-  "permissions": [],
+  "permissions": ["window.manage"],
   "pluginSetting": {
     "height": 580
   },

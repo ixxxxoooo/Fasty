@@ -53,10 +53,12 @@ export const shellApi: Record<string, ApiDefinition> = {
   },
   'readCurrentFolderPath': {
     invoke: 'read_current_folder_path',
+    permission: 'context.read',
     mapArgs: () => ({}),
   },
   'readCurrentBrowserUrl': {
     invoke: 'read_current_browser_url',
+    permission: 'context.read',
     mapArgs: () => ({}),
   },
   'showNotificationWithId': {
