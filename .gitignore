@@ -36,3 +36,8 @@ Thumbs.db
 
 # Test coverage
 coverage/
+
+# Agent / tooling runtime artifacts
+.mimosa/
+src-tauri/.mimosa/
+.v2c/
