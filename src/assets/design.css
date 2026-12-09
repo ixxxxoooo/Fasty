@@ -1,0 +1,143 @@
+/* @author ixxxxoooo */
+/* 设计方向（设置 > 外观 > 设计方向）：原生质感（默认）/ 极简扁平 / 现代鲜明。
+   由 src/utils/appearance.ts 写入 <html data-design>。
+   只改圆角、选中态、卡片、标题字重等「气质」Token 与少量组件覆盖，不改布局与尺寸，切换不引起位移。
+   窗口外框圆角（--radius-xl）三种方向保持一致，避免与原生透明窗口的圆角错位。 */
+
+/* ════════════════════ 方向 A：原生质感（默认，贴近 macOS） ════════════════════ */
+:root {
+  /* 选中行（搜索结果 / 列表）：背景 + 前景 + 副文本 + 标签底 + 图标底/前景 */
+  --surface-sel: var(--color-accent);
+  --color-sel-fg: var(--color-on-accent);
+  --color-sel-sub: color-mix(in srgb, var(--color-on-accent) 78%, transparent);
+  --color-sel-tag: color-mix(in srgb, var(--color-on-accent) 22%, transparent);
+  --color-sel-icon-bg: color-mix(in srgb, var(--color-on-accent) 20%, transparent);
+  --color-sel-icon-fg: var(--color-on-accent);
+  --shadow-sel: 0 1px 3px color-mix(in srgb, var(--color-accent) 38%, transparent);
+  /* 分组卡片 */
+  --card-bg: var(--color-bg-secondary);
+  --card-ring: inset 0 0 0 0.5px var(--color-separator);
+  /* 标题字重 / 主按钮 */
+  --weight-title: var(--weight-semibold);
+  --surface-btn-primary: var(--color-accent);
+  --color-btn-primary-fg: var(--color-on-accent);
+}
+
+/* ════════════════════ 方向 B：极简扁平 ════════════════════ */
+:root[data-design='minimal'] {
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --surface-sel: var(--color-fill-active);
+  --color-sel-fg: var(--color-text-primary);
+  --color-sel-sub: var(--color-text-secondary);
+  --color-sel-tag: var(--color-bg-primary);
+  --color-sel-icon-bg: transparent;
+  --color-sel-icon-fg: var(--color-accent);
+  --shadow-sel: none;
+  --card-bg: transparent;
+  --card-ring: inset 0 0 0 1px var(--color-separator);
+  --weight-title: var(--weight-medium);
+  --surface-btn-primary: var(--color-text-primary);
+  --color-btn-primary-fg: var(--color-bg-primary);
+}
+
+/* ════════════════════ 方向 C：现代鲜明 ════════════════════ */
+:root[data-design='vivid'] {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --surface-sel: linear-gradient(135deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 55%, #a855f7));
+  --color-sel-sub: color-mix(in srgb, var(--color-on-accent) 82%, transparent);
+  --color-sel-tag: color-mix(in srgb, var(--color-on-accent) 24%, transparent);
+  --shadow-sel: 0 6px 16px color-mix(in srgb, var(--color-accent) 38%, transparent);
+  --card-bg: var(--color-bg-primary);
+  --card-ring:
+    0 0 0 0.5px var(--color-separator), 0 4px 14px color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  --weight-title: var(--weight-bold);
+  --surface-btn-primary: linear-gradient(
+    135deg,
+    var(--color-accent),
+    color-mix(in srgb, var(--color-accent) 55%, #a855f7)
+  );
+}
+
+/* ════════════════════ 组件覆盖：搜索框 / 结果行 ════════════════════ */
+:root[data-design='minimal'] .search-input {
+  font-size: var(--text-xl);
+  font-weight: 300;
+}
+:root[data-design='vivid'] .search-input-wrapper {
+  padding: var(--space-8) var(--space-10);
+}
+:root[data-design='vivid'] .search-input {
+  font-size: 22px;
+  font-weight: var(--weight-medium);
+}
+
+:root[data-design='minimal'] .section-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: var(--text-2xs);
+}
+
+:root[data-design='vivid'] .result-item {
+  padding-block: var(--space-4);
+}
+:root[data-design='vivid'] .result-item.selected {
+  transform: translateX(2px);
+}
+
+/* 极简：选中行左侧强调竖线 */
+:root[data-design='minimal'] .result-item {
+  position: relative;
+}
+:root[data-design='minimal'] .result-item.selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--space-4);
+  bottom: var(--space-4);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
+:root[data-design='minimal'] .result-type {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-separator);
+  border-radius: var(--radius-sm);
+}
+
+/* ════════════════════ 组件覆盖：设置页 ════════════════════ */
+:root[data-design='minimal'] .nav-item.active {
+  background: var(--color-fill-active);
+  color: var(--color-text-primary);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+:root[data-design='vivid'] .nav-item.active {
+  background: var(--surface-sel);
+  color: var(--color-on-accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+:root[data-design='minimal'] .section-header-icon {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-separator);
+}
+:root[data-design='vivid'] .section-header-icon {
+  background: var(--surface-sel);
+  color: var(--color-on-accent);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+/* 开关：极简为方形滑块，鲜明选中为渐变 */
+:root[data-design='minimal'] .toggle-slider {
+  border-radius: var(--radius-md);
+}
+:root[data-design='minimal'] .toggle-slider::before {
+  border-radius: var(--radius-sm);
+}
+:root[data-design='vivid'] .toggle input:checked + .toggle-slider {
+  background: var(--surface-sel);
+}

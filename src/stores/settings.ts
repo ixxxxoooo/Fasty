@@ -1,11 +1,18 @@
 // @author ixxxxoooo
-import type { IconStyle, MotionMode } from '@/utils/appearance';
+import type { DesignDirection, IconStyle, MotionMode } from '@/utils/appearance';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { getAllSettings, setLauncherShortcut, setSetting } from '@/services/tauri';
-import { DEFAULT_ICON_STYLE, DEFAULT_MOTION, isIconStyle, isMotionMode } from '@/utils/appearance';
+import {
+  DEFAULT_DESIGN,
+  DEFAULT_ICON_STYLE,
+  DEFAULT_MOTION,
+  isDesignDirection,
+  isIconStyle,
+  isMotionMode,
+} from '@/utils/appearance';
 import { logger } from '@/utils/logger';
 
 /** 是否已订阅 setting-changed（避免重复 listen） */
@@ -29,6 +36,8 @@ const THEME_VALUES: ThemeMode[] = ['light', 'dark', 'system'];
 
 export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<ThemeMode>('system');
+  /** 设计方向（默认原生质感） */
+  const design = ref<DesignDirection>(DEFAULT_DESIGN);
   /** 插件图标风格（默认极简扁平） */
   const iconStyle = ref<IconStyle>(DEFAULT_ICON_STYLE);
   /** 动画档位（默认丰富） */
@@ -133,6 +142,11 @@ export const useSettingsStore = defineStore('settings', () => {
       case 'theme':
         if (THEME_VALUES.includes(value as ThemeMode)) {
           theme.value = value as ThemeMode;
+        }
+        break;
+      case 'design':
+        if (isDesignDirection(value)) {
+          design.value = value;
         }
         break;
       case 'icon_style':
@@ -333,6 +347,7 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     disposeSettingChangedListener,
     theme,
+    design,
     iconStyle,
     motion,
     language,

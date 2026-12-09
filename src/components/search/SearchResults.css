@@ -83,24 +83,24 @@
 
 /* 只有键盘选中才高亮，不跟随鼠标 hover */
 .result-item.selected {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-accent) 38%, transparent);
+  background: var(--surface-sel);
+  color: var(--color-sel-fg);
+  box-shadow: var(--shadow-sel);
 }
 
 .result-item.selected .result-subtitle {
-  color: color-mix(in srgb, var(--color-on-accent) 78%, transparent);
+  color: var(--color-sel-sub);
 }
 
 .result-item.selected .result-type {
-  background: color-mix(in srgb, var(--color-on-accent) 22%, transparent);
-  color: var(--color-on-accent);
+  background: var(--color-sel-tag);
+  color: var(--color-sel-fg);
 }
 
 .result-item.selected .result-icon-wrap {
-  background: color-mix(in srgb, var(--color-on-accent) 20%, transparent);
+  background: var(--color-sel-icon-bg);
   box-shadow: none;
-  color: var(--color-on-accent);
+  color: var(--color-sel-icon-fg);
 }
 
 /* 鼠标悬停显示轻微背景但不改变选中状态 */

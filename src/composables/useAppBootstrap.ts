@@ -13,7 +13,7 @@ import { setLocale } from '@/locales';
 import { hideWindow } from '@/services/tauri';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
-import { applyIconStyle, applyMotion } from '@/utils/appearance';
+import { applyDesign, applyIconStyle, applyMotion } from '@/utils/appearance';
 import { readBootUiCache, writeBootUiCache } from '@/utils/bootCache';
 import { logger } from '@/utils/logger';
 import { openPluginPage } from '@/utils/openPlugin';
@@ -115,6 +115,10 @@ export function useAppBootstrap() {
         if (payload === 'settings') {
           await router.push('/settings');
         }
+        else if (payload.startsWith('settings:')) {
+          // 形如 settings:about —— 直达指定设置分区
+          await router.push({ path: '/settings', query: { tab: payload.slice('settings:'.length) } });
+        }
         else if (payload.startsWith('plugin:')) {
           const parsed = parsePluginPayload(payload);
           if (parsed)
@@ -194,6 +198,7 @@ export function useAppBootstrap() {
       void settingsStore.loadSettings().then(() => {
         applyTheme(settingsStore.theme);
         applyCompact(settingsStore.compactMode);
+        applyDesign(settingsStore.design);
         applyIconStyle(settingsStore.iconStyle);
         applyMotion(settingsStore.motion);
         setLocale(settingsStore.language as LocaleKey);
@@ -201,6 +206,7 @@ export function useAppBootstrap() {
           theme: settingsStore.theme,
           language: settingsStore.language,
           compactMode: settingsStore.compactMode,
+          design: settingsStore.design,
           iconStyle: settingsStore.iconStyle,
           motion: settingsStore.motion,
         });
@@ -210,6 +216,7 @@ export function useAppBootstrap() {
     else {
       applyTheme(settingsStore.theme);
       applyCompact(settingsStore.compactMode);
+      applyDesign(settingsStore.design);
       applyIconStyle(settingsStore.iconStyle);
       applyMotion(settingsStore.motion);
       setLocale(settingsStore.language as LocaleKey);
@@ -217,6 +224,7 @@ export function useAppBootstrap() {
         theme: settingsStore.theme,
         language: settingsStore.language,
         compactMode: settingsStore.compactMode,
+        design: settingsStore.design,
         iconStyle: settingsStore.iconStyle,
         motion: settingsStore.motion,
       });
@@ -277,6 +285,13 @@ export function useAppBootstrap() {
     (compact) => {
       applyCompact(compact);
       writeBootUiCache({ compactMode: compact });
+    },
+  );
+  watch(
+    () => settingsStore.design,
+    (design) => {
+      applyDesign(design);
+      writeBootUiCache({ design });
     },
   );
   watch(

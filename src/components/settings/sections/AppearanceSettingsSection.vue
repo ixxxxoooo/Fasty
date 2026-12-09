@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import type { ThemeMode } from '@/stores/settings';
-import type { IconStyle, MotionMode } from '@/utils/appearance';
+import type { DesignDirection, IconStyle, MotionMode } from '@/utils/appearance';
 import { Palette } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -30,6 +30,25 @@ const themeOptions = computed(() => [
   },
   { value: 'light' as ThemeMode, label: t('settings.appearance.light'), desc: t('settings.appearance.lightDesc') },
   { value: 'dark' as ThemeMode, label: t('settings.appearance.dark'), desc: t('settings.appearance.darkDesc') },
+]);
+
+/** 设计方向选项 */
+const designOptions = computed(() => [
+  {
+    value: 'native' as DesignDirection,
+    label: t('settings.appearance.designNative'),
+    desc: t('settings.appearance.designNativeDesc'),
+  },
+  {
+    value: 'minimal' as DesignDirection,
+    label: t('settings.appearance.designMinimal'),
+    desc: t('settings.appearance.designMinimalDesc'),
+  },
+  {
+    value: 'vivid' as DesignDirection,
+    label: t('settings.appearance.designVivid'),
+    desc: t('settings.appearance.designVividDesc'),
+  },
 ]);
 
 /** 图标风格选项 */
@@ -71,7 +90,7 @@ const motionOptions = computed(() => [
 ]);
 
 /** 更新外观类设置（主题 / 图标风格 / 动画） */
-async function updateAppearance(key: 'theme' | 'icon_style' | 'motion', value: string) {
+async function updateAppearance(key: 'theme' | 'design' | 'icon_style' | 'motion', value: string) {
   try {
     await settingsStore.updateSetting(key, value);
   }
@@ -111,6 +130,33 @@ async function updateAppearance(key: 'theme' | 'icon_style' | 'motion', value: s
             <i class="swatch-bar" />
             <i class="swatch-line" />
             <i class="swatch-line short" />
+          </span>
+          <span class="theme-label">{{ opt.label }}</span>
+          <span class="theme-desc">{{ opt.desc }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3 class="group-title">
+        {{ $t('settings.appearance.design') }}
+      </h3>
+      <p class="group-desc">
+        {{ $t('settings.appearance.designDesc') }}
+      </p>
+      <div class="theme-picker">
+        <button
+          v-for="opt in designOptions"
+          :key="opt.value"
+          class="theme-option"
+          :class="[{ active: settingsStore.design === opt.value }]"
+          @click="updateAppearance('design', opt.value)"
+        >
+          <span class="design-preview" :class="`design-preview--${opt.value}`" aria-hidden="true">
+            <i class="dp-search" />
+            <i class="dp-row dp-row--sel" />
+            <i class="dp-row" />
+            <i class="dp-row short" />
           </span>
           <span class="theme-label">{{ opt.label }}</span>
           <span class="theme-desc">{{ opt.desc }}</span>
@@ -261,6 +307,51 @@ async function updateAppearance(key: 'theme' | 'icon_style' | 'motion', value: s
 }
 .swatch-line.short {
   width: 60%;
+}
+
+/* 设计方向预览：固定展示目标方向的圆角 / 选中态，不随当前方向变化 */
+.design-preview {
+  --dp-radius: var(--radius-md);
+  --dp-sel: var(--color-accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--dp-radius);
+  background: var(--color-bg-secondary);
+}
+.design-preview--minimal {
+  --dp-radius: 6px;
+  --dp-sel: var(--color-fill-active);
+}
+.design-preview--vivid {
+  --dp-radius: 14px;
+  --dp-sel: linear-gradient(135deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 55%, #a855f7));
+}
+.dp-search {
+  display: block;
+  height: 6px;
+  width: 55%;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-tertiary);
+}
+.dp-row {
+  display: block;
+  height: 8px;
+  border-radius: calc(var(--dp-radius) / 2);
+  background: var(--color-fill-active);
+}
+.dp-row.short {
+  width: 70%;
+}
+.dp-row--sel {
+  background: var(--dp-sel);
+}
+.design-preview--minimal .dp-row--sel {
+  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 
 /* 分组说明文字 */

@@ -6,12 +6,15 @@
 
 import type { ThemeMode } from '@/stores/settings';
 import type { SearchItem } from '@/types';
-import type { IconStyle, MotionMode } from '@/utils/appearance';
+import type { DesignDirection, IconStyle, MotionMode } from '@/utils/appearance';
 import {
+  applyDesign,
   applyIconStyle,
   applyMotion,
+  DEFAULT_DESIGN,
   DEFAULT_ICON_STYLE,
   DEFAULT_MOTION,
+  isDesignDirection,
   isIconStyle,
   isMotionMode,
 } from '@/utils/appearance';
@@ -20,6 +23,7 @@ import { logger } from '@/utils/logger';
 const THEME_KEY = 'fasty-boot-theme';
 const LANGUAGE_KEY = 'fasty-boot-language';
 const COMPACT_KEY = 'fasty-boot-compact';
+const DESIGN_KEY = 'fasty-boot-design';
 const ICON_STYLE_KEY = 'fasty-boot-icon-style';
 const MOTION_KEY = 'fasty-boot-motion';
 const DEFAULT_ITEMS_KEY = 'fasty-boot-default-items';
@@ -30,6 +34,7 @@ export interface BootUiCache {
   theme: ThemeMode
   language: string
   compactMode: boolean
+  design: DesignDirection
   iconStyle: IconStyle
   motion: MotionMode
 }
@@ -40,9 +45,12 @@ export function readBootUiCache(): Partial<BootUiCache> {
     const themeRaw = localStorage.getItem(THEME_KEY);
     const language = localStorage.getItem(LANGUAGE_KEY) ?? undefined;
     const compactRaw = localStorage.getItem(COMPACT_KEY);
+    const designRaw = localStorage.getItem(DESIGN_KEY);
     const iconRaw = localStorage.getItem(ICON_STYLE_KEY);
     const motionRaw = localStorage.getItem(MOTION_KEY);
     const result: Partial<BootUiCache> = {};
+    if (isDesignDirection(designRaw))
+      result.design = designRaw;
     if (isIconStyle(iconRaw))
       result.iconStyle = iconRaw;
     if (isMotionMode(motionRaw))
@@ -82,6 +90,8 @@ export function writeBootUiCache(partial: Partial<BootUiCache>) {
     if (typeof partial.compactMode === 'boolean') {
       localStorage.setItem(COMPACT_KEY, String(partial.compactMode));
     }
+    if (partial.design)
+      localStorage.setItem(DESIGN_KEY, partial.design);
     if (partial.iconStyle)
       localStorage.setItem(ICON_STYLE_KEY, partial.iconStyle);
     if (partial.motion)
@@ -94,9 +104,10 @@ export function writeBootUiCache(partial: Partial<BootUiCache>) {
 
 /** 在 Vue 挂载前同步应用主题类，避免透明窗下默认白底闪一下 */
 export function applyBootThemeEarly() {
-  const { theme, iconStyle, motion } = readBootUiCache();
+  const { theme, design, iconStyle, motion } = readBootUiCache();
   const mode = theme ?? 'system';
   // 图标风格 / 动画档位：首帧同步应用（无缓存时用默认值），无需冻结过渡
+  applyDesign(design ?? DEFAULT_DESIGN, false);
   applyIconStyle(iconStyle ?? DEFAULT_ICON_STYLE, false);
   applyMotion(motion ?? DEFAULT_MOTION, false);
   const root = document.documentElement;

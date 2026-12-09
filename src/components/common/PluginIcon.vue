@@ -115,10 +115,10 @@ const tileStyle = computed(() => ({
   filter: var(--picon-native-glyph-shadow);
 }
 
-/* 强调色选中行：三种风格统一为「半透明前景底 + 前景字形」 */
+/* 选中行：底色 / 字形跟随设计方向的选中态 Token（原生/鲜明为前景色，极简为强调色） */
 :root .plugin-icon.is-on-accent:not([data-ist]) {
-  background: color-mix(in srgb, var(--color-on-accent) 20%, transparent);
-  color: var(--color-on-accent);
+  background: var(--color-sel-icon-bg);
+  color: var(--color-sel-icon-fg);
   box-shadow: none;
 }
 :root .plugin-icon.is-on-accent:not([data-ist]) svg {

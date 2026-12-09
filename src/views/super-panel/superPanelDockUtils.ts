@@ -11,20 +11,26 @@ import { KNOWN_TOOLS_META } from './constants';
 export interface RenderedQuickTool {
   id: string
   name: string
-  iconComponent: ReturnType<typeof getPluginIconComponent>
+  /** lucide 图标名（交给 PluginIcon 按外观风格渲染） */
+  icon: string
   action: () => void | Promise<void>
+}
+
+/** 解析插件图标名：插件 icon → 首个 feature icon → 兜底图标 */
+export function resolvePluginIconName(plugins: PluginManifest[], pluginId?: string, fallbackIcon?: string): string {
+  if (pluginId) {
+    const plugin = plugins.find(p => p.id === pluginId);
+    if (plugin?.icon)
+      return plugin.icon;
+    if (plugin?.features?.[0]?.icon)
+      return plugin.features[0].icon;
+  }
+  return fallbackIcon || 'puzzle';
 }
 
 /** 解析插件图标组件 */
 export function resolvePluginIcon(plugins: PluginManifest[], pluginId?: string, fallbackIcon?: string) {
-  if (pluginId) {
-    const plugin = plugins.find(p => p.id === pluginId);
-    if (plugin?.icon)
-      return getPluginIconComponent(plugin.icon);
-    if (plugin?.features?.[0]?.icon)
-      return getPluginIconComponent(plugin.features[0].icon);
-  }
-  return getPluginIconComponent(fallbackIcon || 'puzzle');
+  return getPluginIconComponent(resolvePluginIconName(plugins, pluginId, fallbackIcon));
 }
 
 /** 构建常用工具渲染列表 */
@@ -45,7 +51,7 @@ export function useRenderedQuickTools(options: {
       return {
         id,
         name,
-        iconComponent: resolvePluginIcon(plugins.value, id, meta?.fallbackIcon),
+        icon: resolvePluginIconName(plugins.value, id, meta?.fallbackIcon),
         action: () => launchQuickTool(id, getPluginExtraQuery(id)),
       };
     });

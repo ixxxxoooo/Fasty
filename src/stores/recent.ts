@@ -4,6 +4,7 @@ import type { SearchItem } from '@/types';
  * 最近使用记录 — 供 Launcher「最近使用」展示
  * 持久化到 settings.recent_usage（JSON）
  */
+import { emit } from '@tauri-apps/api/event';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { getRecentUsage, setSetting } from '@/services/tauri';
@@ -42,6 +43,8 @@ export const useRecentStore = defineStore('recent', () => {
   async function persist() {
     try {
       await setSetting('recent_usage', JSON.stringify(items.value));
+      // 通知 Rust 托盘刷新「最近使用」子菜单（载荷不携带数据，托盘自行读取）
+      await emit('setting-changed', { key: 'recent_usage', value: '' });
     }
     catch (e: unknown) {
       logger.warn('recent', '持久化最近使用记录失败', e);

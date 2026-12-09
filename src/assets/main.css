@@ -2,6 +2,7 @@
 /* Fasty Design Tokens + 全局样式 */
 @import 'tailwindcss';
 @import './appearance.css';
+@import './design.css';
 
 /* Design Tokens — 浅色（默认） */
 :root {

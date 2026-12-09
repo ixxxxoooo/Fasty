@@ -2,14 +2,17 @@
 //! 系统托盘 — 模板图标、原生菜单与点击行为
 //!
 //! 菜单（macOS 经典样式）：
-//! 打开 Fasty / 剪贴板历史 / 截图 ▸ / 暂停剪贴板记录 / 切换深色模式 / 偏好设置… / 重新启动 / 退出 Fasty
+//! 打开 Fasty / 最近使用 ▸ / 剪贴板历史 / 截图 ▸ / 暂停剪贴板记录 / 切换深色模式 /
+//! 偏好设置… / 检查更新… / 关于 Fasty / 重新启动 / 退出 Fasty
 
 use super::window::{show_window, toggle_window};
+use crate::models::SearchItem;
 use crate::services::{clipboard_service, settings_service, shortcut_service};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Listener};
+use tauri_plugin_opener::OpenerExt;
 
 /// 托盘图标固定 ID（退出时按此 ID 移除，避免进程已死图标残留）
 const TRAY_ID: &str = "fasty_tray";
@@ -23,6 +26,15 @@ const ID_SHOT_WINDOW: &str = "shot-window";
 const ID_PAUSE_CLIPBOARD: &str = "pause-clipboard";
 const ID_DARK_MODE: &str = "dark-mode";
 const ID_SETTINGS: &str = "settings";
+const ID_UPDATE: &str = "check-update";
+const ID_ABOUT: &str = "about";
+const ID_RECENT_EMPTY: &str = "recent-empty";
+/// 最近使用菜单项 ID 前缀（后接插件 ID）
+const RECENT_PREFIX: &str = "recent:";
+/// 托盘「最近使用」子菜单最多展示条数
+const MAX_TRAY_RECENT: usize = 5;
+/// 更新检查入口：打开发布页
+const RELEASES_URL: &str = "https://github.com/ixxxxoooo/Fasty/releases/latest";
 const ID_RESTART: &str = "restart";
 const ID_QUIT: &str = "quit";
 
@@ -42,6 +54,10 @@ struct TrayLabels {
     resume_clipboard: &'static str,
     dark_mode: &'static str,
     settings: &'static str,
+    update: &'static str,
+    about: &'static str,
+    recent: &'static str,
+    recent_empty: &'static str,
     restart: &'static str,
     quit: &'static str,
     tooltip: &'static str,
@@ -58,6 +74,10 @@ const LABELS_ZH: TrayLabels = TrayLabels {
     resume_clipboard: "恢复剪贴板记录",
     dark_mode: "切换深色模式",
     settings: "偏好设置…",
+    update: "检查更新…",
+    about: "关于 Fasty",
+    recent: "最近使用",
+    recent_empty: "暂无最近使用",
     restart: "重新启动",
     quit: "退出 Fasty",
     tooltip: "Fasty",
@@ -74,6 +94,10 @@ const LABELS_EN: TrayLabels = TrayLabels {
     resume_clipboard: "Resume Clipboard Recording",
     dark_mode: "Toggle Dark Mode",
     settings: "Preferences…",
+    update: "Check for Updates…",
+    about: "About Fasty",
+    recent: "Recent",
+    recent_empty: "No recent items",
     restart: "Restart",
     quit: "Quit Fasty",
     tooltip: "Fasty",
@@ -145,6 +169,63 @@ fn toggle_clipboard_recording(app: &tauri::AppHandle) {
     }
 }
 
+/// 唤起主窗口并导航到设置页（payload 形如 `settings` / `settings:about`）
+fn open_settings_tab(app: &tauri::AppHandle, payload: &str) {
+    show_window(app);
+    let _ = app.emit_to("launcher", "navigate", payload);
+}
+
+/// 读取最近使用的插件条目（仅取插件类，最多 MAX_TRAY_RECENT 条，按插件去重）
+fn recent_plugin_items() -> Vec<SearchItem> {
+    let raw = settings_service::get_setting("recent_usage").unwrap_or_default();
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    let items: Vec<SearchItem> = match serde_json::from_str(&raw) {
+        Ok(items) => items,
+        Err(e) => {
+            log::warn!("解析最近使用记录失败: {e}");
+            return Vec::new();
+        }
+    };
+    let mut seen = std::collections::HashSet::new();
+    items
+        .into_iter()
+        .filter(|item| item.item_type == "plugin")
+        .filter(|item| match item.plugin_id.as_deref() {
+            Some(pid) => seen.insert(pid.to_string()),
+            None => false,
+        })
+        .take(MAX_TRAY_RECENT)
+        .collect()
+}
+
+/// 重建「最近使用」子菜单内容
+fn refresh_recent_menu(app: &tauri::AppHandle, submenu: &Submenu<tauri::Wry>) {
+    if let Ok(old_items) = submenu.items() {
+        for item in old_items {
+            let _ = submenu.remove(&item);
+        }
+    }
+    let recents = recent_plugin_items();
+    if recents.is_empty() {
+        if let Ok(empty) = MenuItem::with_id(app, ID_RECENT_EMPTY, labels().recent_empty, false, None::<&str>) {
+            let _ = submenu.append(&empty);
+        }
+        return;
+    }
+    for item in recents {
+        let Some(pid) = item.plugin_id.as_deref() else { continue };
+        let id = format!("{RECENT_PREFIX}{pid}");
+        match MenuItem::with_id(app, id, &item.title, true, None::<&str>) {
+            Ok(entry) => {
+                let _ = submenu.append(&entry);
+            }
+            Err(e) => log::warn!("创建最近使用菜单项失败: {e}"),
+        }
+    }
+}
+
 /// 处理托盘菜单点击
 fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
     log::info!("托盘菜单点击: {id}");
@@ -156,9 +237,17 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
         ID_SHOT_WINDOW => shortcut_service::execute_main_hide(app, "screenshot", "window"),
         ID_PAUSE_CLIPBOARD => toggle_clipboard_recording(app),
         ID_DARK_MODE => shortcut_service::execute_main_hide(app, "theme-switch", "toggle"),
-        ID_SETTINGS => {
+        ID_SETTINGS => open_settings_tab(app, "settings"),
+        ID_ABOUT => open_settings_tab(app, "settings:about"),
+        ID_UPDATE => {
+            if let Err(e) = app.opener().open_url(RELEASES_URL, None::<&str>) {
+                log::warn!("打开更新页失败: {e}");
+            }
+        }
+        other if other.starts_with(RECENT_PREFIX) => {
+            let plugin_id = &other[RECENT_PREFIX.len()..];
             show_window(app);
-            let _ = app.emit_to("launcher", "navigate", "settings");
+            let _ = app.emit_to("launcher", "navigate", format!("plugin:{plugin_id}"));
         }
         ID_RESTART => {
             remove_tray(app);
@@ -172,27 +261,39 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
     }
 }
 
-/// 监听前端广播的设置变更，让托盘的「剪贴板记录」状态与设置页保持一致
-fn watch_clipboard_setting(app: &tauri::App, item: MenuItem<tauri::Wry>) {
+/// 监听前端广播的设置变更：同步托盘的「剪贴板记录」状态，并在最近使用变化时刷新子菜单
+fn watch_settings(app: &tauri::App, pause_item: MenuItem<tauri::Wry>, recent_menu: Submenu<tauri::Wry>) {
     let handle = app.handle().clone();
     app.listen("setting-changed", move |event| {
         let Ok(value) = serde_json::from_str::<serde_json::Value>(event.payload()) else {
             return;
         };
-        if value.get("key").and_then(|k| k.as_str()) != Some("clipboard_enabled") {
-            return;
+        match value.get("key").and_then(|k| k.as_str()) {
+            Some("clipboard_enabled") => {
+                let enabled = value.get("value").and_then(|v| v.as_str()) == Some("true");
+                apply_clipboard_state(&handle, &pause_item, enabled);
+            }
+            Some("recent_usage") => refresh_recent_menu(&handle, &recent_menu),
+            _ => {}
         }
-        let enabled = value.get("value").and_then(|v| v.as_str()) == Some("true");
-        apply_clipboard_state(&handle, &item, enabled);
     });
 }
 
-/// 构建托盘菜单，同时返回「剪贴板记录」菜单项（用于后续状态同步）
+/// 构建结果：菜单本体 + 需要后续动态更新的菜单项
+struct TrayMenu {
+    menu: Menu<tauri::Wry>,
+    pause_item: MenuItem<tauri::Wry>,
+    recent_menu: Submenu<tauri::Wry>,
+}
+
+/// 构建托盘菜单，同时返回需要动态更新的菜单项（剪贴板开关、最近使用）
 fn build_menu(
     app: &tauri::App,
     text: &TrayLabels,
-) -> Result<(Menu<tauri::Wry>, MenuItem<tauri::Wry>), Box<dyn std::error::Error>> {
+) -> Result<TrayMenu, Box<dyn std::error::Error>> {
     let show = MenuItem::with_id(app, ID_SHOW, text.show, true, None::<&str>)?;
+    let recent_menu = Submenu::with_items(app, text.recent, true, &[])?;
+    refresh_recent_menu(app.handle(), &recent_menu);
     let clipboard = MenuItem::with_id(app, ID_CLIPBOARD, text.clipboard, true, None::<&str>)?;
     let shot_area = MenuItem::with_id(app, ID_SHOT_AREA, text.shot_area, true, None::<&str>)?;
     let shot_full = MenuItem::with_id(app, ID_SHOT_FULL, text.shot_full, true, None::<&str>)?;
@@ -211,6 +312,8 @@ fn build_menu(
     let pause = MenuItem::with_id(app, ID_PAUSE_CLIPBOARD, pause_text, true, None::<&str>)?;
     let dark = MenuItem::with_id(app, ID_DARK_MODE, text.dark_mode, true, None::<&str>)?;
     let settings = MenuItem::with_id(app, ID_SETTINGS, text.settings, true, None::<&str>)?;
+    let update = MenuItem::with_id(app, ID_UPDATE, text.update, true, None::<&str>)?;
+    let about = MenuItem::with_id(app, ID_ABOUT, text.about, true, None::<&str>)?;
     let restart = MenuItem::with_id(app, ID_RESTART, text.restart, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, ID_QUIT, text.quit, true, None::<&str>)?;
     let sep_top = PredefinedMenuItem::separator(app)?;
@@ -221,6 +324,7 @@ fn build_menu(
         app,
         &[
             &show,
+            &recent_menu,
             &clipboard,
             &screenshot,
             &sep_top,
@@ -228,12 +332,18 @@ fn build_menu(
             &dark,
             &sep_mid,
             &settings,
+            &update,
+            &about,
             &sep_bottom,
             &restart,
             &quit,
         ],
     )?;
-    Ok((menu, pause))
+    Ok(TrayMenu {
+        menu,
+        pause_item: pause,
+        recent_menu,
+    })
 }
 
 /// 初始化系统托盘（含截图、剪贴板、深色模式、重启、退出菜单）
@@ -250,7 +360,7 @@ pub(crate) fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Err
             .ok_or("缺少托盘图标与默认窗口图标，无法创建系统托盘")?,
     };
 
-    let (menu, pause_item) = build_menu(app, text)?;
+    let TrayMenu { menu, pause_item, recent_menu } = build_menu(app, text)?;
 
     // with_id 注册到 App 管理器；退出时必须 remove_tray_by_id，否则 macOS 上易残留幽灵图标
     let _tray = TrayIconBuilder::with_id(TRAY_ID)
@@ -272,6 +382,6 @@ pub(crate) fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Err
         })
         .build(app)?;
 
-    watch_clipboard_setting(app, pause_item);
+    watch_settings(app, pause_item, recent_menu);
     Ok(())
 }

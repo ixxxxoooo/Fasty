@@ -1,11 +1,11 @@
 <!-- @author ixxxxoooo -->
 <!-- 超级面板 Dock 工作台（常用工具/最近/剪贴板） -->
 <script setup lang="ts">
-import type { Component } from 'vue';
 import { ChevronRight, ClipboardList, Copy } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 import { usePluginsStore } from '@/stores/plugins';
-import { getPluginIconComponent } from '@/utils/pluginIcons';
+import { resolvePluginIconName } from '@/views/super-panel/superPanelDockUtils';
 
 /** 空白桌面态：最近使用条目 */
 export interface RecentUsageItem {
@@ -21,7 +21,8 @@ export interface RecentUsageItem {
 export interface QuickToolItem {
   id: string
   name: string
-  iconComponent: Component
+  /** lucide 图标名 */
+  icon: string
   action: () => void | Promise<void>
 }
 
@@ -42,16 +43,9 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const pluginsStore = usePluginsStore();
 
-/** 解析最近使用条目的图标组件 */
-function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
-  if (pluginId) {
-    const plugin = pluginsStore.plugins.find(p => p.id === pluginId);
-    if (plugin?.icon)
-      return getPluginIconComponent(plugin.icon);
-    if (plugin?.features?.[0]?.icon)
-      return getPluginIconComponent(plugin.features[0].icon);
-  }
-  return getPluginIconComponent(fallbackIcon || 'puzzle');
+/** 解析最近使用条目的图标名 */
+function recentIconName(item: RecentUsageItem): string {
+  return resolvePluginIconName(pluginsStore.plugins, item.plugin_id || item.id, item.icon);
 }
 </script>
 
@@ -62,9 +56,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
     </div>
     <div class="sp-grid-tools">
       <button v-for="tool in quickTools" :key="tool.id" class="sp-tool-card" @click="tool.action()">
-        <div class="sp-tool-icon">
-          <component :is="tool.iconComponent" :size="18" />
-        </div>
+        <PluginIcon :icon="tool.icon" :plugin-id="tool.id" :size="34" />
         <span class="sp-tool-name">{{ tool.name }}</span>
       </button>
     </div>
@@ -76,7 +68,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
     </div>
     <div class="sp-recent-list">
       <button v-for="item in recentPlugins" :key="item.id" class="sp-recent-row" @click="emit('recentClick', item)">
-        <component :is="resolvePluginIcon(item.plugin_id || item.id, item.icon)" :size="14" class="sp-recent-icon" />
+        <PluginIcon :icon="recentIconName(item)" :plugin-id="item.plugin_id || item.id" :size="22" />
         <span class="sp-recent-name">{{ item.title }}</span>
         <span v-if="item.subtitle && item.item_type === 'app'" class="sp-recent-sub">{{
           item.subtitle.split('/').pop() || item.subtitle
@@ -149,16 +141,6 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   transform: translateY(-2px);
   box-shadow: 0 4px 10px var(--color-fill-hover);
 }
-.sp-tool-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .sp-tool-name {
   font-size: var(--text-xs);
   font-weight: 500;
@@ -188,9 +170,6 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 }
 .sp-recent-row:hover {
   background: var(--color-fill-hover);
-}
-.sp-recent-icon {
-  color: var(--color-text-muted);
 }
 .sp-recent-name {
   font-size: var(--text-sm);

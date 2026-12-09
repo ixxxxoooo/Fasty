@@ -7,7 +7,8 @@ use crate::storage::database;
 /// 默认设置项
 const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("theme", "system"),
-    // 外观：插件图标风格（minimal/vivid/native）与动画档位（off/subtle/rich）
+    // 外观：设计方向（native/minimal/vivid）、插件图标风格（minimal/vivid/native）、动画档位（off/subtle/rich）
+    ("design", "native"),
     ("icon_style", "minimal"),
     ("motion", "rich"),
     ("language", "zh-CN"),
