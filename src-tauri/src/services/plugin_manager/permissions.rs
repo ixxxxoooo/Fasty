@@ -1,6 +1,7 @@
 // @author ygw
 //! 插件权限检查与全局初始化
 
+use crate::services::lock_util::LockRecover;
 use super::get_plugin_manager;
 use crate::models::PluginManifest;
 use crate::services::search_engine::{get_search_engine, register_settings_item};
@@ -14,7 +15,7 @@ use crate::services::search_engine::{get_search_engine, register_settings_item};
 /// 启用且已安装返回 true
 pub fn is_plugin_active(id: &str) -> bool {
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     pm.get_plugin_list()
         .iter()
         .any(|p| p.manifest.id == id && p.enabled && p.installed)
@@ -35,7 +36,7 @@ pub fn is_plugin_active(id: &str) -> bool {
 /// true 表示插件拥有该权限
 pub fn check_plugin_permission(plugin_id: &str, permission: &str) -> bool {
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     let plugin = match pm.plugins.iter().find(|p| p.manifest.id == plugin_id) {
         Some(p) => p,
         None => return false,
@@ -68,7 +69,7 @@ pub fn check_plugin_permission(plugin_id: &str, permission: &str) -> bool {
 pub fn init_plugin_manager() {
     log::info!("开始初始化插件管理器并注册搜索索引");
     let pm = get_plugin_manager();
-    let mut pm = pm.lock().expect("插件管理器锁被污染");
+    let mut pm = pm.lock_or_recover();
     pm.init();
 
     // 注册设置项到搜索引擎

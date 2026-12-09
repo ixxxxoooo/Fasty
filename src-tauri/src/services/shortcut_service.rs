@@ -3,6 +3,7 @@
 //! 支持：唤起 Launcher（可自定义）+ 插件命令快捷键（可自定义）
 //! 所有快捷键注册后全局生效，并持久化到数据库
 
+use crate::services::lock_util::LockRecover;
 use crate::models::PluginShortcut;
 use crate::services::{plugin_manager, settings_service};
 use crate::storage::database;
@@ -384,7 +385,7 @@ fn register_shortcut(
 
     // 冲突检测：同一快捷键已被其他操作占用时报错
     {
-        let reg = registry().lock().unwrap();
+        let reg = registry().lock_or_recover();
         if let Some(existing) = reg.owners.get(&canonical) {
             if existing != &owner {
                 return Err(format!("快捷键 {shortcut} 已被其他操作使用"));
@@ -394,7 +395,7 @@ fn register_shortcut(
 
     // 已注册（同一归属）时先卸载再注册，避免重复注册报错
     let is_registered = {
-        let reg = registry().lock().unwrap();
+        let reg = registry().lock_or_recover();
         reg.owners.contains_key(&canonical)
     };
     if is_registered {
@@ -424,7 +425,7 @@ fn register_shortcut(
         })
         .map_err(|e| format!("注册全局快捷键失败：{e}"))?;
 
-    registry().lock().unwrap().owners.insert(canonical.clone(), owner);
+    registry().lock_or_recover().owners.insert(canonical.clone(), owner);
     Ok(canonical)
 }
 
@@ -432,7 +433,7 @@ fn register_shortcut(
 fn unregister_shortcut(app: &AppHandle, shortcut: &str) {
     if let Ok(canonical) = normalize_shortcut(shortcut) {
         let _ = app.global_shortcut().unregister(canonical.as_str());
-        registry().lock().unwrap().owners.remove(&canonical);
+        registry().lock_or_recover().owners.remove(&canonical);
     }
 }
 
@@ -492,7 +493,7 @@ pub fn set_launcher_shortcut(app: &AppHandle, shortcut: &str) -> Result<String, 
 
     // 不允许与插件快捷键冲突
     {
-        let reg = registry().lock().unwrap();
+        let reg = registry().lock_or_recover();
         if let Some(existing) = reg.owners.get(&canonical) {
             if existing != &ShortcutOwner::LauncherToggle {
                 return Err(format!("快捷键 {shortcut} 已被插件快捷键占用"));
@@ -535,7 +536,7 @@ pub fn set_plugin_shortcut(
     // 预检冲突：新快捷键已被其它操作占用时直接报错，避免误删旧快捷键
     if !shortcut.trim().is_empty() {
         let canonical = normalize_shortcut(shortcut)?;
-        let reg = registry().lock().unwrap();
+        let reg = registry().lock_or_recover();
         if let Some(existing) = reg.owners.get(&canonical) {
             if existing != &owner {
                 return Err(format!("快捷键 {shortcut} 已被其他操作使用"));
@@ -635,7 +636,7 @@ pub fn trigger_super_panel_v2(app: &AppHandle) {
 
         // 4. 收集匹配结果
         let pm = crate::services::plugin_manager::get_plugin_manager();
-        let pm = pm.lock().expect("插件管理器锁被污染");
+        let pm = pm.lock_or_recover();
 
         let mut results = Vec::new();
 

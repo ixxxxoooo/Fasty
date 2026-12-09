@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! HTTP 请求 + 进程执行 API — 为插件提供网络和命令执行能力
 
+use crate::services::command_guard::validate_command;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -133,6 +134,7 @@ pub async fn exec_command(
     plugin_id: Option<String>,
 ) -> Result<CommandResult, String> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
+    validate_command(plugin_id.as_deref(), &cmd, &args)?;
     tauri::async_runtime::spawn_blocking(move || run_exec_command(cmd, args))
         .await
         .map_err(|e| format!("命令执行任务失败: {e}"))?
@@ -151,6 +153,7 @@ pub async fn spawn_process(
     plugin_id: Option<String>,
 ) -> Result<u32, String> {
     require_permission(plugin_id.as_deref(), "shell.execute")?;
+    validate_command(plugin_id.as_deref(), &cmd, &args)?;
     tauri::async_runtime::spawn_blocking(move || {
         let child = std::process::Command::new(&cmd)
             .args(&args)

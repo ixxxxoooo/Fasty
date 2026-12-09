@@ -5,6 +5,7 @@
 //! WAL 模式天然支持 1 Writer + N Reader 并发；写锁仅在写入时持有，
 //! 读查询从只读连接池获取，互不阻塞。
 
+use crate::services::lock_util::LockRecover;
 use rusqlite::{Connection, OpenFlags, Result as SqliteResult, Row};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -340,14 +341,14 @@ fn get_read_connection() -> &'static Mutex<Connection> {
 /// 执行写操作 SQL
 pub fn execute(sql: &str, params: &[&dyn rusqlite::ToSql]) -> SqliteResult<usize> {
     let conn = get_connection();
-    let conn = conn.lock().expect("写连接锁被污染");
+    let conn = conn.lock_or_recover();
     conn.execute(sql, params)
 }
 
 /// 批量执行多条写操作（在同一事务中），减少 I/O 开销
 pub fn execute_batch_ops(ops: &[(&str, &[&dyn rusqlite::ToSql])]) -> SqliteResult<()> {
     let conn = get_connection();
-    let conn = conn.lock().expect("写连接锁被污染");
+    let conn = conn.lock_or_recover();
     let tx = conn.unchecked_transaction()?;
     for (sql, params) in ops {
         tx.execute(sql, *params)?;
@@ -366,7 +367,7 @@ pub fn with_transaction<T>(
     f: impl FnOnce(&rusqlite::Transaction<'_>) -> SqliteResult<T>,
 ) -> SqliteResult<T> {
     let conn = get_connection();
-    let mut conn = conn.lock().expect("写连接锁被污染");
+    let mut conn = conn.lock_or_recover();
     let tx = conn.transaction()?;
     match f(&tx) {
         Ok(value) => {
@@ -388,7 +389,7 @@ where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,
 {
     let conn = get_read_connection();
-    let conn = conn.lock().expect("只读连接锁被污染");
+    let conn = conn.lock_or_recover();
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map(params, map_row)?;
     rows.collect()
@@ -400,7 +401,7 @@ where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,
 {
     let conn = get_read_connection();
-    let conn = conn.lock().expect("只读连接锁被污染");
+    let conn = conn.lock_or_recover();
     let mut stmt = conn.prepare(sql)?;
     let mut rows = stmt.query_map(params, &mut map_row)?;
     match rows.next() {
@@ -418,7 +419,7 @@ where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,
 {
     let conn = get_connection();
-    let conn = conn.lock().expect("写连接锁被污染");
+    let conn = conn.lock_or_recover();
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map(params, map_row)?;
     rows.collect()
@@ -431,7 +432,7 @@ where
     F: FnMut(&Row<'_>) -> SqliteResult<T>,
 {
     let conn = get_connection();
-    let conn = conn.lock().expect("写连接锁被污染");
+    let conn = conn.lock_or_recover();
     let mut stmt = conn.prepare(sql)?;
     let mut rows = stmt.query_map(params, &mut map_row)?;
     match rows.next() {

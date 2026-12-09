@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 文件系统 API — 为插件提供文件读写能力
 
+use crate::services::path_guard::{guard_path, AccessKind};
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,7 @@ pub struct DirEntry {
 #[tauri::command]
 pub async fn read_file(path: String, plugin_id: Option<String>) -> Result<String, String> {
     require_permission(plugin_id.as_deref(), "fs.read")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Read)?;
     tauri::async_runtime::spawn_blocking(move || {
         std::fs::read_to_string(&path).map_err(|e| format!("读取文件失败: {e}"))
     })
@@ -50,6 +52,7 @@ pub async fn write_file(
     plugin_id: Option<String>,
 ) -> Result<(), String> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Write)?;
     tauri::async_runtime::spawn_blocking(move || {
         std::fs::write(&path, content).map_err(|e| format!("写入文件失败: {e}"))
     })
@@ -61,6 +64,7 @@ pub async fn write_file(
 #[tauri::command]
 pub async fn read_dir(path: String, plugin_id: Option<String>) -> Result<Vec<DirEntry>, String> {
     require_permission(plugin_id.as_deref(), "fs.read")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Read)?;
     tauri::async_runtime::spawn_blocking(move || {
         let entries = std::fs::read_dir(&path).map_err(|e| format!("读取目录失败: {e}"))?;
         let mut result = Vec::new();
@@ -85,6 +89,7 @@ pub async fn read_dir(path: String, plugin_id: Option<String>) -> Result<Vec<Dir
 #[tauri::command]
 pub async fn file_exists(path: String, plugin_id: Option<String>) -> Result<bool, String> {
     require_permission(plugin_id.as_deref(), "fs.read")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Read)?;
     Ok(std::path::Path::new(&path).exists())
 }
 
@@ -95,6 +100,7 @@ pub async fn file_metadata(
     plugin_id: Option<String>,
 ) -> Result<FileMetadata, String> {
     require_permission(plugin_id.as_deref(), "fs.read")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Read)?;
     tauri::async_runtime::spawn_blocking(move || {
         let metadata = std::fs::metadata(&path).map_err(|e| format!("获取文件元数据失败: {e}"))?;
         let modified = metadata.modified().ok().and_then(|t| {
@@ -130,6 +136,8 @@ pub async fn fs_rename(
     plugin_id: Option<String>,
 ) -> Result<(), String> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
+    let from = guard_path(plugin_id.as_deref(), &from, AccessKind::Write)?;
+    let to = guard_path(plugin_id.as_deref(), &to, AccessKind::Write)?;
     tauri::async_runtime::spawn_blocking(move || {
         std::fs::rename(&from, &to).map_err(|e| format!("重命名失败: {e}"))
     })
@@ -147,6 +155,8 @@ pub async fn fs_copy(
     plugin_id: Option<String>,
 ) -> Result<u64, String> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
+    let from = guard_path(plugin_id.as_deref(), &from, AccessKind::Read)?;
+    let to = guard_path(plugin_id.as_deref(), &to, AccessKind::Write)?;
     tauri::async_runtime::spawn_blocking(move || {
         std::fs::copy(&from, &to).map_err(|e| format!("复制文件失败: {e}"))
     })
@@ -160,6 +170,7 @@ pub async fn fs_copy(
 #[tauri::command]
 pub async fn fs_delete(path: String, plugin_id: Option<String>) -> Result<(), String> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Write)?;
     tauri::async_runtime::spawn_blocking(move || {
         let p = std::path::Path::new(&path);
         if p.is_dir() {
@@ -182,6 +193,7 @@ pub async fn fs_mkdir(
     plugin_id: Option<String>,
 ) -> Result<(), String> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Write)?;
     tauri::async_runtime::spawn_blocking(move || {
         if recursive.unwrap_or(true) {
             std::fs::create_dir_all(&path).map_err(|e| format!("创建目录失败: {e}"))
@@ -203,6 +215,7 @@ pub async fn fs_write_binary(
     plugin_id: Option<String>,
 ) -> Result<(), String> {
     require_permission(plugin_id.as_deref(), "fs.write")?;
+    let path = guard_path(plugin_id.as_deref(), &path, AccessKind::Write)?;
     tauri::async_runtime::spawn_blocking(move || {
         use base64::Engine;
         let bytes = base64::engine::general_purpose::STANDARD

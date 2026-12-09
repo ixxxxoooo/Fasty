@@ -6,6 +6,7 @@
 //! - SQLite 仅存文件路径与元数据，避免 base64 膨胀塞库
 //! - 用指纹去重，同一剪贴板内容只处理一次（含跳过场景）
 
+use crate::services::lock_util::LockRecover;
 use crate::models::ClipboardEntry;
 use crate::storage::database;
 use log::{debug, error, info, warn};
@@ -121,7 +122,7 @@ fn image_fingerprint(img: &arboard::ImageData) -> String {
 
 /// 若指纹与上次相同则返回 true；否则更新并返回 false
 fn is_duplicate_and_mark(fingerprint: &str) -> bool {
-    let mut last = last_fingerprint().lock().unwrap();
+    let mut last = last_fingerprint().lock_or_recover();
     if *last == fingerprint {
         return true;
     }
@@ -223,14 +224,14 @@ pub fn start_monitor() {
                 };
 
                 {
-                    let last = last_poll_text_hash().lock().unwrap();
+                    let last = last_poll_text_hash().lock_or_recover();
                     if *last == poll_hash {
                         poll_interval_ms = backoff_poll_interval(poll_interval_ms);
                         thread::sleep(Duration::from_millis(poll_interval_ms));
                         continue;
                     }
                 }
-                *last_poll_text_hash().lock().unwrap() = poll_hash;
+                *last_poll_text_hash().lock_or_recover() = poll_hash;
                 poll_interval_ms = POLL_INTERVALS[0];
             }
 
@@ -808,7 +809,7 @@ mod tests {
     fn test_duplicate_mark() {
         let fp = "test-fp-unique-xyz";
         // 重置
-        *last_fingerprint().lock().unwrap() = String::new();
+        *last_fingerprint().lock_or_recover() = String::new();
         assert!(!is_duplicate_and_mark(fp));
         assert!(is_duplicate_and_mark(fp));
     }

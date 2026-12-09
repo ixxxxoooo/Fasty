@@ -4,6 +4,7 @@
 //! 允许插件注册后台定时任务，在应用生命周期内持续运行。
 //! 后台任务通过 Tauri 事件系统与前端插件通信。
 
+use crate::services::lock_util::LockRecover;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -186,12 +187,12 @@ pub fn get_worker_manager() -> &'static Mutex<BackgroundWorkerManager> {
 /// 初始化后台任务管理器
 pub fn init_background_workers(handle: tauri::AppHandle) {
     let mgr = get_worker_manager();
-    let mut mgr = mgr.lock().expect("后台任务管理器锁被污染");
+    let mut mgr = mgr.lock_or_recover();
     mgr.set_app_handle(handle);
 
     // 从插件配置中加载 background 配置并启动
     let pm = crate::services::plugin_manager::get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     for plugin in pm.get_plugin_list() {
         if !plugin.enabled || !plugin.installed {
             continue;

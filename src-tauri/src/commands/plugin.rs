@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 插件管理相关 Tauri 命令
 
+use crate::services::lock_util::LockRecover;
 use crate::models::{
     ActiveWindowInfo, BackgroundTaskInfo, ContentMatchResult, PluginInfo, PluginListItem, SearchItem,
 };
@@ -19,7 +20,7 @@ pub async fn get_plugins() -> Vec<PluginInfo> {
         // 等待异步启动完成，避免返回空列表导致前端白屏
         wait_plugin_manager_ready(5000);
         let pm = get_plugin_manager();
-        let pm = pm.lock().expect("插件管理器锁被污染");
+        let pm = pm.lock_or_recover();
         pm.get_plugin_list()
     })
     .await
@@ -32,7 +33,7 @@ pub async fn get_plugins_lite() -> Vec<PluginListItem> {
     tokio::task::spawn_blocking(|| {
         wait_plugin_manager_ready(5000);
         let pm = get_plugin_manager();
-        let pm = pm.lock().expect("插件管理器锁被污染");
+        let pm = pm.lock_or_recover();
         pm.get_plugin_list_lite()
     })
     .await
@@ -54,7 +55,7 @@ pub async fn get_default_plugin_items() -> Vec<SearchItem> {
         // 原先仅等 120ms，冷启动/分离窗竞态下常返回空，前端只剩「最近使用」+ 大片空白。
         wait_plugin_manager_ready(5000);
         let pm = get_plugin_manager();
-        let pm = pm.lock().expect("插件管理器锁被污染");
+        let pm = pm.lock_or_recover();
         let mut items = Vec::new();
         for plugin in &pm.plugins {
             if !plugin.enabled || !plugin.installed || !plugin.builtin {
@@ -93,7 +94,7 @@ pub fn get_recent_usage() -> Vec<SearchItem> {
     }
 
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     items
         .into_iter()
         .filter(|item| match item.plugin_id.as_deref() {
@@ -174,7 +175,7 @@ pub fn reinstall_plugin(id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn match_content(text: String) -> Option<String> {
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     pm.match_content(&text)
 }
 
@@ -308,7 +309,7 @@ pub fn get_plugin_base_path(plugin_id: String) -> Result<String, String> {
 pub async fn match_content_all(text: String) -> Vec<ContentMatchResult> {
     tokio::task::spawn_blocking(move || {
         let pm = get_plugin_manager();
-        let pm = pm.lock().expect("插件管理器锁被污染");
+        let pm = pm.lock_or_recover();
         pm.match_content_all(&text)
     })
     .await
@@ -325,7 +326,7 @@ pub async fn match_content_all(text: String) -> Vec<ContentMatchResult> {
 #[tauri::command]
 pub fn match_files(paths: Vec<String>) -> Vec<ContentMatchResult> {
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     pm.match_files(&paths)
 }
 
@@ -336,7 +337,7 @@ pub fn match_files(paths: Vec<String>) -> Vec<ContentMatchResult> {
 #[tauri::command]
 pub fn match_image() -> Vec<ContentMatchResult> {
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     pm.match_image()
 }
 
@@ -354,7 +355,7 @@ pub fn match_active_window() -> Vec<ContentMatchResult> {
         }
     };
     let pm = get_plugin_manager();
-    let pm = pm.lock().expect("插件管理器锁被污染");
+    let pm = pm.lock_or_recover();
     pm.match_window(&window_info)
 }
 
@@ -417,7 +418,7 @@ pub fn stop_background_tasks(plugin_id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn list_background_tasks() -> Vec<BackgroundTaskInfo> {
     let mgr = crate::services::background_worker::get_worker_manager();
-    let mgr = mgr.lock().expect("后台任务管理器锁被污染");
+    let mgr = mgr.lock_or_recover();
     mgr.list_tasks()
 }
 

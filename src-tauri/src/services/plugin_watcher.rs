@@ -4,6 +4,7 @@
 //! 监听 `~/.fasty/plugins/` 目录变化，当插件文件（plugin.json、资源等）
 //! 被创建、修改或删除时，增量 rescan 受影响的插件并通知前端刷新。
 
+use crate::services::lock_util::LockRecover;
 use crate::services::plugin_manager::{get_plugin_manager, PluginManager};
 use crate::services::search_engine::get_search_engine;
 use log::{error, info, warn};
@@ -141,7 +142,7 @@ fn rescan_single_plugin(plugin_id: &str) -> Result<(), String> {
 
     // 更新插件管理器
     let pm = get_plugin_manager();
-    let mut pm = pm.lock().expect("插件管理器锁被污染");
+    let mut pm = pm.lock_or_recover();
 
     // 检查是否已存在
     if let Some(existing) = pm.plugins.iter_mut().find(|p| p.manifest.id == plugin_id) {

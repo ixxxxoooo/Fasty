@@ -2,6 +2,7 @@
 //! 内置浏览器窗口 API — Fasty Browser 官方能力
 //! 支持独立 Webview 窗口创建、尺寸记忆、OAuth 弹窗代理、置顶管理与 JavaScript 执行
 
+use crate::services::lock_util::LockRecover;
 use crate::services::permission_guard::require_permission;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -138,7 +139,7 @@ pub async fn browser_open(
         }
         if opts.always_on_top.unwrap_or(false) {
             let _ = existing_win.set_always_on_top(true);
-            BROWSER_PINNED.lock().unwrap().insert(window_id.clone(), true);
+            BROWSER_PINNED.lock_or_recover().insert(window_id.clone(), true);
         }
         return Ok(window_id);
     }
@@ -180,7 +181,7 @@ pub async fn browser_open(
             let action_clean = action.split('?').next().unwrap_or("").trim_end_matches('/');
             match action_clean {
                 "pin" => {
-                    let mut pinned_map = BROWSER_PINNED.lock().unwrap();
+                    let mut pinned_map = BROWSER_PINNED.lock_or_recover();
                     let current = *pinned_map.get(&win_id_nav).unwrap_or(&false);
                     let new_val = !current;
                     pinned_map.insert(win_id_nav.clone(), new_val);
@@ -284,8 +285,7 @@ pub async fn browser_open(
         let _ = webview.set_always_on_top(true);
     }
     BROWSER_PINNED
-        .lock()
-        .unwrap()
+        .lock_or_recover()
         .insert(window_id.clone(), initial_pinned);
 
     // 关闭保活 + 尺寸变更事件（供前端按窗口记忆宽高）
@@ -320,8 +320,7 @@ pub async fn browser_open(
     }
 
     BROWSER_WINDOWS
-        .lock()
-        .unwrap()
+        .lock_or_recover()
         .insert(window_id.clone(), url.clone());
 
     Ok(window_id)
@@ -345,8 +344,8 @@ pub async fn browser_navigate(
 
 /// 清理浏览器窗口注册表（关闭或销毁后调用）
 fn cleanup_browser_registry(id: &str) {
-    BROWSER_WINDOWS.lock().unwrap().remove(id);
-    BROWSER_PINNED.lock().unwrap().remove(id);
+    BROWSER_WINDOWS.lock_or_recover().remove(id);
+    BROWSER_PINNED.lock_or_recover().remove(id);
 }
 
 /// 强制销毁浏览器窗口（绕过 hide_on_close，供性能监控等管理入口使用）
@@ -430,8 +429,7 @@ pub fn browser_hide(id: String, app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn browser_list() -> Vec<BrowserInfo> {
     BROWSER_WINDOWS
-        .lock()
-        .unwrap()
+        .lock_or_recover()
         .iter()
         .map(|(id, url)| BrowserInfo {
             id: id.clone(),
@@ -453,7 +451,7 @@ pub fn browser_set_always_on_top(
     window
         .set_always_on_top(flag)
         .map_err(|e| format!("设置置顶失败: {e}"))?;
-    BROWSER_PINNED.lock().unwrap().insert(id, flag);
+    BROWSER_PINNED.lock_or_recover().insert(id, flag);
     let _ = window.eval(&format!(
         "window.__fasty_set_pinned && window.__fasty_set_pinned({});",
         flag

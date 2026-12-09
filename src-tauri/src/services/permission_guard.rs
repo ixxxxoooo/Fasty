@@ -32,6 +32,7 @@ pub fn require_permission(plugin_id: Option<&str>, permission: &str) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::lock_util::LockRecover;
     use crate::services::plugin_manager::get_plugin_manager;
     use crate::storage::database::ensure_test_db;
 
@@ -39,7 +40,7 @@ mod tests {
     fn init_test_plugin_manager() {
         ensure_test_db();
         let pm = get_plugin_manager();
-        let mut pm = pm.lock().expect("插件管理器锁被污染");
+        let mut pm = pm.lock_or_recover();
         pm.init();
     }
 

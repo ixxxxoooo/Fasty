@@ -4,6 +4,7 @@
 //! 预编译 regex 缓存，避免每次匹配都重新编译正则表达式。
 //! 支持 regex / over / img / files / window 五种匹配类型。
 
+use crate::services::lock_util::LockRecover;
 use crate::models::CmdMatcher;
 use regex::Regex;
 use std::collections::HashMap;
@@ -21,7 +22,7 @@ static REGEX_CACHE: OnceLock<Mutex<HashMap<String, Option<Regex>>>> = OnceLock::
 /// 编译成功返回 Some(Regex)，失败返回 None（已缓存失败结果，避免重复编译）
 fn get_cached_regex(pattern: &str) -> Option<Regex> {
     let cache = REGEX_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut cache = cache.lock().expect("regex 缓存锁被污染");
+    let mut cache = cache.lock_or_recover();
 
     if let Some(entry) = cache.get(pattern) {
         return entry.clone();

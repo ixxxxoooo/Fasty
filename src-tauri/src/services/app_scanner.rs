@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! macOS 应用扫描器 — 扫描本地 .app 并注册到搜索引擎
 
+use crate::services::lock_util::LockRecover;
 use crate::models::AppInfo;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -222,7 +223,7 @@ fn get_icon_cache() -> &'static Mutex<HashMap<String, String>> {
 /// 初始化应用扫描（扫描并注册到搜索引擎）
 pub fn init_app_scanner() {
     let scanner = get_app_scanner();
-    let mut scanner = scanner.lock().expect("应用扫描器锁被污染");
+    let mut scanner = scanner.lock_or_recover();
     scanner.scan();
     scanner.register_to_search_engine();
 }

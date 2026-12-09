@@ -368,6 +368,7 @@ pub async fn stream_command(
     plugin_id: Option<String>,
 ) -> Result<String, String> {
     crate::services::permission_guard::require_permission(plugin_id.as_deref(), "shell.execute")?;
+    crate::services::command_guard::validate_command(plugin_id.as_deref(), &cmd, &args)?;
 
     let stream_id = gen_id("cmd");
     let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);

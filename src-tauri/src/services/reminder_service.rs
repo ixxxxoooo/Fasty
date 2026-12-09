@@ -3,6 +3,7 @@
 //!
 //! 系统不解读插件业务数据；只执行已注册的 (plugin_id, reminder_id, fire_at, title, body)。
 
+use crate::services::lock_util::LockRecover;
 use crate::storage::database;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -196,7 +197,7 @@ fn chrono_now_ms() -> i64 {
 /// 启动提醒调度线程（幂等）
 pub fn init_reminder_service(handle: AppHandle) {
     {
-        let mut slot = app_handle_slot().lock().expect("reminder app handle 锁被污染");
+        let mut slot = app_handle_slot().lock_or_recover();
         *slot = Some(handle.clone());
     }
 

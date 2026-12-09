@@ -1,6 +1,7 @@
 // @author ixxxxoooo
 //! 系统监控命令 — 系统信息、进程管理、端口查询、IP 查询
 
+use crate::services::lock_util::LockRecover;
 use log::{debug, error, warn};
 use serde::Serialize;
 use std::process::Command;
@@ -241,7 +242,7 @@ fn resolve_user_name(uid: &Uid) -> String {
             refreshed_at: Instant::now(),
         })
     });
-    let mut guard = cache.lock().unwrap();
+    let mut guard = cache.lock_or_recover();
     if guard.refreshed_at.elapsed() > USERS_TTL {
         guard.users = Users::new_with_refreshed_list();
         guard.refreshed_at = Instant::now();
@@ -255,7 +256,7 @@ fn resolve_user_name(uid: &Uid) -> String {
 
 /// 构建进程列表（在阻塞线程中执行）
 fn build_process_list(sort_by: Option<String>, limit: Option<usize>) -> Vec<ProcessInfo> {
-    let mut sys = process_system().lock().unwrap();
+    let mut sys = process_system().lock_or_recover();
     sys.refresh_processes(ProcessesToUpdate::All, true);
     sys.refresh_cpu_usage();
 
@@ -355,7 +356,7 @@ pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> Result<String,
 
         // 确认目标存在，并发送终止信号
         {
-            let mut sys = process_system().lock().unwrap();
+            let mut sys = process_system().lock_or_recover();
             sys.refresh_processes(ProcessesToUpdate::All, true);
             let Some(process) = sys.process(spid) else {
                 return Err(format!("进程 {pid} 不存在"));
@@ -376,7 +377,7 @@ pub async fn kill_process(pid: u32, plugin_id: Option<String>) -> Result<String,
         // 短暂等待后校验是否真正消失（子进程复活 / 权限不足时仍会存活）
         for attempt in 0..3 {
             std::thread::sleep(Duration::from_millis(120 + attempt * 80));
-            let mut sys = process_system().lock().unwrap();
+            let mut sys = process_system().lock_or_recover();
             sys.refresh_processes(ProcessesToUpdate::All, true);
             if sys.process(spid).is_none() {
                 return Ok(format!("进程 {pid} 已终止"));

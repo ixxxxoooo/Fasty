@@ -7,6 +7,7 @@ mod models;
 mod services;
 mod storage;
 
+use crate::services::lock_util::LockRecover;
 use commands::app::{get_app_icon, list_apps, open_app, refresh_apps};
 use commands::clipboard::{
     add_clipboard_entry, clear_clipboard_history, clipboard_read_image,
@@ -459,7 +460,7 @@ pub fn run() {
                 if !auto_start_ids.is_empty() {
                     info!("自启动插件: {:?}", auto_start_ids);
                     let mgr = services::background_worker::get_worker_manager();
-                    let mut mgr = mgr.lock().expect("后台任务管理器锁被污染");
+                    let mut mgr = mgr.lock_or_recover();
                     for plugin_id in &auto_start_ids {
                         mgr.start_plugin_tasks(plugin_id);
                     }
