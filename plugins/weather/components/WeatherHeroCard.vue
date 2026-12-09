@@ -52,7 +52,7 @@ const { t } = useI18n();
 <style scoped>
 .hero-card {
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-lg, 12px);
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
   transition:
@@ -89,12 +89,12 @@ const { t } = useI18n();
   align-items: center;
   gap: 6px;
   margin-top: 8px;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-secondary);
 }
 .hero-desc {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--color-text-primary);
 }
 .hero-dot {
@@ -119,7 +119,7 @@ const { t } = useI18n();
   padding: 3px 10px;
   border-radius: 20px;
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   box-shadow: var(--shadow-sm);
 }
 .aqi-dot {
@@ -128,7 +128,7 @@ const { t } = useI18n();
   border-radius: 50%;
 }
 .aqi-text {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-primary);
   letter-spacing: 0.2px;

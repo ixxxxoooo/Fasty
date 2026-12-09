@@ -151,7 +151,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.85);
   flex: 1;
@@ -184,7 +184,7 @@
 }
 .ocr-p-status {
   padding: 8px 10px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: rgba(255, 255, 255, 0.6);
 }
 .ocr-p-text {
@@ -197,7 +197,7 @@
   background: transparent;
   color: rgba(255, 255, 255, 0.92);
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.5;
   /* 父级 user-select: none 会被继承，OCR 结果需明确支持划选与复制 */
   -webkit-user-select: text;
@@ -207,7 +207,7 @@
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.15s;
+  transition: opacity var(--duration-normal);
 }
 .fade-enter-from,
 .fade-leave-to {
@@ -241,7 +241,7 @@
 }
 .bar-btn:hover {
   background: rgba(255, 59, 48, 0.8);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 .pin-body {
   flex: 1;
@@ -250,14 +250,14 @@
 }
 .pin-file {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: rgba(0, 0, 0, 0.7);
   word-break: break-all;
   padding: 6px;
 }
 .pin-text {
   font-family: 'SF Mono', Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: rgba(0, 0, 0, 0.85);
   white-space: pre-wrap;

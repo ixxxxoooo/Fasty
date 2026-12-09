@@ -138,14 +138,14 @@ const emit = defineEmits<{
   align-items: center;
   gap: 5px;
   padding: 4px 9px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
   position: relative;
 }
 

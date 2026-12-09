@@ -302,13 +302,13 @@ onMounted(async () => {
   height: 100%;
 }
 
-/* ─── 顶栏 ─── */
+/* ─── 顶栏：与侧栏同层材质，发丝分隔 ─── */
 .settings-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-8);
+  border-bottom: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
   -webkit-app-region: drag;
@@ -319,31 +319,7 @@ onMounted(async () => {
   -webkit-app-region: no-drag;
 }
 
-.back-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--color-accent);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background 0.1s;
-  -webkit-app-region: no-drag;
-}
-.back-btn:hover {
-  background: var(--color-bg-tertiary);
-}
-
-.settings-title {
-  font-size: 14px;
-  font-weight: 600;
-  user-select: none;
-  flex: 1;
-}
-
+.back-btn,
 .detach-btn {
   display: flex;
   align-items: center;
@@ -352,29 +328,60 @@ onMounted(async () => {
   height: 28px;
   border: none;
   background: transparent;
-  color: var(--color-text-tertiary);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.1s;
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-emphasized);
   -webkit-app-region: no-drag;
 }
-.detach-btn:hover {
-  background: var(--color-bg-tertiary);
+
+.back-btn:active,
+.detach-btn:active {
+  transform: scale(0.92);
+}
+
+.back-btn {
   color: var(--color-accent);
 }
+
+.back-btn:hover {
+  background: var(--color-accent-soft);
+}
+
+.settings-title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  user-select: none;
+  flex: 1;
+}
+
+.detach-btn {
+  color: var(--color-text-tertiary);
+}
+
+.detach-btn:hover {
+  background: var(--color-fill-active);
+  color: var(--color-text-primary);
+}
+
 .detach-btn.active {
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: var(--color-accent-soft);
 }
+
 .detach-btn.close-btn:hover {
-  color: var(--color-error) !important;
-  background: color-mix(in srgb, var(--color-error) 12%, transparent) !important;
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
 }
+
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
   flex-shrink: 0;
   margin-left: auto;
   -webkit-app-region: no-drag;
@@ -387,39 +394,46 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-/* ─── 左侧导航 ─── */
+/* ─── 左侧导航：Source List 风格，选中为柔和强调底 ─── */
 .settings-nav {
-  width: 160px;
-  padding: 12px 8px;
-  border-right: 1px solid var(--color-border-light);
+  width: 164px;
+  padding: var(--space-6) var(--space-4);
+  border-right: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   flex-shrink: 0;
+  overflow-y: auto;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-tight);
   border-radius: var(--radius-md);
   cursor: pointer;
   text-align: left;
-  transition: all 0.1s;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
+
 .nav-item:hover {
-  background: var(--color-bg-tertiary);
+  background: var(--color-fill-hover);
   color: var(--color-text-primary);
 }
+
 .nav-item.active {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: var(--weight-medium);
 }
 
 .nav-icon {
@@ -430,6 +444,6 @@ onMounted(async () => {
 .settings-content {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
+  padding: var(--space-10) var(--space-12);
 }
 </style>

@@ -284,36 +284,49 @@ defineExpose({});
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-3);
   width: 100%;
-  border: 1px solid var(--color-border);
+  border: none;
   border-radius: var(--radius-md);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
+  box-shadow:
+    inset 0 0 0 0.5px var(--color-border),
+    var(--shadow-sm);
   cursor: pointer;
-  transition: border-color 0.12s ease;
+  transition:
+    box-shadow var(--duration-normal) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
 }
 
-.app-select__trigger:hover:not(:disabled),
-.app-select--open .app-select__trigger {
-  border-color: var(--color-accent);
+.app-select__trigger:hover:not(:disabled) {
+  background: var(--color-fill-hover);
+}
+
+/* 展开 / 键盘聚焦：强调色细环，柔和过渡 */
+.app-select--open .app-select__trigger,
+.app-select__trigger:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--color-accent),
+    0 0 0 3px var(--color-accent-soft);
 }
 
 .app-select__trigger:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: var(--opacity-disabled);
 }
 
 .app-select--md .app-select__trigger {
-  padding: 6px 10px;
+  padding: var(--space-3) var(--space-5);
   min-width: 120px;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .app-select--sm .app-select__trigger {
-  padding: 4px 8px;
+  padding: var(--space-2) var(--space-4);
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .app-select__label {
@@ -332,7 +345,7 @@ defineExpose({});
 .app-select__chevron {
   flex-shrink: 0;
   color: var(--color-text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--duration-normal) var(--ease-emphasized);
 }
 
 .app-select--open .app-select__chevron {
@@ -344,24 +357,28 @@ defineExpose({});
 <!-- 使用 app-select-dropdown 前缀避免全局样式污染 -->
 <style>
 .app-select-dropdown {
-  padding: 4px;
+  padding: var(--space-2);
   max-height: 240px;
   overflow-y: auto;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  animation: app-select-fade-in 0.1s ease;
+  background: var(--color-surface-glass);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 0 0 0.5px var(--color-surface-border);
+  backdrop-filter: blur(var(--blur-lg)) saturate(1.8);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(1.8);
+  transform-origin: top center;
+  animation: app-select-fade-in var(--duration-normal) var(--ease-emphasized);
 }
 
 @keyframes app-select-fade-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-4px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -369,27 +386,27 @@ defineExpose({});
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-4);
   width: 100%;
-  padding: 6px 8px;
+  padding: var(--space-3) var(--space-4);
   border: none;
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
-  transition: background 0.08s ease;
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
 .app-select-dropdown__option:hover:not(:disabled),
 .app-select-dropdown__option--highlight {
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
+  background: var(--color-accent-soft);
 }
 
 .app-select-dropdown__option:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: var(--opacity-disabled);
 }
 
 .app-select-dropdown__option-label {
@@ -402,7 +419,7 @@ defineExpose({});
 
 .app-select-dropdown__option--active .app-select-dropdown__option-label {
   color: var(--color-accent);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .app-select-dropdown__option-check {
@@ -411,8 +428,8 @@ defineExpose({});
 }
 
 .app-select-dropdown__empty {
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
 }
 </style>

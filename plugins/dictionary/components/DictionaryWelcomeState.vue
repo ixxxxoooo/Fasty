@@ -52,14 +52,14 @@ import { BookOpen, Languages, Sparkles, Volume2 } from 'lucide-vue-next';
 }
 
 .welcome-title {
-  font-size: 18px;
+  font-size: var(--text-xl);
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0 0 6px;
 }
 
 .welcome-desc {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-tertiary);
   margin: 0 0 20px;
 }
@@ -71,14 +71,14 @@ import { BookOpen, Languages, Sparkles, Volume2 } from 'lucide-vue-next';
   background: color-mix(in srgb, var(--color-text-primary) 2%, transparent);
   padding: 14px 20px;
   border-radius: 10px;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
 }
 
 .feature-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 </style>

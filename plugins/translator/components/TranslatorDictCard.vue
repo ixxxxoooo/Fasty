@@ -73,13 +73,13 @@ const emit = defineEmits<{
 }
 
 .dict-word {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-accent);
 }
 
 .dict-phonetic {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   font-family: monospace;
 }
@@ -95,10 +95,10 @@ const emit = defineEmits<{
   align-items: center;
   gap: 3px;
   padding: 2px 6px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   border: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--color-text-secondary);
   cursor: pointer;
 }
@@ -118,7 +118,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .pos-badge {

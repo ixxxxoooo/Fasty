@@ -45,7 +45,7 @@
   gap: 8px;
 }
 .cal-title-main {
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--color-text-primary);
   letter-spacing: -0.01em;
@@ -56,7 +56,7 @@
   border-radius: 10px;
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   cursor: pointer;
 }
 .cal-today-btn:hover {
@@ -79,7 +79,7 @@
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-md);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .cal-settings-title {
   display: flex;
@@ -123,10 +123,10 @@
 .cal-seg-btn {
   padding: 2px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   cursor: pointer;
 }
 .cal-seg-btn.active {
@@ -148,7 +148,7 @@
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-primary));
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .cal-next-icon {
   color: var(--color-accent);
@@ -172,7 +172,7 @@
 }
 .cal-week-cell {
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-tertiary);
   padding: 4px 0;
@@ -202,7 +202,7 @@
   background: transparent;
   cursor: pointer;
   min-height: 0;
-  transition: background 0.1s;
+  transition: background var(--duration-fast);
 }
 .cal-cell:hover {
   background: var(--color-bg-tertiary);
@@ -218,7 +218,7 @@
   color: var(--color-text-tertiary);
 }
 .cal-cell--today .cal-cell-day {
-  color: #fff;
+  color: var(--color-on-accent);
   background: var(--color-accent);
   border-radius: 50%;
 }
@@ -236,7 +236,7 @@
   font-weight: 600;
 }
 .cal-cell--weekend.cal-cell--today .cal-cell-day {
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .cal-cell-day {
@@ -245,12 +245,12 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  font-size: 14px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
 .cal-cell-lunar {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   line-height: 1.15;
   max-width: 100%;
@@ -259,7 +259,7 @@
   white-space: nowrap;
 }
 .cal-cell-tag {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   line-height: 1.1;
   max-width: 100%;
   overflow: hidden;
@@ -291,7 +291,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   flex-shrink: 0;
 }
 .cal-detail--empty {
@@ -307,12 +307,12 @@
   gap: 8px;
 }
 .cal-detail-date {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
 }
 .cal-detail-lunar {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--color-text-tertiary);
   margin-left: 6px;
@@ -322,9 +322,9 @@
   gap: 4px;
 }
 .cal-badge {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
 }
@@ -356,7 +356,7 @@
 }
 .cal-yjh-label {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 .cal-yjh-label.good {
@@ -382,7 +382,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-primary);
 }
 .cal-remind-icon {
@@ -411,7 +411,7 @@
   inset: 0;
   border-radius: 10px;
   background: var(--color-bg-tertiary);
-  transition: background 0.15s;
+  transition: background var(--duration-normal);
 }
 .cal-toggle-slider::before {
   content: '';
@@ -422,7 +422,7 @@
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.15s;
+  transition: transform var(--duration-normal);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 .cal-toggle input:checked + .cal-toggle-slider {

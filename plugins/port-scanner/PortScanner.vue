@@ -256,7 +256,7 @@ onUnmounted(() => {
   display: flex;
   gap: 2px;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
 }
@@ -268,7 +268,7 @@ onUnmounted(() => {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -282,10 +282,10 @@ onUnmounted(() => {
   font-weight: 600;
 }
 .tab-count {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 0 5px;
   background: var(--color-bg-tertiary);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .tab-spacer {
   flex: 1;
@@ -299,21 +299,21 @@ onUnmounted(() => {
 .port-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .port-table th {
   text-align: left;
   padding: 6px 10px;
   font-weight: 600;
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   position: sticky;
   top: 0;
 }
 .port-table td {
   padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   color: var(--color-text-primary);
 }
 .port-table tbody tr:hover {
@@ -327,14 +327,14 @@ onUnmounted(() => {
   color: var(--color-accent);
 }
 .protocol-badge {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 1px 5px;
   border-radius: var(--radius-sm);
   background: var(--color-bg-tertiary);
   color: var(--color-text-tertiary);
 }
 .state-badge {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
 }
 .proc-name {

@@ -326,19 +326,18 @@ onUnmounted(() => {
 <style>
 .plugin-ctx-menu {
   position: fixed;
-  z-index: 10000;
+  z-index: 3000;
   min-width: 200px;
   max-width: 260px;
-  padding: 4px;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg, 8px);
+  padding: var(--space-2);
+  background: var(--color-surface-glass);
+  border-radius: var(--radius-lg);
   box-shadow:
-    0 8px 30px rgba(0, 0, 0, 0.18),
-    0 2px 8px rgba(0, 0, 0, 0.08);
-  animation: plugin-ctx-menu-in 0.12s ease;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+    var(--shadow-lg),
+    inset 0 0 0 0.5px var(--color-surface-border);
+  animation: plugin-ctx-menu-in var(--duration-normal) var(--ease-emphasized);
+  backdrop-filter: blur(var(--blur-lg)) saturate(1.8);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(1.8);
 }
 
 .plugin-ctx-menu--sub {
@@ -366,38 +365,38 @@ onUnmounted(() => {
 
 /* 分隔线 */
 .plugin-ctx-menu__separator {
-  height: 1px;
-  margin: 4px 8px;
-  background: var(--color-border-light, var(--color-border));
+  height: 0.5px;
+  margin: var(--space-2) var(--space-3);
+  background: var(--color-separator);
 }
 
 /* 菜单项 */
 .plugin-ctx-menu__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-4);
   width: 100%;
-  padding: 6px 10px;
+  padding: var(--space-3) var(--space-5);
   border: none;
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
-  transition: background 0.08s ease;
-  line-height: 1.4;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+  line-height: var(--leading-snug);
 }
 
 .plugin-ctx-menu__item:hover:not(:disabled),
 .plugin-ctx-menu__item--active,
 .plugin-ctx-menu__item--highlight {
-  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-primary));
+  background: var(--color-accent-soft);
 }
 
 .plugin-ctx-menu__item--disabled {
   cursor: not-allowed;
-  opacity: 0.4;
+  opacity: var(--opacity-disabled);
 }
 
 /* 标签文本 */
@@ -411,7 +410,7 @@ onUnmounted(() => {
 /* 快捷键提示 */
 .plugin-ctx-menu__item-shortcut {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   font-family:
     system-ui,

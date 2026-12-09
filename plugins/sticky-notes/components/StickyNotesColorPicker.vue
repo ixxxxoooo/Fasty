@@ -62,7 +62,7 @@ function openCustomColorPicker() {
   z-index: 100;
   background: #ffffff;
   color: #1e293b;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 8px;
   box-shadow:
     0 4px 16px rgba(0, 0, 0, 0.18),

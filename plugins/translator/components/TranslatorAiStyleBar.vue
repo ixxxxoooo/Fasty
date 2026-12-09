@@ -52,7 +52,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   font-weight: 500;
 }
@@ -65,18 +65,18 @@ const emit = defineEmits<{
 
 .chip-btn {
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 
 .chip-btn.active {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .chip-btn:hover:not(.active) {

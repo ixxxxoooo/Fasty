@@ -62,13 +62,13 @@ const { t } = useI18n();
   padding: 6px 10px;
   border: none;
   background: transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   text-align: left;
-  transition: background 0.1s;
+  transition: background var(--duration-fast);
 }
 .sp-action:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--color-fill-hover);
 }
 .sp-action.active {
   background: var(--color-accent);
@@ -93,7 +93,7 @@ const { t } = useI18n();
   width: 26px;
   height: 26px;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--color-fill-hover);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,7 +108,7 @@ const { t } = useI18n();
   min-width: 0;
 }
 .sp-action-label {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 500;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -116,20 +116,20 @@ const { t } = useI18n();
   text-overflow: ellipsis;
 }
 .sp-action-badge {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--color-fill-hover);
   color: var(--color-text-muted);
   flex-shrink: 0;
 }
 .sp-action-source {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
   flex-shrink: 0;
 }
 .sp-action-key {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--color-text-muted);
   width: 16px;
@@ -145,21 +145,11 @@ const { t } = useI18n();
   gap: 4px;
   padding: 24px 16px;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .sp-empty-icon {
   opacity: 0.35;
 }
 </style>
 
-<style>
-:root.dark .sp-action-icon-wrap {
-  background: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-action:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-:root.dark .sp-action-badge {
-  background: rgba(255, 255, 255, 0.08);
-}
-</style>
+<style></style>

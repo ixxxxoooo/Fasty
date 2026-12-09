@@ -91,33 +91,42 @@ defineExpose({
 .search-input-wrapper {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-8);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .search-icon {
   color: var(--color-text-tertiary);
   flex-shrink: 0;
+  transition:
+    color var(--duration-normal) var(--ease-standard),
+    transform var(--duration-slow) var(--ease-emphasized);
+}
+
+/* 聚焦时图标染上强调色并轻微放大，给输入态一个克制的反馈 */
+.search-input-wrapper:focus-within .search-icon {
+  color: var(--color-accent);
+  transform: scale(1.06);
 }
 
 .pasted-image-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px 2px 4px;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  background: var(--color-fill-hover);
   border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 0.5px var(--color-separator);
   flex-shrink: 0;
   user-select: none;
-  animation: chip-fade-in 0.15s ease;
+  animation: chip-fade-in var(--duration-normal) var(--ease-emphasized);
 }
 
 @keyframes chip-fade-in {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
@@ -128,14 +137,14 @@ defineExpose({
 .chip-thumb {
   width: 22px;
   height: 22px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
 }
 
 .chip-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .chip-remove-btn {
@@ -146,15 +155,17 @@ defineExpose({
   height: 16px;
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 .chip-remove-btn:hover {
-  background: var(--color-bg-tertiary);
+  background: var(--color-fill-active);
   color: var(--color-text-primary);
 }
 
@@ -163,9 +174,10 @@ defineExpose({
   border: none;
   outline: none;
   background: transparent;
-  font-size: 20px;
-  line-height: 1.25;
-  font-weight: 380;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   user-select: text;
@@ -175,5 +187,10 @@ defineExpose({
 
 .search-input::placeholder {
   color: var(--color-text-tertiary);
+  transition: opacity var(--duration-normal) var(--ease-standard);
+}
+
+.search-input:focus::placeholder {
+  opacity: 0.6;
 }
 </style>

@@ -152,8 +152,8 @@ const {
   padding: 8px 14px;
   background: color-mix(in srgb, var(--color-warning) 10%, var(--color-bg-primary));
   color: var(--color-warning);
-  font-size: 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  font-size: var(--text-sm);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .config-hint-close {

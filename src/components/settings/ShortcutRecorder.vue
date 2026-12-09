@@ -106,7 +106,7 @@ const { recording, display, startRecording, clearShortcut, handleMousedown } = u
 
 .recorder-keys {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-family: var(--font-mono);
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -126,7 +126,7 @@ const { recording, display, startRecording, clearShortcut, handleMousedown } = u
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 

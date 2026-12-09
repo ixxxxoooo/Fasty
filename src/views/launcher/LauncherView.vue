@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import ActionPanel from '@/components/action-panel/ActionPanel.vue';
+import SearchFooter from '@/components/search/SearchFooter.vue';
 import SearchInput from '@/components/search/SearchInput.vue';
 import SearchResults from '@/components/search/SearchResults.vue';
 import { formatShortcut } from '@/composables/useKeyboard';
@@ -200,6 +201,8 @@ const actions = computed<ActionItem[]>(() => [
       @reach-bottom="handleLoadMore"
     />
 
+    <SearchFooter />
+
     <!-- 内容/文件/图片匹配结果面板 -->
     <div v-if="showMatchPanel" class="match-panel-overlay" @click="closeMatchPanel">
       <div class="match-panel" @click.stop>
@@ -248,9 +251,9 @@ const actions = computed<ActionItem[]>(() => [
 
 /* ── 拖拽悬浮提示 ── */
 .launcher.drag-over {
-  outline: 2px dashed var(--color-accent);
+  outline: 2px dashed var(--color-accent-ring);
   outline-offset: -2px;
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
 }
 
 .drag-overlay {
@@ -260,23 +263,33 @@ const actions = computed<ActionItem[]>(() => [
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--color-bg-primary) 85%, transparent);
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   z-index: 100;
   pointer-events: none;
+  animation: overlay-in var(--duration-normal) var(--ease-standard);
 }
 
 .drag-hint {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-4);
   color: var(--color-accent);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
 }
 
 .drag-icon {
-  font-size: 32px;
+  font-size: var(--text-2xl);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ── 内容匹配面板 ── */
@@ -286,54 +299,67 @@ const actions = computed<ActionItem[]>(() => [
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--color-bg-primary) 70%, transparent);
+  background: color-mix(in srgb, var(--color-bg-primary) 62%, transparent);
+  -webkit-backdrop-filter: blur(var(--blur-sm));
+  backdrop-filter: blur(var(--blur-sm));
   z-index: 200;
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
+  animation: overlay-in var(--duration-normal) var(--ease-standard);
 }
 
 .match-panel {
   width: 340px;
   max-height: 400px;
   background: var(--color-bg-secondary);
-  border-radius: var(--radius-lg, 12px);
-  border: 1px solid var(--color-border-light);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  animation: surface-in var(--duration-slow) var(--ease-emphasized);
 }
 
 .match-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--color-border-light);
+  padding: var(--space-5) var(--space-6) var(--space-5) var(--space-8);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .match-panel-title {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-primary);
 }
 
 .match-panel-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   border: none;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 18px;
-  cursor: pointer;
-  padding: 0 4px;
+  font-size: var(--text-lg);
   line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 .match-panel-close:hover {
+  background: var(--color-fill-active);
   color: var(--color-text-primary);
 }
 
 .match-panel-list {
   overflow-y: auto;
-  padding: 4px;
+  padding: var(--space-2);
 }
 
 .match-panel-item {
@@ -341,27 +367,31 @@ const actions = computed<ActionItem[]>(() => [
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 12px;
+  padding: var(--space-4) var(--space-6);
   border: none;
   background: transparent;
-  border-radius: var(--radius-md, 6px);
+  border-radius: var(--radius-md);
   cursor: pointer;
   text-align: left;
-  transition: background 0.1s;
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
 .match-panel-item:hover {
-  background: var(--color-bg-tertiary);
+  background: var(--color-fill-hover);
+}
+
+.match-panel-item:active {
+  background: var(--color-fill-active);
 }
 
 .match-item-label {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-primary);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .match-item-plugin {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }

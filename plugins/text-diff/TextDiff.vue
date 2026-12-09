@@ -84,7 +84,7 @@ const {
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   flex-shrink: 0;
   gap: 8px;
 }
@@ -107,7 +107,7 @@ const {
   border-radius: var(--radius-sm);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 /* 纯图标幽灵按钮，对齐剪贴板 action-btn */
@@ -123,7 +123,7 @@ const {
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
   flex-shrink: 0;
 }
 
@@ -142,7 +142,7 @@ const {
 }
 
 .diff-badge {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   font-family: var(--font-mono);
   padding: 2px 8px;
@@ -179,11 +179,11 @@ const {
 
 .panel-label {
   padding: 4px 12px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-tertiary);
   background: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }

@@ -38,7 +38,7 @@ const { t } = useI18n();
 <style scoped>
 .section-card {
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-lg, 12px);
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
   transition:
@@ -51,7 +51,7 @@ const { t } = useI18n();
 }
 
 .section-title {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -73,18 +73,18 @@ const { t } = useI18n();
   min-width: 48px;
   padding: 8px 6px;
   border-radius: var(--radius-md, 8px);
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 .hourly-item:hover {
   background: var(--color-bg-tertiary);
 }
 .hourly-item.active {
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   box-shadow: var(--shadow-sm);
 }
 .hourly-time {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 .hourly-icon {
@@ -94,7 +94,7 @@ const { t } = useI18n();
   justify-content: center;
 }
 .hourly-temp {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -102,7 +102,7 @@ const { t } = useI18n();
   display: flex;
   align-items: center;
   gap: 2px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-accent);
   font-weight: 500;
 }

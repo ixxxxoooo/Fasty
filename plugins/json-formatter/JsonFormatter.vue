@@ -317,7 +317,7 @@ watch(indent, () => {
   align-items: center;
   justify-content: space-between;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   gap: 8px;
   flex-shrink: 0;
@@ -348,7 +348,7 @@ watch(indent, () => {
   border-radius: var(--radius-sm);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 
 .tool-btn:hover:not(:disabled) {
@@ -390,9 +390,9 @@ watch(indent, () => {
   align-items: center;
   gap: 16px;
   padding: 4px 12px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   flex-shrink: 0;
 }
 

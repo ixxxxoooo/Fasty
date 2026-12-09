@@ -24,9 +24,9 @@ defineProps<{
   align-items: center;
   justify-content: space-between;
   padding: 4px 12px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   flex-shrink: 0;
 }
 .status-item {
@@ -40,7 +40,7 @@ defineProps<{
 .status-hint kbd {
   display: inline-block;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-family: var(--font-mono);
   background: var(--color-bg-tertiary);
   border-radius: 2px;

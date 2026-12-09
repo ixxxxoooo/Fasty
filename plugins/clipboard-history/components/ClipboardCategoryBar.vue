@@ -48,7 +48,7 @@ const emit = defineEmits<{
   align-items: center;
   gap: 2px;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
 }
@@ -66,11 +66,11 @@ const emit = defineEmits<{
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .category-tab:hover {
   color: var(--color-text-primary);
@@ -93,7 +93,7 @@ const emit = defineEmits<{
   border-radius: var(--radius-sm);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .clear-btn:hover:not(:disabled) {
   background: var(--color-bg-tertiary);

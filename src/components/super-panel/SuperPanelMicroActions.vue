@@ -114,8 +114,8 @@ const { t } = useI18n();
 .sp-inline-card {
   margin: 4px 10px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.8);
-  border: 0.5px solid rgba(0, 122, 255, 0.2);
+  background: color-mix(in srgb, var(--color-bg-secondary) 70%, transparent);
+  border: 0.5px solid var(--color-accent-ring);
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0, 122, 255, 0.05);
 }
@@ -133,7 +133,7 @@ const { t } = useI18n();
   flex-shrink: 0;
 }
 .sp-inline-title {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   color: var(--color-accent);
@@ -156,9 +156,9 @@ const { t } = useI18n();
   gap: 3px;
   padding: 2px 6px;
   border: none;
-  background: rgba(0, 0, 0, 0.05);
-  border-radius: 4px;
-  font-size: 10px;
+  background: var(--color-fill-hover);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-2xs);
   color: #48484a;
   cursor: pointer;
   white-space: nowrap;
@@ -169,11 +169,11 @@ const { t } = useI18n();
     color 0.12s;
 }
 .sp-mini-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--color-fill-active);
   color: var(--color-text-primary);
 }
 .sp-mini-btn.highlight {
-  background: rgba(0, 122, 255, 0.1);
+  background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 600;
 }
@@ -194,7 +194,7 @@ const { t } = useI18n();
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   padding: 4px 0;
 }
@@ -218,10 +218,10 @@ const { t } = useI18n();
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border: 0.5px solid var(--color-separator);
   background: var(--color-bg-primary);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--color-text-primary);
   cursor: pointer;
@@ -254,14 +254,6 @@ const { t } = useI18n();
 </style>
 
 <style>
-:root.dark .sp-inline-card {
-  background: rgba(44, 44, 46, 0.6);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-mini-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--color-text-secondary);
-}
 :root.dark .sp-mini-btn.ai-switch {
   background: rgba(167, 139, 250, 0.18);
   color: #c4b5fd;

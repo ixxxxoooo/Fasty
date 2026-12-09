@@ -12,7 +12,7 @@
   box-sizing: border-box;
   overflow: hidden;
   user-select: none;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
@@ -85,7 +85,7 @@
 }
 
 .hud-brand {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: 1.5px;
   color: var(--hud-fg);
@@ -171,10 +171,10 @@
   align-items: center;
   justify-content: center;
   padding: 3px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--flip-card-bg);
   color: var(--flip-text-color);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.5px;
   margin-right: 4px;
@@ -224,7 +224,7 @@
   border-radius: 20px;
   background: var(--plate-bg);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--hud-fg);
   letter-spacing: 0.5px;
@@ -248,7 +248,7 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.1);
   color: var(--flip-text-color);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 /* ─── 抽屉设置面板 ─── */
@@ -281,7 +281,7 @@
 }
 
 .settings-title {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--flip-text-color);
 }
@@ -340,7 +340,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--flip-text-color);
   cursor: pointer;
 }
@@ -353,7 +353,7 @@
 }
 
 .setting-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--hud-fg);
 }
 
@@ -369,9 +369,9 @@
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--hud-fg);
-  font-size: 11px;
+  font-size: var(--text-xs);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 
 .theme-btn.active {
@@ -390,7 +390,7 @@
   position: relative;
   cursor: pointer;
   outline: none;
-  transition: background 0.2s;
+  transition: background var(--duration-slow);
 }
 
 .toggle-checkbox:checked {
@@ -406,7 +406,7 @@
   top: 2px;
   left: 2px;
   background: #ffffff;
-  transition: transform 0.2s;
+  transition: transform var(--duration-slow);
 }
 
 .toggle-checkbox:checked::before {

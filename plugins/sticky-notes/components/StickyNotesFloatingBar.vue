@@ -183,7 +183,7 @@ const emit = defineEmits<{
   background: transparent;
   color: inherit;
   opacity: 0.65;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
     opacity 0.12s ease,

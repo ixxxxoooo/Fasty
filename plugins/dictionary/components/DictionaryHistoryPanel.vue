@@ -50,14 +50,14 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px 6px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .history-title {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -69,11 +69,11 @@ const emit = defineEmits<{
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   cursor: pointer;
   padding: 2px 5px;
-  border-radius: 4px;
-  transition: all 0.15s;
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-normal);
 }
 
 .clear-history-btn:hover {
@@ -95,7 +95,7 @@ const emit = defineEmits<{
   justify-content: space-between;
   padding: 6px 10px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-primary);
   cursor: pointer;
   transition: all 0.12s ease;
@@ -126,7 +126,7 @@ const emit = defineEmits<{
   cursor: pointer;
   padding: 0;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--duration-normal);
 }
 
 .history-item:hover .history-del-btn {

@@ -48,7 +48,7 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.12s ease;
   border: 1px solid transparent;
@@ -71,13 +71,13 @@ const emit = defineEmits<{
 }
 
 .candidate-word {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: inherit;
 }
 
 .candidate-phonetic {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   font-style: normal;
   font-family: var(--font-sans);
@@ -89,7 +89,7 @@ const emit = defineEmits<{
 }
 
 .candidate-def-snippet {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
   margin-top: 2px;
 }

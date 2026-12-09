@@ -96,7 +96,7 @@ function onOpacityInput(e: Event) {
   width: 210px;
   background: #ffffff;
   color: #1e293b;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 8px;
   box-shadow:
     0 4px 16px rgba(0, 0, 0, 0.18),
@@ -127,7 +127,7 @@ function onOpacityInput(e: Event) {
 }
 
 .settings-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   opacity: 0.7;
 }
@@ -136,11 +136,11 @@ function onOpacityInput(e: Event) {
   width: 28px;
   height: 16px;
   background: rgba(0, 0, 0, 0.15);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: none;
   cursor: pointer;
   position: relative;
-  transition: background 0.15s ease;
+  transition: background var(--duration-normal) ease;
   padding: 0;
 }
 
@@ -160,7 +160,7 @@ function onOpacityInput(e: Event) {
   height: 12px;
   border-radius: 50%;
   background: white;
-  transition: transform 0.15s ease;
+  transition: transform var(--duration-normal) ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
@@ -187,7 +187,7 @@ function onOpacityInput(e: Event) {
   color: inherit;
   font-size: 10.5px;
   padding: 3px 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -216,7 +216,7 @@ function onOpacityInput(e: Event) {
 }
 
 .opacity-val {
-  font-size: 11px;
+  font-size: var(--text-xs);
   min-width: 32px;
   text-align: right;
   opacity: 0.8;

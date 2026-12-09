@@ -39,7 +39,7 @@
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
   flex-shrink: 0;
 }
 
@@ -69,7 +69,7 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--color-border-light);
+  border-right: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   transition:
     width 0.22s cubic-bezier(0.4, 0, 0.2, 1),
@@ -97,7 +97,7 @@
   align-items: center;
   gap: 4px;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .memo .search-wrap {
@@ -107,10 +107,10 @@
   gap: 5px;
   padding: 4px 8px;
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-sm);
   min-width: 0;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--duration-normal) ease;
 }
 
 .memo .search-wrap:focus-within {
@@ -127,7 +127,7 @@
   border: none;
   outline: none;
   background: transparent;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-primary);
   min-width: 0;
 }
@@ -175,7 +175,7 @@
 
 .memo .note-title {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-primary);
   overflow: hidden;
@@ -184,7 +184,7 @@
 }
 
 .memo .note-preview {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -193,7 +193,7 @@
 }
 
 .memo .note-time {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
   opacity: 0.8;
 }
@@ -201,7 +201,7 @@
 .memo .empty-list {
   text-align: center;
   padding: 32px 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 
@@ -286,7 +286,7 @@
 
 .memo .wysiwyg-content .ProseMirror {
   min-height: 280px;
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.75;
   color: var(--color-text-primary);
   outline: none;
@@ -315,7 +315,7 @@
   font-weight: 600;
   margin: 20px 0 10px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .memo .wysiwyg-content .ProseMirror h2 {
@@ -366,7 +366,7 @@
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   overflow-x: auto;
   margin: 12px 0;
 }
@@ -379,7 +379,7 @@
 
 .memo .wysiwyg-content .ProseMirror hr {
   border: none;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   margin: 20px 0;
 }
 
@@ -430,7 +430,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  transition: all 0.2s ease;
+  transition: all var(--duration-slow) ease;
   flex-shrink: 0;
 }
 
@@ -451,9 +451,9 @@
 }
 
 .memo .status-text {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  transition: color 0.15s ease;
+  transition: color var(--duration-normal) ease;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -472,7 +472,7 @@
 }
 
 .memo .footer-stat {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   opacity: 0.6;
   user-select: none;
@@ -487,7 +487,7 @@
   justify-content: center;
   gap: 10px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   position: relative;
 }
 

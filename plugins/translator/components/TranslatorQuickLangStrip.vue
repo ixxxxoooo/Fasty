@@ -33,7 +33,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   flex-shrink: 0;
 }
 
@@ -49,19 +49,19 @@ const emit = defineEmits<{
 
 .strip-capsule {
   padding: 2px 7px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   border: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .strip-capsule.active {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .strip-capsule:hover:not(.active) {

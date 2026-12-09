@@ -10,7 +10,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 .sort-group {
@@ -26,7 +26,7 @@
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -42,7 +42,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   cursor: pointer;
   white-space: nowrap;
@@ -55,7 +55,7 @@
   padding: 1px 2px;
   border: 1px solid var(--color-border);
   border-radius: 3px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   text-align: center;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
@@ -83,8 +83,8 @@
   gap: 12px;
   padding: 3px 12px;
   background: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border-light);
-  font-size: 11px;
+  border-bottom: 0.5px solid var(--color-separator);
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
@@ -101,18 +101,18 @@
 .proc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .proc-table th {
   text-align: left;
   padding: 4px 8px;
   font-weight: 600;
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   position: sticky;
   top: 0;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   cursor: pointer;
@@ -135,14 +135,14 @@
 }
 .proc-table td {
   padding: 3px 8px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 .proc-row:hover {
   background: var(--color-bg-secondary);
 }
 .mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .col-pid {
   width: 60px;
@@ -172,7 +172,7 @@
   max-width: 0;
 }
 .proc-name {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -181,7 +181,7 @@
   display: block;
 }
 .user-cell {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   white-space: nowrap;
   overflow: hidden;
@@ -220,7 +220,7 @@
 .load-more-hint {
   text-align: center;
   padding: 8px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
 }
 

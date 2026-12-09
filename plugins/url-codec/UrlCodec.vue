@@ -170,11 +170,11 @@ onMounted(() => {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .mode-btn:hover {
   color: var(--color-text-primary);
@@ -199,7 +199,7 @@ onMounted(() => {
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
   flex-shrink: 0;
 }
 .tool-btn:hover {
@@ -221,7 +221,7 @@ onMounted(() => {
   min-height: 0;
 }
 .editor-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   font-weight: 500;
 }
@@ -236,7 +236,7 @@ onMounted(() => {
   border-radius: var(--radius-md);
   padding: 8px 10px;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
   resize: none;
@@ -256,7 +256,7 @@ onMounted(() => {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -282,7 +282,7 @@ onMounted(() => {
   gap: 8px;
 }
 .extra-label {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
   width: 130px;
   flex-shrink: 0;
@@ -290,7 +290,7 @@ onMounted(() => {
 }
 .extra-value {
   flex: 1;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
   overflow: hidden;

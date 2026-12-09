@@ -60,25 +60,25 @@ defineProps<{
 
 .dict-pos-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   color: color-mix(in srgb, var(--color-accent) 45%, var(--color-text-primary));
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-style: italic;
   flex-shrink: 0;
 }
 
 .dict-meaning-text {
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--color-text-primary);
 }
 
 .dict-examples-section {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -88,7 +88,7 @@ defineProps<{
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -105,19 +105,19 @@ defineProps<{
   gap: 8px;
   background: color-mix(in srgb, var(--color-text-primary) 2%, transparent);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border-left: 3px solid var(--color-accent);
 }
 
 .example-bullet {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
 
 .example-content {
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.5;
   color: var(--color-text-secondary);
   margin: 0;

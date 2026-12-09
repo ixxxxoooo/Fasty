@@ -13,11 +13,11 @@
   width: 320px;
   height: 100%;
   background: var(--color-bg-primary);
-  border-right: 1px solid var(--color-border-light);
+  border-right: 0.5px solid var(--color-separator);
   box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
   display: flex;
   flex-direction: column;
-  animation: slideInLeft 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideInLeft var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes slideInLeft {
@@ -31,7 +31,7 @@
 
 .drawer-fade-enter-active,
 .drawer-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--duration-slow) ease;
 }
 
 .drawer-fade-enter-from,
@@ -44,7 +44,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .toc-title-box {
@@ -60,7 +60,7 @@
 }
 
 .toc-title-text {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -89,7 +89,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .toc-search-bar {
@@ -112,7 +112,7 @@
   border: none;
   background: transparent;
   outline: none;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-primary);
 }
 
@@ -122,9 +122,9 @@
   gap: 4px;
   padding: 4px 8px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   background: var(--color-bg-primary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.12s;
@@ -142,7 +142,7 @@
 
 .toc-info {
   padding: 6px 16px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   background: var(--color-bg-secondary);
 }
@@ -160,7 +160,7 @@
   gap: 8px;
   padding: 9px 12px;
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.12s;
@@ -197,13 +197,13 @@
 }
 
 .word-count {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 
 .toc-empty {
   padding: 30px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
 }

@@ -26,7 +26,7 @@
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-primary);
 }
 .market-categories {
@@ -40,10 +40,10 @@
   border: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
-  font-size: 12px;
-  border-radius: 16px;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-xl);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .market-cat-btn:hover {
   border-color: var(--color-accent);
@@ -51,7 +51,7 @@
 }
 .market-cat-btn.active {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   border-color: var(--color-accent);
 }
 
@@ -64,10 +64,10 @@
   display: flex;
   flex-direction: column;
   padding: 14px;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-lg);
   background: var(--color-bg-primary);
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
   cursor: pointer;
 }
 .market-card:hover {
@@ -98,7 +98,7 @@
   min-width: 0;
 }
 .market-card-name {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -106,12 +106,12 @@
   text-overflow: ellipsis;
 }
 .market-card-version {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 .market-card-desc {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--color-text-secondary);
   margin-bottom: 10px;
@@ -130,9 +130,9 @@
   gap: 4px;
 }
 .market-tag {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 2px 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .market-tag.builtin {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -151,13 +151,13 @@
   padding: 5px 12px;
   border: none;
   border-radius: var(--radius-md);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .market-install-btn {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 .market-install-btn:hover {
   opacity: 0.9;
@@ -191,7 +191,7 @@
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
   flex-shrink: 0;
 }
 .detail-back-btn:hover {
@@ -228,13 +228,13 @@
   min-width: 0;
 }
 .detail-name {
-  font-size: 18px;
+  font-size: var(--text-xl);
   font-weight: 700;
   color: var(--color-text-primary);
   margin: 0;
 }
 .detail-version {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
   margin: 2px 0 6px;
 }
@@ -247,7 +247,7 @@
 }
 
 .detail-desc {
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.7;
   color: var(--color-text-secondary);
   margin-bottom: 20px;
@@ -257,13 +257,13 @@
   margin-bottom: 18px;
 }
 .detail-section-title {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0 0 4px;
 }
 .detail-section-hint {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   margin: 0 0 10px;
 }
@@ -285,12 +285,12 @@
   margin-bottom: 4px;
 }
 .cmd-title {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
 .cmd-subtitle {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 .cmd-keywords {
@@ -300,11 +300,11 @@
   flex-wrap: wrap;
 }
 .keyword-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 .keyword-tag {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 1px 6px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--color-accent) 8%, transparent);
@@ -316,7 +316,7 @@
   flex-wrap: wrap;
 }
 .perm-tag {
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--color-bg-tertiary);

@@ -98,10 +98,10 @@ const { t } = useI18n();
   justify-content: space-between;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 .drawer-title {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -134,9 +134,9 @@ const { t } = useI18n();
   padding: 8px 10px;
   border-radius: var(--radius-md, 8px);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 .city-row:hover {
   background: var(--color-bg-tertiary);
@@ -152,12 +152,12 @@ const { t } = useI18n();
   gap: 2px;
 }
 .c-name {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
 .c-sub {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
 }
 .c-tag {
@@ -176,7 +176,7 @@ const { t } = useI18n();
   color: var(--color-text-tertiary);
   cursor: pointer;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -189,10 +189,10 @@ const { t } = useI18n();
 .preset-section {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
 }
 .preset-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   margin-bottom: 6px;
   display: block;
@@ -204,13 +204,13 @@ const { t } = useI18n();
 }
 .preset-chip {
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-sm, 4px);
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 3px 8px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 .preset-chip:hover {
   background: var(--color-bg-tertiary);
@@ -220,7 +220,7 @@ const { t } = useI18n();
 
 .drawer-fade-enter-active,
 .drawer-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--duration-slow) ease;
 }
 .drawer-fade-enter-active .city-drawer,
 .drawer-fade-leave-active .city-drawer {

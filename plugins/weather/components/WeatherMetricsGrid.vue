@@ -127,7 +127,7 @@ const { t } = useI18n();
 }
 .metric-card {
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-lg, 12px);
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
   transition:
@@ -147,7 +147,7 @@ const { t } = useI18n();
   align-items: center;
   gap: 5px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   font-weight: 600;
@@ -156,7 +156,7 @@ const { t } = useI18n();
   color: var(--color-accent);
 }
 .metric-main-val {
-  font-size: 20px;
+  font-size: var(--text-2xl);
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 6px 0 4px 0;
@@ -165,16 +165,16 @@ const { t } = useI18n();
   gap: 6px;
 }
 .metric-sub-val {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .metric-unit {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: normal;
   color: var(--color-text-tertiary);
 }
 .metric-footer {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
@@ -194,7 +194,7 @@ const { t } = useI18n();
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 500;
   color: var(--color-text-primary);
 }

@@ -37,7 +37,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-secondary);
 }
 </style>

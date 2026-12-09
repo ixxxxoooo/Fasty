@@ -132,20 +132,19 @@ onUnmounted(() => {
 /* 全局应用原生上下文菜单：非 scoped 适应 Teleport */
 .app-ctx-menu {
   position: fixed;
-  z-index: 999999;
+  z-index: 3000;
   min-width: 170px;
-  max-width: 240px;
-  padding: 4px;
-  background: color-mix(in srgb, var(--color-bg-primary) 92%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
-  border-radius: var(--radius-md, 8px);
+  max-width: 260px;
+  padding: var(--space-2);
+  background: var(--color-surface-glass);
+  border-radius: var(--radius-lg);
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.22),
-    0 2px 8px rgba(0, 0, 0, 0.1),
-    0 0 0 0.5px rgba(255, 255, 255, 0.1) inset;
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  animation: app-ctx-menu-in 0.1s cubic-bezier(0.16, 1, 0.3, 1);
+    var(--shadow-lg),
+    inset 0 0 0 0.5px var(--color-surface-border);
+  backdrop-filter: blur(var(--blur-lg)) saturate(1.8);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(1.8);
+  transform-origin: top left;
+  animation: app-ctx-menu-in var(--duration-fast) var(--ease-emphasized);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -163,45 +162,46 @@ onUnmounted(() => {
 
 /* 分隔线 */
 .app-ctx-menu__separator {
-  height: 1px;
-  margin: 4px 6px;
-  background: color-mix(in srgb, var(--color-border-light, var(--color-border)) 60%, transparent);
+  height: 0.5px;
+  margin: var(--space-2) var(--space-3);
+  background: var(--color-separator);
 }
 
 /* 菜单项 */
 .app-ctx-menu__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-4);
   width: 100%;
-  padding: 5px 8px;
+  padding: var(--space-2) var(--space-4);
   border: none;
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
   outline: none;
-  transition:
-    background 0.06s ease,
-    color 0.06s ease;
-  line-height: 1.3;
+  transition: none;
+  line-height: var(--leading-snug);
 }
 
-.app-ctx-menu__item:hover:not(:disabled) {
+.app-ctx-menu__item:hover:not(:disabled),
+.app-ctx-menu__item:focus-visible:not(:disabled) {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .app-ctx-menu__item:hover:not(:disabled) .app-ctx-menu__item-shortcut,
-.app-ctx-menu__item:hover:not(:disabled) .app-ctx-menu__item-icon {
-  color: #ffffff;
+.app-ctx-menu__item:hover:not(:disabled) .app-ctx-menu__item-icon,
+.app-ctx-menu__item:focus-visible:not(:disabled) .app-ctx-menu__item-shortcut,
+.app-ctx-menu__item:focus-visible:not(:disabled) .app-ctx-menu__item-icon {
+  color: var(--color-on-accent);
 }
 
 .app-ctx-menu__item--disabled {
   cursor: default;
-  opacity: 0.35;
+  opacity: var(--opacity-disabled);
 }
 
 /* 菜单项图标 */
@@ -221,9 +221,9 @@ onUnmounted(() => {
 /* 快捷键指示标签 */
 .app-ctx-menu__item-shortcut {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
-  letter-spacing: 0.5px;
+  font-family: var(--font-sans);
+  letter-spacing: var(--tracking-wide);
 }
 </style>

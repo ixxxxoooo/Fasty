@@ -1,7 +1,7 @@
 /* @author ixxxxoooo */
 .chat-input-area {
   padding: 10px 14px 12px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-primary);
   flex-shrink: 0;
 }
@@ -11,10 +11,10 @@
   flex-direction: column;
   padding: 10px 12px 8px;
   border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   background: var(--color-bg-secondary);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ai-input-card:focus-within {
@@ -31,7 +31,7 @@
   outline: none;
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.6;
   resize: none;
   max-height: 140px;
@@ -81,9 +81,9 @@
   border: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
   user-select: none;
 }
 
@@ -178,16 +178,16 @@
   color: var(--color-accent);
 }
 .model-option-name {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .model-option-provider {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
 }
 
 .shortcut-tip {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
 }
 
@@ -201,12 +201,12 @@
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .send-btn {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   box-shadow: 0 2px 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
@@ -223,7 +223,7 @@
 
 .stop-btn {
   background: var(--color-error);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .stop-btn:hover {

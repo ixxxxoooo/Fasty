@@ -218,7 +218,7 @@ onMounted(() => {
   justify-content: center;
   padding: var(--space-6) 40px;
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition:

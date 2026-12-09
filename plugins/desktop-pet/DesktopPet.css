@@ -28,10 +28,10 @@
   padding: 2px 6px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.65);
-  color: #fff;
+  color: var(--color-on-accent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s;
+  transition: opacity var(--duration-slow);
   z-index: 10;
   white-space: nowrap;
 }
@@ -49,7 +49,7 @@
   border: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  color: var(--color-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -68,7 +68,7 @@
   padding: 2px 8px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.92);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   line-height: 1.35;
   color: #2f7fbf;
   max-width: 130px;

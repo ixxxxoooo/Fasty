@@ -87,7 +87,7 @@ function aiStyleLabel(style: AiStyle): string {
 }
 
 .t-textarea.result-area {
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .badge-group {
@@ -100,7 +100,7 @@ function aiStyleLabel(style: AiStyle): string {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   padding: 2px 7px;
   border-radius: var(--radius-sm);
@@ -120,7 +120,7 @@ function aiStyleLabel(style: AiStyle): string {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 </style>

@@ -80,6 +80,13 @@ Fasty 是 **macOS 原生效率启动器**，UI **绝不允许**呈现传统 Web 
 | `--color-error`          | `#ff3b30`            | 同                      | 错误 / 危险                                  |
 | `--color-on-accent`      | `#ffffff`            | 同                      | 强调色背景上的前景（按钮文字 / 图标 / 徽标） |
 | `--color-caret`          | `rgba(29,29,31,.52)` | `rgba(245,245,247,.58)` | 输入光标                                     |
+| `--color-fill-hover`     | `rgba(60,60,67,.06)` | `rgba(235,235,245,.07)` | 交互填充层（hover），叠加于任意背景          |
+| `--color-fill-active`    | `rgba(60,60,67,.11)` | `rgba(235,235,245,.12)` | 交互填充层（按下 / 选中弱态）                |
+| `--color-separator`      | `rgba(60,60,67,.12)` | `rgba(84,84,88,.55)`    | 发丝分隔线 / 细边框（配合 `0.5px`）          |
+| `--color-accent-soft`    | accent 12%           | 同                      | 强调色柔和底（选中导航、聚焦光晕）           |
+| `--color-accent-ring`    | accent 45%           | 同                      | 键盘焦点环 / hover 描边                      |
+| `--color-surface-glass`  | bg-primary 82%       | 同                      | 浮层材质底色（配合 `.surface-glass` 模糊）   |
+| `--color-scrim`          | `rgba(0,0,0,.28)`    | `rgba(0,0,0,.5)`        | 模态遮罩                                     |
 
 **语义色使用约定**：
 
@@ -159,12 +166,14 @@ Fasty 是 **macOS 原生效率启动器**，UI **绝不允许**呈现传统 Web 
 
 | Token               | 值                               | 用途                       |
 | ------------------- | -------------------------------- | -------------------------- |
-| `--duration-fast`   | 0.1s                             | hover / 颜色变化           |
-| `--duration-normal` | 0.15s                            | 默认过渡                   |
-| `--duration-slow`   | 0.2s                             | 面板展开 / 位移            |
+| `--duration-fast`   | 0.12s                            | hover / 颜色变化           |
+| `--duration-normal` | 0.18s                            | 默认过渡                   |
+| `--duration-slow`   | 0.24s                            | 面板展开 / 位移            |
 | `--ease-standard`   | `cubic-bezier(0.4,0,0.2,1)`      | 通用缓动                   |
 | `--ease-emphasized` | `cubic-bezier(0.16,1,0.3,1)`     | macOS 风格出场（当前主用） |
 | `--ease-spring`     | `cubic-bezier(0.34,1.56,0.64,1)` | 弹性反馈                   |
+
+全局已内置 `prefers-reduced-motion` 降级；可复用工具类：`.press`（按压缩放反馈）、`.surface-glass`（浮层材质）、`.surface-in`（浮层入场）。
 
 原则：动效服务于状态变化，**禁止无意义动画**；列表项不做逐项入场动画；时长超过 0.3s 需有明确理由。
 
@@ -204,6 +213,9 @@ Fasty 是 **macOS 原生效率启动器**，UI **绝不允许**呈现传统 Web 
 
 ### 4.2 通用 UI 约定
 
+- **选中 / 悬停层次**：列表与导航 hover 用 `--color-fill-hover`，按下用 `--color-fill-active`；选中的主列表行用 accent 实底 + `--color-on-accent`，侧栏等次要导航用 `--color-accent-soft` + accent 文字。分隔线统一 `0.5px solid var(--color-separator)`。
+- **设置页**：分组为 `--color-bg-secondary` 圆角卡片，行间发丝线；开关为 38×22 的 macOS 尺寸，滑块带弹性缓动。
+- **浮层**（右键菜单、下拉、Popover）：使用 `--color-surface-glass` + `backdrop-filter` + `--shadow-lg`，入场 ≤0.24s，原点贴近触发源。
 - **按钮**：默认 `--radius-md`、`--text-sm/base`、hover 用 `--color-bg-tertiary` 或 accent 12% 叠加；主操作按钮用 `--color-accent`。
 - **输入框**：`caret-color: var(--color-caret)`；聚焦描边用 `--color-accent`；必须支持文本选择（见 §5）。
 - **列表行**：选中态用 accent 低透明度底 + accent 文本；hover 态用 `--color-bg-tertiary`；行高紧凑（`--space-4` ~ `--space-6` 内边距）。

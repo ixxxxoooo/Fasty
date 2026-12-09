@@ -24,9 +24,9 @@
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .cap-btn:hover {
   background: var(--color-bg-tertiary);
@@ -51,7 +51,7 @@
   justify-content: center;
   gap: 5px;
   padding: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 
@@ -80,10 +80,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 .h-title {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -106,14 +106,14 @@
 .settings-panel {
   padding: 6px 10px;
   background: var(--color-bg-tertiary);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 .s-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 3px 0;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-secondary);
   gap: var(--space-2);
 }
@@ -126,7 +126,7 @@
   padding: 2px 4px;
   border: 1px solid var(--color-border);
   border-radius: 3px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   text-align: center;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
@@ -135,14 +135,14 @@
   padding: 2px 8px;
   border: 1px solid var(--color-border);
   border-radius: 3px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   cursor: pointer;
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
 }
 .s-btn:hover {
   background: var(--color-error);
-  color: #fff;
+  color: var(--color-on-accent);
   border-color: var(--color-error);
 }
 
@@ -158,8 +158,8 @@
   gap: 8px;
   padding: 6px 10px;
   cursor: pointer;
-  border-bottom: 1px solid var(--color-border-light);
-  transition: background 0.1s;
+  border-bottom: 0.5px solid var(--color-separator);
+  transition: background var(--duration-fast);
   position: relative;
 }
 .h-item:hover {
@@ -173,7 +173,7 @@
   height: 36px;
   object-fit: cover;
   border-radius: 6px;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 .h-info {
@@ -184,7 +184,7 @@
   min-width: 0;
 }
 .h-size {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--color-text-primary);
 }
@@ -208,14 +208,14 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity 0.1s;
+  transition: opacity var(--duration-fast);
 }
 .h-item:hover .h-del {
   opacity: 1;
 }
 .h-del:hover {
   background: var(--color-error);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .empty {
@@ -226,7 +226,7 @@
   justify-content: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 /* 预览区域 */
@@ -267,11 +267,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 .preview-meta {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
 }
 .action-btns {
@@ -289,7 +289,7 @@
   background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .p-btn:hover {
   background: var(--color-bg-tertiary);
@@ -306,7 +306,7 @@
   flex-direction: column;
   min-width: 180px;
   max-width: 480px;
-  border-left: 1px solid var(--color-border-light);
+  border-left: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   z-index: 12;
   box-shadow: -4px 0 12px color-mix(in srgb, var(--color-text-primary) 6%, transparent);
@@ -330,13 +330,13 @@
   gap: 6px;
   padding: 6px 10px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 .ocr-title {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
   flex: 1;
@@ -351,11 +351,11 @@
   height: 22px;
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   cursor: pointer;
   background: transparent;
   color: var(--color-text-tertiary);
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
   flex-shrink: 0;
 }
 .ocr-copy:hover:not(:disabled) {
@@ -381,7 +381,7 @@
   color: var(--color-text-tertiary);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 .ocr-close:hover {
   background: var(--color-bg-tertiary);
@@ -392,7 +392,7 @@
   align-items: center;
   gap: 6px;
   padding: 10px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 .ocr-text {
@@ -402,7 +402,7 @@
   border: none;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.55;
   resize: none;
   outline: none;
@@ -419,7 +419,7 @@
   color: var(--color-text-tertiary);
 }
 .preview-empty p {
-  font-size: 11px;
+  font-size: var(--text-xs);
   margin: 0;
 }
 .preview-empty .hint {

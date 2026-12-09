@@ -115,7 +115,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 
 <style scoped>
 .sp-section-heading {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
   margin-bottom: 6px;
@@ -137,30 +137,30 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   justify-content: center;
   gap: 4px;
   padding: 8px 4px;
-  background: rgba(255, 255, 255, 0.6);
-  border: 0.5px solid rgba(0, 0, 0, 0.05);
+  background: color-mix(in srgb, var(--color-bg-secondary) 70%, transparent);
+  border: 0.5px solid var(--color-fill-hover);
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .sp-tool-card:hover {
   background: var(--color-bg-primary);
-  border-color: rgba(0, 122, 255, 0.3);
+  border-color: var(--color-accent-ring);
   transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 10px var(--color-fill-hover);
 }
 .sp-tool-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background: rgba(0, 122, 255, 0.08);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
   color: var(--color-accent);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .sp-tool-name {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -187,19 +187,19 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   transition: background 0.12s;
 }
 .sp-recent-row:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--color-fill-hover);
 }
 .sp-recent-icon {
   color: var(--color-text-muted);
 }
 .sp-recent-name {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-primary);
   font-weight: 500;
   flex: 1;
 }
 .sp-recent-sub {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -214,15 +214,15 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 .sp-clip-card {
   margin: 6px 12px 4px;
   padding: 6px 10px;
-  background: rgba(0, 0, 0, 0.03);
-  border-radius: 8px;
+  background: var(--color-fill-hover);
+  border-radius: var(--radius-md);
 }
 .sp-clip-card.clickable {
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--duration-normal) ease;
 }
 .sp-clip-card.clickable:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-fill-active);
 }
 .sp-clip-header {
   display: flex;
@@ -234,7 +234,7 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -243,20 +243,20 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
   align-items: center;
   gap: 3px;
   border: none;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--color-fill-hover);
   color: var(--color-accent);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 .sp-clip-copy-btn:hover {
-  background: rgba(0, 122, 255, 0.12);
+  background: var(--color-accent-soft);
 }
 .sp-clip-snippet {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: #48484a;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -264,24 +264,4 @@ function resolvePluginIcon(pluginId?: string, fallbackIcon?: string) {
 }
 </style>
 
-<style>
-:root.dark .sp-tool-card {
-  background: rgba(44, 44, 46, 0.6);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-tool-card:hover {
-  background: rgba(58, 58, 60, 0.9);
-}
-:root.dark .sp-clip-card {
-  background: rgba(255, 255, 255, 0.05);
-}
-:root.dark .sp-clip-snippet {
-  color: #d1d1d6;
-}
-:root.dark .sp-clip-copy-btn {
-  background: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-clip-copy-btn:hover {
-  background: rgba(10, 132, 255, 0.2);
-}
-</style>
+<style></style>

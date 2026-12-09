@@ -80,7 +80,7 @@ const { t } = useI18n();
   align-items: center;
   gap: 8px;
   padding: 8px 12px 6px;
-  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 0.5px solid var(--color-fill-active);
 }
 
 .sp-header-spacer {
@@ -98,20 +98,20 @@ const { t } = useI18n();
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  background: rgba(0, 122, 255, 0.1);
+  background: var(--color-accent-soft);
   color: var(--color-accent);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   flex-shrink: 0;
 }
 
 .sp-tab-segment {
   display: flex;
   align-items: center;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--color-fill-hover);
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   gap: 2px;
   margin-left: 2px;
 }
@@ -124,11 +124,11 @@ const { t } = useI18n();
   border: none;
   background: transparent;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--color-text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 
 .sp-tab-btn:hover {
@@ -138,14 +138,14 @@ const { t } = useI18n();
 .sp-tab-btn.active {
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px var(--color-fill-active);
   font-weight: 600;
 }
 
 .sp-dock-badge {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 2px 6px;
-  background: rgba(0, 122, 255, 0.1);
+  background: var(--color-accent-soft);
   color: var(--color-accent);
   border-radius: 6px;
   font-weight: 600;
@@ -168,7 +168,7 @@ const { t } = useI18n();
     color 0.12s;
 }
 .sp-close-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-fill-active);
   color: var(--color-text-primary);
 }
 
@@ -177,13 +177,13 @@ const { t } = useI18n();
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px 6px;
-  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 0.5px solid var(--color-fill-active);
 }
 .sp-dock-title {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -193,7 +193,7 @@ const { t } = useI18n();
   color: var(--color-text-muted);
   cursor: pointer;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -202,7 +202,7 @@ const { t } = useI18n();
     color 0.12s;
 }
 .sp-icon-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-fill-active);
   color: var(--color-text-primary);
 }
 
@@ -211,19 +211,4 @@ const { t } = useI18n();
 }
 </style>
 
-<style>
-:root.dark .sp-header,
-:root.dark .sp-dock-header {
-  border-color: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-source-badge {
-  background: rgba(10, 132, 255, 0.15);
-}
-:root.dark .sp-tab-segment {
-  background: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-tab-btn.active {
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-}
-</style>
+<style></style>

@@ -76,13 +76,13 @@ const emit = defineEmits<{
 
 .modal-title {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
 .modal-desc {
   margin: 0 0 14px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
   line-height: 1.5;
 }
@@ -95,7 +95,7 @@ const emit = defineEmits<{
 .modal-cancel-btn {
   flex: 1;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   border: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
@@ -106,10 +106,10 @@ const emit = defineEmits<{
 .modal-primary-btn {
   flex: 1;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   border: none;
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   border-radius: var(--radius-md);
   cursor: pointer;
   display: flex;
@@ -120,7 +120,7 @@ const emit = defineEmits<{
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--duration-slow) ease;
 }
 
 .fade-enter-from,

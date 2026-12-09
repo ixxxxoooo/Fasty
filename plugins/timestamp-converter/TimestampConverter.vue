@@ -280,13 +280,13 @@ onUnmounted(() => {
   font-weight: 600;
   user-select: text;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--duration-normal);
 }
 
 .ts-input::placeholder {
   font-weight: 400;
   color: var(--color-text-tertiary);
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .input-badge {
@@ -294,7 +294,7 @@ onUnmounted(() => {
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -319,8 +319,8 @@ onUnmounted(() => {
   padding: 10px 14px;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-light);
-  transition: background 0.1s;
+  border: 0.5px solid var(--color-separator);
+  transition: background var(--duration-fast);
 }
 
 .result-card:hover {
@@ -336,7 +336,7 @@ onUnmounted(() => {
 }
 
 .result-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
   white-space: nowrap;
   flex-shrink: 0;
@@ -344,7 +344,7 @@ onUnmounted(() => {
 
 .result-value {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
   user-select: text;
@@ -365,7 +365,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 
 .copy-btn:hover {
@@ -383,7 +383,7 @@ onUnmounted(() => {
   padding: 10px 14px;
   background: color-mix(in srgb, var(--color-error) 10%, transparent);
   color: var(--color-error);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-radius: var(--radius-md);
 }
 
@@ -393,7 +393,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   flex-shrink: 0;
 }
@@ -403,13 +403,13 @@ onUnmounted(() => {
 }
 
 .footer-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 
 .footer-value {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-accent);
   flex: 1;
 }
@@ -422,10 +422,10 @@ onUnmounted(() => {
   border: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 
 .footer-btn:hover {

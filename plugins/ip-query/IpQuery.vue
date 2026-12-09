@@ -241,14 +241,14 @@ onUnmounted(() => {
 .ip-card {
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   background: var(--color-bg-primary);
 }
 .card-header {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-secondary);
   margin-bottom: 6px;
@@ -270,7 +270,7 @@ onUnmounted(() => {
   background: var(--color-bg-secondary);
 }
 .ip-value {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 500;
   color: var(--color-text-primary);
   font-family: var(--font-mono);
@@ -286,20 +286,20 @@ onUnmounted(() => {
   color: var(--color-success);
 }
 .ip-empty {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
 }
 .ip-loading {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
 }
 
 .result-detail {
   flex: 1;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-md);
   padding: 12px;
   background: var(--color-bg-primary);
@@ -308,7 +308,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
   margin-bottom: 10px;
@@ -334,14 +334,14 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .detail-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
   width: 56px;
   flex-shrink: 0;
 }
 .detail-value {
   flex: 1;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-primary);
   word-break: break-all;
 }

@@ -69,14 +69,14 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: center;
   color: var(--color-text-tertiary);
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 .empty-content {
   text-align: center;
 }
 .empty-hint {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .entry-list {

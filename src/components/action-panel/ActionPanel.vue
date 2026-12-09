@@ -155,12 +155,13 @@ async function executeAction(action: ActionItem) {
 .action-panel-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--color-scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding-top: 80px;
   z-index: 1000;
+  animation: scrim-in var(--duration-normal) var(--ease-standard);
 }
 
 .action-panel {
@@ -168,19 +169,29 @@ async function executeAction(action: ActionItem) {
   max-height: 400px;
   background: var(--color-bg-primary);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border-light);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transform-origin: top center;
+  animation: surface-in var(--duration-slow) var(--ease-emphasized);
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .panel-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-8);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .panel-search-icon {
@@ -193,10 +204,15 @@ async function executeAction(action: ActionItem) {
   border: none;
   outline: none;
   background: transparent;
-  font-size: 14px;
+  font-size: var(--text-md);
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-primary);
   user-select: text;
   caret-color: var(--color-caret);
+}
+
+.panel-search-input::placeholder {
+  color: var(--color-text-tertiary);
 }
 
 .panel-close {
@@ -208,58 +224,62 @@ async function executeAction(action: ActionItem) {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 .panel-close:hover {
-  background: var(--color-bg-secondary);
+  background: var(--color-fill-active);
   color: var(--color-text-primary);
 }
 
 .action-list {
   list-style: none;
   overflow-y: auto;
-  padding: 4px;
+  padding: var(--space-2);
 }
 
 .action-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: var(--space-5) var(--space-6);
   border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 14px;
-  transition: background 0.1s ease;
+  font-size: var(--text-md);
+  letter-spacing: var(--tracking-tight);
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
 /* 只有键盘选中才高亮 */
 .action-item.selected {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 /* 鼠标悬停轻微背景，不改变选中 */
 .action-item:not(.selected):hover {
-  background: var(--color-bg-secondary);
+  background: var(--color-fill-hover);
 }
 
 .action-item.disabled {
-  opacity: 0.4;
+  opacity: var(--opacity-disabled);
   pointer-events: none;
 }
 
 .action-shortcut {
-  font-size: 12px;
-  opacity: 0.7;
+  font-size: var(--text-sm);
+  opacity: var(--opacity-muted);
   font-family: var(--font-mono);
 }
 
 .panel-empty {
-  padding: 32px;
+  padding: var(--space-12) var(--space-8);
   text-align: center;
   color: var(--color-text-tertiary);
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 </style>

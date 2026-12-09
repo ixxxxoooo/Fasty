@@ -84,7 +84,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -97,7 +97,7 @@ const emit = defineEmits<{
 .text-btn {
   border: none;
   background: transparent;
-  font-size: 11px;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
@@ -117,7 +117,7 @@ const emit = defineEmits<{
 .history-empty {
   padding: 20px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
 }
 
@@ -127,7 +127,7 @@ const emit = defineEmits<{
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .history-card:hover {
@@ -135,7 +135,7 @@ const emit = defineEmits<{
 }
 
 .h-src {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   margin-bottom: 2px;
   white-space: nowrap;
@@ -144,7 +144,7 @@ const emit = defineEmits<{
 }
 
 .h-res {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   margin-bottom: 4px;
   white-space: nowrap;
@@ -162,7 +162,7 @@ const emit = defineEmits<{
 
 .drawer-enter-active,
 .drawer-leave-active {
-  transition: transform 0.2s ease;
+  transition: transform var(--duration-slow) ease;
 }
 
 .drawer-enter-from,

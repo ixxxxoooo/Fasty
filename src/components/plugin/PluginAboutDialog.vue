@@ -118,7 +118,7 @@ function onOverlayClick(e: MouseEvent) {
   background: rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  animation: plugin-about-fade 0.15s ease;
+  animation: plugin-about-fade var(--duration-normal) ease;
 }
 
 @keyframes plugin-about-fade {
@@ -139,7 +139,7 @@ function onOverlayClick(e: MouseEvent) {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg, 12px);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
-  animation: plugin-about-dialog-in 0.2s ease;
+  animation: plugin-about-dialog-in var(--duration-slow) ease;
 }
 
 @keyframes plugin-about-dialog-in {
@@ -167,7 +167,7 @@ function onOverlayClick(e: MouseEvent) {
   background: transparent;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition: all var(--duration-fast) ease;
 }
 
 .plugin-about-close:hover {
@@ -195,7 +195,7 @@ function onOverlayClick(e: MouseEvent) {
 }
 
 .plugin-about-name {
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--color-text-primary);
   text-align: center;
@@ -213,7 +213,7 @@ function onOverlayClick(e: MouseEvent) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .plugin-about-label {
@@ -226,7 +226,7 @@ function onOverlayClick(e: MouseEvent) {
 }
 
 .plugin-about-desc {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
   line-height: 1.6;
   margin: 0 0 16px;
@@ -242,7 +242,7 @@ function onOverlayClick(e: MouseEvent) {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
   margin-bottom: 8px;
@@ -256,7 +256,7 @@ function onOverlayClick(e: MouseEvent) {
 
 .plugin-about-perm-tag {
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   border-radius: var(--radius-sm, 4px);
   background: var(--color-bg-tertiary);
   color: var(--color-text-secondary);

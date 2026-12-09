@@ -54,7 +54,7 @@ const emit = defineEmits<{
 }
 
 .dict-empty-sub {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-tertiary);
   margin: 0 0 16px;
   font-style: italic;
@@ -68,11 +68,11 @@ const emit = defineEmits<{
   background: var(--color-accent);
   color: var(--color-bg-primary);
   border: none;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .dict-transfer-btn:hover {

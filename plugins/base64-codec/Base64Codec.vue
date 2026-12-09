@@ -221,7 +221,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   gap: 8px;
   flex-shrink: 0;
 }
@@ -245,11 +245,11 @@ onUnmounted(() => {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
 }
 
 .mode-btn:hover {
@@ -276,7 +276,7 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
   flex-shrink: 0;
 }
 
@@ -297,7 +297,7 @@ onUnmounted(() => {
   gap: 4px;
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -328,7 +328,7 @@ onUnmounted(() => {
   padding: 12px;
   resize: none;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.6;
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
@@ -340,9 +340,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   padding: 4px 12px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   flex-shrink: 0;
 }
 

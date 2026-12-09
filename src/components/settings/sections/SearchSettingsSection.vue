@@ -145,7 +145,7 @@ const autoClearOptions = computed<AppSelectOption[]>(() => [
   border-radius: var(--radius-md, 8px);
   background: color-mix(in srgb, var(--color-text-primary) 92%, transparent);
   color: var(--color-bg-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1.4;
   white-space: normal;

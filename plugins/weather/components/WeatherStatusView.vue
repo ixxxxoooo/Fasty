@@ -47,11 +47,11 @@ const { t } = useI18n();
   color: var(--color-accent);
 }
 .loading-text {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-secondary);
 }
 .error-msg {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-error);
 }
 .retry-btn {
@@ -60,12 +60,12 @@ const { t } = useI18n();
   gap: 6px;
   padding: 6px 14px;
   border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 .retry-btn:hover {
   background: var(--color-bg-tertiary);

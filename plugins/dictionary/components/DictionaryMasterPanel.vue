@@ -58,7 +58,7 @@ const emit = defineEmits<{
   width: 260px;
   flex-shrink: 0;
   background: color-mix(in srgb, var(--color-bg-primary) 65%, transparent);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-lg);
   overflow-y: auto;
   display: flex;
@@ -75,6 +75,6 @@ const emit = defineEmits<{
   padding: 30px 16px;
   gap: 8px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 </style>

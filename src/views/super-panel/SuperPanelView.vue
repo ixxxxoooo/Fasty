@@ -290,28 +290,30 @@ useSuperPanelLifecycle({
   flex-direction: column;
   width: 100%;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, var(--sp-opacity, 0.85));
+  background: color-mix(in srgb, var(--color-bg-primary) calc(var(--sp-opacity, 0.85) * 100%), transparent);
   backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
   -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
-  border: 0.5px solid rgba(0, 0, 0, 0.09);
-  border-radius: 16px;
-  clip-path: inset(0 round 16px);
-  -webkit-clip-path: inset(0 round 16px);
+  border: 0.5px solid var(--color-separator);
+  border-radius: var(--radius-xl);
+  clip-path: inset(0 round var(--radius-xl));
+  -webkit-clip-path: inset(0 round var(--radius-xl));
   -webkit-mask-image: -webkit-radial-gradient(white, black);
   overflow-y: auto;
   overflow-x: hidden;
   max-height: 620px;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
-  animation: sp-fade-in 0.1s ease-out;
+  animation: sp-fade-in var(--duration-normal) var(--ease-emphasized);
   user-select: none;
 }
 
 @keyframes sp-fade-in {
   from {
-    opacity: 0.85;
+    opacity: 0;
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -322,20 +324,30 @@ useSuperPanelLifecycle({
   display: flex;
   align-items: center;
   gap: 5px;
-  background: #34c759;
-  color: #fff;
-  font-size: 11px;
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
   font-weight: 500;
   padding: 4px 10px;
-  border-radius: 20px;
-  box-shadow: 0 4px 12px rgba(52, 199, 89, 0.3);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-success) 30%, transparent);
   z-index: 50;
 }
+@keyframes sp-spring-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .toast-enter-active {
-  animation: sp-spring-in 0.15s ease-out;
+  animation: sp-spring-in var(--duration-slow) var(--ease-spring);
 }
 .toast-leave-active {
-  transition: opacity 0.15s;
+  transition: opacity var(--duration-normal);
 }
 .toast-leave-to {
   opacity: 0;
@@ -347,39 +359,22 @@ useSuperPanelLifecycle({
   justify-content: center;
   gap: 12px;
   padding: 5px 12px;
-  border-top: 0.5px solid rgba(0, 0, 0, 0.05);
-  background: rgba(0, 0, 0, 0.02);
+  border-top: 0.5px solid var(--color-separator);
+  background: var(--color-fill-hover);
 }
 .sp-hint {
-  font-size: 10px;
-  color: #86868b;
+  font-size: var(--text-2xs);
+  color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
   gap: 3px;
 }
 .sp-hint kbd {
-  font-size: 9px;
-  font-weight: 600;
-  color: #6e6e73;
-  background: rgba(0, 0, 0, 0.06);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-secondary);
+  background: var(--color-fill-active);
   padding: 1px 4px;
-  border-radius: 3px;
-}
-</style>
-
-<style>
-:root.dark .super-panel-root {
-  background: rgba(30, 30, 32, var(--sp-opacity, 0.85));
-  backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
-  -webkit-backdrop-filter: blur(var(--sp-blur, 28px)) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f5f5f7;
-}
-:root.dark :root.dark :root.dark .sp-footer {
-  border-color: rgba(255, 255, 255, 0.08);
-}
-:root.dark .sp-hint,
-:root.dark .sp-hint kbd {
-  color: #98989d;
+  border-radius: var(--radius-sm);
 }
 </style>

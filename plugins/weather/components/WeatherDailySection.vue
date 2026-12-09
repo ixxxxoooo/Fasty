@@ -45,7 +45,7 @@ const { t } = useI18n();
 <style scoped>
 .section-card {
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-lg, 12px);
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
   transition:
@@ -58,7 +58,7 @@ const { t } = useI18n();
 }
 
 .section-title {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -76,7 +76,7 @@ const { t } = useI18n();
   grid-template-columns: 46px 86px 36px 1fr 36px;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   padding: 6px 4px;
   border-radius: var(--radius-sm, 4px);
   transition: background 0.12s ease;
@@ -99,7 +99,7 @@ const { t } = useI18n();
   color: var(--color-text-secondary);
 }
 .daily-desc {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   white-space: nowrap;
 }

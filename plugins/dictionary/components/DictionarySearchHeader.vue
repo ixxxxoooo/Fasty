@@ -87,10 +87,10 @@ defineExpose({
   align-items: center;
   flex: 1;
   background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: 10px;
   padding: 0 12px;
-  transition: all 0.2s ease;
+  transition: all var(--duration-slow) ease;
 }
 
 .dict-search-wrapper:focus-within {
@@ -111,7 +111,7 @@ defineExpose({
   border: none;
   outline: none;
   background: transparent;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   user-select: text;
@@ -129,7 +129,7 @@ defineExpose({
   color: var(--color-text-secondary);
   cursor: pointer;
   padding: 0;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .dict-clear-btn:hover {
@@ -141,13 +141,13 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   padding: 5px 10px;
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   white-space: nowrap;
   flex-shrink: 0;
-  transition: all 0.2s ease;
+  transition: all var(--duration-slow) ease;
 }
 
 .dict-mode-badge.default {

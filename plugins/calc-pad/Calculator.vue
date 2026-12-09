@@ -303,12 +303,12 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 
 .calc-title {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -325,7 +325,7 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.1s;
+  transition: all var(--duration-fast);
   flex-shrink: 0;
 }
 
@@ -343,7 +343,7 @@ onUnmounted(() => {
 
 .input-panel {
   overflow: hidden;
-  border-right: 1px solid var(--color-border-light);
+  border-right: 0.5px solid var(--color-separator);
 }
 
 .calc-textarea {
@@ -354,7 +354,7 @@ onUnmounted(() => {
   padding: 12px;
   resize: none;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.8;
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
@@ -372,7 +372,7 @@ onUnmounted(() => {
   line-height: 23.4px;
   margin-bottom: 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .result-line.empty {
@@ -388,7 +388,7 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 0 4px;
   border-radius: var(--radius-sm);
-  transition: background 0.1s ease;
+  transition: background var(--duration-fast) ease;
 }
 
 .result-value:hover {
@@ -398,7 +398,7 @@ onUnmounted(() => {
 .copy-icon {
   opacity: 0;
   color: var(--color-text-tertiary);
-  transition: opacity 0.1s ease;
+  transition: opacity var(--duration-fast) ease;
 }
 
 .result-value:hover .copy-icon {
@@ -411,7 +411,7 @@ onUnmounted(() => {
 
 .result-error {
   color: var(--color-error);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .result-pending {
@@ -419,7 +419,7 @@ onUnmounted(() => {
 }
 
 .history-section {
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 
@@ -432,7 +432,7 @@ onUnmounted(() => {
   border: none;
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
   text-align: left;
 }
@@ -453,8 +453,8 @@ onUnmounted(() => {
   gap: 8px;
   padding: 5px 16px;
   font-family: var(--font-mono);
-  font-size: 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  font-size: var(--text-sm);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .history-expr {

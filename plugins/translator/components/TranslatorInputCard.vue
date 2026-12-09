@@ -75,7 +75,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   background: transparent;
   border: none;
@@ -101,7 +101,7 @@ const emit = defineEmits<{
 }
 
 .char-count {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 

@@ -130,7 +130,7 @@ onUnmounted(() => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-family: var(--font-mono);
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
@@ -156,7 +156,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -168,7 +168,7 @@ onUnmounted(() => {
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -180,16 +180,16 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background 0.1s;
+  transition: background var(--duration-fast);
 }
 .hash-row:hover {
   background: var(--color-bg-secondary);
 }
 .hash-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-tertiary);
   width: 60px;
@@ -197,7 +197,7 @@ onUnmounted(() => {
 }
 .hash-value {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-family: var(--font-mono);
   color: var(--color-text-primary);
   word-break: break-all;

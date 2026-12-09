@@ -8,10 +8,10 @@
   border-radius: var(--radius-md);
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: var(--text-base);
   min-width: 180px;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--duration-normal);
 }
 .setting-input:focus {
   border-color: var(--color-accent);
@@ -34,7 +34,7 @@
   accent-color: var(--color-accent);
 }
 .temp-value {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
   min-width: 28px;
@@ -63,7 +63,7 @@
   margin-bottom: 8px;
   padding: 8px 10px;
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-md);
 }
 
@@ -74,8 +74,8 @@
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border-light);
-  transition: all 0.15s;
+  border: 0.5px solid var(--color-separator);
+  transition: all var(--duration-normal);
 }
 
 .custom-provider-item.active {
@@ -98,28 +98,28 @@
 }
 
 .cp-name {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
 .cp-badge-active {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   padding: 1px 6px;
   border-radius: 10px;
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   font-weight: 500;
 }
 
 .cp-url {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   font-family: monospace;
 }
 
 .cp-meta {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 
@@ -181,7 +181,7 @@
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--duration-normal) ease;
 }
 
 .api-key-toggle-btn:hover {
@@ -203,7 +203,7 @@
 
 .official-endpoint-hint code {
   font-family: var(--font-mono, monospace);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-accent);
 }
 
@@ -253,7 +253,7 @@
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
   flex-shrink: 0;
 }
 
@@ -269,7 +269,7 @@
 }
 
 .fetch-model-feedback {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-accent);
   margin-top: -4px;
   padding-left: 28px;
@@ -331,11 +331,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 
 .custom-modal-title {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0;
@@ -357,7 +357,7 @@
 }
 
 .modal-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
 }
@@ -373,7 +373,7 @@
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.5;
   outline: none;
   resize: vertical;
@@ -391,6 +391,6 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 18px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-secondary);
 }

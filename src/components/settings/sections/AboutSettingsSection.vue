@@ -56,7 +56,7 @@ import { Info } from 'lucide-vue-next';
   margin-bottom: 20px;
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
 }
 .about-logo {
   width: 56px;
@@ -69,16 +69,16 @@ import { Info } from 'lucide-vue-next';
   flex: 1;
 }
 .about-name {
-  font-size: 18px;
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 .about-version {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-tertiary);
   margin-top: 2px;
 }
 .about-desc {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-secondary);
   margin-top: 6px;
 }
@@ -88,20 +88,20 @@ import { Info } from 'lucide-vue-next';
   justify-content: space-between;
   padding: 10px 0;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 50%, transparent);
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 .about-row:last-child {
   border-bottom: none;
 }
 
 .detail-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
 .detail-value {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-primary);
 }
 </style>

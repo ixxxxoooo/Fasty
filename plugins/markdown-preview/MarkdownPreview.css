@@ -9,7 +9,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 .view-modes {
@@ -21,16 +21,16 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .mode-btn.active {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   border-color: var(--color-accent);
 }
 .toolbar-spacer {
@@ -47,7 +47,7 @@
   color: var(--color-text-tertiary);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 0 6px;
 }
 .tool-btn:hover {
@@ -76,7 +76,7 @@
 .edit-panel {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--color-border-light);
+  border-right: 0.5px solid var(--color-separator);
   min-width: 0;
   min-height: 0;
 }
@@ -87,7 +87,7 @@
   flex: 1;
   border: none;
   padding: 12px;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-family: var(--font-mono);
   line-height: 1.7;
   color: var(--color-text-primary);
@@ -106,7 +106,7 @@
 }
 .markdown-body {
   padding: 16px;
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.7;
   color: var(--color-text-primary);
   word-break: break-word;
@@ -122,7 +122,7 @@
   font-weight: 700;
   margin: 16px 0 8px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
 }
 .markdown-body :deep(h2) {
   font-size: 1.25em;
@@ -180,7 +180,7 @@
 .markdown-body :deep(td) {
   border: 1px solid var(--color-border);
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 .markdown-body :deep(th) {
   background: var(--color-bg-secondary);
@@ -188,7 +188,7 @@
 }
 .markdown-body :deep(hr) {
   border: none;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   margin: 12px 0;
 }
 .markdown-body :deep(a) {

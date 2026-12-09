@@ -23,14 +23,28 @@
   /* 焦点光标：柔和半透明深灰，利用亚像素抗锯齿实现细致淡雅质感 */
   --color-caret: rgba(29, 29, 31, 0.52);
 
-  --radius-sm: 4px;
+  /* 交互填充层（macOS 系统填充色）：hover / 按下 / 分隔线，叠加在任意背景之上 */
+  --color-fill-hover: rgba(60, 60, 67, 0.06);
+  --color-fill-active: rgba(60, 60, 67, 0.11);
+  --color-separator: rgba(60, 60, 67, 0.12);
+  /* 强调色派生：柔和底 / 选区 / 焦点环 */
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  --color-accent-selection: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  --color-accent-ring: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  /* 浮层材质底色（菜单 / 下拉 / Popover，配合 backdrop-filter） */
+  --color-surface-glass: color-mix(in srgb, var(--color-bg-primary) 82%, transparent);
+  --color-surface-border: rgba(0, 0, 0, 0.08);
+  --color-scrim: rgba(0, 0, 0, 0.28);
+
+  --radius-sm: 5px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  --radius-pill: 9999px;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-sm: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 20px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16);
   /* 窗口阴影：多层柔和衰减，模拟 macOS 原生阴影（Raycast/Spotlight 风格） */
   --shadow-window:
     0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05), 0 3px 8px rgba(0, 0, 0, 0.06),
@@ -54,8 +68,16 @@
   --color-border: #38383a;
   --color-border-light: #48484a;
   --color-caret: rgba(245, 245, 247, 0.58);
+  --color-fill-hover: rgba(235, 235, 245, 0.07);
+  --color-fill-active: rgba(235, 235, 245, 0.12);
+  --color-separator: rgba(84, 84, 88, 0.55);
+  --color-surface-border: rgba(255, 255, 255, 0.1);
+  --color-scrim: rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 4px 8px rgba(0, 0, 0, 0.26), 0 16px 40px rgba(0, 0, 0, 0.5);
   --shadow-window:
-    0 0 0 0.5px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
+    0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
     0 10px 24px rgba(0, 0, 0, 0.26), 0 28px 64px rgba(0, 0, 0, 0.34);
 }
 
@@ -73,6 +95,14 @@
   --color-border: #d2d2d7;
   --color-border-light: #e5e5ea;
   --color-caret: rgba(29, 29, 31, 0.52);
+  --color-fill-hover: rgba(60, 60, 67, 0.06);
+  --color-fill-active: rgba(60, 60, 67, 0.11);
+  --color-separator: rgba(60, 60, 67, 0.12);
+  --color-surface-border: rgba(0, 0, 0, 0.08);
+  --color-scrim: rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 20px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16);
 }
 
 /* 跟随系统（未设置类时生效）；显式浅色时优先级更高 */
@@ -90,8 +120,16 @@
     --color-border: #38383a;
     --color-border-light: #48484a;
     --color-caret: rgba(245, 245, 247, 0.58);
+    --color-fill-hover: rgba(235, 235, 245, 0.07);
+    --color-fill-active: rgba(235, 235, 245, 0.12);
+    --color-separator: rgba(84, 84, 88, 0.55);
+    --color-surface-border: rgba(255, 255, 255, 0.1);
+    --color-scrim: rgba(0, 0, 0, 0.5);
+    --shadow-sm: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.36);
+    --shadow-lg: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 4px 8px rgba(0, 0, 0, 0.26), 0 16px 40px rgba(0, 0, 0, 0.5);
     --shadow-window:
-      0 0 0 0.5px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
+      0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.2),
       0 10px 24px rgba(0, 0, 0, 0.26), 0 28px 64px rgba(0, 0, 0, 0.34);
   }
 }
@@ -131,12 +169,16 @@
   --space-12: 24px;
 
   /* Motion */
-  --duration-fast: 0.1s;
-  --duration-normal: 0.15s;
-  --duration-slow: 0.2s;
+  --duration-fast: 0.12s;
+  --duration-normal: 0.18s;
+  --duration-slow: 0.24s;
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Typography 细节 */
+  --tracking-tight: -0.011em;
+  --tracking-wide: 0.02em;
 
   /* Blur */
   --blur-sm: 8px;
@@ -280,6 +322,75 @@ html.is-bare-shell #app {
   background: transparent;
 }
 
+/* ════════════════════ 交互质感（选区 / 焦点环 / 按压 / 浮层材质） ════════════════════ */
+/* 文本选区使用强调色柔和底，而非系统默认高饱和蓝 */
+::selection {
+  background: var(--color-accent-selection);
+}
+
+/* 键盘焦点环：仅键盘导航时出现，圆角跟随元素，不影响鼠标点击观感 */
+:focus-visible {
+  outline: 2px solid var(--color-accent-ring);
+  outline-offset: 1px;
+}
+
+/* 文本类输入自带聚焦描边，不叠加全局环 */
+input:focus-visible,
+textarea:focus-visible,
+[contenteditable='true']:focus-visible {
+  outline: none;
+}
+
+/* 通用按压反馈：给小型可点击控件追加 .press，轻微缩放 + 弹性回弹 */
+.press {
+  transition:
+    transform var(--duration-fast) var(--ease-emphasized),
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-normal) var(--ease-standard);
+}
+
+.press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* 浮层材质：菜单 / 下拉 / Popover 等结构性浮层（正文内容区禁止使用） */
+.surface-glass {
+  background: var(--color-surface-glass);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(1.6);
+  backdrop-filter: blur(var(--blur-lg)) saturate(1.6);
+  border: 0.5px solid var(--color-surface-border);
+  box-shadow: var(--shadow-lg);
+}
+
+/* 浮层入场：自带 transform-origin，由调用方设置；时长克制 */
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.surface-in {
+  animation: surface-in var(--duration-normal) var(--ease-emphasized);
+}
+
+/* 尊重系统「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* 全局滚动条：与主列表一致 — 默认隐藏，悬停/滚动时淡入细胶囊条 */
 * {
   scrollbar-width: thin;
@@ -288,7 +399,7 @@ html.is-bare-shell #app {
 
 *:hover,
 .is-scrolling {
-  scrollbar-color: rgba(140, 140, 140, 0.4) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-text-tertiary) 55%, transparent) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -307,11 +418,11 @@ html.is-bare-shell #app {
 
 *:hover::-webkit-scrollbar-thumb,
 .is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(140, 140, 140, 0.4);
+  background: color-mix(in srgb, var(--color-text-tertiary) 55%, transparent);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 140, 140, 0.7);
+  background: color-mix(in srgb, var(--color-text-tertiary) 85%, transparent);
 }
 
 /* 图片裸壳窗口加载失败时提供可读反馈。 */

@@ -209,7 +209,7 @@ function setPageMode(pageMode: ReaderPageMode) {
   width: 420px;
   margin-bottom: 24px;
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: var(--radius-xl);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
   padding: 18px 22px;
@@ -220,7 +220,7 @@ function setPageMode(pageMode: ReaderPageMode) {
 
 .panel-slide-enter-active,
 .panel-slide-leave-active {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .panel-slide-enter-from,
@@ -237,7 +237,7 @@ function setPageMode(pageMode: ReaderPageMode) {
 }
 
 .row-label {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--color-text-secondary);
   font-weight: 500;
   flex-shrink: 0;
@@ -259,7 +259,7 @@ function setPageMode(pageMode: ReaderPageMode) {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-  transition: all 0.15s ease;
+  transition: all var(--duration-normal) ease;
 }
 
 .theme-color-btn:hover {
@@ -272,7 +272,7 @@ function setPageMode(pageMode: ReaderPageMode) {
 }
 
 .theme-preview-char {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -294,7 +294,7 @@ function setPageMode(pageMode: ReaderPageMode) {
   border: none;
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.12s;
@@ -307,11 +307,11 @@ function setPageMode(pageMode: ReaderPageMode) {
 
 .ctrl-btn:not(:disabled):hover {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .size-display {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-secondary);
   min-width: 36px;
@@ -335,7 +335,7 @@ function setPageMode(pageMode: ReaderPageMode) {
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
   transition: all 0.12s;
 }

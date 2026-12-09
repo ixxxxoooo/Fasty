@@ -101,7 +101,7 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   padding-bottom: 12px;
   margin-bottom: 12px;
   flex-shrink: 0;
@@ -128,7 +128,7 @@ const emit = defineEmits<{
 .dict-phonetic-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 500;
   color: var(--color-text-secondary);
   font-style: normal;
@@ -147,12 +147,12 @@ const emit = defineEmits<{
   width: 26px;
   height: 26px;
   border-radius: 6px;
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   color: var(--color-accent);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .dict-voice-btn:hover {
@@ -167,7 +167,7 @@ const emit = defineEmits<{
 }
 
 .dict-lemma-tip {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
   font-weight: 500;
   white-space: nowrap;
@@ -188,16 +188,16 @@ const emit = defineEmits<{
   padding: 4px 9px;
   height: 26px;
   background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   box-sizing: border-box;
-  transition: all 0.15s;
+  transition: all var(--duration-normal);
 }
 
 .dict-pill-btn span {
@@ -213,7 +213,7 @@ const emit = defineEmits<{
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
   background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
   padding: 3px 8px;
@@ -221,7 +221,7 @@ const emit = defineEmits<{
 }
 
 .chip-lang {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 700;
   color: var(--color-accent);
   text-transform: uppercase;
@@ -240,7 +240,7 @@ const emit = defineEmits<{
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: none;
   background: transparent;
   color: var(--color-accent);

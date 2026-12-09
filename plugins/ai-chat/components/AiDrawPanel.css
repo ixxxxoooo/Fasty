@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-separator);
   flex-shrink: 0;
 }
 
@@ -26,7 +26,7 @@
 }
 
 .header-title {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -58,13 +58,13 @@
 }
 
 .empty-text {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
 
 .empty-sub {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-tertiary);
 }
 
@@ -94,7 +94,7 @@
   overflow: hidden;
   background: var(--color-bg-secondary);
   box-shadow: var(--shadow-md);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
 }
 
 .draw-preview-img {
@@ -110,12 +110,12 @@
   padding: 8px 12px;
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-light);
+  border: 0.5px solid var(--color-separator);
 }
 
 .draw-preview-prompt {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
   line-height: 1.5;
   overflow: hidden;
@@ -144,7 +144,7 @@
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-error) 12%, var(--color-bg-primary));
   color: var(--color-error);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border: 1px solid color-mix(in srgb, var(--color-error) 25%, transparent);
 }
 
@@ -176,7 +176,7 @@
 
 .chat-input-area {
   padding: 10px 14px 12px;
-  border-top: 1px solid var(--color-border-light);
+  border-top: 0.5px solid var(--color-separator);
   background: var(--color-bg-primary);
   flex-shrink: 0;
 }
@@ -197,7 +197,7 @@
   outline: none;
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.6;
   resize: none;
   max-height: 120px;
@@ -227,8 +227,8 @@
   border-radius: 50%;
   cursor: pointer;
   background: var(--color-accent);
-  color: #fff;
-  transition: all 0.15s;
+  color: var(--color-on-accent);
+  transition: all var(--duration-normal);
 }
 
 .send-btn:disabled {
@@ -250,6 +250,6 @@
 }
 
 .shortcut-hint {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
 }
