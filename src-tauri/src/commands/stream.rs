@@ -2,6 +2,7 @@
 //! 流式通信 API — WebSocket / SSE / 流式命令输出 / 下载管理
 
 use crate::error::AppResult;
+use crate::services::stream_process::{run_streaming, StreamSink};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -380,97 +381,27 @@ pub async fn stream_command(
     );
 
     let id = stream_id.clone();
+    let sink_id = stream_id.clone();
+    let sink_plugin_id = plugin_id.clone();
+    let sink_app = app.clone();
+    let sink: StreamSink = Arc::new(move |kind, data, exit_code| {
+        let _ = sink_app.emit(
+            "stream-command",
+            StreamCommandEvent {
+                plugin_id: sink_plugin_id.clone(),
+                id: sink_id.clone(),
+                event: kind.as_str().into(),
+                data,
+                exit_code,
+            },
+        );
+    });
 
-    // 使用 std::process 配合线程来流式读取
-    std::thread::spawn(move || {
-        use std::io::{BufRead, BufReader};
-        use std::process::{Command, Stdio};
-
-        let mut child = match Command::new(&cmd)
-            .args(&args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-        {
-            Ok(c) => c,
-            Err(e) => {
-                let _ = app.emit("stream-command", StreamCommandEvent {
-                    plugin_id: plugin_id.clone(),
-                    id: id.clone(),
-                    event: "error".into(),
-                    data: Some(format!("启动命令失败: {e}")),
-                    exit_code: None,
-                });
-                return;
-            }
-        };
-
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
-
-        // 读取 stdout（新线程）
-        let app_out = app.clone();
-        let id_out = id.clone();
-        let stdout_plugin_id = plugin_id.clone();
-        let stdout_handle = stdout.map(|pipe| {
-            let plugin_id = stdout_plugin_id;
-            std::thread::spawn(move || {
-                let reader = BufReader::new(pipe);
-                for line in reader.lines() {
-                    if let Ok(line) = line {
-                        let _ = app_out.emit("stream-command", StreamCommandEvent {
-                    plugin_id: plugin_id.clone(),
-                            id: id_out.clone(),
-                            event: "stdout".into(),
-                            data: Some(line),
-                            exit_code: None,
-                        });
-                    }
-                }
-            })
-        });
-
-        // 读取 stderr（新线程）
-        let app_err = app.clone();
-        let id_err = id.clone();
-        let stderr_plugin_id = plugin_id.clone();
-        let stderr_handle = stderr.map(|pipe| {
-            let plugin_id = stderr_plugin_id;
-            std::thread::spawn(move || {
-                let reader = BufReader::new(pipe);
-                for line in reader.lines() {
-                    if let Ok(line) = line {
-                        let _ = app_err.emit("stream-command", StreamCommandEvent {
-                    plugin_id: plugin_id.clone(),
-                            id: id_err.clone(),
-                            event: "stderr".into(),
-                            data: Some(line),
-                            exit_code: None,
-                        });
-                    }
-                }
-            })
-        });
-
-        // 等待子线程完成
-        if let Some(h) = stdout_handle { let _ = h.join(); }
-        if let Some(h) = stderr_handle { let _ = h.join(); }
-
-        // 等待进程退出
-        let exit_code = child.wait().ok().and_then(|s| s.code());
-        let _ = app.emit("stream-command", StreamCommandEvent {
-                    plugin_id: plugin_id.clone(),
-            id: id.clone(),
-            event: "exit".into(),
-            data: None,
-            exit_code,
-        });
-
-        let rt = tokio::runtime::Handle::current();
-        rt.block_on(async {
-            CONNECTIONS.lock().await.remove(&id);
-        });
-        let _ = cancel_rx; // 保持引用
+    // 阻塞型子进程交给 blocking 线程池，由 stream_process 负责读流与取消
+    tauri::async_runtime::spawn_blocking(move || {
+        run_streaming(&cmd, &args, cancel_rx, sink);
+        // 进程结束后清理连接表（blocking_lock 可在非异步上下文中使用）
+        CONNECTIONS.blocking_lock().remove(&id);
     });
 
     Ok(stream_id)
