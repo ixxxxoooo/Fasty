@@ -568,3 +568,11 @@
   flex: 1;
   min-width: 0;
 }
+
+/* 搜索关键字高亮（<mark>），列表标题 / 预览正文通用 */
+.pl-mark {
+  padding: 0 1px;
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight);
+  color: inherit;
+}

@@ -20,6 +20,8 @@
   --color-border-light: #e5e5ea;
   --color-success: #34c759;
   --color-warning: #ff9500;
+  /* 搜索关键字 / 选区匹配的高亮底色（深浅色通用，随警示色派生） */
+  --color-highlight: color-mix(in srgb, var(--color-warning) 38%, transparent);
   --color-error: #ff3b30;
   /* 强调色背景上的前景色（按钮/徽标文字、图标），深浅色通用 */
   --color-on-accent: #ffffff;

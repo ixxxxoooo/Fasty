@@ -10,7 +10,7 @@ defineProps<{
   <div class="status-bar">
     <span class="status-item">{{ $t('clipboard.recordCount', { n: entryCount }) }}</span>
     <span class="status-hint">
-      <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }} <kbd>↵</kbd> {{ $t('clipboard.statusCopy') }}
+      <kbd>↑↓</kbd> {{ $t('clipboard.statusNavigate') }}
       <kbd>{{ $t('clipboard.statusEnter') }} / {{ $t('clipboard.statusDblClick') }}</kbd>
       {{ $t('clipboard.statusPaste') }} <kbd>⌘F</kbd> {{ $t('clipboard.statusFavorite') }} <kbd>⌫</kbd>
       {{ $t('clipboard.statusDelete') }}

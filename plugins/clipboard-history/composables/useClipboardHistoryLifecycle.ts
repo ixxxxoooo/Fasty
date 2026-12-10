@@ -2,6 +2,7 @@
 // 剪贴板历史 — 生命周期（Tauri 事件监听、子输入框、定时刷新）
 
 import type { ComputedRef, Ref } from 'vue';
+import type { LoadMode } from './useClipboardHistoryData';
 import type { ClipboardCategory } from '@/types';
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -14,7 +15,7 @@ interface UseClipboardHistoryLifecycleOptions {
   initialCommand?: ComputedRef<string>
   searchQuery: Ref<string>
   activeCategory: Ref<ClipboardCategory>
-  loadEntries: () => Promise<void>
+  loadEntries: (mode?: LoadMode) => Promise<void>
   handleSearchInput: () => void
   cleanupSearchTimer: () => void
   cleanupActionTimers: () => void
@@ -72,7 +73,7 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
       scope.add(
         await fasty.clipboard.onClipboardChange(() => {
           if (!searchQuery.value.trim())
-            void loadEntries();
+            void loadEntries('background');
         }),
       );
       if (scope.disposed)
@@ -80,7 +81,7 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
 
       refreshTimer = setInterval(() => {
         if (document.visibilityState !== 'hidden' && !searchQuery.value.trim())
-          void loadEntries();
+          void loadEntries('background');
       }, 3000);
 
       try {
@@ -90,7 +91,8 @@ export function useClipboardHistoryLifecycle(options: UseClipboardHistoryLifecyc
               searchQuery.value = '';
               void fasty.setSubInputValue('');
             }
-            void loadEntries();
+            // 重新唤出面板：回到最新内容并选中第一项（与业界剪贴板工具一致）
+            void loadEntries('reset');
           }),
         );
       }

@@ -31,10 +31,10 @@ const {
   selectedIndex,
   isLoading,
   activeCategory,
-  itemRefs,
   categories,
   displayEntries,
   selectedEntry,
+  setItemRef,
   loadEntries,
   switchCategory,
   handleSearchInput,
@@ -78,11 +78,6 @@ useClipboardHistoryLifecycle({
   cleanupSearchTimer,
   cleanupActionTimers,
 });
-
-/** 设置条目 DOM 引用（供选中滚动使用） */
-function setItemRef(index: number, el: HTMLElement | null) {
-  itemRefs.value[index] = el;
-}
 </script>
 
 <template>
@@ -133,6 +128,7 @@ function setItemRef(index: number, el: HTMLElement | null) {
       </div>
       <ClipboardPreviewPane
         :entry="selectedEntry"
+        :query="searchQuery"
         :copied="selectedEntry !== null && copiedId === selectedEntry.id"
         @copy="copyEntry"
         @toggle-favorite="toggleFavorite"

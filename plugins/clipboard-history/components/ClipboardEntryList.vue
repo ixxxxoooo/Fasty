@@ -10,7 +10,7 @@ defineProps<{
   activeCategory: ClipboardCategory
   searchQuery: string
   selectedIndex: number
-  setItemRef: (index: number, el: HTMLElement | null) => void
+  setItemRef: (id: number, el: HTMLElement | null) => void
 }>();
 
 const emit = defineEmits<{
@@ -45,7 +45,8 @@ const emit = defineEmits<{
       :entry="entry"
       :index="index"
       :selected="index === selectedIndex"
-      :item-ref="(el) => setItemRef(index, el)"
+      :item-ref="(el) => setItemRef(entry.id, el)"
+      :query="searchQuery"
       @click="(e, i) => emit('entryClick', e, i)"
       @dblclick="(e, i) => emit('entryDblclick', e, i)"
     />

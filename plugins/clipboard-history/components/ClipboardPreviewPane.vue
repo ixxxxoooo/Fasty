@@ -3,12 +3,16 @@
 <script setup lang="ts">
 import type { ClipboardEntry } from '@/types';
 import { Check, Copy, File, Pin, Star, StarOff, Trash2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { CODE_LANGUAGE_LABEL, detectCodeLanguage, parseQueryTerms } from '../clipboardHighlight';
 import { getFileName, imagePreviewSrc, isFilePath, isImageContent } from '../clipboardHistoryUtils';
+import ClipboardHighlightText from './ClipboardHighlightText';
 
 const props = defineProps<{
   entry: ClipboardEntry | null
   copied: boolean
+  /** 当前搜索词：有搜索词时预览以关键字高亮为主 */
+  query: string
 }>();
 
 const emit = defineEmits<{
@@ -18,22 +22,73 @@ const emit = defineEmits<{
   delete: [id: number]
 }>();
 
+/** 代码预览按需加载 CodeMirror，避免拖慢首屏（宿主公共组件） */
+const CodeEditor = defineAsyncComponent(() => import('@/components/editor/CodeEditor.vue'));
+
+const bodyRef = ref<HTMLElement | null>(null);
+const isDark = ref(document.documentElement.classList.contains('dark'));
+
 const isImage = computed(() => (props.entry ? isImageContent(props.entry) : false));
 const isFile = computed(() => (props.entry ? isFilePath(props.entry) : false));
-const textLength = computed(() => (props.entry && !isImage.value && !isFile.value ? props.entry.content.length : 0));
+const isText = computed(() => !!props.entry && !isImage.value && !isFile.value);
+const textLength = computed(() => (isText.value && props.entry ? props.entry.content.length : 0));
+
+/** 识别出的代码语言（仅文本条目） */
+const codeLang = computed(() => (isText.value && props.entry ? detectCodeLanguage(props.entry.content) : null));
+const hasQuery = computed(() => parseQueryTerms(props.query).length > 0);
+/** 无搜索词且识别为代码时走语法高亮；搜索时展示关键字高亮的原文 */
+const showCode = computed(() => !!codeLang.value && !hasQuery.value);
+
+/** 搜索时把第一处命中滚动到预览中部 */
+watch(
+  () => [props.entry?.id, props.query] as const,
+  async () => {
+    if (!hasQuery.value)
+      return;
+    await nextTick();
+    bodyRef.value?.querySelector('mark')?.scrollIntoView({ block: 'center', behavior: 'auto' });
+  },
+);
+
+/** 跟随系统深浅色切换，保证代码配色正确 */
+let themeObserver: MutationObserver | null = null;
+onMounted(() => {
+  themeObserver = new MutationObserver(() => {
+    isDark.value = document.documentElement.classList.contains('dark');
+  });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+});
+onUnmounted(() => {
+  themeObserver?.disconnect();
+  themeObserver = null;
+});
 </script>
 
 <template>
   <section class="clip-prev">
     <template v-if="entry">
-      <div class="clip-prev-body">
+      <div ref="bodyRef" class="clip-prev-body">
         <img v-if="isImage" :src="imagePreviewSrc(entry)" :alt="$t('clipboard.imagePreview')" class="clip-prev-img">
         <div v-else-if="isFile" class="clip-prev-file" data-selectable>
           <File :size="28" />
           <b>{{ getFileName(entry.content.trim()) }}</b>
           <span>{{ entry.content.trim() }}</span>
         </div>
-        <pre v-else class="clip-prev-text" data-selectable>{{ entry.content }}</pre>
+        <CodeEditor
+          v-else-if="showCode && codeLang"
+          class="clip-prev-code"
+          :model-value="entry.content"
+          :language="codeLang"
+          :dark="isDark"
+          :show-line-numbers="false"
+          readonly
+        />
+        <pre
+          v-else
+          class="clip-prev-text"
+          :class="{ mono: !!codeLang }"
+          data-selectable
+        ><ClipboardHighlightText :text="entry.content" :query="query" /></pre>
       </div>
       <div class="clip-prev-foot">
         <button type="button" class="pl-btn primary" @click="emit('copy', entry)">
@@ -51,6 +106,7 @@ const textLength = computed(() => (props.entry && !isImage.value && !isFile.valu
           {{ $t('clipboard.pinToDesktop') }}
         </button>
         <span class="pl-grow" />
+        <span v-if="codeLang" class="clip-prev-lang">{{ CODE_LANGUAGE_LABEL[codeLang] }}</span>
         <span v-if="textLength" class="clip-prev-count">{{ $t('clipboard.characters', { n: textLength }) }}</span>
         <button type="button" class="pl-btn danger ghost" @click="emit('delete', entry.id)">
           <Trash2 :size="14" />
@@ -90,6 +146,24 @@ const textLength = computed(() => (props.entry && !isImage.value && !isFile.valu
   white-space: pre-wrap;
   word-break: break-all;
   user-select: text;
+}
+.clip-prev-code {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.clip-prev-text.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.clip-prev-lang {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: 18px;
 }
 .clip-prev-img {
   max-width: 100%;

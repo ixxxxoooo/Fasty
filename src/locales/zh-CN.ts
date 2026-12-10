@@ -619,7 +619,6 @@ export default {
     minutesAgo: '{n} 分钟前',
     hoursAgo: '{n} 小时前',
     statusNavigate: '导航',
-    statusCopy: '复制',
     statusPaste: '填充到光标处',
     statusDblClick: '双击',
     statusEnter: '回车',

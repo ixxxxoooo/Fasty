@@ -12,11 +12,14 @@ import {
   isFilePath,
   isImageContent,
 } from '../clipboardHistoryUtils';
+import ClipboardHighlightText from './ClipboardHighlightText';
 
 const props = defineProps<{
   entry: ClipboardEntry
   index: number
   selected: boolean
+  /** 当前搜索词，用于标题高亮 */
+  query?: string
   itemRef?: (el: HTMLElement | null) => void
 }>();
 
@@ -63,7 +66,7 @@ const subtitle = computed(() => {
       <Type v-else :size="14" />
     </span>
     <div class="clip-meta">
-      <span class="clip-title">{{ title }}</span>
+      <span class="clip-title"><ClipboardHighlightText :text="title" :query="query ?? ''" /></span>
       <span class="clip-sub">{{ subtitle }}</span>
     </div>
     <Star v-if="entry.is_favorited" :size="12" class="clip-flag fav" />

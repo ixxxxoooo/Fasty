@@ -5,15 +5,15 @@ import { ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import ClipboardHistory from '../ClipboardHistory.vue';
 
-const { mockGetHistory, mockGetFavorites, mockClipboardWrite, mockHideMainWindow, mockSimulatePaste } = vi.hoisted(
-  () => ({
+const { mockGetHistory, mockGetFavorites, mockClipboardWrite, mockHideMainWindow, mockSimulatePaste, changeHandlers }
+  = vi.hoisted(() => ({
+    changeHandlers: [] as Array<() => void>,
     mockGetHistory: vi.fn().mockResolvedValue([]),
     mockGetFavorites: vi.fn().mockResolvedValue([]),
     mockClipboardWrite: vi.fn().mockResolvedValue(true),
     mockHideMainWindow: vi.fn().mockResolvedValue(undefined),
     mockSimulatePaste: vi.fn().mockResolvedValue(undefined),
-  }),
-);
+  }));
 
 // ── Mock 宿主与插件 API ──
 vi.mock('@/services/fasty-api', () => ({
@@ -38,7 +38,10 @@ vi.mock('@/services/fasty-api', () => ({
       search: vi.fn().mockResolvedValue([]),
       readImage: vi.fn(),
       write: (...args: unknown[]) => mockClipboardWrite(...args),
-      onClipboardChange: vi.fn(async () => () => {}),
+      onClipboardChange: vi.fn(async (cb: () => void) => {
+        changeHandlers.push(cb);
+        return () => {};
+      }),
       remove: vi.fn(),
       clear: vi.fn(),
       toggleFavorite: vi.fn(),
@@ -55,6 +58,10 @@ vi.mock('@/composables/useKeyboard', () => ({
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: { value: 'zh-CN' } }),
 }));
+
+// jsdom 未实现滚动 API，补桩
+Element.prototype.scrollIntoView = vi.fn();
+Element.prototype.scrollTo = vi.fn() as unknown as typeof Element.prototype.scrollTo;
 
 const entry = {
   id: 1,
@@ -140,7 +147,7 @@ describe('clipboardHistory 双击填充', () => {
     vi.useRealTimers();
   });
 
-  it('双击应取消单击复制并触发粘贴填充', async () => {
+  it('双击应触发粘贴填充（仅写入一次剪贴板）', async () => {
     mockClipboardWrite.mockResolvedValue(true);
     mockHideMainWindow.mockResolvedValue(undefined);
     mockSimulatePaste.mockResolvedValue(undefined);
@@ -155,32 +162,28 @@ describe('clipboardHistory 双击填充', () => {
     await item.trigger('click');
     await item.trigger('dblclick');
     await flushPromises();
-
-    // 单击延迟复制应被取消
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
 
     expect(mockClipboardWrite).toHaveBeenCalledWith('hello fasty');
     expect(mockHideMainWindow).toHaveBeenCalled();
     expect(mockSimulatePaste).toHaveBeenCalledWith(250);
-    // 不应因延迟单击再多写一次（总共仅 paste 路径那一次）
     expect(mockClipboardWrite).toHaveBeenCalledTimes(1);
 
     wrapper.unmount();
   });
 
-  it('单击延迟后应只复制不粘贴', async () => {
-    mockClipboardWrite.mockResolvedValue(true);
-
+  it('单击只选中，不改写系统剪贴板、不粘贴', async () => {
     const wrapper = mountWith();
     await flushPromises();
 
     const item = wrapper.find('.clip-item');
     await item.trigger('click');
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(500);
     await flushPromises();
 
-    expect(mockClipboardWrite).toHaveBeenCalledWith('hello fasty');
+    expect(item.classes()).toContain('on');
+    expect(mockClipboardWrite).not.toHaveBeenCalled();
     expect(mockHideMainWindow).not.toHaveBeenCalled();
     expect(mockSimulatePaste).not.toHaveBeenCalled();
 
@@ -249,6 +252,95 @@ describe('clipboardHistory 唤醒与子输入框行为', () => {
     // 列表依然加载完整历史
     expect(mockGetHistory).toHaveBeenCalled();
     expect(wrapper.text()).toContain('hello fasty');
+    wrapper.unmount();
+  });
+});
+
+/** 构造不同 id 的条目 */
+function makeEntry(id: number, content: string, createdAt = '2026-09-06T00:00:00Z') {
+  return { ...entry, id, content, created_at: createdAt, is_favorited: 0 };
+}
+
+describe('clipboardHistory 选中稳定性（业界做法）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    changeHandlers.length = 0;
+    (fasty.setSubInput as any).mockImplementation(async () => () => {});
+    mockGetFavorites.mockResolvedValue([]);
+  });
+
+  it('打开时默认选中第一项', async () => {
+    mockGetHistory.mockResolvedValue([makeEntry(1, 'A'), makeEntry(2, 'B'), makeEntry(3, 'C')]);
+    const wrapper = mountWith();
+    await flushPromises();
+    const items = wrapper.findAll('.clip-item');
+    expect(items[0].classes()).toContain('on');
+    wrapper.unmount();
+  });
+
+  it('选中后新内容进入列表：选中项保持不变，不会跳回第一项', async () => {
+    mockGetHistory.mockResolvedValue([makeEntry(1, 'A'), makeEntry(2, 'B'), makeEntry(3, 'C')]);
+    const wrapper = mountWith();
+    await flushPromises();
+
+    await wrapper.findAll('.clip-item')[2].trigger('click');
+    expect(wrapper.find('.clip-item.on').text()).toContain('C');
+
+    // 外部复制了新内容 D，列表最前面多出一条
+    mockGetHistory.mockResolvedValue([makeEntry(4, 'D'), makeEntry(1, 'A'), makeEntry(2, 'B'), makeEntry(3, 'C')]);
+    changeHandlers.forEach(cb => cb());
+    await flushPromises();
+
+    const items = wrapper.findAll('.clip-item');
+    expect(items).toHaveLength(4);
+    expect(items[0].text()).toContain('D');
+    expect(wrapper.find('.clip-item.on').text()).toContain('C');
+    expect(wrapper.find('.clip-prev-text').text()).toBe('C');
+    wrapper.unmount();
+  });
+
+  it('选中项被重新复制（时间变新）时留在原位，不被顶到第一项', async () => {
+    mockGetHistory.mockResolvedValue([makeEntry(1, 'A'), makeEntry(2, 'B'), makeEntry(3, 'C')]);
+    const wrapper = mountWith();
+    await flushPromises();
+    await wrapper.findAll('.clip-item')[2].trigger('click');
+
+    mockGetHistory.mockResolvedValue([makeEntry(3, 'C', '2026-09-06T00:10:00Z'), makeEntry(1, 'A'), makeEntry(2, 'B')]);
+    changeHandlers.forEach(cb => cb());
+    await flushPromises();
+
+    const items = wrapper.findAll('.clip-item');
+    expect(items[2].classes()).toContain('on');
+    expect(items[2].text()).toContain('C');
+    wrapper.unmount();
+  });
+
+  it('删除选中项后顺延选中下一项', async () => {
+    mockGetHistory.mockResolvedValue([makeEntry(1, 'A'), makeEntry(2, 'B'), makeEntry(3, 'C')]);
+    const wrapper = mountWith();
+    await flushPromises();
+    await wrapper.findAll('.clip-item')[1].trigger('click');
+
+    await wrapper.find('.pl-btn.danger').trigger('click');
+    await flushPromises();
+
+    const items = wrapper.findAll('.clip-item');
+    expect(items).toHaveLength(2);
+    expect(wrapper.find('.clip-item.on').text()).toContain('C');
+    wrapper.unmount();
+  });
+
+  it('窗口重新唤出时重置为第一项', async () => {
+    mockGetHistory.mockResolvedValue([makeEntry(1, 'A'), makeEntry(2, 'B')]);
+    const wrapper = mountWith();
+    await flushPromises();
+    await wrapper.findAll('.clip-item')[1].trigger('click');
+    expect(wrapper.find('.clip-item.on').text()).toContain('B');
+
+    const shown = (fasty.onWindowShown as any).mock.calls.at(-1)[0] as () => void;
+    shown();
+    await flushPromises();
+    expect(wrapper.find('.clip-item.on').text()).toContain('A');
     wrapper.unmount();
   });
 });

@@ -624,7 +624,6 @@ export default {
     minutesAgo: '{n} min ago',
     hoursAgo: '{n} hr ago',
     statusNavigate: 'Navigate',
-    statusCopy: 'Copy',
     statusPaste: 'Paste at cursor',
     statusDblClick: 'Double-click',
     statusEnter: 'Enter',

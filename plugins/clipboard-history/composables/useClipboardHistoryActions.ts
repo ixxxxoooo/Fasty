@@ -10,16 +10,12 @@ import { logger } from '@/utils/logger';
 import { createPreparedWindow } from '@/utils/windowPresentation';
 import { isImageContent, isImageFileEntry } from '../clipboardHistoryUtils';
 
-/** 单击等待双击的间隔（ms），略高于系统默认双击阈值 */
-const CLICK_DELAY_MS = 280;
-
 export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   const { t } = useI18n();
-  const { entries, selectedIndex, activeCategory, loadEntries } = data;
+  const { entries, selectedIndex, activeCategory, loadEntries, removeFromList } = data;
 
   const copiedId = ref<number | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
-  let clickDelayTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** 复制条目内容（写入系统剪贴板，可选跳过 UI 勾选反馈） */
   async function copyEntry(entry: ClipboardEntry, opts?: { silent?: boolean }): Promise<boolean> {
@@ -48,24 +44,14 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
     }
   }
 
-  /** 单击：先选中，延迟后再复制（若期间发生双击则取消复制） */
-  function handleEntryClick(entry: ClipboardEntry, index: number) {
+  /** 单击：仅选中（不改写系统剪贴板，避免浏览历史时污染当前剪贴板并导致条目被顶到最前） */
+  function handleEntryClick(_entry: ClipboardEntry, index: number) {
     selectedIndex.value = index;
-    if (clickDelayTimer)
-      clearTimeout(clickDelayTimer);
-    clickDelayTimer = setTimeout(() => {
-      clickDelayTimer = null;
-      void copyEntry(entry);
-    }, CLICK_DELAY_MS);
   }
 
-  /** 双击填充：取消挂起的单击复制，写入剪贴板后失焦并模拟 Cmd+V */
+  /** 双击填充：写入剪贴板后失焦并模拟 Cmd+V */
   async function handleEntryDblClick(entry: ClipboardEntry, index: number) {
     selectedIndex.value = index;
-    if (clickDelayTimer) {
-      clearTimeout(clickDelayTimer);
-      clickDelayTimer = null;
-    }
     await pasteAndFill(entry);
   }
 
@@ -99,10 +85,7 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
   async function deleteEntry(id: number) {
     try {
       await fasty.clipboard.remove(id);
-      entries.value = entries.value.filter(e => e.id !== id);
-      if (selectedIndex.value >= entries.value.length) {
-        selectedIndex.value = Math.max(0, entries.value.length - 1);
-      }
+      removeFromList(id);
     }
     catch (e) {
       logger.error('clipboard', '删除失败', e);
@@ -125,7 +108,7 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
     try {
       await fasty.clipboard.toggleFavorite(id);
       if (activeCategory.value === 'favorites') {
-        entries.value = entries.value.filter(e => e.id !== id);
+        removeFromList(id);
       }
       else {
         const entry = entries.value.find(e => e.id === id);
@@ -194,10 +177,6 @@ export function useClipboardHistoryActions(data: ClipboardHistoryData) {
     if (copyTimer) {
       clearTimeout(copyTimer);
       copyTimer = null;
-    }
-    if (clickDelayTimer) {
-      clearTimeout(clickDelayTimer);
-      clickDelayTimer = null;
     }
   }
 
