@@ -1,6 +1,6 @@
 [package]
 name = "fasty"
-version = "0.2.0"
+version = "0.3.0"
 description = "Fasty - macOS 效率工具平台"
 authors = ["ixxxxoooo"]
 edition = "2021"

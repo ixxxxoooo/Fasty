@@ -41,6 +41,16 @@ pnpm tauri:build:dmg
 DMG_SRC=$(ls src-tauri/target/release/bundle/dmg/Fasty_"$VERSION"_*.dmg | head -1)
 [ -f "$DMG_SRC" ] || { echo "错误：没有找到 Fasty_${VERSION}_*.dmg" >&2; exit 1; }
 
+# 校验 DMG 内 .app 的签名完整：签名失效的应用被浏览器下载后，系统会提示「已损坏」
+MNT=$(mktemp -d "${TMPDIR:-/tmp}/fasty-verify.XXXXXX")
+hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG_SRC" >/dev/null
+if ! codesign --verify --deep --strict "$MNT/Fasty.app" 2>/dev/null; then
+  hdiutil detach "$MNT" -quiet || true
+  echo "错误：DMG 内 Fasty.app 签名无效（会被系统提示已损坏）。请确认 tauri.conf.json 里 bundle.macOS.signingIdentity 为 \"-\"" >&2
+  exit 1
+fi
+hdiutil detach "$MNT" -quiet || true
+
 mkdir -p dist-release
 DMG_NAME=$(basename "$DMG_SRC")
 cp "$DMG_SRC" "dist-release/$DMG_NAME"
