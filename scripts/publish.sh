@@ -36,7 +36,7 @@ if [ -z "${FASTY_NOTES:-}" ]; then
   FASTY_NOTES=$(git log "${PREV:+$PREV..}HEAD" -n 30 --pretty='%s' | paste -sd ';' -)
 fi
 
-echo "==> 构建 DMG（$VERSION）"
+echo "==> 构建 DMG（${VERSION}）"
 pnpm tauri:build:dmg
 DMG_SRC=$(ls src-tauri/target/release/bundle/dmg/Fasty_"$VERSION"_*.dmg | head -1)
 [ -f "$DMG_SRC" ] || { echo "错误：没有找到 Fasty_${VERSION}_*.dmg" >&2; exit 1; }
