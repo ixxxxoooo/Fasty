@@ -927,6 +927,8 @@ export default {
 
   // ─── URL Codec ───
   urlCodec: {
+    detectedEncoded: 'Encoded content detected',
+    stats: 'Input {input} chars · Output {output} chars',
     title: 'URL Encode/Decode',
     encode: 'Encode',
     decode: 'Decode',
@@ -1590,6 +1592,7 @@ export default {
     sound: 'Mechanical Flip Sound',
     theme: 'Visual Theme',
     themes: {
+      system: 'System (follow appearance)',
       classicDark: 'Classic Dark (Fliqlo)',
       vintageCream: 'Vintage Cream',
       cyberDark: 'Cyber Digital',

@@ -155,6 +155,22 @@
   white-space: nowrap;
 }
 
+.header-icon {
+  flex-shrink: 0;
+}
+
+/* 副标题：空间不足时优先收缩并以省略号截断，不挤占插件自绘的标题栏扩展区 */
+.plugin-desc {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
 .header-actions {
   display: flex;
   gap: 2px;

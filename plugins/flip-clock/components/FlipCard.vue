@@ -86,11 +86,13 @@ onUnmounted(() => {
   border-radius: var(--flip-radius, 8px);
   perspective: 500px;
   background: var(--flip-card-bg, #1e1e20);
-  box-shadow:
+  box-shadow: var(
+    --flip-card-shadow,
     0 10px 25px -4px rgba(0, 0, 0, 0.45),
     0 4px 8px -2px rgba(0, 0, 0, 0.3),
     inset 0 1px 1px rgba(255, 255, 255, 0.12),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.6);
+    inset 0 -1px 2px rgba(0, 0, 0, 0.6)
+  );
   user-select: none;
 }
 
@@ -131,8 +133,9 @@ onUnmounted(() => {
   border-top-right-radius: inherit;
   transform-origin: 50% 100%;
   background:
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 0%, rgba(0, 0, 0, 0.25) 100%), var(--flip-card-bg, #1e1e20);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.6);
+    var(--flip-top-overlay, linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 0%, rgba(0, 0, 0, 0.25) 100%)),
+    var(--flip-card-bg, #1e1e20);
+  border-bottom: 1px solid var(--flip-split-color, rgba(0, 0, 0, 0.6));
 }
 
 /* 下半页 */
@@ -142,7 +145,8 @@ onUnmounted(() => {
   border-bottom-right-radius: inherit;
   transform-origin: 50% 0%;
   background:
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.15) 0%, rgba(255, 255, 255, 0.03) 100%), var(--flip-card-bg, #1e1e20);
+    var(--flip-bottom-overlay, linear-gradient(to bottom, rgba(0, 0, 0, 0.15) 0%, rgba(255, 255, 255, 0.03) 100%)),
+    var(--flip-card-bg, #1e1e20);
 }
 
 /* 数字文本容器：上下半截对齐核心魔法 */
@@ -165,7 +169,7 @@ onUnmounted(() => {
   color: var(--flip-text-color, #f0f0f2);
   letter-spacing: -1px;
   line-height: 1;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  text-shadow: var(--flip-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.4));
 }
 
 .card-leaf.top .digit-text {
@@ -183,8 +187,8 @@ onUnmounted(() => {
   left: 0;
   width: 100%;
   height: 1px;
-  background: rgba(0, 0, 0, 0.75);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: var(--flip-split-color, rgba(0, 0, 0, 0.75));
+  box-shadow: 0 1px 0 var(--flip-split-light, rgba(255, 255, 255, 0.08));
   z-index: 10;
   transform: translateY(-50%);
 }

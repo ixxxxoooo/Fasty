@@ -40,7 +40,7 @@ const hour12 = ref(false);
 const showDate = ref(true);
 const miniMode = ref(false);
 const soundEnabled = ref(false);
-const theme = ref<'classic-dark' | 'vintage-cream' | 'cyber-dark'>('classic-dark');
+const theme = ref<'system' | 'classic-dark' | 'vintage-cream' | 'cyber-dark'>('system');
 
 // ─── 界面交互状态 ───
 const showHud = ref(false);
@@ -399,6 +399,9 @@ onUnmounted(() => {
           <div class="setting-col">
             <span class="setting-label">{{ $t('flipClock.theme') }}</span>
             <div class="theme-options">
+              <button class="theme-btn" :class="{ active: theme === 'system' }" @click="theme = 'system'">
+                {{ $t('flipClock.themes.system') }}
+              </button>
               <button class="theme-btn" :class="{ active: theme === 'classic-dark' }" @click="theme = 'classic-dark'">
                 {{ $t('flipClock.themes.classicDark') }}
               </button>

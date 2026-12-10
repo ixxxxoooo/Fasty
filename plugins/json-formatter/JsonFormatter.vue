@@ -5,7 +5,6 @@ import { AlignLeft, Check, Copy, Minimize2, Trash2 } from 'lucide-vue-next';
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import AppSelect from '@/components/common/AppSelect.vue';
 import CodeEditor from '@/components/editor/CodeEditor.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
@@ -16,6 +15,9 @@ const { t } = useI18n();
 
 /** 插件数据共享（分离窗口时携带数据） */
 const pluginData = inject<Record<string, string>>('pluginData', {});
+
+/** 缩进可选值 */
+const INDENT_OPTIONS = [2, 4] as const;
 
 const content = ref('');
 const error = ref<string | null>(null);
@@ -274,16 +276,13 @@ watch(indent, () => {
         </button>
       </div>
       <div class="toolbar-right">
-        <AppSelect
-          :model-value="indent"
-          :options="[
-            { value: 2, label: $t('jsonFormatter.indentSpaces', { n: 2 }) },
-            { value: 4, label: $t('jsonFormatter.indentSpaces', { n: 4 }) },
-          ]"
-          size="sm"
-          :title="$t('jsonFormatter.indent')"
-          @change="indent = Number($event)"
-        />
+        <div class="pl-seg" role="group" :title="$t('jsonFormatter.indent')">
+          <button v-for="n in INDENT_OPTIONS" :key="n" type="button" :class="{ on: indent === n }" @click="indent = n">
+            {{ $t('jsonFormatter.indentSpaces', { n }) }}
+          </button>
+        </div>
+        <span v-if="content && error" class="pl-chip bad">{{ $t('jsonFormatter.invalidJson') }}</span>
+        <span v-else-if="content" class="pl-chip ok">{{ $t('jsonFormatter.validJson') }}</span>
       </div>
     </div>
 
@@ -300,7 +299,6 @@ watch(indent, () => {
       <span v-if="nodeCount > 0" class="status-item">{{ $t('jsonFormatter.nodeCount', { n: nodeCount }) }}</span>
       <span v-if="content" class="status-item">{{ contentSize }}</span>
       <span v-if="error" class="status-error">{{ error }}</span>
-      <span v-else-if="content && !error" class="status-ok">{{ $t('jsonFormatter.validJson') }}</span>
     </div>
   </div>
 </template>
@@ -398,11 +396,6 @@ watch(indent, () => {
 
 .status-item {
   color: var(--color-text-tertiary);
-}
-
-.status-ok {
-  color: var(--color-success);
-  margin-left: auto;
 }
 
 .status-error {

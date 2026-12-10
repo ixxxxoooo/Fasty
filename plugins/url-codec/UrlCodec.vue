@@ -87,12 +87,17 @@ onMounted(() => {
 <template>
   <div class="url-codec">
     <div class="mode-bar">
-      <button class="mode-btn" :class="[{ active: mode === 'encode' }]" @click="mode = 'encode'">
-        {{ $t('urlCodec.encode') }}
-      </button>
-      <button class="mode-btn" :class="[{ active: mode === 'decode' }]" @click="mode = 'decode'">
-        {{ $t('urlCodec.decode') }}
-      </button>
+      <div class="pl-seg" role="group">
+        <button type="button" :class="{ on: mode === 'encode' }" @click="mode = 'encode'">
+          {{ $t('urlCodec.encode') }}
+        </button>
+        <button type="button" :class="{ on: mode === 'decode' }" @click="mode = 'decode'">
+          {{ $t('urlCodec.decode') }}
+        </button>
+      </div>
+      <span v-if="input && isEncoded && mode === 'encode'" class="pl-chip warn">{{
+        $t('urlCodec.detectedEncoded')
+      }}</span>
       <div class="mode-spacer" />
       <button class="tool-btn" :title="$t('urlCodec.swap')" @click="swap">
         <ArrowDownUp :size="14" />
@@ -130,6 +135,10 @@ onMounted(() => {
       </div>
     </div>
 
+    <div class="stats-bar">
+      {{ $t('urlCodec.stats', { input: input.length, output: output.length }) }}
+    </div>
+
     <div v-if="mode === 'encode' && input && fullEncoded !== encoded" class="extra-result">
       <div class="extra-row">
         <span class="extra-label">encodeURI</span>
@@ -163,27 +172,11 @@ onMounted(() => {
   align-items: center;
   flex-shrink: 0;
 }
-/* 无边框 Tab，对齐剪贴板分类标签 */
-.mode-btn {
-  padding: 4px 12px;
-  height: 26px;
-  border: none;
-  background: transparent;
+.stats-bar {
+  flex-shrink: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all var(--duration-fast);
-}
-.mode-btn:hover {
-  color: var(--color-text-primary);
-  background: var(--color-bg-tertiary);
-}
-.mode-btn.active {
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 .mode-spacer {
   flex: 1;

@@ -166,9 +166,9 @@ describe('flipClock Component', () => {
     const body = wrapper.find('.settings-body');
     expect(body.exists()).toBe(true);
 
-    // 检查设置项：4 个开关行 (秒, 12h, 日期, 音效) + 3 个主题按钮
+    // 检查设置项：4 个开关行 (秒, 12h, 日期, 音效) + 4 个主题按钮
     expect(wrapper.findAll('.setting-row')).toHaveLength(4);
-    expect(wrapper.findAll('.theme-btn')).toHaveLength(3);
+    expect(wrapper.findAll('.theme-btn')).toHaveLength(4);
 
     // 点击右上角关闭按钮
     const closeBtn = wrapper.find('.settings-close');

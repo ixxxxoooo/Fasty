@@ -923,6 +923,8 @@ export default {
 
   // ─── URL 编解码 ───
   urlCodec: {
+    detectedEncoded: '检测到已编码内容',
+    stats: '输入 {input} 字符 · 输出 {output} 字符',
     title: 'URL 编解码',
     encode: '编码',
     decode: '解码',
@@ -1604,6 +1606,7 @@ console.log(greeting);
     sound: '翻页机械音效',
     theme: '外观主题',
     themes: {
+      system: '跟随系统外观',
       classicDark: '经典暗黑 (Fliqlo)',
       vintageCream: '复古奶油',
       cyberDark: '赛博数显',

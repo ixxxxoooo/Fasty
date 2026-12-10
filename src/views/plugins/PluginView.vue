@@ -2,15 +2,17 @@
 <!-- 插件页面容器 — 根据插件 ID 动态加载对应组件，支持独立窗口 + 钉住 -->
 <script setup lang="ts">
 import { ArrowLeft, ExternalLink, MoreVertical, Pin, PinOff, Search, X } from 'lucide-vue-next';
-import { provide, ref } from 'vue';
+import { computed, provide, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import PluginIcon from '@/components/common/PluginIcon.vue';
 import PluginAboutDialog from '@/components/plugin/PluginAboutDialog.vue';
 import PluginContextMenu from '@/components/plugin/PluginContextMenu.vue';
 import PluginErrorBoundary from '@/components/plugin/PluginErrorBoundary.vue';
 import { useKeyboard } from '@/composables/useKeyboard';
 import { usePluginRuntimeSettings } from '@/composables/usePluginRuntimeSettings';
 import { usePluginsStore } from '@/stores/plugins';
+import { resolvePluginIconName } from '@/views/super-panel/superPanelDockUtils';
 import { useExternalPluginLoader } from './composables/useExternalPluginLoader';
 import { usePluginDetachWindow } from './composables/usePluginDetachWindow';
 import { usePluginLifecycle } from './composables/usePluginLifecycle';
@@ -27,6 +29,10 @@ const pluginsStore = usePluginsStore();
 
 const { pluginId, isStandalone, currentPlugin, detachCfg, hideChrome, compactChrome, pluginName, pluginComponent }
   = usePluginViewContext(route, pluginsStore);
+
+/** 标题栏插件图标名与副标题（对应原型插件头：图标 + 标题 + 描述） */
+const headerIcon = computed(() => resolvePluginIconName(pluginsStore.plugins, pluginId.value));
+const headerDesc = computed(() => currentPlugin.value?.description ?? '');
 
 const {
   pluginData,
@@ -197,9 +203,13 @@ useKeyboard([
         <ArrowLeft :size="16" />
       </button>
 
+      <PluginIcon v-if="!compactChrome" :icon="headerIcon" :plugin-id="pluginId" :size="24" class="header-icon" />
       <h1 class="plugin-title" data-tauri-drag-region>
         {{ pluginName }}
       </h1>
+      <span v-if="headerDesc && !compactChrome && !subInputVisible" class="plugin-desc" data-tauri-drag-region>
+        {{ headerDesc }}
+      </span>
 
       <!-- 标题栏扩展区域：子输入框 + 自定义 Teleport 内容 -->
       <div class="header-extra-container">

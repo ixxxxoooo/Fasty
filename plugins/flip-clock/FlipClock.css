@@ -18,6 +18,26 @@
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* 跟随系统主题（默认，对应原型：白卡片 + 轻投影，深色模式自动反相） */
+.theme-system {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  --flip-card-bg: var(--color-bg-primary);
+  --flip-text-color: var(--color-text-primary);
+  --flip-radius: var(--radius-md);
+  --hud-fg: var(--color-text-secondary);
+  --hud-bg: var(--color-bg-secondary);
+  --plate-bg: var(--color-bg-secondary);
+  --flip-card-shadow: var(--shadow-md);
+  --flip-top-overlay: linear-gradient(to bottom, transparent, transparent);
+  --flip-bottom-overlay: linear-gradient(to bottom, transparent, transparent);
+  --flip-split-color: var(--color-border);
+  --flip-split-light: transparent;
+  --flip-text-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* 经典暗黑黑胶主题 (Fliqlo) */
 .theme-classic-dark {
   background: rgba(18, 18, 20, 0.94);
