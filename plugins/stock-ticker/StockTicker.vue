@@ -2,13 +2,14 @@
 <!-- 股票盯盘插件 — 管理模式（主窗口）+ 迷你模式（分离小窗） -->
 <script setup lang="ts">
 import type { StockItem } from './types';
-import { inject, onMounted, onUnmounted, ref } from 'vue';
+import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { getCurrent } from '@/composables/usePluginWindow';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import StockTickerManageView from './components/StockTickerManageView.vue';
 import StockTickerMiniView from './components/StockTickerMiniView.vue';
+import { useStockIntraday } from './composables/useStockIntraday';
 import { useStockTickerData } from './composables/useStockTickerData';
 import { useStockTickerDisplay } from './composables/useStockTickerDisplay';
 import { useStockTickerSearch } from './composables/useStockTickerSearch';
@@ -39,7 +40,6 @@ const {
   formatChange,
   formatPrice,
   formatVolume,
-  getChangeBackground,
 } = useStockTickerDisplay({
   refreshInterval,
   redUp,
@@ -50,7 +50,7 @@ const {
   t,
 });
 
-const { quotes, history, lastRefreshTime, fetchQuotes, startAutoRefresh, stopAutoRefresh } = useStockTickerData({
+const { quotes, lastRefreshTime, fetchQuotes, startAutoRefresh, stopAutoRefresh } = useStockTickerData({
   stocks,
   actualInterval,
   isRefreshing,
@@ -59,6 +59,14 @@ const { quotes, history, lastRefreshTime, fetchQuotes, startAutoRefresh, stopAut
   formatChange,
   formatPrice,
   t,
+});
+
+const { intraday, refreshIntraday } = useStockIntraday();
+
+// 每次行情刷新后顺带刷新分时（内部按代码节流）；迷你小窗不展示分时图，无需请求
+watch(lastRefreshTime, () => {
+  if (!isStandalone.value)
+    void refreshIntraday(stocks.value);
 });
 
 const { getDefaultIndices, addStock, removeStock, isStockAdded, setAlertThreshold } = useStockTickerWatchlist({
@@ -137,12 +145,9 @@ onUnmounted(() => {
     :is-refreshing="isRefreshing"
     :stocks="stocks"
     :quotes="quotes"
-    :is-trading-hours="isTradingHours"
-    :last-refresh-time="lastRefreshTime"
     :change-color="changeColor"
     :format-price="formatPrice"
     :format-change="formatChange"
-    :get-change-background="getChangeBackground"
     @refresh="fetchQuotes"
     @return-to-main="returnToMainWindow"
   />
@@ -152,7 +157,7 @@ onUnmounted(() => {
     :search-results="searchResults"
     :stocks="stocks"
     :quotes="quotes"
-    :history="history"
+    :intraday="intraday"
     :red-up="redUp"
     :refresh-status-text="refreshStatusText"
     :is-refreshing="isRefreshing"
@@ -165,7 +170,6 @@ onUnmounted(() => {
     :change-color="changeColor"
     :format-price="formatPrice"
     :format-change="formatChange"
-    :get-change-background="getChangeBackground"
     @select-search="handleSelectSearch"
     @refresh="fetchQuotes"
     @toggle-settings="showSettings = !showSettings"

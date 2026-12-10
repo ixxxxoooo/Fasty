@@ -152,6 +152,14 @@ pub fn execute_main_hide(app: &AppHandle, plugin_id: &str, command: &str) {
     open_plugin(app, plugin_id, command);
 }
 
+/// 独立窗口再次按下快捷键时是否应该隐藏
+///
+/// 仅当窗口「可见 + 有焦点 + 未最小化」（用户正在使用它）时才隐藏；
+/// 其余情况（被遮挡、失焦、最小化、已隐藏）都应唤醒到前台。
+fn should_hide_standalone(visible: bool, focused: bool, minimized: bool) -> bool {
+    visible && focused && !minimized
+}
+
 /// 判断是否为 AI Portal 的独立 Provider 命令
 fn is_ai_portal_provider_command(plugin_id: &str, command: &str) -> bool {
     plugin_id == "ai-portal"
@@ -319,21 +327,27 @@ fn open_plugin(app: &AppHandle, plugin_id: &str, command: &str) {
 
     // 1. 优先检查是否有针对该插件/命令的独立窗口（如 DeepSeek 官网窗口或分离窗口）
     if let Some(standalone_win) = find_target_standalone_window(app, plugin_id, command) {
-        if standalone_win.is_visible().unwrap_or(false) {
-            // 独立窗口当前已显示：按快捷键将其隐藏（Toggle 关闭效果）
+        let visible = standalone_win.is_visible().unwrap_or(false);
+        let focused = standalone_win.is_focused().unwrap_or(false);
+        let minimized = standalone_win.is_minimized().unwrap_or(false);
+        if should_hide_standalone(visible, focused, minimized) {
+            // 独立窗口已显示且正处于前台（拥有焦点）：按快捷键将其隐藏（Toggle 关闭效果）
             let _ = standalone_win.hide();
             return;
-        } else {
-            // 独立窗口已存在但处于隐藏状态：直接唤醒并聚焦，无需唤醒 launcher
-            let _ = standalone_win.show();
-            let _ = standalone_win.set_focus();
-            if let Some(launcher) = app.get_webview_window("launcher") {
-                if launcher.is_visible().unwrap_or(false) {
-                    let _ = launcher.hide();
-                }
-            }
-            return;
         }
+        // 窗口隐藏、最小化，或虽可见却被其他应用/窗口遮挡（无焦点）：
+        // 一律直接唤醒到前台，避免「第一次按下反而被隐藏、第二次才出现」
+        if minimized {
+            let _ = standalone_win.unminimize();
+        }
+        let _ = standalone_win.show();
+        let _ = standalone_win.set_focus();
+        if let Some(launcher) = app.get_webview_window("launcher") {
+            if launcher.is_visible().unwrap_or(false) {
+                let _ = launcher.hide();
+            }
+        }
+        return;
     }
 
     // 带 command 的导航事件
@@ -640,6 +654,17 @@ mod tests {
         crate::storage::database::ensure_test_db();
         let value = get_launcher_shortcut();
         assert!(!value.is_empty());
+    }
+
+    #[test]
+    fn test_should_hide_standalone() {
+        // 前台使用中 → 隐藏
+        assert!(should_hide_standalone(true, true, false));
+        // 可见但失焦（被遮挡 / 其他应用在前台）→ 唤醒而非隐藏
+        assert!(!should_hide_standalone(true, false, false));
+        // 最小化 / 已隐藏 → 唤醒
+        assert!(!should_hide_standalone(true, true, true));
+        assert!(!should_hide_standalone(false, false, false));
     }
 
     #[test]

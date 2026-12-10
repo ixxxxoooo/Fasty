@@ -23,7 +23,6 @@ export interface UseStockTickerDisplayReturn {
   formatChange: (pct: number) => string
   formatPrice: (p: number) => string
   formatVolume: (vol: number | null) => string
-  getChangeBackground: (pct: number, mode: 'mini' | 'manage') => string
 }
 
 export function useStockTickerDisplay(options: UseStockTickerDisplayOptions): UseStockTickerDisplayReturn {
@@ -100,14 +99,6 @@ export function useStockTickerDisplay(options: UseStockTickerDisplayOptions): Us
     return String(vol);
   }
 
-  /** 涨跌幅背景色（对应色 Token 的淡底） */
-  function getChangeBackground(pct: number, mode: 'mini' | 'manage'): string {
-    if (pct === 0)
-      return mode === 'mini' ? 'var(--color-bg-secondary)' : '';
-    const percent = mode === 'mini' ? 12 : 10;
-    return `color-mix(in srgb, ${changeColor(pct)} ${percent}%, transparent)`;
-  }
-
   return {
     isTradingHours,
     actualInterval,
@@ -117,6 +108,5 @@ export function useStockTickerDisplay(options: UseStockTickerDisplayOptions): Us
     formatChange,
     formatPrice,
     formatVolume,
-    getChangeBackground,
   };
 }

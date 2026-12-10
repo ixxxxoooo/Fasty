@@ -1,15 +1,15 @@
 <!-- @author ixxxxoooo -->
 <!-- 股票盯盘 — 自选股列表（管理模式，对应原型：工具栏 + 行内走势线） -->
 <script setup lang="ts">
-import type { StockItem, StockQuote } from '../types';
+import type { IntradaySeries, StockItem, StockQuote } from '../types';
 import { Bell, RefreshCw, Settings2, Trash2, TrendingUp } from 'lucide-vue-next';
-import StockSparkline from './StockSparkline.vue';
+import StockIntradayChart from './StockIntradayChart.vue';
 import StockTickerSettingsPanel from './StockTickerSettingsPanel.vue';
 
 defineProps<{
   stocks: StockItem[]
   quotes: Record<string, StockQuote>
-  history: Record<string, number[]>
+  intraday: Record<string, IntradaySeries>
   redUp: boolean
   isTradingHours: boolean
   refreshStatusText: string
@@ -21,7 +21,6 @@ defineProps<{
   changeColor: (pct: number) => string
   formatPrice: (p: number) => string
   formatChange: (pct: number) => string
-  getChangeBackground: (pct: number, mode: 'mini' | 'manage') => string
 }>();
 
 const emit = defineEmits<{
@@ -85,8 +84,9 @@ const emit = defineEmits<{
           <span class="sr-code">{{ stock.code }}</span>
         </div>
         <div class="sr-spark">
-          <StockSparkline
-            :points="history[stock.code] ?? []"
+          <StockIntradayChart
+            :series="intraday[stock.code]"
+            :pre-close="quotes[stock.code]?.preClose ?? 0"
             :color="
               quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : 'var(--color-text-tertiary)'
             "

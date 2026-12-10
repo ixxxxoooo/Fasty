@@ -40,3 +40,16 @@ export interface SuggestItem {
   market: number
   type: string
 }
+
+/** 分时图单点（slot 为相对 9:30 的交易分钟槽位 0~240） */
+export interface IntradayPoint {
+  slot: number
+  price: number
+}
+
+/** 单只股票最近一个交易日的分时数据 */
+export interface IntradaySeries {
+  /** 交易日（YYYYMMDD，数据源未给出时为空串） */
+  date: string
+  points: IntradayPoint[]
+}

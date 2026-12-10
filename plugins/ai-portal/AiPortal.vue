@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import type { AiPortalSettings, AiProviderId } from './types';
 import { AppWindow, Check, ExternalLink, RefreshCw, Settings, Sparkles, Trash2 } from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import AppSwitch from '@/components/common/AppSwitch.vue';
@@ -191,6 +191,13 @@ onMounted(async () => {
   pollTimer = setInterval(() => {
     void refreshActiveStatus();
   }, 2000);
+});
+
+// 聚合页已在启动器中打开时，快捷键只会改变 query.command 而不会重新挂载组件，
+// 必须监听命令变化，否则第一次按快捷键不会唤起对应窗口
+watch(launchProviderId, (id) => {
+  if (id)
+    void launchProviderAndHide(id);
 });
 
 onUnmounted(() => {

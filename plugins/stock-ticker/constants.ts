@@ -1,8 +1,17 @@
 // @author ixxxxoooo
 // 股票盯盘插件常量
 
-/** 迷你走势线保留的价格点数量 */
-export const HISTORY_MAX_POINTS = 30;
+/** A 股一个交易日的分时槽位数：9:30–11:30（121 点）+ 13:01–15:00（120 点）= 241 */
+export const INTRADAY_SLOT_COUNT = 241;
+/** 上午盘最后一个槽位（11:30） */
+export const INTRADAY_MORNING_LAST_SLOT = 120;
+/** 分时数据刷新最小间隔（毫秒），分时按分钟更新，无需随行情高频请求 */
+export const INTRADAY_REFRESH_MS = 30_000;
+/** 腾讯分时接口（主源），后接 `code=sh600519` */
+export const TENCENT_MINUTE_URL = 'https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=';
+/** 新浪 1 分钟 K 线接口（备用源），参数 symbol / scale=1 / datalen */
+export const SINA_MINUTE_URL
+  = 'https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_x=/CN_MarketDataService.getKLineData?scale=1&ma=no&datalen=250&symbol=';
 
 /** 腾讯批量行情接口（主源），后接 `sh600519,sz000858` */
 export const TENCENT_QUOTE_URL = 'https://qt.gtimg.cn/q=';

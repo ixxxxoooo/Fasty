@@ -1,5 +1,5 @@
 <!-- @author ixxxxoooo -->
-<!-- 股票盯盘 — 迷你模式（分离小窗） -->
+<!-- 股票盯盘 — 迷你模式（分离小窗，对应原型 .stk-pop：左名称 + 代码，右价格 + 涨跌幅） -->
 <script setup lang="ts">
 import type { StockItem, StockQuote } from '../types';
 import { Maximize2, RefreshCw } from 'lucide-vue-next';
@@ -11,12 +11,9 @@ defineProps<{
   isRefreshing: boolean
   stocks: StockItem[]
   quotes: Record<string, StockQuote>
-  isTradingHours: boolean
-  lastRefreshTime: string
   changeColor: (pct: number) => string
   formatPrice: (p: number) => string
   formatChange: (pct: number) => string
-  getChangeBackground: (pct: number, mode: 'mini' | 'manage') => string
 }>();
 
 const emit = defineEmits<{
@@ -39,38 +36,24 @@ const emit = defineEmits<{
       </div>
     </Teleport>
 
-    <div class="mini-list">
-      <div v-for="stock in stocks" :key="`${stock.market}.${stock.code}`" class="mini-item">
-        <span class="mini-name">{{ quotes[stock.code]?.name ?? stock.name }}</span>
-        <template v-if="quotes[stock.code]?.loaded">
-          <span class="mini-price" :style="{ color: changeColor(quotes[stock.code].changePercent) }">
-            {{ formatPrice(quotes[stock.code].price) }}
-          </span>
-          <span
-            class="mini-change"
-            :style="{
-              color: changeColor(quotes[stock.code].changePercent),
-              background: getChangeBackground(quotes[stock.code].changePercent, 'mini'),
-            }"
-          >
-            {{ formatChange(quotes[stock.code].changePercent) }}
-          </span>
-        </template>
-        <template v-else>
-          <span class="mini-price loading-placeholder">--</span>
-          <span class="mini-change loading-placeholder">--%</span>
-        </template>
-      </div>
-
-      <div v-if="stocks.length === 0" class="mini-empty">
-        {{ $t('stock.noWatchlist') }}
+    <div v-if="stocks.length > 0" class="mini-list pl-list">
+      <div v-for="stock in stocks" :key="`${stock.market}.${stock.code}`" class="pl-item mini-item">
+        <div class="mini-meta">
+          <span class="mini-name">{{ quotes[stock.code]?.name ?? stock.name }}</span>
+          <span class="mini-code">{{ stock.code }}</span>
+        </div>
+        <div
+          class="mini-px"
+          :style="{ color: quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : '' }"
+        >
+          <b>{{ quotes[stock.code]?.loaded ? formatPrice(quotes[stock.code].price) : '--' }}</b>
+          <small>{{ quotes[stock.code]?.loaded ? formatChange(quotes[stock.code].changePercent) : '--%' }}</small>
+        </div>
       </div>
     </div>
 
-    <div class="mini-footer" data-tauri-drag-region>
-      <span v-if="!isTradingHours" class="mini-status closed">{{ $t('stock.marketClosed') }}</span>
-      <span v-else class="mini-status trading">{{ $t('stock.trading') }}</span>
-      <span v-if="lastRefreshTime" class="mini-update-time" data-tauri-drag-region>{{ lastRefreshTime }}</span>
+    <div v-else class="mini-empty">
+      {{ $t('stock.noWatchlist') }}
     </div>
   </div>
 </template>

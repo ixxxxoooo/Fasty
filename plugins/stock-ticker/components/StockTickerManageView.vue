@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 股票盯盘 — 管理模式（主窗口） -->
 <script setup lang="ts">
-import type { StockItem, StockQuote, SuggestItem } from '../types';
+import type { IntradaySeries, StockItem, StockQuote, SuggestItem } from '../types';
 import StockTickerSearchResults from './StockTickerSearchResults.vue';
 import StockTickerWatchlist from './StockTickerWatchlist.vue';
 
@@ -9,7 +9,7 @@ defineProps<{
   searchResults: SuggestItem[]
   stocks: StockItem[]
   quotes: Record<string, StockQuote>
-  history: Record<string, number[]>
+  intraday: Record<string, IntradaySeries>
   redUp: boolean
   refreshStatusText: string
   isRefreshing: boolean
@@ -22,7 +22,6 @@ defineProps<{
   changeColor: (pct: number) => string
   formatPrice: (p: number) => string
   formatChange: (pct: number) => string
-  getChangeBackground: (pct: number, mode: 'mini' | 'manage') => string
 }>();
 
 const emit = defineEmits<{
@@ -49,7 +48,7 @@ const emit = defineEmits<{
     <StockTickerWatchlist
       :stocks="stocks"
       :quotes="quotes"
-      :history="history"
+      :intraday="intraday"
       :red-up="redUp"
       :is-trading-hours="isTradingHours"
       :refresh-status-text="refreshStatusText"
@@ -61,7 +60,6 @@ const emit = defineEmits<{
       :change-color="changeColor"
       :format-price="formatPrice"
       :format-change="formatChange"
-      :get-change-background="getChangeBackground"
       @refresh="emit('refresh')"
       @toggle-settings="emit('toggleSettings')"
       @remove-stock="emit('removeStock', $event)"
