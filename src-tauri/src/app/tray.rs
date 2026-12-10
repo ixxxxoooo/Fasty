@@ -8,12 +8,11 @@
 use super::tray_panel;
 use super::window::{show_window, toggle_window};
 use crate::models::SearchItem;
-use crate::services::{clipboard_service, settings_service, shortcut_service};
+use crate::services::{clipboard_service, settings_service, shortcut_service, update_service};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Listener};
-use tauri_plugin_opener::OpenerExt;
 
 /// 托盘图标固定 ID（退出时按此 ID 移除，避免进程已死图标残留）
 const TRAY_ID: &str = "fasty_tray";
@@ -34,8 +33,6 @@ const ID_RECENT_EMPTY: &str = "recent-empty";
 const RECENT_PREFIX: &str = "recent:";
 /// 托盘「最近使用」子菜单最多展示条数
 const MAX_TRAY_RECENT: usize = 5;
-/// 更新检查入口：打开发布页
-const RELEASES_URL: &str = "https://github.com/ixxxxoooo/Fasty/releases/latest";
 const ID_RESTART: &str = "restart";
 const ID_QUIT: &str = "quit";
 
@@ -227,6 +224,21 @@ fn refresh_recent_menu(app: &tauri::AppHandle, submenu: &Submenu<tauri::Wry>) {
     }
 }
 
+/// 「检查更新」：更新已就绪则直接重启应用；否则打开「关于」页并开始检查
+fn handle_update_click(app: &tauri::AppHandle) {
+    if update_service::is_ready() {
+        if let Err(e) = update_service::apply(app) {
+            log::warn!("应用更新失败: {e}");
+        }
+        return;
+    }
+    open_settings_tab(app, "settings:about");
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        update_service::check(&handle, false).await;
+    });
+}
+
 /// 处理托盘菜单点击
 fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
     log::info!("托盘菜单点击: {id}");
@@ -240,11 +252,7 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
         ID_DARK_MODE => shortcut_service::execute_main_hide(app, "theme-switch", "toggle"),
         ID_SETTINGS => open_settings_tab(app, "settings"),
         ID_ABOUT => open_settings_tab(app, "settings:about"),
-        ID_UPDATE => {
-            if let Err(e) = app.opener().open_url(RELEASES_URL, None::<&str>) {
-                log::warn!("打开更新页失败: {e}");
-            }
-        }
+        ID_UPDATE => handle_update_click(app),
         other if other.starts_with(RECENT_PREFIX) => {
             let plugin_id = &other[RECENT_PREFIX.len()..];
             show_window(app);

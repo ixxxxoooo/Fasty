@@ -37,6 +37,8 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("super_panel_show_clipboard", "true"),
     ("super_panel_quick_tools", "[\"screenshot\",\"clipboard-history\",\"translator\",\"ai-chat\",\"memo\",\"calc-pad\",\"system-info\",\"json-formatter\"]"),
     // ── AI 配置 ──
+    // ── 应用更新：发现新版本后自动下载 ──
+    ("auto_update", "true"),
     ("ai_enabled", "false"),
     ("ai_provider", "openai"),
     ("ai_api_key", ""),

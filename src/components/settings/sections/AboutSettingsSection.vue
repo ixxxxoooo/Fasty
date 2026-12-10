@@ -1,6 +1,11 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import { Info } from 'lucide-vue-next';
+import { useAppUpdate } from '@/composables/useAppUpdate';
+import UpdateRow from './UpdateRow.vue';
+
+/** 当前版本由后端状态提供，避免在前端写死 */
+const { state } = useAppUpdate();
 </script>
 
 <template>
@@ -24,13 +29,15 @@ import { Info } from 'lucide-vue-next';
           Fasty
         </h3>
         <p class="about-version">
-          {{ $t('common.version') }} 0.1.0
+          {{ $t('common.version') }} {{ state.current_version }}
         </p>
         <p class="about-desc">
           {{ $t('settings.about.intro') }}
         </p>
       </div>
     </div>
+
+    <UpdateRow />
 
     <div class="setting-group">
       <div class="about-row">

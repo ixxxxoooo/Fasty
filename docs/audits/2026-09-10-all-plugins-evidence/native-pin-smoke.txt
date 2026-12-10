@@ -1,3 +1,0 @@
-native_pin_decode_create_ms=53.64
-native_pin_decode_create_ms=25.53
-native_pin_smoke=passed

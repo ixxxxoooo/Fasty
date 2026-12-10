@@ -49,6 +49,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const forceKeyboard = ref('');
   const compactMode = ref(false);
   const clipboardEnabled = ref(true);
+  /** 发现新版本后自动下载 */
+  const autoUpdate = ref(true);
   const clipboardLimit = ref(50);
   /** 清理策略：count=按数量 / days=保留近30天 */
   const clipboardRetention = ref<'count' | 'days'>('count');
@@ -177,6 +179,9 @@ export const useSettingsStore = defineStore('settings', () => {
         break;
       case 'clipboard_enabled':
         clipboardEnabled.value = value === 'true';
+        break;
+      case 'auto_update':
+        autoUpdate.value = value !== 'false';
         break;
       case 'clipboard_limit': {
         const parsed = parseInt(value, 10);
@@ -362,6 +367,7 @@ export const useSettingsStore = defineStore('settings', () => {
     forceKeyboard,
     compactMode,
     clipboardEnabled,
+    autoUpdate,
     clipboardLimit,
     clipboardRetention,
     fileSearchEnabled,

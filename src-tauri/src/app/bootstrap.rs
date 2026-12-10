@@ -76,6 +76,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     })?;
 
     spawn_async_services(app.handle().clone());
+    services::update_service::start_background(app.handle().clone());
     start_native_services(app);
 
     // 托盘属于非关键组件：失败只告警，不阻断启动

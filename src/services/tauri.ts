@@ -45,4 +45,7 @@ export {
 
 export type { UnitConvertResult } from './tauri/tauri-tools';
 export { calculate, convertUnits } from './tauri/tauri-tools';
+
+export type { UpdateErrorStage, UpdatePhase, UpdateState } from './tauri/tauri-update';
+export { applyUpdate, checkForUpdate, downloadUpdate, getUpdateState } from './tauri/tauri-update';
 export { getPluginShortcuts, hideWindow, setLauncherShortcut, setPluginShortcut } from './tauri/tauri-window';

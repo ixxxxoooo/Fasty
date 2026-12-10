@@ -27,6 +27,7 @@ pub mod sysmon;
 pub mod system;
 pub mod system_control;
 pub mod tools;
+pub mod update;
 pub mod web_quick;
 pub mod window;
 

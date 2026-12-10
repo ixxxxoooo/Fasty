@@ -6,6 +6,7 @@ import { Clipboard, Moon, RefreshCw, Search, Settings } from 'lucide-vue-next';
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PluginIcon from '@/components/common/PluginIcon.vue';
+import { useAppUpdate } from '@/composables/useAppUpdate';
 import { logger } from '@/utils/logger';
 import { useTrayPanel } from './composables/useTrayPanel';
 import { clipPreview, pluginAction } from './trayPanelUtils';
@@ -14,6 +15,8 @@ import './TrayPanel.css';
 const { t } = useI18n();
 const { query, hits, clips, tools, paused, isDark, pluginCount, sendAction, openHit, copyClip, refreshClips }
   = useTrayPanel(t);
+
+const { state: updateState, hasUpdate } = useAppUpdate();
 
 const searchInput = ref<HTMLInputElement | null>(null);
 const cleanups: (() => void)[] = [];
@@ -142,7 +145,9 @@ onUnmounted(() => {
 
     <footer class="tp-foot">
       <button class="tp-text-btn" @click="sendAction('update')">
-        <RefreshCw :size="13" />{{ t('trayPanel.checkUpdate') }}
+        <RefreshCw :size="13" />{{
+          hasUpdate ? t('trayPanel.updateTo', { version: updateState.version ?? '' }) : t('trayPanel.checkUpdate')
+        }}
       </button>
       <span class="tp-grow" />
       <button class="tp-text-btn danger" @click="sendAction('quit')">

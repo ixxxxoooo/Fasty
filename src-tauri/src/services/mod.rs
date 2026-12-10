@@ -25,6 +25,7 @@ pub mod system_actions;
 pub mod system_control_index;
 pub mod theme_switch;
 pub mod tools_service;
+pub mod update_service;
 pub mod web_quick;
 pub mod window_detector;
 

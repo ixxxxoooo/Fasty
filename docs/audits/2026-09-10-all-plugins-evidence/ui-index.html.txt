@@ -1,1 +1,0 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fasty plugin UI audit</title></head><body><div id="audit"></div><script type="module" src="./main.js"></script></body></html>

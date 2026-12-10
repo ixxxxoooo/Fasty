@@ -1,9 +1,0 @@
-import json
-from PIL import Image,ImageDraw
-for suffix in ['', '-narrow']:
- rows=json.load(open('/tmp/fasty-browser-audit'+suffix+'-results.json'))
- for group in range(4):
-  canvas=Image.new('RGB',(1440,1375),'#d9d9d9');d=ImageDraw.Draw(canvas)
-  for i,r in enumerate(rows[group*20:(group+1)*20]):
-   name=r['id']+suffix+('-dark' if r['dark'] else '-light');img=Image.open('output/playwright/'+name+'.png');img.thumbnail((360,248));x=i%4*360;y=i//4*275;canvas.paste(img,(x,y+20));d.text((x+6,y+4),name,fill='black')
-  canvas.save('output/playwright/contact'+suffix+'-'+str(group+1)+'.jpg')

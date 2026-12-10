@@ -115,6 +115,11 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         crate::commands::system::get_app_version,
         crate::commands::system::read_current_folder_path,
         crate::commands::system::read_current_browser_url,
+        // ═══ 应用更新 (4) ═══
+        crate::commands::update::update_get_state,
+        crate::commands::update::update_check,
+        crate::commands::update::update_download,
+        crate::commands::update::update_apply,
         // ═══ 输入模拟 (3) ═══
         crate::commands::input::paste_text,
         crate::commands::input::paste_file,
