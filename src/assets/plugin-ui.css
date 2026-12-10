@@ -354,6 +354,92 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 卡片网格 / 卡片 / 键值对 / 地图块（对应原型 .pl-cards / .pl-card / .kv / .map） */
+.pl-cards {
+  display: grid;
+  gap: var(--space-5);
+}
+.pl-cards.c2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.pl-cards.c3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.pl-cards.c4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.pl-card {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-fill-hover);
+}
+:root:is([data-design='minimal'], [data-design='vivid']) :is(.pl-card, .pl-stat) {
+  background: var(--card-bg);
+  box-shadow: var(--card-ring);
+}
+.pl-kv {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-6);
+  font-size: var(--text-sm);
+}
+.pl-kv span {
+  color: var(--color-text-tertiary);
+}
+.pl-kv b {
+  font-weight: var(--weight-medium);
+  word-break: break-all;
+  user-select: text;
+}
+.pl-map {
+  position: relative;
+  height: 130px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 30% 40%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 60%),
+    repeating-linear-gradient(0deg, var(--color-separator) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, var(--color-separator) 0 1px, transparent 1px 20px), var(--color-bg-primary);
+}
+.pl-map-pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-btn-primary-fg);
+  transform: translate(-50%, -50%);
+}
+.pl-map-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+  opacity: 0;
+  animation: pl-map-ping 2.2s var(--ease-standard) infinite;
+}
+.pl-map-ring.b {
+  animation-delay: 1.1s;
+}
+@keyframes pl-map-ping {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
 /* 选项行：开关 + 文案（对应原型 .pl-opt） */
 .pl-opt {
   display: inline-flex;

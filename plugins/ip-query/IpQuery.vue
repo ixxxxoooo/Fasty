@@ -1,15 +1,12 @@
 <!-- @author ixxxxoooo -->
-<!-- IP 查询助手 — 查询本机/公网 IP、任意 IP/域名地理位置信息 -->
+<!-- IP 查询助手 — 本机 / 公网 IP 概览 + 任意 IP / 域名地理位置查询（对应原型） -->
 <script setup lang="ts">
-import { Building2, Check, Clock, Copy, Globe, Loader2, MapPin, Navigation, Wifi } from 'lucide-vue-next';
-import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { Check, Copy, Info, Loader2, Search } from 'lucide-vue-next';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useCopyFeedback } from '@/composables/useCopyFeedback';
-import { useKeyboard } from '@/composables/useKeyboard';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 
-const { t } = useI18n();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 /** IP 查询结果 */
@@ -33,41 +30,63 @@ const queryResult = ref<IpResult | null>(null);
 const isLoadingPublic = ref(false);
 const isLoadingQuery = ref(false);
 const { copiedField, copyText } = useCopyFeedback();
-/** 子输入框取消监听函数 */
-let subInputUnlisten: (() => void) | null = null;
 
 watch(queryInput, (v) => {
   pluginData.content = v;
 });
 
-/** 展示的结果 */
-const displayResult = computed(() => queryResult.value || publicIp.value);
+/** 展示的结果：优先显示主动查询结果，否则为公网 IP 详情 */
+const displayResult = computed(() => queryResult.value ?? publicIp.value);
 
-/** 地理位置展示文本（预计算，避免模板内 .filter()） */
-const locationText = computed(() => {
-  const result = displayResult.value;
+/** 拼接非空的地理位置片段 */
+function joinLocation(result: IpResult | null): string {
   if (!result)
     return '—';
   return [result.country, result.region, result.city].filter(Boolean).join(' · ') || '—';
+}
+
+const locationText = computed(() => joinLocation(displayResult.value));
+const publicLocationText = computed(() => joinLocation(publicIp.value));
+
+/** 结果键值行（预计算，避免模板内数组变换） */
+const detailRows = computed(() => {
+  const r = displayResult.value;
+  if (!r)
+    return [];
+  const rows: Array<{ key: string, labelKey: string, value: string }> = [
+    { key: 'location', labelKey: 'ipQuery.location', value: locationText.value },
+    { key: 'isp', labelKey: 'ipQuery.isp', value: r.isp || '—' },
+    { key: 'org', labelKey: 'ipQuery.organization', value: r.org || '—' },
+    { key: 'timezone', labelKey: 'ipQuery.timezone', value: r.timezone || '—' },
+    { key: 'coords', labelKey: 'ipQuery.coordinates', value: formatCoord(r.latitude, r.longitude) },
+  ];
+  if (r.as_number)
+    rows.push({ key: 'as', labelKey: 'AS', value: r.as_number });
+  return rows;
 });
 
-/** 获取本机 IP */
-async function loadLocalIps() {
+function formatCoord(lat: number, lon: number): string {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon))
+    return '—';
+  return `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E`;
+}
+
+async function loadLocalIps(): Promise<void> {
   try {
-    localIps.value = (await fasty.sysmon.getLocalIps()) as string[];
+    const ips = await fasty.sysmon.getLocalIps();
+    localIps.value = Array.isArray(ips) ? (ips as string[]) : [];
   }
-  catch (e) {
+  catch (e: unknown) {
     logger.error('ip-query', '获取本机 IP 失败', e);
   }
 }
 
-/** 获取公网 IP */
-async function loadPublicIp() {
+async function loadPublicIp(): Promise<void> {
   isLoadingPublic.value = true;
   try {
-    publicIp.value = (await fasty.sysmon.queryPublicIp()) as IpResult;
+    publicIp.value = ((await fasty.sysmon.queryPublicIp()) as IpResult | null) ?? null;
   }
-  catch (e) {
+  catch (e: unknown) {
     logger.error('ip-query', '获取公网 IP 失败', e);
   }
   finally {
@@ -75,19 +94,18 @@ async function loadPublicIp() {
   }
 }
 
-/** 查询指定 IP */
-async function queryIp() {
+async function queryIp(): Promise<void> {
   const input = queryInput.value.trim();
-  if (!input)
+  if (!input || isLoadingQuery.value)
     return;
   isLoadingQuery.value = true;
   queryResult.value = null;
   try {
-    queryResult.value = (await fasty.sysmon.queryIp(input)) as IpResult;
+    queryResult.value = ((await fasty.sysmon.queryIp(input)) as IpResult | null) ?? null;
     logger.info('ip-query', `查询完成: ${input}`);
   }
   catch (e: unknown) {
-    logger.error('ip-query', `查询失败: ${input}`, e instanceof Error ? e : new Error(String(e)));
+    logger.error('ip-query', `查询失败: ${input}`, e);
     queryResult.value = null;
   }
   finally {
@@ -95,277 +113,123 @@ async function queryIp() {
   }
 }
 
-/** 复制文本 */
-/** 格式化坐标 */
-function formatCoord(lat: number, lon: number): string {
-  return `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E`;
-}
-
-useKeyboard([{ key: 'Enter', fireInInput: true, handler: () => void queryIp() }]);
-
 onMounted(async () => {
   if (pluginData.content)
     queryInput.value = pluginData.content;
-
-  // 使用子输入框：标题栏承载输入，回车触发查询
-  subInputUnlisten = await fasty.setSubInput(
-    ({ text }) => {
-      queryInput.value = text;
-    },
-    t('ipQuery.inputPlaceholder'),
-    true,
-  );
-
-  if (pluginData.content) {
-    await fasty.setSubInputValue(pluginData.content);
-  }
-
   await Promise.all([loadLocalIps(), loadPublicIp()]);
-});
-
-onUnmounted(() => {
-  if (subInputUnlisten)
-    subInputUnlisten();
-  void fasty.removeSubInput();
+  if (queryInput.value.trim())
+    void queryIp();
 });
 </script>
 
 <template>
-  <div class="ip-query">
-    <!-- 本机 IP 概览 -->
-    <div class="ip-cards">
-      <div class="ip-card local">
-        <div class="card-header">
-          <Wifi :size="14" />
-          <span>{{ $t('ipQuery.localIps') }}</span>
-        </div>
-        <div class="card-body">
-          <div v-for="ip in localIps" :key="ip" class="ip-row" @click="copyText(ip, ip)">
-            <span class="ip-value">{{ ip }}</span>
-            <Check v-if="copiedField === ip" :size="12" class="copied" />
-            <Copy v-else :size="12" class="copy-icon" />
-          </div>
-          <span v-if="localIps.length === 0" class="ip-empty">{{ $t('ipQuery.notDetected') }}</span>
-        </div>
+  <div class="pl-pad ip-query">
+    <div class="pl-cards c3">
+      <div class="pl-stat">
+        <small>{{ $t('ipQuery.localIps') }}</small>
+        <b>{{ localIps[0] ?? '—' }}</b>
+        <em>{{ localIps.length > 1 ? `+${localIps.length - 1}` : $t('ipQuery.intranet') }}</em>
       </div>
-
-      <div class="ip-card public">
-        <div class="card-header">
-          <Globe :size="14" />
-          <span>{{ $t('ipQuery.publicIp') }}</span>
-        </div>
-        <div class="card-body">
-          <div v-if="isLoadingPublic" class="ip-loading">
-            <Loader2 :size="14" class="spin" /> {{ $t('ipQuery.querying') }}
-          </div>
-          <div v-else-if="publicIp" class="ip-row" @click="copyText(publicIp.ip, 'public')">
-            <span class="ip-value">{{ publicIp.ip }}</span>
-            <Check v-if="copiedField === 'public'" :size="12" class="copied" />
-            <Copy v-else :size="12" class="copy-icon" />
-          </div>
-          <span v-else class="ip-empty">{{ $t('ipQuery.fetchFailed') }}</span>
-        </div>
+      <div class="pl-stat">
+        <small>{{ $t('ipQuery.publicIp') }}</small>
+        <b>
+          <Loader2 v-if="isLoadingPublic" :size="16" class="ip-spin" />
+          <template v-else>{{ publicIp?.ip ?? '—' }}</template>
+        </b>
+        <em>{{ publicIp?.isp || $t('ipQuery.fetchFailedShort') }}</em>
+      </div>
+      <div class="pl-stat">
+        <small>{{ $t('ipQuery.location') }}</small>
+        <b class="ip-loc">{{ publicLocationText }}</b>
+        <em>{{ publicIp?.timezone || '—' }}</em>
       </div>
     </div>
 
-    <!-- 详细信息 -->
-    <div v-if="displayResult" class="result-detail">
-      <h3 class="detail-title">
-        <MapPin :size="14" />
-        {{ queryResult ? $t('ipQuery.queryResult') : $t('ipQuery.publicIpDetail') }}
-      </h3>
-      <div class="detail-grid">
-        <div class="detail-item" @click="copyText(displayResult!.ip, 'r-ip')">
-          <Globe :size="13" class="detail-icon" />
-          <span class="detail-label">{{ $t('ipQuery.ipAddress') }}</span>
-          <span class="detail-value">{{ displayResult!.ip }}</span>
-          <Check v-if="copiedField === 'r-ip'" :size="11" class="copied" />
-          <Copy v-else :size="11" class="copy-hint" />
-        </div>
-        <div class="detail-item">
-          <MapPin :size="13" class="detail-icon" />
-          <span class="detail-label">{{ $t('ipQuery.location') }}</span>
-          <span class="detail-value">{{ locationText }}</span>
-        </div>
-        <div class="detail-item">
-          <Building2 :size="13" class="detail-icon" />
-          <span class="detail-label">{{ $t('ipQuery.isp') }}</span>
-          <span class="detail-value">{{ displayResult!.isp || '—' }}</span>
-        </div>
-        <div class="detail-item">
-          <Building2 :size="13" class="detail-icon" />
-          <span class="detail-label">{{ $t('ipQuery.organization') }}</span>
-          <span class="detail-value">{{ displayResult!.org || '—' }}</span>
-        </div>
-        <div class="detail-item">
-          <Clock :size="13" class="detail-icon" />
-          <span class="detail-label">{{ $t('ipQuery.timezone') }}</span>
-          <span class="detail-value">{{ displayResult!.timezone || '—' }}</span>
-        </div>
-        <div class="detail-item">
-          <Navigation :size="13" class="detail-icon" />
-          <span class="detail-label">{{ $t('ipQuery.coordinates') }}</span>
-          <span class="detail-value">{{ formatCoord(displayResult!.latitude, displayResult!.longitude) }}</span>
-        </div>
-        <div v-if="displayResult!.as_number" class="detail-item">
-          <Globe :size="13" class="detail-icon" />
-          <span class="detail-label">AS</span>
-          <span class="detail-value">{{ displayResult!.as_number }}</span>
-        </div>
+    <div class="pl-field ip-field">
+      <span>{{ $t('ipQuery.queryAny') }}</span>
+      <div class="pl-line">
+        <input
+          v-model="queryInput"
+          class="pl-input mono pl-grow"
+          :placeholder="$t('ipQuery.inputPlaceholder')"
+          @keydown.enter="queryIp"
+        >
+        <button type="button" class="pl-btn primary" :disabled="isLoadingQuery || !queryInput.trim()" @click="queryIp">
+          <Loader2 v-if="isLoadingQuery" :size="14" class="ip-spin" />
+          <Search v-else :size="14" />
+          {{ $t('ipQuery.query') }}
+        </button>
       </div>
     </div>
 
-    <div v-else-if="isLoadingQuery" class="loading-state">
-      <Loader2 :size="20" class="spin" />
-      <span>{{ $t('ipQuery.querying') }}</span>
+    <div v-if="displayResult" class="pl-card ip-res">
+      <div class="pl-map">
+        <i class="pl-map-pin"><Info :size="14" /></i>
+        <span class="pl-map-ring" />
+        <span class="pl-map-ring b" />
+      </div>
+      <div class="pl-kv">
+        <span>IP</span>
+        <b class="ip-copy" @click="copyText(displayResult.ip, 'ip')">
+          {{ displayResult.ip }}
+          <Check v-if="copiedField === 'ip'" :size="12" class="ip-ok" />
+          <Copy v-else :size="12" class="ip-hint" />
+        </b>
+        <template v-for="row in detailRows" :key="row.key">
+          <span>{{ row.labelKey === 'AS' ? 'AS' : $t(row.labelKey) }}</span>
+          <b>{{ row.value }}</b>
+        </template>
+      </div>
+    </div>
+    <div v-else-if="isLoadingQuery" class="ip-empty">
+      <Loader2 :size="18" class="ip-spin" />
+      {{ $t('ipQuery.querying') }}
     </div>
   </div>
 </template>
 
 <style scoped>
-.ip-query {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 12px;
-  padding: 12px;
-  overflow-y: auto;
+.ip-field {
+  flex: none;
 }
-
-.ip-cards {
+.ip-res {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.ip-card {
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 0.5px solid var(--color-separator);
-  background: var(--color-bg-primary);
-}
-.card-header {
-  display: flex;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  gap: var(--space-8);
   align-items: center;
-  gap: 6px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  margin-bottom: 6px;
 }
-.card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ip-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: var(--radius-sm);
-}
-.ip-row:hover {
-  background: var(--color-bg-secondary);
-}
-.ip-value {
+.ip-loc {
   font-size: var(--text-md);
-  font-weight: 500;
-  color: var(--color-text-primary);
-  font-family: var(--font-mono);
 }
-.copy-icon {
+.ip-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.ip-hint {
   color: var(--color-text-tertiary);
   opacity: 0;
 }
-.ip-row:hover .copy-icon {
+.ip-copy:hover .ip-hint {
   opacity: 1;
 }
-.copied {
+.ip-ok {
   color: var(--color-success);
 }
 .ip-empty {
-  font-size: var(--text-sm);
-  color: var(--color-text-tertiary);
-}
-.ip-loading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-sm);
-  color: var(--color-text-tertiary);
-}
-
-.result-detail {
-  flex: 1;
-  border: 0.5px solid var(--color-separator);
-  border-radius: var(--radius-md);
-  padding: 12px;
-  background: var(--color-bg-primary);
-}
-.detail-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 10px;
-}
-.detail-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.detail-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  cursor: default;
-}
-.detail-item:hover {
-  background: var(--color-bg-secondary);
-}
-.detail-icon {
-  color: var(--color-text-tertiary);
-  flex-shrink: 0;
-}
-.detail-label {
-  font-size: var(--text-sm);
-  color: var(--color-text-tertiary);
-  width: 56px;
-  flex-shrink: 0;
-}
-.detail-value {
-  flex: 1;
-  font-size: var(--text-base);
-  color: var(--color-text-primary);
-  word-break: break-all;
-}
-.copy-hint {
-  color: var(--color-text-tertiary);
-  opacity: 0;
-  flex-shrink: 0;
-}
-.detail-item:hover .copy-hint {
-  opacity: 0.6;
-}
-
-.loading-state {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-4);
+  padding: var(--space-10);
   color: var(--color-text-tertiary);
 }
-.spin {
-  animation: spin 1s linear infinite;
+.ip-spin {
+  animation: ip-spin 1s linear infinite;
 }
-@keyframes spin {
+@keyframes ip-spin {
   to {
     transform: rotate(360deg);
   }

@@ -10,17 +10,12 @@ defineProps<{
   activeCategory: ClipboardCategory
   searchQuery: string
   selectedIndex: number
-  copiedId: number | null
   setItemRef: (index: number, el: HTMLElement | null) => void
 }>();
 
 const emit = defineEmits<{
   entryClick: [entry: ClipboardEntry, index: number]
   entryDblclick: [entry: ClipboardEntry, index: number]
-  toggleFavorite: [id: number]
-  pinToDesktop: [entry: ClipboardEntry]
-  copy: [entry: ClipboardEntry]
-  delete: [id: number]
 }>();
 </script>
 
@@ -43,21 +38,16 @@ const emit = defineEmits<{
     </div>
   </div>
 
-  <ul v-else class="entry-list">
+  <ul v-else class="entry-list pl-list">
     <ClipboardEntryItem
       v-for="(entry, index) in displayEntries"
       :key="entry.id"
       :entry="entry"
       :index="index"
       :selected="index === selectedIndex"
-      :copied-id="copiedId"
       :item-ref="(el) => setItemRef(index, el)"
       @click="(e, i) => emit('entryClick', e, i)"
       @dblclick="(e, i) => emit('entryDblclick', e, i)"
-      @toggle-favorite="emit('toggleFavorite', $event)"
-      @pin-to-desktop="emit('pinToDesktop', $event)"
-      @copy="emit('copy', $event)"
-      @delete="emit('delete', $event)"
     />
   </ul>
 </template>
@@ -82,6 +72,7 @@ const emit = defineEmits<{
 .entry-list {
   list-style: none;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 </style>

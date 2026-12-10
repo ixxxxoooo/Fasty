@@ -17,7 +17,7 @@ import {
 defineProps<{
   icon: string
   size?: number
-  variant?: 'hero' | 'hourly' | 'daily'
+  variant?: 'hero' | 'hourly' | 'daily' | 'onhero'
 }>();
 </script>
 
@@ -70,6 +70,12 @@ defineProps<{
 </template>
 
 <style scoped>
+/* 渐变主视觉卡片上的白色线条图标 */
+.weather-icon.onhero {
+  color: var(--color-btn-primary-fg);
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--color-text-primary) 22%, transparent));
+}
+
 .weather-icon.hero.sun,
 .weather-icon.hero.cloud-sun {
   color: #f59e0b;

@@ -99,6 +99,7 @@ onUnmounted(() => {
         :today-max-display="todayMaxDisplay"
         :today-min-display="todayMinDisplay"
         :apparent-temp-display="apparentTempDisplay"
+        :theme-class="themeClass"
       />
 
       <WeatherHourlySection :hourly="weatherData.hourly" :format-temp="formatTemp" />
@@ -139,48 +140,8 @@ onUnmounted(() => {
   background-color: var(--color-bg-primary);
   color: var(--color-text-primary);
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
-  --weather-ambient-color: rgba(59, 130, 246, 0.05);
-  background-image: radial-gradient(circle at 50% -20%, var(--weather-ambient-color) 0%, transparent 65%);
-}
-
-.weather-container.theme-sunny {
-  --weather-ambient-color: rgba(245, 158, 11, 0.08);
-}
-.weather-container.theme-night {
-  --weather-ambient-color: rgba(99, 102, 241, 0.08);
-}
-.weather-container.theme-night-cloudy {
-  --weather-ambient-color: rgba(79, 70, 229, 0.07);
-}
-.weather-container.theme-cloudy {
-  --weather-ambient-color: rgba(100, 116, 139, 0.07);
-}
-.weather-container.theme-overcast {
-  --weather-ambient-color: rgba(71, 85, 105, 0.08);
-}
-.weather-container.theme-rain {
-  --weather-ambient-color: rgba(59, 130, 246, 0.08);
-}
-.weather-container.theme-snow {
-  --weather-ambient-color: rgba(56, 189, 248, 0.08);
-}
-.weather-container.theme-thunder {
-  --weather-ambient-color: rgba(147, 51, 234, 0.08);
-}
-.weather-container.theme-fog {
-  --weather-ambient-color: rgba(148, 163, 184, 0.08);
-}
-
-:global(.dark) .weather-container.theme-sunny {
-  --weather-ambient-color: rgba(245, 158, 11, 0.12);
-}
-:global(.dark) .weather-container.theme-rain {
-  --weather-ambient-color: rgba(59, 130, 246, 0.12);
-}
-:global(.dark) .weather-container.theme-thunder {
-  --weather-ambient-color: rgba(147, 51, 234, 0.12);
+    background-color var(--duration-slow) var(--ease-standard),
+    color var(--duration-slow) var(--ease-standard);
 }
 
 .weather-main-scroll {

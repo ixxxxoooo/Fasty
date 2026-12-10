@@ -1222,6 +1222,9 @@ html[data-theme='dark'] .sticky.purple {
   color: var(--warning);
   font-size: 12px;
 }
+.pl-cols.clip-cols {
+  grid-template-columns: minmax(260px, 38%) minmax(0, 1fr);
+}
 .clip-prev {
   display: flex;
   flex-direction: column;

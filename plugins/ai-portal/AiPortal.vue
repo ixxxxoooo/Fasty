@@ -1,10 +1,11 @@
 <!-- @author ixxxxoooo -->
 <script setup lang="ts">
 import type { AiPortalSettings, AiProviderId } from './types';
-import { AppWindow, Check, ExternalLink, Pin, PinOff, RefreshCw, Settings, Sparkles, Trash2 } from 'lucide-vue-next';
+import { AppWindow, Check, ExternalLink, RefreshCw, Settings, Sparkles, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import AppSwitch from '@/components/common/AppSwitch.vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import {
@@ -231,7 +232,6 @@ onUnmounted(() => {
         :key="provider.id"
         class="provider-card"
         :class="{ disabled: settings.enabledProviders[provider.id] === false }"
-        :style="{ '--provider-accent': provider.accent }"
       >
         <div class="provider-top">
           <div class="provider-identity">
@@ -250,17 +250,11 @@ onUnmounted(() => {
               </p>
             </div>
           </div>
-          <button
-            class="enable-switch"
-            :class="{ active: settings.enabledProviders[provider.id] !== false }"
-            type="button"
-            role="switch"
-            :aria-checked="settings.enabledProviders[provider.id] !== false"
+          <AppSwitch
+            :model-value="settings.enabledProviders[provider.id] !== false"
             :title="$t('aiPortal.toggleEnabled')"
-            @click="handleToggleEnabled(provider.id)"
-          >
-            <span class="enable-thumb" />
-          </button>
+            @update:model-value="handleToggleEnabled(provider.id)"
+          />
         </div>
 
         <div class="provider-actions">
@@ -300,26 +294,12 @@ onUnmounted(() => {
       <h3 class="preferences-title">
         {{ $t('aiPortal.settingsTitle') }}
       </h3>
-      <div class="pref-row" @click="handleTogglePin">
+      <div class="pref-row">
         <div class="pref-info">
           <span class="pref-label">{{ $t('aiPortal.defaultAlwaysOnTop') }}</span>
           <span class="pref-hint">{{ $t('aiPortal.defaultAlwaysOnTopDesc') }}</span>
         </div>
-        <button
-          class="switch-btn"
-          :class="{ active: settings.alwaysOnTop }"
-          type="button"
-          role="switch"
-          :aria-checked="settings.alwaysOnTop"
-        >
-          <span v-if="settings.alwaysOnTop" class="switch-icon">
-            <PinOff :size="10" />
-          </span>
-          <span v-else class="switch-icon muted">
-            <Pin :size="10" />
-          </span>
-          <span class="switch-thumb" />
-        </button>
+        <AppSwitch :model-value="settings.alwaysOnTop" @update:model-value="handleTogglePin" />
       </div>
     </section>
 

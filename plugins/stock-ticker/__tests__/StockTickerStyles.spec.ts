@@ -11,7 +11,6 @@ const COMPONENT_NAMES = [
   'StockTickerSearchResults',
   'StockTickerWatchlist',
   'StockTickerSettingsPanel',
-  'StockTickerManageFooter',
 ];
 const SCOPE_ID = 'data-v-stock-ticker-regression';
 const loadedStyles: HTMLStyleElement[] = [];

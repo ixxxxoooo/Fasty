@@ -36,3 +36,19 @@
 .header-settings-btn.active {
   color: var(--color-accent);
 }
+
+/* ─── 主体：左列表 | 右预览（原型比例：列表约 38%，最小 260px，预览占余量） ─── */
+.clip-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(260px, 38%) minmax(0, 1fr);
+  gap: var(--space-5);
+  min-height: 0;
+  padding: 0 var(--space-5) var(--space-5);
+}
+.clip-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}

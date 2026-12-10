@@ -19,3 +19,19 @@ export const POPULAR_CITIES: CityLocation[] = [
 
 /** 默认保底城市：北京 */
 export const DEFAULT_CITY: CityLocation = POPULAR_CITIES[0];
+
+/** 天气氛围主题 → 主视觉渐变色相（对应原型 .wx-hero 的 --h） */
+export const WEATHER_THEME_HUE: Record<string, number> = {
+  'theme-sunny': 212,
+  'theme-cloudy': 225,
+  'theme-overcast': 220,
+  'theme-rain': 240,
+  'theme-snow': 200,
+  'theme-thunder': 265,
+  'theme-fog': 210,
+  'theme-night': 245,
+  'theme-night-cloudy': 250,
+};
+
+/** 未匹配主题时的默认色相 */
+export const DEFAULT_WEATHER_HUE = 225;

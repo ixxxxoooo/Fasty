@@ -18,7 +18,6 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     url: 'https://chat.deepseek.com',
     windowId: 'fbrowser_ai_deepseek',
     logoFile: 'deepseek.png',
-    accent: '#4D6BFE',
   },
   {
     id: 'chatgpt',
@@ -26,7 +25,6 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     url: 'https://chatgpt.com',
     windowId: 'fbrowser_ai_chatgpt',
     logoFile: 'chatgpt.png',
-    accent: '#10A37F',
   },
   {
     id: 'gemini',
@@ -34,7 +32,6 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     url: 'https://gemini.google.com',
     windowId: 'fbrowser_ai_gemini',
     logoFile: 'gemini.png',
-    accent: '#8E75B2',
   },
   {
     id: 'doubao',
@@ -42,7 +39,6 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     url: 'https://www.doubao.com/chat/',
     windowId: 'fbrowser_ai_doubao',
     logoFile: 'doubao.png',
-    accent: '#3B82F6',
   },
   {
     id: 'kimi',
@@ -50,7 +46,6 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     url: 'https://kimi.moonshot.cn',
     windowId: 'fbrowser_ai_kimi',
     logoFile: 'kimi.png',
-    accent: '#111111',
   },
   {
     id: 'glm',
@@ -58,7 +53,6 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     url: 'https://chatglm.cn',
     windowId: 'fbrowser_ai_glm',
     logoFile: 'glm.png',
-    accent: '#0F62FE',
   },
 ];
 

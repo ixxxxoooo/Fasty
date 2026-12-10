@@ -27,7 +27,7 @@ const stocks = ref<StockItem[]>([]);
 /** 子输入框取消监听函数 */
 let subInputUnlisten: (() => void) | null = null;
 
-const { refreshInterval, opacity, miniWindow, showSettings, restoreFromPluginData, setupPersistence }
+const { refreshInterval, opacity, miniWindow, redUp, showSettings, restoreFromPluginData, setupPersistence }
   = useStockTickerSettings(pluginData);
 
 const {
@@ -42,6 +42,7 @@ const {
   getChangeBackground,
 } = useStockTickerDisplay({
   refreshInterval,
+  redUp,
   opacity,
   isStandalone,
   isRefreshing,
@@ -49,7 +50,7 @@ const {
   t,
 });
 
-const { quotes, lastRefreshTime, fetchQuotes, startAutoRefresh, stopAutoRefresh } = useStockTickerData({
+const { quotes, history, lastRefreshTime, fetchQuotes, startAutoRefresh, stopAutoRefresh } = useStockTickerData({
   stocks,
   actualInterval,
   isRefreshing,
@@ -151,6 +152,8 @@ onUnmounted(() => {
     :search-results="searchResults"
     :stocks="stocks"
     :quotes="quotes"
+    :history="history"
+    :red-up="redUp"
     :refresh-status-text="refreshStatusText"
     :is-refreshing="isRefreshing"
     :show-settings="showSettings"
@@ -158,7 +161,6 @@ onUnmounted(() => {
     :opacity="opacity"
     :mini-window="miniWindow"
     :is-trading-hours="isTradingHours"
-    :last-refresh-time="lastRefreshTime"
     :is-stock-added="isStockAdded"
     :change-color="changeColor"
     :format-price="formatPrice"
@@ -172,5 +174,6 @@ onUnmounted(() => {
     @update:refresh-interval="refreshInterval = $event"
     @update:opacity="opacity = $event"
     @update:mini-window="miniWindow = $event"
+    @update:red-up="redUp = $event"
   />
 </template>

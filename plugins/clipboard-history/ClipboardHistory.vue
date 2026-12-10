@@ -1,10 +1,11 @@
 <!-- @author ixxxxoooo -->
-<!-- 剪贴板历史 — 搜索在标题栏、分类 + 清除同行、图片预览、钉到桌面 -->
+<!-- 剪贴板历史 — 搜索在标题栏、分类 + 清空同行、左列表 | 右预览（对应原型）、钉到桌面 -->
 <script setup lang="ts">
 import { Settings } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
 import ClipboardCategoryBar from './components/ClipboardCategoryBar.vue';
 import ClipboardEntryList from './components/ClipboardEntryList.vue';
+import ClipboardPreviewPane from './components/ClipboardPreviewPane.vue';
 import ClipboardSettingsPanel from './components/ClipboardSettingsPanel.vue';
 import ClipboardStatusBar from './components/ClipboardStatusBar.vue';
 import { useClipboardHistoryActions } from './composables/useClipboardHistoryActions';
@@ -117,21 +118,28 @@ function setItemRef(index: number, el: HTMLElement | null) {
       @clear-all="clearAll"
     />
 
-    <ClipboardEntryList
-      :is-loading="isLoading"
-      :display-entries="displayEntries"
-      :active-category="activeCategory"
-      :search-query="searchQuery"
-      :selected-index="selectedIndex"
-      :copied-id="copiedId"
-      :set-item-ref="setItemRef"
-      @entry-click="handleEntryClick"
-      @entry-dblclick="handleEntryDblClick"
-      @toggle-favorite="toggleFavorite"
-      @pin-to-desktop="pinToDesktop"
-      @copy="copyEntry"
-      @delete="deleteEntry"
-    />
+    <div class="clip-body">
+      <div class="clip-side">
+        <ClipboardEntryList
+          :is-loading="isLoading"
+          :display-entries="displayEntries"
+          :active-category="activeCategory"
+          :search-query="searchQuery"
+          :selected-index="selectedIndex"
+          :set-item-ref="setItemRef"
+          @entry-click="handleEntryClick"
+          @entry-dblclick="handleEntryDblClick"
+        />
+      </div>
+      <ClipboardPreviewPane
+        :entry="selectedEntry"
+        :copied="selectedEntry !== null && copiedId === selectedEntry.id"
+        @copy="copyEntry"
+        @toggle-favorite="toggleFavorite"
+        @pin-to-desktop="pinToDesktop"
+        @delete="deleteEntry"
+      />
+    </div>
 
     <ClipboardStatusBar :entry-count="displayEntries.length" />
   </div>

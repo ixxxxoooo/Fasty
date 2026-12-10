@@ -1,13 +1,17 @@
 <!-- @author ixxxxoooo -->
-<!-- 股票盯盘 — 自选股列表（管理模式） -->
+<!-- 股票盯盘 — 自选股列表（管理模式，对应原型：工具栏 + 行内走势线） -->
 <script setup lang="ts">
 import type { StockItem, StockQuote } from '../types';
 import { Bell, RefreshCw, Settings2, Trash2, TrendingUp } from 'lucide-vue-next';
+import StockSparkline from './StockSparkline.vue';
 import StockTickerSettingsPanel from './StockTickerSettingsPanel.vue';
 
 defineProps<{
   stocks: StockItem[]
   quotes: Record<string, StockQuote>
+  history: Record<string, number[]>
+  redUp: boolean
+  isTradingHours: boolean
   refreshStatusText: string
   isRefreshing: boolean
   showSettings: boolean
@@ -28,25 +32,36 @@ const emit = defineEmits<{
   'update:refreshInterval': [value: number]
   'update:opacity': [value: number]
   'update:miniWindow': [value: boolean]
+  'update:redUp': [value: boolean]
 }>();
 </script>
 
 <template>
   <div class="stock-list">
-    <div class="list-header">
-      <span class="lh-title">{{ $t('stock.watchlist') }}</span>
-      <span class="lh-count">{{ $t('stock.countSuffix', { n: stocks.length }) }}</span>
-      <span class="lh-refresh-status">{{ refreshStatusText }}</span>
-      <button class="lh-btn" :title="$t('stock.manualRefresh')" @click="emit('refresh')">
-        <RefreshCw :size="13" :class="{ spin: isRefreshing }" />
+    <div class="pl-toolbar">
+      <div class="pl-seg">
+        <button type="button" :class="{ on: redUp }" @click="emit('update:redUp', true)">
+          {{ $t('stock.redUp') }}
+        </button>
+        <button type="button" :class="{ on: !redUp }" @click="emit('update:redUp', false)">
+          {{ $t('stock.greenUp') }}
+        </button>
+      </div>
+      <span class="pl-grow" />
+      <span class="pl-chip" :class="isTradingHours ? 'ok' : ''">
+        {{ isTradingHours ? $t('stock.trading') : $t('stock.marketClosed') }} · {{ refreshStatusText }}
+      </span>
+      <button type="button" class="pl-ibtn" :title="$t('stock.manualRefresh')" @click="emit('refresh')">
+        <RefreshCw :size="14" :class="{ spin: isRefreshing }" />
       </button>
       <button
-        class="lh-btn"
-        :class="{ active: showSettings }"
+        type="button"
+        class="pl-ibtn"
+        :class="{ ok: showSettings }"
         :title="$t('stock.settings')"
         @click="emit('toggleSettings')"
       >
-        <Settings2 :size="13" />
+        <Settings2 :size="14" />
       </button>
     </div>
 
@@ -60,54 +75,53 @@ const emit = defineEmits<{
       @update:mini-window="emit('update:miniWindow', $event)"
     />
 
-    <div v-if="stocks.length > 0" class="table-header">
-      <span class="th-name">{{ $t('stock.name') }}</span>
-      <span class="th-price">{{ $t('stock.currentPrice') }}</span>
-      <span class="th-change">{{ $t('stock.changePercent') }}</span>
-      <span class="th-op" />
-    </div>
-
-    <div v-for="(stock, idx) in stocks" :key="`${stock.market}.${stock.code}`" class="stock-row">
-      <div class="sr-name">
-        <div class="sr-name-row">
-          <span class="sr-stockname">{{ quotes[stock.code]?.name ?? stock.name }}</span>
-          <span v-if="stock.builtin" class="sr-tag">{{ $t('stock.indexTag') }}</span>
+    <div v-if="stocks.length > 0" class="stock-rows pl-list">
+      <div v-for="(stock, idx) in stocks" :key="`${stock.market}.${stock.code}`" class="pl-item stock-row">
+        <div class="sr-name">
+          <div class="sr-name-row">
+            <span class="sr-stockname">{{ quotes[stock.code]?.name ?? stock.name }}</span>
+            <span v-if="stock.builtin" class="sr-tag">{{ $t('stock.indexTag') }}</span>
+          </div>
+          <span class="sr-code">{{ stock.code }}</span>
         </div>
-        <span class="sr-code">{{ stock.code }}</span>
+        <div class="sr-spark">
+          <StockSparkline
+            :points="history[stock.code] ?? []"
+            :color="
+              quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : 'var(--color-text-tertiary)'
+            "
+          />
+        </div>
+        <div class="sr-quote">
+          <b :style="{ color: quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : '' }">
+            {{ quotes[stock.code]?.loaded ? formatPrice(quotes[stock.code].price) : '--' }}
+          </b>
+          <small :style="{ color: quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : '' }">
+            {{ quotes[stock.code]?.loaded ? formatChange(quotes[stock.code].changePercent) : '--%' }}
+          </small>
+        </div>
+        <div class="sr-ops">
+          <button
+            type="button"
+            class="sr-op sr-alert"
+            :class="{ active: stock.alertThreshold }"
+            :title="
+              stock.alertThreshold
+                ? $t('stock.alertThresholdSet', { threshold: stock.alertThreshold })
+                : $t('stock.alertThresholdUnset')
+            "
+            @click="emit('setAlertThreshold', idx, stock.alertThreshold ? undefined : 5)"
+          >
+            <Bell :size="13" />
+          </button>
+          <button type="button" class="sr-op sr-del" :title="$t('stock.delete')" @click="emit('removeStock', idx)">
+            <Trash2 :size="13" />
+          </button>
+        </div>
       </div>
-      <span
-        class="sr-price"
-        :style="{ color: quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : '' }"
-      >
-        {{ quotes[stock.code]?.loaded ? formatPrice(quotes[stock.code].price) : '--' }}
-      </span>
-      <span
-        class="sr-change"
-        :style="{
-          color: quotes[stock.code]?.loaded ? changeColor(quotes[stock.code].changePercent) : '',
-          background: quotes[stock.code]?.loaded ? getChangeBackground(quotes[stock.code].changePercent, 'manage') : '',
-        }"
-      >
-        {{ quotes[stock.code]?.loaded ? formatChange(quotes[stock.code].changePercent) : '--%' }}
-      </span>
-      <button class="sr-del" :title="$t('stock.delete')" @click="emit('removeStock', idx)">
-        <Trash2 :size="12" />
-      </button>
-      <button
-        class="sr-alert"
-        :class="{ active: stock.alertThreshold }"
-        :title="
-          stock.alertThreshold
-            ? $t('stock.alertThresholdSet', { threshold: stock.alertThreshold })
-            : $t('stock.alertThresholdUnset')
-        "
-        @click="emit('setAlertThreshold', idx, stock.alertThreshold ? undefined : 5)"
-      >
-        <Bell :size="12" />
-      </button>
     </div>
 
-    <div v-if="stocks.length === 0" class="empty-state">
+    <div v-else class="empty-state">
       <TrendingUp :size="32" class="empty-icon" />
       <p>{{ $t('stock.emptySearchHint') }}</p>
       <p class="empty-hint">

@@ -10,6 +10,8 @@ export interface UseStockTickerSettingsReturn {
   refreshInterval: Ref<number>
   opacity: Ref<number>
   miniWindow: Ref<boolean>
+  /** 涨跌配色：true=红涨绿跌（A 股习惯），false=绿涨红跌 */
+  redUp: Ref<boolean>
   showSettings: Ref<boolean>
   initialized: Ref<boolean>
   restoreFromPluginData: (stocks: Ref<StockItem[]>, getDefaultIndices: () => StockItem[]) => void
@@ -20,6 +22,7 @@ export function useStockTickerSettings(pluginData: Record<string, unknown>): Use
   const refreshInterval = ref(5);
   const opacity = ref(90);
   const miniWindow = ref(true);
+  const redUp = ref(true);
   const showSettings = ref(false);
   const initialized = ref(false);
 
@@ -44,6 +47,9 @@ export function useStockTickerSettings(pluginData: Record<string, unknown>): Use
     if (typeof pluginData.miniWindow === 'boolean') {
       miniWindow.value = pluginData.miniWindow;
     }
+    if (typeof pluginData.redUp === 'boolean') {
+      redUp.value = pluginData.redUp;
+    }
     initialized.value = true;
   }
 
@@ -55,6 +61,7 @@ export function useStockTickerSettings(pluginData: Record<string, unknown>): Use
     pluginData.refreshInterval = refreshInterval.value;
     pluginData.opacity = opacity.value;
     pluginData.miniWindow = miniWindow.value;
+    pluginData.redUp = redUp.value;
   }
 
   let syncTimer: ReturnType<typeof setTimeout> | undefined;
@@ -62,7 +69,7 @@ export function useStockTickerSettings(pluginData: Record<string, unknown>): Use
   /** 注册 stocks 与设置的自动同步 */
   function setupPersistence(stocks: Ref<StockItem[]>): void {
     watch(
-      [stocks, refreshInterval, opacity, miniWindow],
+      [stocks, refreshInterval, opacity, miniWindow, redUp],
       () => {
         clearTimeout(syncTimer);
         syncTimer = setTimeout(() => {
@@ -81,6 +88,7 @@ export function useStockTickerSettings(pluginData: Record<string, unknown>): Use
     refreshInterval,
     opacity,
     miniWindow,
+    redUp,
     showSettings,
     initialized,
     restoreFromPluginData,

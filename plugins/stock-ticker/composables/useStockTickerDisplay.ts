@@ -6,6 +6,7 @@ import { computed } from 'vue';
 
 export interface UseStockTickerDisplayOptions {
   refreshInterval: Ref<number>
+  redUp: Ref<boolean>
   opacity: Ref<number>
   isStandalone: Ref<boolean>
   isRefreshing: Ref<boolean>
@@ -26,7 +27,7 @@ export interface UseStockTickerDisplayReturn {
 }
 
 export function useStockTickerDisplay(options: UseStockTickerDisplayOptions): UseStockTickerDisplayReturn {
-  const { refreshInterval, opacity, isStandalone, isRefreshing, countdown, t } = options;
+  const { refreshInterval, redUp, opacity, isStandalone, isRefreshing, countdown, t } = options;
 
   /** 是否为交易时段（粗略判断，含集合竞价） */
   const isTradingHours = computed(() => {
@@ -63,12 +64,16 @@ export function useStockTickerDisplay(options: UseStockTickerDisplayOptions): Us
     return t('stock.refreshEvery', { interval: actualInterval.value });
   });
 
-  /** 涨跌颜色（A 股：红涨绿跌） */
+  /** 上涨 / 下跌对应的主题色 Token（随「红涨绿跌 / 绿涨红跌」切换） */
+  const upToken = computed(() => (redUp.value ? '--color-error' : '--color-success'));
+  const downToken = computed(() => (redUp.value ? '--color-success' : '--color-error'));
+
+  /** 涨跌颜色 */
   function changeColor(pct: number): string {
     if (pct > 0)
-      return '#ee3b3b';
+      return `var(${upToken.value})`;
     if (pct < 0)
-      return '#00b578';
+      return `var(${downToken.value})`;
     return 'var(--color-text-secondary)';
   }
 
@@ -95,13 +100,12 @@ export function useStockTickerDisplay(options: UseStockTickerDisplayOptions): Us
     return String(vol);
   }
 
-  /** 涨跌幅背景色 */
+  /** 涨跌幅背景色（对应色 Token 的淡底） */
   function getChangeBackground(pct: number, mode: 'mini' | 'manage'): string {
-    if (pct > 0)
-      return mode === 'mini' ? 'rgba(238,59,59,0.12)' : 'rgba(238,59,59,0.1)';
-    if (pct < 0)
-      return mode === 'mini' ? 'rgba(0,181,120,0.12)' : 'rgba(0,181,120,0.1)';
-    return mode === 'mini' ? 'var(--color-bg-secondary)' : '';
+    if (pct === 0)
+      return mode === 'mini' ? 'var(--color-bg-secondary)' : '';
+    const percent = mode === 'mini' ? 12 : 10;
+    return `color-mix(in srgb, ${changeColor(pct)} ${percent}%, transparent)`;
   }
 
   return {

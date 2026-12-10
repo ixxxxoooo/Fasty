@@ -3,9 +3,10 @@
 
 import type { ComputedRef, Ref } from 'vue';
 import type { StockItem, StockQuote } from '../types';
-import { reactive, ref, watch } from 'vue';
+import { reactive, ref, shallowRef, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
+import { HISTORY_MAX_POINTS } from '../constants';
 
 export interface UseStockTickerDataOptions {
   stocks: Ref<StockItem[]>
@@ -20,6 +21,8 @@ export interface UseStockTickerDataOptions {
 
 export interface UseStockTickerDataReturn {
   quotes: Record<string, StockQuote>
+  /** 各股票近期价格序列（内存保留，用于迷你走势线） */
+  history: Ref<Record<string, number[]>>
   lastRefreshTime: Ref<string>
   fetchQuotes: () => Promise<void>
   startAutoRefresh: () => void
@@ -31,9 +34,19 @@ export function useStockTickerData(options: UseStockTickerDataOptions): UseStock
 
   const quotes = reactive<Record<string, StockQuote>>({});
   const lastRefreshTime = ref('');
+  const history = shallowRef<Record<string, number[]>>({});
 
   let refreshTimer: ReturnType<typeof setInterval> | null = null;
   let countdownTimer: ReturnType<typeof setInterval> | null = null;
+
+  /** 追加一个价格点（整体替换，保持 shallowRef 响应） */
+  function appendHistory(code: string, price: number, preClose: number): void {
+    if (!Number.isFinite(price) || price <= 0)
+      return;
+    // 首个点以昨收作为起点，使走势线立即有意义
+    const prev = history.value[code] ?? (preClose > 0 ? [preClose] : []);
+    history.value = { ...history.value, [code]: [...prev, price].slice(-HISTORY_MAX_POINTS) };
+  }
 
   /** 检查价格告警并发送通知 */
   async function checkPriceAlerts(): Promise<void> {
@@ -108,6 +121,7 @@ export function useStockTickerData(options: UseStockTickerDataOptions): UseStock
               volume: formatVolume(item.f5 != null ? Number(item.f5) : null),
               loaded: true,
             };
+            appendHistory(code, quotes[code].price, quotes[code].preClose);
           }
         }
       }
@@ -162,6 +176,7 @@ export function useStockTickerData(options: UseStockTickerDataOptions): UseStock
 
   return {
     quotes,
+    history,
     lastRefreshTime,
     fetchQuotes,
     startAutoRefresh,

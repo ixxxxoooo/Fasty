@@ -2,7 +2,6 @@
 <!-- 股票盯盘 — 管理模式（主窗口） -->
 <script setup lang="ts">
 import type { StockItem, StockQuote, SuggestItem } from '../types';
-import StockTickerManageFooter from './StockTickerManageFooter.vue';
 import StockTickerSearchResults from './StockTickerSearchResults.vue';
 import StockTickerWatchlist from './StockTickerWatchlist.vue';
 
@@ -10,6 +9,8 @@ defineProps<{
   searchResults: SuggestItem[]
   stocks: StockItem[]
   quotes: Record<string, StockQuote>
+  history: Record<string, number[]>
+  redUp: boolean
   refreshStatusText: string
   isRefreshing: boolean
   showSettings: boolean
@@ -17,7 +18,6 @@ defineProps<{
   opacity: number
   miniWindow: boolean
   isTradingHours: boolean
-  lastRefreshTime: string
   isStockAdded: (code: string, market: number) => boolean
   changeColor: (pct: number) => string
   formatPrice: (p: number) => string
@@ -34,6 +34,7 @@ const emit = defineEmits<{
   'update:refreshInterval': [value: number]
   'update:opacity': [value: number]
   'update:miniWindow': [value: boolean]
+  'update:redUp': [value: boolean]
 }>();
 </script>
 
@@ -48,6 +49,9 @@ const emit = defineEmits<{
     <StockTickerWatchlist
       :stocks="stocks"
       :quotes="quotes"
+      :history="history"
+      :red-up="redUp"
+      :is-trading-hours="isTradingHours"
       :refresh-status-text="refreshStatusText"
       :is-refreshing="isRefreshing"
       :show-settings="showSettings"
@@ -65,12 +69,7 @@ const emit = defineEmits<{
       @update:refresh-interval="emit('update:refreshInterval', $event)"
       @update:opacity="emit('update:opacity', $event)"
       @update:mini-window="emit('update:miniWindow', $event)"
-    />
-
-    <StockTickerManageFooter
-      :is-trading-hours="isTradingHours"
-      :last-refresh-time="lastRefreshTime"
-      :refresh-interval="refreshInterval"
+      @update:red-up="emit('update:redUp', $event)"
     />
   </div>
 </template>

@@ -148,7 +148,7 @@ describe('clipboardHistory 双击填充', () => {
     const wrapper = mountWith();
     await flushPromises();
 
-    const item = wrapper.find('.entry-item');
+    const item = wrapper.find('.clip-item');
     expect(item.exists()).toBe(true);
 
     // 模拟双击：先 click 再 dblclick（真实浏览器序列）
@@ -175,7 +175,7 @@ describe('clipboardHistory 双击填充', () => {
     const wrapper = mountWith();
     await flushPromises();
 
-    const item = wrapper.find('.entry-item');
+    const item = wrapper.find('.clip-item');
     await item.trigger('click');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
@@ -193,9 +193,22 @@ describe('clipboardHistory 双击填充', () => {
     const wrapper = mountWith();
     await flushPromises();
 
-    const sourceBadge = wrapper.find('.entry-source');
-    expect(sourceBadge.exists()).toBe(true);
-    expect(sourceBadge.text()).toContain('Google Chrome');
+    const sub = wrapper.find('.clip-sub');
+    expect(sub.exists()).toBe(true);
+    expect(sub.text()).toContain('Google Chrome');
+    wrapper.unmount();
+  });
+
+  it('右侧预览面板展示选中条目的完整内容与操作按钮', async () => {
+    mockGetHistory.mockResolvedValue([{ ...entry, content: '第一行\n第二行' }]);
+
+    const wrapper = mountWith();
+    await flushPromises();
+
+    const preview = wrapper.find('.clip-prev-text');
+    expect(preview.exists()).toBe(true);
+    expect(preview.text()).toContain('第二行');
+    expect(wrapper.findAll('.clip-prev-foot .pl-btn').length).toBeGreaterThanOrEqual(4);
     wrapper.unmount();
   });
 
@@ -207,9 +220,9 @@ describe('clipboardHistory 双击填充', () => {
     const wrapper = mountWith();
     await flushPromises();
 
-    const timeSpan = wrapper.find('.entry-time');
-    expect(timeSpan.exists()).toBe(true);
-    expect(timeSpan.text()).toBe('clipboard.justNow');
+    const sub = wrapper.find('.clip-sub');
+    expect(sub.exists()).toBe(true);
+    expect(sub.text()).toContain('clipboard.justNow');
     wrapper.unmount();
   });
 });

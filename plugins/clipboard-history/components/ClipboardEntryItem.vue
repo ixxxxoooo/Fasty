@@ -1,112 +1,73 @@
 <!-- @author ixxxxoooo -->
-<!-- 剪贴板历史 — 单条条目 -->
+<!-- 剪贴板历史 — 单条条目（对应原型 .pl-item.clip：图标块 + 标题 + 来源/时间） -->
 <script setup lang="ts">
 import type { ClipboardEntry } from '@/types';
-import { AppWindow, Check, Copy, File, Pin, Star, StarOff, Trash2 } from 'lucide-vue-next';
+import { File, Pin, Star, Type } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  contentTypeLabel,
   formatClipboardTime,
   getFileName,
   imagePreviewSrc,
   isFilePath,
   isImageContent,
-  truncate,
 } from '../clipboardHistoryUtils';
 
-defineProps<{
+const props = defineProps<{
   entry: ClipboardEntry
   index: number
   selected: boolean
-  copiedId: number | null
   itemRef?: (el: HTMLElement | null) => void
 }>();
 
 const emit = defineEmits<{
   click: [entry: ClipboardEntry, index: number]
   dblclick: [entry: ClipboardEntry, index: number]
-  toggleFavorite: [id: number]
-  pinToDesktop: [entry: ClipboardEntry]
-  copy: [entry: ClipboardEntry]
-  delete: [id: number]
 }>();
 
 const { t, locale } = useI18n();
 const currentLocale = computed(() => (typeof locale === 'string' ? locale : locale.value));
+
+const isImage = computed(() => isImageContent(props.entry));
+const isFile = computed(() => isFilePath(props.entry));
+const thumbSrc = computed(() => (isImage.value ? imagePreviewSrc(props.entry) : ''));
+
+/** 单行标题：图片显示类型名、文件显示文件名、文本折叠空白 */
+const title = computed(() => {
+  if (isImage.value)
+    return t('clipboard.imagePreview');
+  if (isFile.value)
+    return getFileName(props.entry.content.trim());
+  return props.entry.content.replace(/\s+/g, ' ').trim();
+});
+
+/** 副标题：来源应用 · 相对时间 */
+const subtitle = computed(() => {
+  const time = formatClipboardTime(props.entry.created_at, t, currentLocale.value);
+  return props.entry.source_app ? `${props.entry.source_app} · ${time}` : time;
+});
 </script>
 
 <template>
   <li
     :ref="(el) => itemRef?.(el as HTMLElement | null)"
-    class="entry-item"
-    :class="[
-      {
-        pinned: entry.is_pinned,
-        favorited: entry.is_favorited,
-        selected,
-      },
-    ]"
+    class="clip-item"
+    :class="{ on: selected }"
     @click="emit('click', entry, index)"
     @dblclick="emit('dblclick', entry, index)"
     @mousedown.prevent
   >
-    <div class="entry-content">
-      <div v-if="isImageContent(entry)" class="entry-image-preview">
-        <img :src="imagePreviewSrc(entry)" :alt="$t('clipboard.imagePreview')" class="preview-img">
-      </div>
-
-      <div v-else-if="isFilePath(entry)" class="entry-file">
-        <File :size="14" class="file-icon" />
-        <div class="file-info">
-          <span class="file-name">{{ getFileName(entry.content.trim()) }}</span>
-          <span class="file-path">{{ entry.content.trim() }}</span>
-        </div>
-      </div>
-
-      <p v-else class="entry-text">
-        {{ truncate(entry.content) }}
-      </p>
-
-      <div class="entry-meta">
-        <span v-if="entry.is_favorited" class="entry-badge fav">
-          <Star :size="10" /> {{ $t('clipboard.favorited') }}
-        </span>
-        <span
-          v-if="entry.source_app"
-          class="entry-source"
-          :title="$t('clipboard.sourceApp', { app: entry.source_app })"
-        >
-          <AppWindow :size="10" class="source-icon" />
-          <span class="source-name">{{ entry.source_app }}</span>
-        </span>
-        <span class="entry-time">{{ formatClipboardTime(entry.created_at, t, currentLocale) }}</span>
-        <span v-if="entry.content_type !== 'text'" class="entry-type-badge">
-          {{ contentTypeLabel(entry.content_type, t) }}
-        </span>
-      </div>
+    <span class="clip-ic">
+      <img v-if="isImage" :src="thumbSrc" alt="" class="clip-thumb">
+      <File v-else-if="isFile" :size="14" />
+      <Type v-else :size="14" />
+    </span>
+    <div class="clip-meta">
+      <span class="clip-title">{{ title }}</span>
+      <span class="clip-sub">{{ subtitle }}</span>
     </div>
-
-    <div class="entry-actions">
-      <button
-        class="action-btn"
-        :title="entry.is_favorited ? $t('common.unfavorite') : $t('common.favorite')"
-        @click.stop="emit('toggleFavorite', entry.id)"
-      >
-        <StarOff v-if="entry.is_favorited" :size="14" class="fav-icon" />
-        <Star v-else :size="14" />
-      </button>
-      <button class="action-btn" :title="$t('clipboard.pinToDesktop')" @click.stop="emit('pinToDesktop', entry)">
-        <Pin :size="14" />
-      </button>
-      <button class="action-btn" :title="$t('common.copy')" @click.stop="emit('copy', entry)">
-        <Check v-if="copiedId === entry.id" :size="14" class="copied-icon" />
-        <Copy v-else :size="14" />
-      </button>
-      <button class="action-btn" :title="$t('common.delete')" @click.stop="emit('delete', entry.id)">
-        <Trash2 :size="14" />
-      </button>
-    </div>
+    <Star v-if="entry.is_favorited" :size="12" class="clip-flag fav" />
+    <Pin v-if="entry.is_pinned" :size="12" class="clip-flag pin" />
   </li>
 </template>
 

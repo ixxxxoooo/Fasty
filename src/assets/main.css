@@ -149,7 +149,9 @@
   --text-lg: 16px;
   --text-xl: 18px;
   --text-2xl: 20px;
+  --text-display: 56px;
 
+  --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;

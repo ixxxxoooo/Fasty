@@ -3,7 +3,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
 import type { ClipboardCategory } from '@/types';
-import { Eraser } from 'lucide-vue-next';
 
 defineProps<{
   categories: Array<{ key: ClipboardCategory, label: string, icon: Component }>
@@ -32,12 +31,13 @@ const emit = defineEmits<{
       </button>
     </div>
     <button
+      type="button"
       class="clear-btn"
       :disabled="entryCount === 0"
       :title="$t('clipboard.clearHistoryKeepPinned')"
       @click="emit('clearAll')"
     >
-      <Eraser :size="13" />
+      {{ $t('clipboard.clear') }}
     </button>
   </div>
 </template>
@@ -46,61 +46,56 @@ const emit = defineEmits<{
 .category-bar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px 10px;
-  border-bottom: 0.5px solid var(--color-separator);
-  background: var(--color-bg-secondary);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
   flex-shrink: 0;
 }
 .category-tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--space-2);
   flex: 1;
   overflow-x: auto;
 }
 .category-tab {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
   border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
+  border-radius: var(--radius-pill);
+  background: var(--color-fill-hover);
+  color: var(--color-text-secondary);
   font-size: var(--text-sm);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
   white-space: nowrap;
-  transition: all var(--duration-fast);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 .category-tab:hover {
   color: var(--color-text-primary);
-  background: var(--color-bg-tertiary);
 }
 .category-tab.active {
+  background: var(--color-accent-soft);
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
 .clear-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
   flex-shrink: 0;
-  transition: all var(--duration-fast);
+  padding: var(--space-1) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-error);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 .clear-btn:hover:not(:disabled) {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
+  background: var(--color-fill-hover);
 }
 .clear-btn:disabled {
-  opacity: 0.3;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 </style>

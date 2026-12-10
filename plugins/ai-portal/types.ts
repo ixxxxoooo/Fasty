@@ -17,7 +17,6 @@ export interface AiProviderDef {
   /** logo 资源文件名（位于 assets/） */
   logoFile: string
   /** 品牌主色（用于卡片点缀） */
-  accent: string
 }
 
 /** 单个窗口的逻辑像素尺寸 */
