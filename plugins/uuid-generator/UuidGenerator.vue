@@ -1,21 +1,33 @@
 <!-- @author ixxxxoooo -->
-<!-- UUID 生成器 — 批量生成 UUID，居中卡片展示，点击即复制 -->
+<!-- UUID 生成器 — 批量生成 UUID v4，数量分段 + 大写 / 去连字符开关，点击行内按钮复制（对齐原型） -->
 <script setup lang="ts">
-import { Check, Copy, Fingerprint, RefreshCw, Trash2 } from 'lucide-vue-next';
-import { inject, onMounted, ref } from 'vue';
-import PluginEmptyState from '@/components/common/PluginEmptyState.vue';
+import { Check, Copy, RefreshCw } from 'lucide-vue-next';
+import { computed, inject, onMounted, ref, watch } from 'vue';
+import AppSwitch from '@/components/common/AppSwitch.vue';
 import { useCopyFeedback } from '@/composables/useCopyFeedback';
 
-const pluginData = inject<Record<string, string>>('pluginData', {});
+/** 可选的生成数量 */
+const COUNT_OPTIONS = [1, 5, 10, 20] as const;
 
-const count = ref(5);
-const uppercase = ref(false);
-const withHyphens = ref(true);
-const uuids = ref<string[]>([]);
+const pluginData = inject<Record<string, string>>('pluginData', {});
 const { copiedField, copyText } = useCopyFeedback();
 
+const count = ref<number>(5);
+const uppercase = ref(false);
+const plain = ref(false);
+/** 原始（带连字符、小写）UUID 列表；展示格式由开关实时派生，切换开关不会重新生成 */
+const rawList = ref<string[]>([]);
+
+/** 展示用列表：按开关派生，避免模板内调用函数 */
+const displayList = computed(() =>
+  rawList.value.map((raw) => {
+    const text = plain.value ? raw.replace(/-/g, '') : raw;
+    return { key: raw, text: uppercase.value ? text.toUpperCase() : text };
+  }),
+);
+
 /** 生成 UUID v4 */
-function generateUUID(): string {
+function generateUuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
@@ -23,260 +35,64 @@ function generateUUID(): string {
   });
 }
 
-/**
- * 按当前设置格式化 UUID
- * @param uuid 原始 UUID
- */
-function formatUUID(uuid: string): string {
-  const result = withHyphens.value ? uuid : uuid.replace(/-/g, '');
-  return uppercase.value ? result.toUpperCase() : result;
+/** 重新生成一批 UUID */
+function generate(): void {
+  rawList.value = Array.from({ length: count.value }, generateUuid);
 }
 
-/** 生成一批 UUID 并同步到 pluginData */
-function generate() {
-  const n = Math.min(100, Math.max(1, Math.floor(count.value) || 1));
-  count.value = n;
-  uuids.value = Array.from({ length: n }, () => formatUUID(generateUUID()));
-  pluginData.content = uuids.value.join('\n');
+function copyAll(): void {
+  void copyText(displayList.value.map(item => item.text).join('\n'), 'all');
 }
 
-/**
- * 复制文本并给出复制反馈
- * @param text 待复制文本
- * @param field 反馈标记（行索引或 all）
- */
-/** 复制全部 UUID */
-function copyAll() {
-  copyText(uuids.value.join('\n'), 'all');
-}
+watch(count, generate);
+watch(
+  displayList,
+  (list) => {
+    pluginData.content = list.map(item => item.text).join('\n');
+  },
+  { immediate: true },
+);
 
-onMounted(() => {
-  generate();
-});
+onMounted(generate);
 </script>
 
 <template>
-  <div class="uuid-gen">
-    <div class="controls">
-      <div class="control-group">
-        <label class="ctrl-label">{{ $t('uuid.count') }}</label>
-        <input v-model.number="count" type="number" min="1" max="100" class="ctrl-input" @change="generate">
+  <div class="pl-root">
+    <div class="pl-toolbar">
+      <div class="pl-seg" role="group" :title="$t('uuid.count')">
+        <button v-for="n in COUNT_OPTIONS" :key="n" type="button" :class="{ on: count === n }" @click="count = n">
+          {{ n }}
+        </button>
       </div>
-      <label class="toggle-label">
-        <input v-model="uppercase" type="checkbox" @change="generate">
-        <span>{{ $t('uuid.uppercase') }}</span>
-      </label>
-      <label class="toggle-label">
-        <input v-model="withHyphens" type="checkbox" @change="generate">
-        <span>{{ $t('uuid.hyphens') }}</span>
-      </label>
-      <div class="control-spacer" />
-      <button class="tool-btn" :title="$t('uuid.regenerate')" @click="generate">
+      <label class="pl-opt"><AppSwitch v-model="uppercase" /><span>{{ $t('uuid.uppercase') }}</span></label>
+      <label class="pl-opt"><AppSwitch v-model="plain" /><span>{{ $t('uuid.removeHyphens') }}</span></label>
+      <button type="button" class="pl-btn primary" @click="generate">
         <RefreshCw :size="14" />
+        {{ $t('uuid.regenerate') }}
       </button>
-      <button class="tool-btn" :title="$t('uuid.copyAll')" @click="copyAll">
-        <Check v-if="copiedField === 'all'" :size="14" class="copied" />
-        <Copy v-else :size="14" />
-      </button>
-      <button class="tool-btn" :title="$t('common.clear')" @click="uuids = []">
-        <Trash2 :size="14" />
+      <button type="button" class="pl-btn" :disabled="!displayList.length" @click="copyAll">
+        <Check v-if="copiedField === 'all'" :size="14" />
+        {{ $t('uuid.copyAll') }}
       </button>
     </div>
 
-    <div class="uuid-stage">
-      <PluginEmptyState v-if="uuids.length === 0" vertical>
-        <template #icon>
-          <Fingerprint :size="28" class="empty-icon" />
-        </template>
-        <span>{{ $t('uuid.emptyHint') }}</span>
-      </PluginEmptyState>
-
-      <div v-else class="uuid-list" :class="{ single: uuids.length === 1 }">
-        <div
-          v-for="(uuid, i) in uuids"
-          :key="uuid"
-          class="uuid-card"
-          :class="{ copied: copiedField === `${i}` }"
-          role="button"
-          tabindex="0"
-          :title="$t('uuid.copy')"
-          @click="copyText(uuid, `${i}`)"
-          @keydown.enter="copyText(uuid, `${i}`)"
-          @keydown.space.prevent="copyText(uuid, `${i}`)"
-        >
-          <span class="uuid-value">{{ uuid }}</span>
-          <Check v-if="copiedField === `${i}`" :size="14" class="copied-icon" />
-          <Copy v-else :size="14" class="copy-hint" />
+    <div class="pl-pad">
+      <div class="pl-list">
+        <div v-for="(item, i) in displayList" :key="item.key" class="pl-item">
+          <span class="pl-idx">{{ i + 1 }}</span>
+          <code>{{ item.text }}</code>
+          <button
+            type="button"
+            class="pl-ibtn"
+            :class="{ ok: copiedField === `${i}` }"
+            :title="$t('uuid.copy')"
+            @click="copyText(item.text, `${i}`)"
+          >
+            <Check v-if="copiedField === `${i}`" :size="14" />
+            <Copy v-else :size="14" />
+          </button>
         </div>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.uuid-gen {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: var(--space-6);
-  gap: var(--space-5);
-}
-
-/* ─── 工具栏 ─── */
-.controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-.control-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.ctrl-label {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-.ctrl-input {
-  width: 60px;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-  background: var(--color-bg-primary);
-  outline: none;
-}
-.ctrl-input:focus-visible {
-  border-color: var(--color-accent);
-  outline: 2px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
-  outline-offset: 1px;
-}
-.toggle-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-.control-spacer {
-  flex: 1;
-}
-.tool-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) ease,
-    color var(--duration-fast) ease;
-}
-.tool-btn:hover {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-.tool-btn:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
-
-/* ─── 居中展示区 ─── */
-.uuid-stage {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.uuid-list {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-1);
-  overflow-y: auto;
-}
-.uuid-list.single {
-  justify-content: center;
-}
-
-.uuid-card {
-  position: relative;
-  width: 100%;
-  max-width: 460px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-6) 40px;
-  background: var(--color-bg-secondary);
-  border: 0.5px solid var(--color-separator);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) ease,
-    border-color var(--duration-fast) ease,
-    transform var(--duration-fast) ease;
-}
-.uuid-card:hover {
-  background: var(--color-bg-tertiary);
-  border-color: var(--color-border);
-}
-.uuid-card:active {
-  transform: scale(0.99);
-}
-.uuid-card:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-.uuid-card.copied {
-  border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
-  background: color-mix(in srgb, var(--color-success) 10%, var(--color-bg-secondary));
-}
-.uuid-list.single .uuid-card {
-  padding: 22px 44px;
-}
-
-.uuid-value {
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  letter-spacing: 0.02em;
-  line-height: 1.5;
-  color: var(--color-text-primary);
-  text-align: center;
-  word-break: break-all;
-  user-select: text;
-}
-.uuid-list.single .uuid-value {
-  font-size: var(--text-lg);
-  letter-spacing: 0.04em;
-}
-
-.copy-hint,
-.copied-icon {
-  position: absolute;
-  right: var(--space-6);
-  top: 50%;
-  transform: translateY(-50%);
-  flex-shrink: 0;
-}
-.copy-hint {
-  color: var(--color-text-tertiary);
-  opacity: 0;
-  transition: opacity var(--duration-fast) ease;
-}
-.uuid-card:hover .copy-hint {
-  opacity: 1;
-}
-.copied-icon {
-  color: var(--color-success);
-}
-</style>

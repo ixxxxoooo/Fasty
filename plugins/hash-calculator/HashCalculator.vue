@@ -1,14 +1,13 @@
 <!-- @author ixxxxoooo -->
-<!-- Hash 计算器 — 支持 MD5/SHA-1/SHA-256/SHA-512 -->
+<!-- Hash 计算器 — MD5 / SHA-1 / SHA-256 / SHA-512，大写输出开关，逐行复制（对齐原型） -->
 <script setup lang="ts">
-import { Check, Copy, Hash, Loader2 } from 'lucide-vue-next';
-import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { Check, Copy } from 'lucide-vue-next';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import AppSwitch from '@/components/common/AppSwitch.vue';
 import PluginEmptyState from '@/components/common/PluginEmptyState.vue';
 import { useCopyFeedback } from '@/composables/useCopyFeedback';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
-
-const pluginData = inject<Record<string, string>>('pluginData', {});
 
 interface HashResult {
   algorithm: string
@@ -16,210 +15,115 @@ interface HashResult {
   value: string
 }
 
-const input = ref('');
-const results = ref<HashResult[]>([]);
-const isComputing = ref(false);
-const { copiedField, copyText } = useCopyFeedback();
-let computeTimer: ReturnType<typeof setTimeout> | null = null;
+/** 输入停顿多久后开始计算 */
+const COMPUTE_DEBOUNCE_MS = 300;
 
-const algorithms = [
+const ALGORITHMS = [
   { key: 'md5', label: 'MD5' },
   { key: 'sha1', label: 'SHA-1' },
   { key: 'sha256', label: 'SHA-256' },
   { key: 'sha512', label: 'SHA-512' },
-];
+] as const;
 
-watch(input, (v) => {
-  pluginData.content = v;
-  if (computeTimer)
-    clearTimeout(computeTimer);
-  computeTimer = setTimeout(() => void computeAll(), 300);
-});
+const pluginData = inject<Record<string, string>>('pluginData', {});
+const { copiedField, copyText } = useCopyFeedback();
 
-async function computeAll() {
+const input = ref('');
+const upper = ref(false);
+const results = ref<HashResult[]>([]);
+const isComputing = ref(false);
+let computeTimer: ReturnType<typeof setTimeout> | null = null;
+let computeSeq = 0;
+
+/** 展示用结果：大写开关只影响显示，不重算 */
+const rows = computed(() => results.value.map(r => ({ ...r, text: upper.value ? r.value.toUpperCase() : r.value })));
+
+async function computeAll(): Promise<void> {
   const text = input.value;
+  const seq = ++computeSeq;
   if (!text) {
     results.value = [];
+    isComputing.value = false;
     return;
   }
   isComputing.value = true;
   try {
-    const res: HashResult[] = [];
-    for (const alg of algorithms) {
+    const next: HashResult[] = [];
+    for (const alg of ALGORITHMS) {
       const r = (await fasty.tools.computeHash(text, alg.key)) as { success: boolean, data: string };
       if (r.success)
-        res.push({ algorithm: alg.key, label: alg.label, value: r.data });
+        next.push({ algorithm: alg.key, label: alg.label, value: r.data });
     }
-    results.value = res;
+    if (seq === computeSeq)
+      results.value = next;
   }
-  catch (e) {
+  catch (e: unknown) {
     logger.error('hash', '计算失败', e);
   }
   finally {
-    isComputing.value = false;
+    if (seq === computeSeq)
+      isComputing.value = false;
   }
 }
 
-function copyAll() {
-  const text = results.value.map(r => `${r.label}: ${r.value}`).join('\n');
-  copyText(text, 'all');
-}
+watch(input, (value) => {
+  pluginData.content = value;
+  if (computeTimer)
+    clearTimeout(computeTimer);
+  computeTimer = setTimeout(() => void computeAll(), COMPUTE_DEBOUNCE_MS);
+});
 
-onMounted(async () => {
-  if (pluginData.content) {
+onMounted(() => {
+  if (pluginData.content)
     input.value = pluginData.content;
-  }
 });
 
 onUnmounted(() => {
+  computeSeq++;
   if (computeTimer)
     clearTimeout(computeTimer);
 });
 </script>
 
 <template>
-  <div class="hash-calc">
-    <div class="input-section">
-      <textarea v-model="input" class="hash-input" :placeholder="$t('hash.inputPlaceholder')" />
+  <div class="hash-calc pl-pad">
+    <div class="pl-field">
+      <span>{{ $t('hash.inputLabel') }}</span>
+      <textarea
+        v-model="input"
+        class="pl-ta hash-input"
+        spellcheck="false"
+        :placeholder="$t('hash.inputPlaceholder')"
+      />
     </div>
 
-    <div v-if="results.length > 0" class="results-section">
-      <div class="results-header">
-        <span class="results-title"><Hash :size="13" /> {{ $t('hash.resultsTitle') }}</span>
-        <button class="copy-all-btn" @click="copyAll">
-          <Check v-if="copiedField === 'all'" :size="12" class="copied" />
-          <Copy v-else :size="12" />
-          {{ $t('hash.copyAll') }}
+    <label class="pl-opt"><AppSwitch v-model="upper" /><span>{{ $t('hash.uppercase') }}</span></label>
+
+    <div v-if="rows.length > 0" class="pl-list">
+      <div v-for="r in rows" :key="r.algorithm" class="pl-item">
+        <span class="pl-chip accent">{{ r.label }}</span>
+        <code>{{ r.text }}</code>
+        <button
+          type="button"
+          class="pl-ibtn"
+          :class="{ ok: copiedField === r.algorithm }"
+          :title="$t('hash.copy')"
+          @click="copyText(r.text, r.algorithm)"
+        >
+          <Check v-if="copiedField === r.algorithm" :size="14" />
+          <Copy v-else :size="14" />
         </button>
       </div>
-      <div v-for="r in results" :key="r.algorithm" class="hash-row" @click="copyText(r.value, r.algorithm)">
-        <span class="hash-label">{{ r.label }}</span>
-        <span class="hash-value">{{ r.value }}</span>
-        <Check v-if="copiedField === r.algorithm" :size="12" class="copied" />
-        <Copy v-else :size="12" class="copy-hint" />
-      </div>
     </div>
-
-    <PluginEmptyState v-else-if="isComputing">
-      <template #icon>
-        <Loader2 :size="16" class="spin" />
-      </template>
-      {{ $t('hash.computing') }}
-    </PluginEmptyState>
-    <PluginEmptyState v-else-if="!input">
-      {{ $t('hash.autoComputeHint') }}
+    <PluginEmptyState v-else>
+      {{ isComputing ? $t('hash.computing') : $t('hash.autoComputeHint') }}
     </PluginEmptyState>
   </div>
 </template>
 
 <style scoped>
-.hash-calc {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 12px;
-  gap: 12px;
-}
-.input-section {
-  flex-shrink: 0;
-}
+/* 输入框固定高度，剩余空间留给结果列表 */
 .hash-input {
-  width: 100%;
-  min-height: 80px;
-  max-height: 150px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  font-size: var(--text-base);
-  font-family: var(--font-mono);
-  color: var(--color-text-primary);
-  background: var(--color-bg-primary);
-  resize: vertical;
-  outline: none;
-}
-.hash-input:focus {
-  border-color: var(--color-accent);
-}
-.results-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.results-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-.results-title {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-.copy-all-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.copy-all-btn:hover {
-  background: var(--color-bg-tertiary);
-}
-.hash-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 0.5px solid var(--color-separator);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--duration-fast);
-}
-.hash-row:hover {
-  background: var(--color-bg-secondary);
-}
-.hash-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  width: 60px;
-  flex-shrink: 0;
-}
-.hash-value {
-  flex: 1;
-  font-size: var(--text-sm);
-  font-family: var(--font-mono);
-  color: var(--color-text-primary);
-  word-break: break-all;
-}
-.copy-hint {
-  color: var(--color-text-tertiary);
-  opacity: 0;
-  flex-shrink: 0;
-}
-.hash-row:hover .copy-hint {
-  opacity: 1;
-}
-.copied {
-  color: var(--color-success);
-  flex-shrink: 0;
-}
-.spin {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  min-height: 88px;
 }
 </style>

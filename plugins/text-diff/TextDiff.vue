@@ -28,43 +28,48 @@ const {
 <template>
   <div class="text-diff">
     <!-- 工具栏 -->
-    <div class="toolbar">
-      <div class="toolbar-left">
-        <div class="seg" role="tablist">
-          <button
-            role="tab"
-            :aria-selected="mode === 'compare'"
-            :class="{ on: mode === 'compare' }"
-            @click="setMode('compare')"
-          >
-            {{ $t('textDiff.modeCompare') }}
-          </button>
-          <button role="tab" :aria-selected="mode === 'edit'" :class="{ on: mode === 'edit' }" @click="setMode('edit')">
-            {{ $t('textDiff.modeEdit') }}
-          </button>
-        </div>
-        <AppSelect v-if="mode === 'edit'" v-model="language" :options="languages" size="sm" />
+    <div class="pl-toolbar">
+      <div class="pl-seg" role="tablist">
+        <button
+          role="tab"
+          :aria-selected="mode === 'compare'"
+          :class="{ on: mode === 'compare' }"
+          @click="setMode('compare')"
+        >
+          {{ $t('textDiff.modeCompare') }}
+        </button>
+        <button role="tab" :aria-selected="mode === 'edit'" :class="{ on: mode === 'edit' }" @click="setMode('edit')">
+          {{ $t('textDiff.modeEdit') }}
+        </button>
       </div>
-      <div class="toolbar-right">
-        <template v-if="mode === 'compare' && hasContent">
-          <span v-if="identical" class="chip same">{{ $t('textDiff.identical') }}</span>
-          <template v-else>
-            <span class="chip added">+{{ stats.added }} {{ $t('textDiff.statAdded') }}</span>
-            <span class="chip removed">−{{ stats.removed }} {{ $t('textDiff.statRemoved') }}</span>
-            <span class="chip">{{ stats.same }} {{ $t('textDiff.statSame') }}</span>
-          </template>
+      <AppSelect v-if="mode === 'edit'" v-model="language" :options="languages" size="sm" />
+      <span class="pl-grow" />
+      <template v-if="mode === 'compare' && hasContent">
+        <span v-if="identical" class="pl-chip ok">{{ $t('textDiff.identical') }}</span>
+        <template v-else>
+          <span class="pl-chip ok">+{{ stats.added }} {{ $t('textDiff.statAdded') }}</span>
+          <span class="pl-chip bad">−{{ stats.removed }} {{ $t('textDiff.statRemoved') }}</span>
+          <span class="pl-chip">{{ stats.same }} {{ $t('textDiff.statSame') }}</span>
         </template>
-        <button class="tool-btn" :title="$t('textDiff.swap')" @click="swapTexts">
-          <ArrowLeftRight :size="14" />
-        </button>
-        <button class="tool-btn" :disabled="!hasContent" :title="$t('textDiff.copyDiff')" @click="copyDiffResult">
-          <Check v-if="copied" :size="14" class="copied-icon" />
-          <Copy v-else :size="14" />
-        </button>
-        <button class="tool-btn" :disabled="!hasContent" :title="$t('common.clear')" @click="handleClear">
-          <Trash2 :size="14" />
-        </button>
-      </div>
+      </template>
+      <button type="button" class="pl-btn ghost" @click="swapTexts">
+        <ArrowLeftRight :size="14" />
+        {{ $t('textDiff.swap') }}
+      </button>
+      <button
+        type="button"
+        class="pl-ibtn"
+        :class="{ ok: copied }"
+        :disabled="!hasContent"
+        :title="$t('textDiff.copyDiff')"
+        @click="copyDiffResult"
+      >
+        <Check v-if="copied" :size="14" />
+        <Copy v-else :size="14" />
+      </button>
+      <button type="button" class="pl-ibtn" :disabled="!hasContent" :title="$t('common.clear')" @click="handleClear">
+        <Trash2 :size="14" />
+      </button>
     </div>
 
     <!-- 编辑模式：左右 CodeMirror -->
@@ -97,104 +102,6 @@ const {
   display: flex;
   flex-direction: column;
   height: 100%;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 0.5px solid var(--color-separator);
-  flex-shrink: 0;
-  gap: var(--space-4);
-}
-
-.toolbar-left,
-.toolbar-right {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-/* 分段控件（macOS Segmented Control） */
-.seg {
-  display: inline-flex;
-  padding: var(--space-1);
-  gap: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--color-fill-hover);
-}
-
-.seg button {
-  padding: var(--space-2) var(--space-6);
-  border: none;
-  border-radius: calc(var(--radius-md) - 2px);
-  background: transparent;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-normal) var(--ease-standard),
-    color var(--duration-normal) var(--ease-standard),
-    box-shadow var(--duration-normal) var(--ease-standard);
-}
-
-.seg button.on {
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  font-weight: var(--weight-medium);
-  box-shadow: var(--shadow-sm);
-}
-
-/* 纯图标幽灵按钮，对齐剪贴板 action-btn */
-.tool-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all var(--duration-fast);
-  flex-shrink: 0;
-}
-
-.tool-btn:hover:not(:disabled) {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-
-.tool-btn:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: not-allowed;
-}
-
-.copied-icon {
-  color: var(--color-success);
-}
-
-.chip {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--color-fill-hover);
-  color: var(--color-text-secondary);
-}
-
-.chip.same,
-.chip.added {
-  background: color-mix(in srgb, var(--color-success) 12%, transparent);
-  color: var(--color-success);
-}
-
-.chip.removed {
-  background: color-mix(in srgb, var(--color-error) 12%, transparent);
-  color: var(--color-error);
 }
 
 .editors-container {

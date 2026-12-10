@@ -2,7 +2,7 @@
 <!-- 字数统计插件（Word Counter）— 纯原生 Vue 3 核心内置组件，多维文本特征与语言分析 -->
 <script setup lang="ts">
 import type { WordCountResult } from './wordCounterUtils';
-import { Check, ClipboardPaste, Copy, FileText, Sparkles, Trash2 } from 'lucide-vue-next';
+import { Check, ClipboardPaste, Copy, Sparkles, Trash2 } from 'lucide-vue-next';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
@@ -27,6 +27,32 @@ const isSelectionMode = computed(() => selectionText.value.length > 0);
 const currentMetrics = computed<WordCountResult>(() => {
   const text = isSelectionMode.value ? selectionText.value : inputText.value;
   return analyzeText(text);
+});
+
+/** 统计卡片（按原型：总览优先，细分其后），避免模板内重复计算 */
+const stats = computed(() => {
+  const m = currentMetrics.value;
+  return [
+    { key: 'words', label: t('wordCounter.totalWords'), value: m.words, sub: t('wordCounter.totalWordsSub') },
+    {
+      key: 'chars',
+      label: t('wordCounter.totalChars'),
+      value: m.chars,
+      sub: `${t('wordCounter.charsNoSpace')} ${m.charsNoSpace}`,
+    },
+    {
+      key: 'lines',
+      label: `${t('wordCounter.lines')} / ${t('wordCounter.paragraphs')}`,
+      value: `${m.lines} / ${m.paragraphs}`,
+      sub: '',
+    },
+    { key: 'reading', label: t('wordCounter.readingTime'), value: formatDuration(m.readingSeconds).text, sub: '' },
+    { key: 'cn', label: t('wordCounter.cnChars'), value: m.cnChars, sub: t('wordCounter.cnCharsSub') },
+    { key: 'en', label: t('wordCounter.enWords'), value: m.enWords, sub: t('wordCounter.enWordsSub') },
+    { key: 'punct', label: t('wordCounter.punctuations'), value: m.punctuations, sub: '' },
+    { key: 'num', label: t('wordCounter.numbers'), value: m.numbers, sub: '' },
+    { key: 'speech', label: t('wordCounter.speechTime'), value: formatDuration(m.speechSeconds).text, sub: '' },
+  ];
 });
 
 // 复制状态与定时器
@@ -145,154 +171,76 @@ watch(inputText, (newVal) => {
 </script>
 
 <template>
-  <div class="wc-container">
-    <!-- 顶部操作栏 -->
-    <header class="wc-header">
-      <div class="wc-header-left">
-        <div class="wc-brand">
-          <FileText :size="16" class="wc-brand-icon" />
-          <span class="wc-brand-title">{{ t('wordCounter.title') }}</span>
+  <div class="pl-root">
+    <div class="pl-toolbar">
+      <button type="button" class="pl-btn" :title="t('wordCounter.sample')" @click="applySample">
+        <Sparkles :size="14" />
+        {{ t('wordCounter.sample') }}
+      </button>
+      <button type="button" class="pl-btn" :title="t('wordCounter.paste')" @click="pasteFromClipboard">
+        <ClipboardPaste :size="14" />
+        {{ t('wordCounter.paste') }}
+      </button>
+      <button type="button" class="pl-btn ghost" :title="`${t('wordCounter.clear')} (⌘K)`" @click="clearText">
+        <Trash2 :size="14" />
+        {{ t('wordCounter.clear') }}
+      </button>
+      <span class="pl-grow" />
+      <span v-if="isSelectionMode" class="pl-chip accent">{{
+        t('wordCounter.selectionCount', { count: selectionText.length })
+      }}</span>
+      <button
+        type="button"
+        class="pl-btn primary"
+        :title="`${t('wordCounter.copyReport')} (⌘Enter)`"
+        @click="copyReport"
+      >
+        <Check v-if="copied" :size="14" />
+        <Copy v-else :size="14" />
+        {{ copied ? t('wordCounter.copied') : t('wordCounter.copyReport') }}
+      </button>
+    </div>
+
+    <div class="pl-pad">
+      <div class="wc-stats">
+        <div v-for="stat in stats" :key="stat.key" class="pl-stat">
+          <small>{{ stat.label }}</small>
+          <b>{{ stat.value }}</b>
+          <em v-if="stat.sub">{{ stat.sub }}</em>
         </div>
-        <transition name="fade">
-          <div v-if="isSelectionMode" class="wc-selection-badge">
-            <span class="wc-badge-dot" />
-            <span>{{ t('wordCounter.selectionCount', { count: selectionText.length }) }}</span>
-          </div>
-        </transition>
       </div>
 
-      <div class="wc-header-actions">
-        <button class="wc-btn wc-btn-ghost" :title="t('wordCounter.sample')" @click="applySample">
-          <Sparkles :size="13" />
-          <span>{{ t('wordCounter.sample') }}</span>
-        </button>
-        <button class="wc-btn wc-btn-secondary" :title="t('wordCounter.paste')" @click="pasteFromClipboard">
-          <ClipboardPaste :size="13" />
-          <span>{{ t('wordCounter.paste') }}</span>
-        </button>
-        <button class="wc-btn wc-btn-ghost" :title="`${t('wordCounter.clear')} (⌘K)`" @click="clearText">
-          <Trash2 :size="13" />
-          <span>{{ t('wordCounter.clear') }}</span>
-        </button>
-        <button class="wc-btn wc-btn-primary" :title="`${t('wordCounter.copyReport')} (⌘Enter)`" @click="copyReport">
-          <Check v-if="copied" :size="13" />
-          <Copy v-else :size="13" />
-          <span>{{ copied ? t('wordCounter.copied') : t('wordCounter.copyReport') }}</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- 中部文本输入卡片 -->
-    <section class="wc-editor-card">
       <textarea
         ref="textareaRef"
         v-model="inputText"
-        class="wc-textarea"
+        class="pl-ta wc-textarea"
         :placeholder="t('wordCounter.placeholder')"
         spellcheck="false"
         @select="updateSelection"
         @mouseup="updateSelection"
         @keyup="updateSelection"
       />
-      <div class="wc-editor-footer">
-        <span class="wc-editor-hint">{{ t('wordCounter.footerHint') }}</span>
-        <span class="wc-char-brief">{{ t('wordCounter.charBrief', { count: inputText.length }) }}</span>
-      </div>
-    </section>
+    </div>
 
-    <!-- 核心统计大卡片 (Hero Grid) -->
-    <section class="wc-metrics-hero">
-      <div class="wc-metric-tile primary">
-        <div class="wc-tile-header">
-          <span class="wc-tile-label">{{ t('wordCounter.cnChars') }}</span>
-          <span class="wc-tile-tag">CN</span>
-        </div>
-        <div class="wc-tile-value">
-          {{ currentMetrics.cnChars }}
-        </div>
-        <div class="wc-tile-sub">
-          {{ t('wordCounter.cnCharsSub') }}
-        </div>
-      </div>
-
-      <div class="wc-metric-tile primary">
-        <div class="wc-tile-header">
-          <span class="wc-tile-label">{{ t('wordCounter.enWords') }}</span>
-          <span class="wc-tile-tag">EN</span>
-        </div>
-        <div class="wc-tile-value">
-          {{ currentMetrics.enWords }}
-        </div>
-        <div class="wc-tile-sub">
-          {{ t('wordCounter.enWordsSub') }}
-        </div>
-      </div>
-
-      <div class="wc-metric-tile accent">
-        <div class="wc-tile-header">
-          <span class="wc-tile-label">{{ t('wordCounter.totalWords') }}</span>
-          <span class="wc-tile-tag">Total</span>
-        </div>
-        <div class="wc-tile-value">
-          {{ currentMetrics.words }}
-        </div>
-        <div class="wc-tile-sub">
-          {{ t('wordCounter.totalWordsSub') }}
-        </div>
-      </div>
-
-      <div class="wc-metric-tile">
-        <div class="wc-tile-header">
-          <span class="wc-tile-label">{{ t('wordCounter.totalChars') }}</span>
-          <span class="wc-tile-tag">Chars</span>
-        </div>
-        <div class="wc-tile-value">
-          {{ currentMetrics.chars }}
-        </div>
-        <div class="wc-tile-sub">
-          {{ t('wordCounter.totalCharsSub') }}
-        </div>
-      </div>
-    </section>
-
-    <!-- 细分统计与时间预估网格 -->
-    <section class="wc-metrics-details">
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.charsNoSpace') }}</span>
-        <span class="wc-detail-value">{{ currentMetrics.charsNoSpace }}</span>
-      </div>
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.lines') }}</span>
-        <span class="wc-detail-value">{{ currentMetrics.lines }}</span>
-      </div>
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.paragraphs') }}</span>
-        <span class="wc-detail-value">{{ currentMetrics.paragraphs }}</span>
-      </div>
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.punctuations') }}</span>
-        <span class="wc-detail-value">{{ currentMetrics.punctuations }}</span>
-      </div>
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.numbers') }}</span>
-        <span class="wc-detail-value">{{ currentMetrics.numbers }}</span>
-      </div>
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.readingTime') }}</span>
-        <span class="wc-detail-value highlight">
-          {{ formatDuration(currentMetrics.readingSeconds).text }}
-        </span>
-      </div>
-      <div class="wc-detail-cell">
-        <span class="wc-detail-label">{{ t('wordCounter.speechTime') }}</span>
-        <span class="wc-detail-value highlight">
-          {{ formatDuration(currentMetrics.speechSeconds).text }}
-        </span>
-      </div>
-    </section>
+    <div class="pl-foot">
+      <span>{{ t('wordCounter.footerHint') }}</span>
+      <span>{{ t('wordCounter.charBrief', { count: inputText.length }) }}</span>
+    </div>
   </div>
 </template>
 
 <style scoped>
-@import './WordCounter.css';
+/* 统计卡片自适应列数 */
+.wc-stats {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: var(--space-4);
+}
+
+/* 文本框占满剩余高度 */
+.wc-textarea {
+  flex: 1;
+  min-height: 96px;
+}
 </style>

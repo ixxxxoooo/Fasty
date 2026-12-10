@@ -773,6 +773,8 @@ export default {
 
   // ─── SQL 格式化 ───
   sqlFormatter: {
+    input: '输入',
+    output: '输出 · {dialect}',
     title: 'SQL 格式化',
     editorPlaceholder: '粘贴或输入 SQL，例如 SELECT * FROM users WHERE id = 1',
     format: '格式化',
@@ -782,7 +784,6 @@ export default {
     dialect: '方言',
     indent: '缩进',
     indentSpaces: '{n} 个空格',
-    statementCount: '{n} 条语句',
     formatted: '已格式化',
     formatFailed: '格式化失败',
     minifyFailed: '压缩失败',
@@ -804,6 +805,9 @@ export default {
 
   // ─── 时间戳转换 ───
   timestamp: {
+    inputLabel: '时间戳或日期',
+    now: '此刻',
+    emptyHint: '输入时间戳或日期',
     title: '时间戳转换',
     currentTime: '当前时间戳',
     currentTimeLabel: '当前时间',
@@ -838,6 +842,12 @@ export default {
 
   // ─── Base64 编解码 ───
   base64: {
+    input: '输入',
+    output: '输出',
+    swap: '交换',
+    ok: '处理成功',
+    inputChars: '输入 {n} 字符',
+    outputChars: '输出 {n} 字符',
     title: 'Base64 编解码',
     encode: '编码',
     decode: '解码',
@@ -860,31 +870,22 @@ export default {
   hash: {
     title: 'Hash 计算',
     inputPlaceholder: '输入要计算哈希的文本...',
-    algorithm: '算法',
-    result: '结果',
-    resultsTitle: '结果',
     copy: '复制',
-    copyAll: '全部复制',
     computing: '计算中...',
     autoComputeHint: '输入时自动计算',
-    fileHash: '文件哈希',
-    dropFile: '拖拽文件到此处',
+    inputLabel: '输入文本',
+    uppercase: '大写输出',
   },
 
   // ─── UUID 生成器 ───
   uuid: {
     title: 'UUID 生成器',
-    generate: '生成',
     regenerate: '重新生成',
     copy: '复制',
-    copyAll: '全部复制',
-    version: '版本',
+    copyAll: '复制全部',
     uppercase: '大写',
-    hyphens: '横线',
-    noDashes: '无横线',
-    batchGenerate: '批量生成',
     count: '数量',
-    emptyHint: '点击生成按钮创建 UUID',
+    removeHyphens: '去连字符',
   },
 
   // ─── 单位换算 ───
@@ -923,8 +924,11 @@ export default {
 
   // ─── URL 编解码 ───
   urlCodec: {
+    scopeComponent: '组件',
+    scopeFull: '完整 URL',
+    ok: '处理成功',
+    formatError: '格式错误',
     detectedEncoded: '检测到已编码内容',
-    stats: '输入 {input} 字符 · 输出 {output} 字符',
     title: 'URL 编解码',
     encode: '编码',
     decode: '解码',

@@ -38,7 +38,7 @@ describe('textDiff.vue 模式切换', () => {
     const wrapper = mountWithI18n(TextDiff, { global: { provide: { pluginData: {} } } });
     await flushPromises();
     expect(wrapper.find('.editors-container').exists()).toBe(true);
-    await wrapper.findAll('.seg button')[0].trigger('click');
+    await wrapper.findAll('.pl-seg button')[0].trigger('click');
     expect(wrapper.find('.editors-container').exists()).toBe(false);
     expect(wrapper.find('.plugin-empty-state').exists()).toBe(true);
     wrapper.unmount();

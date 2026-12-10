@@ -777,6 +777,8 @@ export default {
 
   // ─── SQL Formatter ───
   sqlFormatter: {
+    input: 'Input',
+    output: 'Output · {dialect}',
     title: 'SQL Formatter',
     editorPlaceholder: 'Paste SQL, e.g. SELECT * FROM users WHERE id = 1',
     format: 'Format',
@@ -786,7 +788,6 @@ export default {
     dialect: 'Dialect',
     indent: 'Indent',
     indentSpaces: '{n} spaces',
-    statementCount: '{n} statements',
     formatted: 'Formatted',
     formatFailed: 'Format failed',
     minifyFailed: 'Minify failed',
@@ -808,6 +809,9 @@ export default {
 
   // ─── Timestamp Converter ───
   timestamp: {
+    inputLabel: 'Timestamp or date',
+    now: 'Now',
+    emptyHint: 'Enter a timestamp or date',
     title: 'Timestamp Converter',
     currentTime: 'Current Timestamp',
     currentTimeLabel: 'Current time',
@@ -842,6 +846,12 @@ export default {
 
   // ─── Base64 Codec ───
   base64: {
+    input: 'Input',
+    output: 'Output',
+    swap: 'Swap',
+    ok: 'Done',
+    inputChars: 'Input {n} chars',
+    outputChars: 'Output {n} chars',
     title: 'Base64 Encode/Decode',
     encode: 'Encode',
     decode: 'Decode',
@@ -864,31 +874,22 @@ export default {
   hash: {
     title: 'Hash Calculator',
     inputPlaceholder: 'Enter text to hash...',
-    algorithm: 'Algorithm',
-    result: 'Result',
-    resultsTitle: 'Results',
     copy: 'Copy',
-    copyAll: 'Copy All',
     computing: 'Computing...',
     autoComputeHint: 'Auto-computed on input',
-    fileHash: 'File Hash',
-    dropFile: 'Drop file here',
+    inputLabel: 'Input text',
+    uppercase: 'Uppercase output',
   },
 
   // ─── UUID Generator ───
   uuid: {
     title: 'UUID Generator',
-    generate: 'Generate',
     regenerate: 'Regenerate',
     copy: 'Copy',
-    copyAll: 'Copy All',
-    version: 'Version',
+    copyAll: 'Copy all',
     uppercase: 'Uppercase',
-    hyphens: 'Hyphens',
-    noDashes: 'No Dashes',
-    batchGenerate: 'Batch Generate',
     count: 'Count',
-    emptyHint: 'Click Generate to create UUIDs',
+    removeHyphens: 'No hyphens',
   },
 
   // ─── Unit Convert ───
@@ -927,8 +928,11 @@ export default {
 
   // ─── URL Codec ───
   urlCodec: {
+    scopeComponent: 'Component',
+    scopeFull: 'Full URL',
+    ok: 'Done',
+    formatError: 'Invalid format',
     detectedEncoded: 'Encoded content detected',
-    stats: 'Input {input} chars · Output {output} chars',
     title: 'URL Encode/Decode',
     encode: 'Encode',
     decode: 'Decode',

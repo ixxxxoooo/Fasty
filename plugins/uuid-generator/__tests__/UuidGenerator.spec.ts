@@ -29,49 +29,58 @@ describe('uuidGenerator.vue', () => {
     wrapper.unmount();
   });
 
-  it('默认生成 5 条合法 UUID 并居中卡片展示', async () => {
+  it('默认生成 5 条合法 UUID', async () => {
     const wrapper = mountGen();
     await flushPromises();
-    const cards = wrapper.findAll('.uuid-card');
-    expect(cards).toHaveLength(5);
-    expect(wrapper.find('.uuid-list').classes()).not.toContain('single');
-    for (const card of cards) expect(card.find('.uuid-value').text()).toMatch(UUID_RE);
+    const items = wrapper.findAll('.pl-item');
+    expect(items).toHaveLength(5);
+    for (const item of items) expect(item.find('code').text()).toMatch(UUID_RE);
     wrapper.unmount();
   });
 
-  it('数量为 1 时使用单条居中样式', async () => {
+  it('切换数量分段后重新生成对应条数', async () => {
     const wrapper = mountGen();
     await flushPromises();
-    const input = wrapper.find('.ctrl-input');
-    await input.setValue('1');
-    await input.trigger('change');
-    expect(wrapper.findAll('.uuid-card')).toHaveLength(1);
-    expect(wrapper.find('.uuid-list').classes()).toContain('single');
+    const segs = wrapper.findAll('.pl-seg button');
+    await segs[0].trigger('click');
+    expect(wrapper.findAll('.pl-item')).toHaveLength(1);
+    await segs[3].trigger('click');
+    expect(wrapper.findAll('.pl-item')).toHaveLength(20);
     wrapper.unmount();
   });
 
-  it('点击 UUID 卡片应复制该值并显示复制反馈', async () => {
+  it('大写与去连字符开关仅改变展示，不重新生成', async () => {
+    const wrapper = mountGen();
+    await flushPromises();
+    const before = wrapper.findAll('.pl-item code').map(n => n.text());
+    const switches = wrapper.findAll('.app-switch input');
+    await switches[0].setValue(true);
+    await switches[1].setValue(true);
+    const after = wrapper.findAll('.pl-item code').map(n => n.text());
+    expect(after).toEqual(before.map(v => v.replace(/-/g, '').toUpperCase()));
+    wrapper.unmount();
+  });
+
+  it('点击行内复制按钮应复制该值并显示反馈', async () => {
     const write = vi.mocked(fasty.clipboard.write);
     write.mockClear();
     const wrapper = mountGen();
     await flushPromises();
-    const first = wrapper.findAll('.uuid-card')[0];
-    const value = first.find('.uuid-value').text();
-
-    await first.trigger('click');
+    const first = wrapper.findAll('.pl-item')[0];
+    const value = first.find('code').text();
+    await first.find('.pl-ibtn').trigger('click');
     expect(write).toHaveBeenCalledWith(value);
-    expect(wrapper.findAll('.uuid-card')[0].classes()).toContain('copied');
+    expect(wrapper.findAll('.pl-item')[0].find('.pl-ibtn').classes()).toContain('ok');
     wrapper.unmount();
   });
 
-  it('点击全部复制应写入所有 UUID', async () => {
+  it('复制全部应写入所有 UUID', async () => {
     const write = vi.mocked(fasty.clipboard.write);
     write.mockClear();
     const wrapper = mountGen();
     await flushPromises();
-    const all = wrapper.findAll('.uuid-value').map(n => n.text());
-    // 工具栏第三个按钮为「全部复制」
-    const buttons = wrapper.findAll('.tool-btn');
+    const all = wrapper.findAll('.pl-item code').map(n => n.text());
+    const buttons = wrapper.findAll('.pl-toolbar .pl-btn');
     await buttons[1].trigger('click');
     expect(write).toHaveBeenCalledWith(all.join('\n'));
     wrapper.unmount();

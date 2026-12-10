@@ -88,10 +88,9 @@ describe('wordCounter.vue 内置组件交互测试', () => {
     await flushPromises();
 
     expect(wrapper.exists()).toBe(true);
-    expect(wrapper.find('.wc-brand-title').text()).toBe('字数统计');
 
     // 点击示例按钮
-    const sampleBtn = wrapper.findAll('.wc-btn').find(b => b.text().includes('示例'));
+    const sampleBtn = wrapper.findAll('.pl-toolbar .pl-btn').find(b => b.text().includes('示例'));
     expect(sampleBtn).toBeDefined();
     await sampleBtn?.trigger('click');
     await flushPromises();
@@ -101,16 +100,16 @@ describe('wordCounter.vue 内置组件交互测试', () => {
     expect(textarea.element.value).toContain('Fasty');
 
     // 核心卡片数值大于 0
-    expect(wrapper.find('.wc-tile-value').text()).not.toBe('0');
+    expect(wrapper.find('.pl-stat b').text()).not.toBe('0');
 
     // 点击清空
-    const clearBtn = wrapper.findAll('.wc-btn').find(b => b.text().includes('清空'));
+    const clearBtn = wrapper.findAll('.pl-toolbar .pl-btn').find(b => b.text().includes('清空'));
     await clearBtn?.trigger('click');
     await flushPromises();
     expect(textarea.element.value).toBe('');
 
     // 点击粘贴
-    const pasteBtn = wrapper.findAll('.wc-btn').find(b => b.text().includes('粘贴'));
+    const pasteBtn = wrapper.findAll('.pl-toolbar .pl-btn').find(b => b.text().includes('粘贴'));
     await pasteBtn?.trigger('click');
     await flushPromises();
     expect(textarea.element.value).toContain('剪贴板模拟测试文本');

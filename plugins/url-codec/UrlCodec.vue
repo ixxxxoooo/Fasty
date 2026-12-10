@@ -1,67 +1,43 @@
 <!-- @author ixxxxoooo -->
-<!-- URL 编解码 — 编码/解码 URL，支持组件级编解码 -->
+<!-- URL 编解码 — 输入 | 输出双栏，实时转换，支持组件级 / 完整 URL 编码（对齐原型） -->
 <script setup lang="ts">
-import { ArrowDownUp, Check, Copy, Trash2 } from 'lucide-vue-next';
+import { ArrowDownUp, Check, Copy } from 'lucide-vue-next';
 import { computed, inject, onMounted, ref, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { useCopyFeedback } from '@/composables/useCopyFeedback';
 import { logger } from '@/utils/logger';
 
-const { t } = useI18n();
+type Mode = 'encode' | 'decode';
+type Scope = 'component' | 'full';
+
 const pluginData = inject<Record<string, string>>('pluginData', {});
+const { copiedField, copyText } = useCopyFeedback();
 
 const input = ref('');
-const mode = ref<'encode' | 'decode'>('encode');
-const { copiedField, copyText } = useCopyFeedback();
+const mode = ref<Mode>('encode');
+const scope = ref<Scope>('component');
 
 watch(input, (v) => {
   pluginData.content = v;
 });
 
-/** 编码结果 */
-const encoded = computed(() => {
+/** 执行转换；失败时返回 error 供界面展示 */
+const result = computed<{ text: string, error: boolean }>(() => {
   if (!input.value)
-    return '';
+    return { text: '', error: false };
   try {
-    return encodeURIComponent(input.value);
+    if (mode.value === 'decode')
+      return { text: decodeURIComponent(input.value), error: false };
+    const text = scope.value === 'component' ? encodeURIComponent(input.value) : encodeURI(input.value);
+    return { text, error: false };
   }
   catch (e: unknown) {
-    logger.debug('url-codec', 'URL 组件编码失败', e);
-    return t('urlCodec.encodeError');
+    logger.debug('url-codec', 'URL 转换失败', e);
+    return { text: '', error: true };
   }
 });
 
-/** 解码结果 */
-const decoded = computed(() => {
-  if (!input.value)
-    return '';
-  try {
-    return decodeURIComponent(input.value);
-  }
-  catch (e: unknown) {
-    logger.debug('url-codec', 'URL 组件解码失败', e);
-    return t('urlCodec.decodeError');
-  }
-});
-
-/** 完整 URL 编码 */
-const fullEncoded = computed(() => {
-  if (!input.value)
-    return '';
-  try {
-    return encodeURI(input.value);
-  }
-  catch (e: unknown) {
-    logger.debug('url-codec', '完整 URL 编码失败', e);
-    return '';
-  }
-});
-
-/** 输出文本 */
-const output = computed(() => (mode.value === 'encode' ? encoded.value : decoded.value));
-
-/** 是否已编码 */
-const isEncoded = computed(() => {
+/** 输入看起来已被编码（含 %XX 且可解码出不同内容） */
+const looksEncoded = computed(() => {
   try {
     return decodeURIComponent(input.value) !== input.value;
   }
@@ -71,22 +47,26 @@ const isEncoded = computed(() => {
   }
 });
 
-function swap() {
-  input.value = output.value;
+/** 交换：输出作为新输入，并切换到相反模式 */
+function swap(): void {
+  if (result.value.error)
+    return;
+  const next = result.value.text;
   mode.value = mode.value === 'encode' ? 'decode' : 'encode';
+  input.value = next;
 }
 
 onMounted(() => {
   if (pluginData.content)
     input.value = pluginData.content;
-  if (isEncoded.value)
+  if (looksEncoded.value)
     mode.value = 'decode';
 });
 </script>
 
 <template>
-  <div class="url-codec">
-    <div class="mode-bar">
+  <div class="pl-root">
+    <div class="pl-toolbar">
       <div class="pl-seg" role="group">
         <button type="button" :class="{ on: mode === 'encode' }" @click="mode = 'encode'">
           {{ $t('urlCodec.encode') }}
@@ -95,212 +75,65 @@ onMounted(() => {
           {{ $t('urlCodec.decode') }}
         </button>
       </div>
-      <span v-if="input && isEncoded && mode === 'encode'" class="pl-chip warn">{{
+      <div v-if="mode === 'encode'" class="pl-seg" role="group">
+        <button
+          type="button"
+          :class="{ on: scope === 'component' }"
+          title="encodeURIComponent"
+          @click="scope = 'component'"
+        >
+          {{ $t('urlCodec.scopeComponent') }}
+        </button>
+        <button type="button" :class="{ on: scope === 'full' }" title="encodeURI" @click="scope = 'full'">
+          {{ $t('urlCodec.scopeFull') }}
+        </button>
+      </div>
+      <button type="button" class="pl-btn" :title="$t('urlCodec.swap')" @click="swap">
+        <ArrowDownUp :size="14" />
+        {{ $t('urlCodec.swap') }}
+      </button>
+      <button type="button" class="pl-btn" :disabled="!result.text" @click="copyText(result.text, 'out')">
+        <Check v-if="copiedField === 'out'" :size="14" />
+        <Copy v-else :size="14" />
+        {{ $t('urlCodec.copy') }}
+      </button>
+      <button type="button" class="pl-btn ghost" :disabled="!input" @click="input = ''">
+        {{ $t('urlCodec.clear') }}
+      </button>
+      <span class="pl-grow" />
+      <span v-if="input && result.error" class="pl-chip bad">{{ $t('urlCodec.formatError') }}</span>
+      <span v-else-if="input && looksEncoded && mode === 'encode'" class="pl-chip warn">{{
         $t('urlCodec.detectedEncoded')
       }}</span>
-      <div class="mode-spacer" />
-      <button class="tool-btn" :title="$t('urlCodec.swap')" @click="swap">
-        <ArrowDownUp :size="14" />
-      </button>
-      <button class="tool-btn" :title="$t('urlCodec.clear')" @click="input = ''">
-        <Trash2 :size="14" />
-      </button>
+      <span v-else-if="input" class="pl-chip ok">{{ $t('urlCodec.ok') }}</span>
     </div>
 
-    <div class="editor-area">
-      <div class="editor-section">
-        <label class="editor-label">{{
-          mode === 'encode' ? $t('urlCodec.originalText') : $t('urlCodec.encodedText')
-        }}</label>
+    <div class="pl-panes">
+      <div class="pl-pane">
+        <div class="pl-pane-label">
+          {{ mode === 'encode' ? $t('urlCodec.originalText') : $t('urlCodec.encodedText') }}
+        </div>
         <textarea
           v-model="input"
-          class="editor-textarea"
+          spellcheck="false"
           :placeholder="
             mode === 'encode' ? $t('urlCodec.encodeInputPlaceholder') : $t('urlCodec.decodeInputPlaceholder')
           "
         />
       </div>
-      <div class="editor-section">
-        <div class="editor-label-row">
-          <label class="editor-label">{{
-            mode === 'encode' ? $t('urlCodec.encodeResult') : $t('urlCodec.decodeResult')
-          }}</label>
-          <button class="copy-btn" :disabled="!output" @click="copyText(output, 'main')">
-            <Check v-if="copiedField === 'main'" :size="12" class="copied" />
-            <Copy v-else :size="12" />
-            {{ $t('urlCodec.copy') }}
-          </button>
+      <div class="pl-pane">
+        <div class="pl-pane-label">
+          {{ mode === 'encode' ? $t('urlCodec.encodeResult') : $t('urlCodec.decodeResult') }}
         </div>
-        <textarea :value="output" class="editor-textarea result" readonly />
+        <pre :class="{ err: result.error }">{{
+          result.error ? $t(mode === 'encode' ? 'urlCodec.encodeError' : 'urlCodec.decodeError') : result.text
+        }}</pre>
       </div>
     </div>
 
-    <div class="stats-bar">
-      {{ $t('urlCodec.stats', { input: input.length, output: output.length }) }}
-    </div>
-
-    <div v-if="mode === 'encode' && input && fullEncoded !== encoded" class="extra-result">
-      <div class="extra-row">
-        <span class="extra-label">encodeURI</span>
-        <span class="extra-value">{{ fullEncoded }}</span>
-        <button class="copy-sm" @click="copyText(fullEncoded, 'uri')">
-          <Check v-if="copiedField === 'uri'" :size="11" class="copied" /> <Copy v-else :size="11" />
-        </button>
-      </div>
-      <div class="extra-row">
-        <span class="extra-label">encodeURIComponent</span>
-        <span class="extra-value">{{ encoded }}</span>
-        <button class="copy-sm" @click="copyText(encoded, 'comp')">
-          <Check v-if="copiedField === 'comp'" :size="11" class="copied" /> <Copy v-else :size="11" />
-        </button>
-      </div>
+    <div class="pl-foot">
+      <span>{{ $t('base64.inputChars', { n: input.length }) }}</span>
+      <span>{{ $t('base64.outputChars', { n: result.text.length }) }}</span>
     </div>
   </div>
 </template>
-
-<style scoped>
-.url-codec {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 12px;
-  gap: 10px;
-}
-.mode-bar {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  flex-shrink: 0;
-}
-.stats-bar {
-  flex-shrink: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-.mode-spacer {
-  flex: 1;
-}
-.tool-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all var(--duration-fast);
-  flex-shrink: 0;
-}
-.tool-btn:hover {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-.editor-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow: hidden;
-}
-.editor-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-}
-.editor-label {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  font-weight: 500;
-}
-.editor-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.editor-textarea {
-  flex: 1;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 8px 10px;
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-  color: var(--color-text-primary);
-  background: var(--color-bg-primary);
-  resize: none;
-  outline: none;
-}
-.editor-textarea:focus {
-  border-color: var(--color-accent);
-}
-.editor-textarea.result {
-  background: var(--color-bg-secondary);
-}
-.copy-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.copy-btn:hover {
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-}
-.copied {
-  color: var(--color-success);
-}
-.extra-result {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  background: var(--color-bg-secondary);
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-}
-.extra-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.extra-label {
-  font-size: var(--text-2xs);
-  color: var(--color-text-tertiary);
-  width: 130px;
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-}
-.extra-value {
-  flex: 1;
-  font-size: var(--text-xs);
-  color: var(--color-text-primary);
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.copy-sm {
-  display: flex;
-  align-items: center;
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-}
-.copy-sm:hover {
-  color: var(--color-text-primary);
-}
-</style>
