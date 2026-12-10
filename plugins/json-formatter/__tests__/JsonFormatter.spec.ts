@@ -48,7 +48,7 @@ vi.mock('@/services/fasty-api', () => ({
 vi.mock('@/components/editor/CodeEditor.vue', () => ({
   default: {
     name: 'CodeEditor',
-    props: ['modelValue', 'language', 'dark', 'placeholder'],
+    props: ['modelValue', 'language', 'dark', 'placeholder', 'readonly', 'showLineNumbers'],
     emits: ['update:modelValue', 'change'],
     template:
       '<textarea class="mock-editor" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
@@ -68,77 +68,72 @@ describe('jsonFormatter.vue', () => {
     const i18n = createI18n({ legacy: false, locale: 'en-US', messages: { 'en-US': enUS } });
     const wrapper = mount(JsonFormatter, { global: { plugins: [i18n], provide: { pluginData: {} } } });
     expect(wrapper.find('.mock-editor').exists()).toBe(true);
-    expect(wrapper.findComponent({ name: 'CodeEditor' }).props('placeholder')).toBe('Paste or enter JSON...');
+    expect(wrapper.findAllComponents({ name: 'CodeEditor' })[0].props('placeholder')).toBe('Paste or enter JSON...');
     wrapper.unmount();
   });
 
-  it('组件能正常渲染，工具栏为纯图标并保留快捷键提示', async () => {
-    const wrapper = mountWithI18n(JsonFormatter, {
-      global: {
-        provide: { pluginData: {} },
-      },
-    });
+  /** 左栏为输入编辑器，右栏为只读输出 */
+  function editors(wrapper: ReturnType<typeof mountWithI18n>) {
+    const [input, output] = wrapper.findAll<HTMLTextAreaElement>('.mock-editor');
+    return { input, output };
+  }
+
+  it('工具栏提供带文字的格式化 / 压缩 / 复制 / 清空按钮并保留快捷键提示', async () => {
+    const wrapper = mountWithI18n(JsonFormatter, { global: { provide: { pluginData: {} } } });
     await flushPromises();
 
-    expect(wrapper.exists()).toBe(true);
-
-    const buttons = wrapper.findAll('.toolbar-left .tool-btn');
+    const buttons = wrapper.findAll('.pl-toolbar .pl-btn');
     expect(buttons.length).toBe(4);
-    // 纯图标：按钮内无文字标签
-    for (const btn of buttons) {
-      expect(btn.text().trim()).toBe('');
-    }
+    for (const btn of buttons) expect(btn.text().trim()).not.toBe('');
     expect(buttons[0].attributes('title')).toContain('⌘⇧F');
     expect(buttons[1].attributes('title')).toContain('⌘⇧M');
-
     wrapper.unmount();
   });
 
-  it('输入 JSON 内容后能自动触发格式化', async () => {
-    const wrapper = mountWithI18n(JsonFormatter, {
-      global: {
-        provide: { pluginData: {} },
-      },
-    });
+  it('输入 JSON 后自动格式化到右栏，左栏输入保持不变', async () => {
+    const wrapper = mountWithI18n(JsonFormatter, { global: { provide: { pluginData: {} } } });
     await flushPromises();
 
-    const editor = wrapper.find<HTMLTextAreaElement>('.mock-editor');
-    await editor.setValue('{"name":"fasty","version":1}');
-
+    const { input, output } = editors(wrapper);
+    const raw = '{"name":"fasty","version":1}';
+    await input.setValue(raw);
     vi.advanceTimersByTime(350);
     await flushPromises();
 
-    // 自动格式化后包含缩进换行
-    expect(editor.element.value).toContain('\n');
-    expect(editor.element.value).toContain('  "name": "fasty"');
-
+    expect(input.element.value).toBe(raw);
+    expect(output.element.value).toContain('  "name": "fasty"');
     wrapper.unmount();
   });
 
-  it('点击压缩按钮后不会被自动格式化反向覆盖', async () => {
-    const wrapper = mountWithI18n(JsonFormatter, {
-      global: {
-        provide: { pluginData: {} },
-      },
-    });
+  it('点击压缩后右栏为单行，且不会被自动格式化覆盖', async () => {
+    const wrapper = mountWithI18n(JsonFormatter, { global: { provide: { pluginData: {} } } });
     await flushPromises();
 
-    const editor = wrapper.find<HTMLTextAreaElement>('.mock-editor');
-    await editor.setValue('{\n  "name": "fasty",\n  "version": 1\n}');
+    const { input, output } = editors(wrapper);
+    await input.setValue('{\n  "name": "fasty",\n  "version": 1\n}');
     vi.advanceTimersByTime(350);
     await flushPromises();
 
-    const minifyBtn = wrapper.findAll('.toolbar-left .tool-btn')[1];
-    await minifyBtn.trigger('click');
+    await wrapper.findAll('.pl-toolbar .pl-btn')[1].trigger('click');
     await flushPromises();
-
-    const minifiedText = editor.element.value;
-    expect(minifiedText).toBe('{"name":"fasty","version":1}');
+    expect(output.element.value).toBe('{"name":"fasty","version":1}');
 
     vi.advanceTimersByTime(500);
     await flushPromises();
-    expect(editor.element.value).toBe(minifiedText);
+    expect(output.element.value).toBe('{"name":"fasty","version":1}');
+    wrapper.unmount();
+  });
 
+  it('非法 JSON 显示错误状态并清空输出', async () => {
+    const wrapper = mountWithI18n(JsonFormatter, { global: { provide: { pluginData: {} } } });
+    await flushPromises();
+
+    await editors(wrapper).input.setValue('{oops');
+    vi.advanceTimersByTime(350);
+    await flushPromises();
+
+    expect(wrapper.find('.pl-chip.bad').exists()).toBe(true);
+    expect(wrapper.find('pre.err').text()).toContain('Invalid JSON');
     wrapper.unmount();
   });
 });

@@ -9,17 +9,91 @@ export interface SystemControlCommandDef {
   keyword: string
   /** 是否需要 Finder / System Events 自动化 */
   needsAutomation: boolean
+  /** 视觉色调（对应设计 Token） */
+  tone: 'accent' | 'success' | 'warning' | 'error'
+  /** 是否会立即影响系统，执行前需二次确认 */
+  dangerous: boolean
 }
 
 export const SYSTEM_CONTROL_COMMANDS: SystemControlCommandDef[] = [
-  { code: 'screensaver', titleKey: 'systemControl.screensaver', keyword: 'screensaver', needsAutomation: false },
-  { code: 'trash', titleKey: 'systemControl.trash', keyword: 'trash', needsAutomation: false },
-  { code: 'emptytrash', titleKey: 'systemControl.emptytrash', keyword: 'emptytrash', needsAutomation: false },
-  { code: 'logout', titleKey: 'systemControl.logout', keyword: 'logout', needsAutomation: true },
-  { code: 'sleep', titleKey: 'systemControl.sleep', keyword: 'sleep', needsAutomation: false },
-  { code: 'sleepdisplays', titleKey: 'systemControl.sleepdisplays', keyword: 'sleepdisplays', needsAutomation: false },
-  { code: 'lock', titleKey: 'systemControl.lock', keyword: 'lock', needsAutomation: false },
-  { code: 'restart', titleKey: 'systemControl.restart', keyword: 'restart', needsAutomation: true },
-  { code: 'shutdown', titleKey: 'systemControl.shutdown', keyword: 'shutdown', needsAutomation: true },
-  { code: 'ejectall', titleKey: 'systemControl.ejectall', keyword: 'ejectall', needsAutomation: false },
+  {
+    code: 'screensaver',
+    titleKey: 'systemControl.screensaver',
+    keyword: 'screensaver',
+    needsAutomation: false,
+    tone: 'accent',
+    dangerous: false,
+  },
+  {
+    code: 'trash',
+    titleKey: 'systemControl.trash',
+    keyword: 'trash',
+    needsAutomation: false,
+    tone: 'success',
+    dangerous: false,
+  },
+  {
+    code: 'emptytrash',
+    titleKey: 'systemControl.emptytrash',
+    keyword: 'emptytrash',
+    needsAutomation: false,
+    tone: 'warning',
+    dangerous: true,
+  },
+  {
+    code: 'logout',
+    titleKey: 'systemControl.logout',
+    keyword: 'logout',
+    needsAutomation: true,
+    tone: 'warning',
+    dangerous: true,
+  },
+  {
+    code: 'sleep',
+    titleKey: 'systemControl.sleep',
+    keyword: 'sleep',
+    needsAutomation: false,
+    tone: 'accent',
+    dangerous: false,
+  },
+  {
+    code: 'sleepdisplays',
+    titleKey: 'systemControl.sleepdisplays',
+    keyword: 'sleepdisplays',
+    needsAutomation: false,
+    tone: 'accent',
+    dangerous: false,
+  },
+  {
+    code: 'lock',
+    titleKey: 'systemControl.lock',
+    keyword: 'lock',
+    needsAutomation: false,
+    tone: 'success',
+    dangerous: false,
+  },
+  {
+    code: 'restart',
+    titleKey: 'systemControl.restart',
+    keyword: 'restart',
+    needsAutomation: true,
+    tone: 'warning',
+    dangerous: true,
+  },
+  {
+    code: 'shutdown',
+    titleKey: 'systemControl.shutdown',
+    keyword: 'shutdown',
+    needsAutomation: true,
+    tone: 'error',
+    dangerous: true,
+  },
+  {
+    code: 'ejectall',
+    titleKey: 'systemControl.ejectall',
+    keyword: 'ejectall',
+    needsAutomation: false,
+    tone: 'success',
+    dangerous: false,
+  },
 ];

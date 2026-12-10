@@ -274,11 +274,11 @@ useSuperPanelLifecycle({
     />
 
     <div class="sp-footer">
-      <span v-if="hasContext && activeTab === 'context'" class="sp-hint"><kbd>↑↓</kbd> {{ t('common.navigate', '导航') }}</span>
-      <span v-if="hasContext" class="sp-hint"><kbd>←→</kbd> {{ t('common.switch', '切换标签') }}</span>
-      <span class="sp-hint"><kbd>↵</kbd> {{ t('common.select', '执行') }}</span>
+      <span v-if="hasContext && activeTab === 'context'" class="sp-hint"><kbd>↑↓</kbd> {{ t('common.navigate') }}</span>
+      <span v-if="hasContext" class="sp-hint"><kbd>←→</kbd> {{ t('common.switch') }}</span>
+      <span class="sp-hint"><kbd>↵</kbd> {{ t('common.select') }}</span>
       <span v-if="hasContext && activeTab === 'context'" class="sp-hint"><kbd>⌥↵</kbd> {{ t('superPanel.replaceHint') }}</span>
-      <span class="sp-hint"><kbd>esc</kbd> {{ t('common.close', '关闭') }}</span>
+      <span class="sp-hint"><kbd>esc</kbd> {{ t('common.close') }}</span>
     </div>
   </div>
 </template>

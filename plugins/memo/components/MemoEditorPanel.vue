@@ -48,7 +48,7 @@ function onTitleInput(e: Event) {
         <button
           class="ghost-btn speak-btn"
           :class="{ speaking: isSpeaking }"
-          :title="isSpeaking ? ($t('memo.stopSpeak') ?? '停止朗读') : ($t('memo.speak') ?? '朗读')"
+          :title="isSpeaking ? $t('memo.stopSpeak') : $t('memo.speak')"
           :disabled="!activeNote.content.trim()"
           @click="emit('speakNote')"
         >

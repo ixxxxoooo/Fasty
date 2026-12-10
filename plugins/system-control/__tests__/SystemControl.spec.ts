@@ -24,34 +24,44 @@ describe('systemControl.vue', () => {
     mockSync.mockClear();
   });
 
-  it('渲染管理页并同步索引', async () => {
+  it('默认为执行模式：展示已启用命令磁贴并同步索引', async () => {
     const pluginData: Record<string, unknown> = { disabledCommands: ['shutdown'] };
-    const wrapper = mountWithI18n(SystemControl, {
-      global: {
-        provide: { pluginData },
-      },
-    });
+    const wrapper = mountWithI18n(SystemControl, { global: { provide: { pluginData } } });
     await flushPromises();
 
     expect(wrapper.find('.system-control').exists()).toBe(true);
-    expect(wrapper.find('.group').exists()).toBe(true);
-    expect(wrapper.findAll('.row')).toHaveLength(SYSTEM_CONTROL_COMMANDS.length);
+    expect(wrapper.findAll('.cmd')).toHaveLength(SYSTEM_CONTROL_COMMANDS.length - 1);
     expect(mockSync).toHaveBeenCalled();
     expect(pluginData.disabledCommands).toEqual(['shutdown']);
     wrapper.unmount();
   });
 
-  it('切换开关会更新 disabledCommands', async () => {
-    const pluginData: Record<string, unknown> = { disabledCommands: [] };
-    const wrapper = mountWithI18n(SystemControl, {
-      global: {
-        provide: { pluginData },
-      },
-    });
+  it('危险命令需二次确认后才执行，普通命令直接执行', async () => {
+    const { fasty } = await import('@/services/fasty-api');
+    const exec = vi.mocked(fasty.executeMainHide);
+    exec.mockClear();
+    const wrapper = mountWithI18n(SystemControl, { global: { provide: { pluginData: {} } } });
     await flushPromises();
 
-    const toggle = wrapper.find('input[type="checkbox"]');
-    await toggle.setValue(false);
+    await wrapper.find('.cmd:not(.danger)').trigger('click');
+    expect(exec).toHaveBeenCalledTimes(1);
+
+    exec.mockClear();
+    await wrapper.find('.cmd.danger').trigger('click');
+    expect(exec).not.toHaveBeenCalled();
+    expect(wrapper.find('.sc-dialog').exists()).toBe(true);
+    await wrapper.find('.sc-dialog .pl-btn.primary').trigger('click');
+    expect(exec).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it('管理模式下切换开关会更新 disabledCommands', async () => {
+    const pluginData: Record<string, unknown> = { disabledCommands: [] };
+    const wrapper = mountWithI18n(SystemControl, { global: { provide: { pluginData } } });
+    await flushPromises();
+
+    await wrapper.findAll('.pl-seg button')[1].trigger('click');
+    await wrapper.find('.app-switch input').setValue(false);
     await flushPromises();
 
     expect(pluginData.disabledCommands).toContain(SYSTEM_CONTROL_COMMANDS[0].code);

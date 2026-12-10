@@ -121,7 +121,9 @@ function applyInitialAmount() {
 /** 加载分类目录 */
 async function loadCatalog() {
   try {
-    const list = (await fasty.tools.unitCatalog()) as UnitCategory[];
+    const result = (await fasty.tools.unitCatalog()) as UnitCategory[] | null;
+    // 后端异常返回空值时降级为空目录，避免渲染期读取 null 导致插件崩溃
+    const list = Array.isArray(result) ? result : [];
     categories.value = list;
     if (list.length)
       selectCategory(list[0].id);

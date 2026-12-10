@@ -52,6 +52,7 @@ export default {
     code: 'Inline code',
     undo: 'Undo',
     redo: 'Redo',
+    preview: 'Preview',
   },
 
   // ─── Context Menu ───
@@ -565,6 +566,7 @@ export default {
     subInputPlaceholder: 'Search...',
     notFound: 'Plugin not found',
     notFoundWithId: 'Plugin "{id}" not found',
+    loading: 'Loading...',
   },
 
   // ─── Plugin Context Menu ───
@@ -756,15 +758,12 @@ export default {
   // ─── JSON Formatter ───
   jsonFormatter: {
     title: 'JSON Formatter',
-    inputPlaceholder: 'Paste or type JSON...',
     editorPlaceholder: 'Paste or enter JSON...',
     format: 'Format',
     minify: 'Minify',
     copy: 'Copy',
     clear: 'Clear',
     invalidJson: 'Invalid JSON',
-    formatted: 'Formatted',
-    minified: 'Minified',
     indent: 'Indent',
     indentSpaces: '{n} spaces',
     nodeCount: '{n} nodes',
@@ -773,6 +772,8 @@ export default {
     minifyFailed: 'Minify failed',
     formatShortcut: 'Format (⌘⇧F)',
     minifyShortcut: 'Minify (⌘⇧M)',
+    input: 'Input',
+    output: 'Output',
   },
 
   // ─── SQL Formatter ───
@@ -787,7 +788,6 @@ export default {
     clear: 'Clear',
     dialect: 'Dialect',
     indent: 'Indent',
-    indentSpaces: '{n} spaces',
     formatted: 'Formatted',
     formatFailed: 'Format failed',
     minifyFailed: 'Minify failed',
@@ -813,18 +813,7 @@ export default {
     now: 'Now',
     emptyHint: 'Enter a timestamp or date',
     title: 'Timestamp Converter',
-    currentTime: 'Current Timestamp',
-    currentTimeLabel: 'Current time',
-    toDate: 'Timestamp → Date',
-    toTimestamp: 'Date → Timestamp',
-    inputTimestamp: 'Enter timestamp',
-    inputDate: 'Enter date',
     inputPlaceholder: 'Enter timestamp or date, e.g. 1693526400 or 2026-09-05 12:00:00',
-    badgeTimestamp: 'Timestamp',
-    badgeDate: 'Date',
-    result: 'Result',
-    seconds: 'Seconds',
-    milliseconds: 'Milliseconds',
     copy: 'Copy',
     copyLabel: 'Copy {label}',
     localDateTime: '{tz} China Standard Time (local)',
@@ -834,8 +823,6 @@ export default {
     utcTime: 'UTC time',
     relativeTime: 'Relative time',
     invalidInput: 'Unrecognized input format, please check',
-    fill: 'Fill',
-    fillCurrentTimestamp: 'Fill current timestamp',
     relativeDays: '{n} days',
     relativeHours: '{n} hours',
     relativeMinutes: '{n} minutes',
@@ -855,17 +842,13 @@ export default {
     title: 'Base64 Encode/Decode',
     encode: 'Encode',
     decode: 'Decode',
-    inputPlaceholder: 'Enter text...',
     encodePlaceholder: 'Enter text to encode, e.g. Hello, Fasty!',
     decodePlaceholder: 'Paste Base64 string, e.g. SGVsbG8sIEZhc3R5IQ==',
-    result: 'Result',
     copy: 'Copy',
     clear: 'Clear',
     transformShortcut: 'Transform (⌘↵)',
     switchMode: 'Switch mode (⌘⇧T)',
     switch: 'Switch',
-    readyEncode: 'Ready to encode',
-    readyDecode: 'Ready to decode',
     encodeFailed: 'Encode failed',
     decodeFailed: 'Decode failed',
   },
@@ -936,7 +919,6 @@ export default {
     title: 'URL Encode/Decode',
     encode: 'Encode',
     decode: 'Decode',
-    inputPlaceholder: 'Enter URL or text...',
     encodeInputPlaceholder: 'Enter text or URL to encode...',
     decodeInputPlaceholder: 'Enter encoded text...',
     originalText: 'Original Text',
@@ -946,7 +928,6 @@ export default {
     encodeError: 'Encode error',
     decodeError: 'Decode error',
     swap: 'Swap',
-    result: 'Result',
     copy: 'Copy',
     clear: 'Clear',
   },
@@ -1038,12 +1019,7 @@ export default {
     original: 'Original',
     modified: 'Modified',
     modifiedText: 'Modified Text',
-    inputPlaceholder: 'Paste text here...',
-    compare: 'Compare',
-    noDiff: 'No differences found',
     identical: 'Texts are identical',
-    additions: '{n} additions',
-    deletions: '{n} deletions',
     modeCompare: 'Side by side',
     modeEdit: 'Edit text',
     statAdded: 'added',
@@ -1271,6 +1247,7 @@ export default {
     emptyHint: 'Select a folder to start batch renaming',
     willRename: '{n} files will be renamed',
     executeRename: 'Execute Rename',
+    backupBeforeRename: 'Back up before renaming',
   },
 
   // ─── Port Scanner ───
@@ -1373,6 +1350,8 @@ export default {
     loadMore: 'Scroll down to load more…',
     killFailed: 'Failed to kill: {error}',
     killStillAlive: 'Process {name} (PID: {pid}) is still listed — it may have been restarted by a daemon',
+    cpuAlert: 'High CPU usage alert',
+    cpuAlertThreshold: 'CPU alert threshold',
   },
 
   // ─── Hosts Switch ───
@@ -1408,23 +1387,18 @@ export default {
   // ─── DNS Switch ───
   dns: {
     title: 'DNS Switch',
-    current: 'Current DNS',
-    presets: 'Presets',
-    custom: 'Custom',
     customProfiles: 'Custom Profiles',
-    apply: 'Apply',
-    applied: 'Applied',
     restoreDefault: 'Restore Default',
-    inputPlaceholder: 'Enter DNS server...',
     serversPlaceholder: 'DNS servers, one per line',
     networkService: 'Network Service',
     profileName: 'Profile Name',
-    add: 'Add',
     dhcpAuto: 'DHCP (Auto)',
-    systemDefault: 'System Default',
     builtin114: '114 DNS',
     builtinAli: 'Alibaba DNS',
     builtinTencent: 'Tencent DNS',
+    testAll: 'Test all',
+    flushCache: 'Flush DNS cache',
+    timeout: 'Timeout',
   },
 
   // ─── Web Launcher ───
@@ -1620,7 +1594,6 @@ export default {
 
   systemControl: {
     title: 'System Control',
-    executing: 'Running system command...',
     screensaver: 'Start Screen Saver',
     trash: 'Show Trash',
     emptytrash: 'Empty Trash',
@@ -1631,14 +1604,21 @@ export default {
     restart: 'Restart',
     shutdown: 'Shut Down',
     ejectall: 'Eject All',
-    permissionTitle: 'Automation',
     permissionDesc: 'Log out / restart / shut down may need Automation for System Events.',
     openAutomationSettings: 'Settings',
-    commandsSection: 'Commands',
-    enable: 'Enable',
-    disable: 'Disable',
-    needsAutomation: 'Automation',
     tryRun: 'Try run',
+
+    modeRun: 'Run',
+
+    modeManage: 'Manage',
+
+    confirmTitle: 'Confirm “{name}”?',
+
+    confirmDesc: 'This takes effect immediately and unsaved work may be lost.',
+
+    cancel: 'Cancel',
+
+    lastRun: 'Last run: {name}',
   },
 
   // ─── AI Chat ───
@@ -1877,6 +1857,15 @@ export default {
     lineHeightLoose: 'Loose',
     pageModePage: 'Pages',
     pageModeScroll: 'Continuous',
+    searchChapterPlaceholder: 'Search chapters…',
+    sortAsc: 'Sort ascending',
+    sortDesc: 'Sort descending',
+    desc: 'Desc',
+    asc: 'Asc',
+    matchedChapters: '{count} matched',
+    cached: 'Cached',
+    noChapterMatch: 'No matching chapters',
+    wordCountK: '{n}k words',
   },
 
   // ─── Sticky Notes ───
@@ -1965,6 +1954,7 @@ export default {
     sunriseAndSunset: '{sunrise} & {sunset}',
     standardPressure: 'Standard pressure 1013 hPa',
     toggleUnitTitle: 'Switch to {unit}',
+    fetchFailed: 'Failed to fetch weather',
   },
 
   // ─── Word Counter ───
@@ -1986,7 +1976,6 @@ export default {
     totalWords: 'Total Words',
     totalWordsSub: 'Words + Hanzi',
     totalChars: 'Total Characters',
-    totalCharsSub: 'Including all chars',
     charsNoSpace: 'Chars (No Spaces)',
     lines: 'Total Lines',
     paragraphs: 'Paragraphs',

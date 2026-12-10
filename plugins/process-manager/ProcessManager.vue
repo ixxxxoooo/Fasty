@@ -220,7 +220,7 @@ function checkCpuAlerts() {
       alertedPids.add(proc.pid);
       fasty
         .showNotificationWithId(
-          t('processManager.cpuAlert') ?? '⚠️ 高 CPU 占用',
+          t('processManager.cpuAlert'),
           `${proc.name} (PID: ${proc.pid}) CPU ${proc.cpu_usage.toFixed(1)}%`,
           `proc-alert-${proc.pid}`,
         )
@@ -298,7 +298,7 @@ onUnmounted(() => {
         <input v-model="autoRefresh" type="checkbox">
         <span>{{ $t('processManager.autoRefresh') }}</span>
       </label>
-      <label class="auto-refresh-toggle" :title="$t('processManager.cpuAlertThreshold') ?? 'CPU 告警阈值'">
+      <label class="auto-refresh-toggle" :title="$t('processManager.cpuAlertThreshold')">
         <Bell :size="12" />
         <input v-model.number="cpuAlertThreshold" type="number" min="50" max="100" class="threshold-input">
         <span>%</span>

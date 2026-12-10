@@ -111,21 +111,19 @@ function getThemeExtensions(isDark: boolean) {
       },
       '.cm-content': {
         padding: '8px 0',
-        // Canvas 绘图需要，非主题色
-        caretColor: isDark ? '#fff' : '#000',
+        caretColor: 'var(--color-accent)',
       },
       '.cm-gutters': {
-        // Canvas 绘图需要，非主题色
-        backgroundColor: isDark ? '#1c1c1e' : '#f5f5f7',
-        color: isDark ? '#6e6e73' : '#86868b',
+        backgroundColor: 'var(--color-bg-secondary)',
+        color: 'var(--color-text-tertiary)',
         border: 'none',
-        borderRight: `1px solid ${isDark ? '#38383a' : '#e5e5ea'}`,
+        borderRight: '0.5px solid var(--color-separator)',
       },
       '.cm-activeLineGutter': {
-        backgroundColor: isDark ? '#2c2c2e' : '#e8e8ed',
+        backgroundColor: 'var(--color-fill-hover)',
       },
       '.cm-activeLine': {
-        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+        backgroundColor: 'var(--color-fill-hover)',
       },
       '.cm-selectionBackground': {
         backgroundColor: isDark ? 'rgba(10,132,255,0.3)' : 'rgba(0,122,255,0.2)',
@@ -179,9 +177,9 @@ export function useCodeEditor(options: UseCodeEditorOptions) {
       ...getThemeExtensions(props.dark ?? false),
     ];
 
-    if (props.showLineNumbers !== false) {
+    if (props.showLineNumbers !== false)
       extensions.push(lineNumbers());
-    }
+    else extensions.push(EditorView.theme({ '.cm-gutters': { display: 'none' } }));
     if (props.placeholder) {
       extensions.push(cmPlaceholder(props.placeholder));
     }

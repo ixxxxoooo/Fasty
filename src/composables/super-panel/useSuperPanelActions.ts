@@ -241,7 +241,7 @@ export function useSuperPanelActions(options: UseSuperPanelActionsOptions) {
           if (p.formatted) {
             actions.push({
               id: 'copy-phone',
-              label: `${t('common.copy', '复制')} ${p.formatted}`,
+              label: `${t('common.copy')} ${p.formatted}`,
               icon: Phone,
               typeBadge: 'Phone',
               action: () => copyToClipboard(p.original || p.formatted!),
@@ -253,7 +253,7 @@ export function useSuperPanelActions(options: UseSuperPanelActionsOptions) {
           if (p.conversions && p.conversions.length > 0) {
             actions.push({
               id: 'copy-unit-conv',
-              label: `${t('common.copy', '复制')} ${p.conversions[0]}`,
+              label: `${t('common.copy')} ${p.conversions[0]}`,
               icon: Scale,
               typeBadge: p.from_unit || 'Unit',
               action: () => copyToClipboard(p.conversions![0]),

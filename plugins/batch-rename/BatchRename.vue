@@ -287,8 +287,7 @@ const changedCount = computed(() => files.value.filter(f => f.changed).length);
     </div>
 
     <div v-if="files.length > 0" class="bottom-bar">
-      <label class="backup-opt"><input v-model="enableBackup" type="checkbox">
-        {{ $t('batchRename.backupBeforeRename') ?? '重命名前备份' }}</label>
+      <label class="backup-opt"><input v-model="enableBackup" type="checkbox"> {{ $t('batchRename.backupBeforeRename') }}</label>
       <span class="change-count">{{ $t('batchRename.willRename', { n: changedCount }) }}</span>
       <div v-if="renameProgress.running" class="progress-hint">
         {{ renameProgress.current }}/{{ renameProgress.total }}

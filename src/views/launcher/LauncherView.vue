@@ -207,7 +207,7 @@ const actions = computed<ActionItem[]>(() => [
     <div v-if="showMatchPanel" class="match-panel-overlay" @click="closeMatchPanel">
       <div class="match-panel" @click.stop>
         <div class="match-panel-header">
-          <span class="match-panel-title">{{ t('launcher.selectPlugin', '选择要使用的功能') }}</span>
+          <span class="match-panel-title">{{ t('launcher.selectPlugin') }}</span>
           <button class="match-panel-close" @click="closeMatchPanel">
             &times;
           </button>
@@ -230,7 +230,7 @@ const actions = computed<ActionItem[]>(() => [
     <div v-if="isDragOver" class="drag-overlay">
       <div class="drag-hint">
         <span class="drag-icon">📂</span>
-        <span>{{ t('launcher.dropFiles', '松开以匹配文件') }}</span>
+        <span>{{ t('launcher.dropFiles') }}</span>
       </div>
     </div>
 

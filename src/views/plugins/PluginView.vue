@@ -317,7 +317,7 @@ useKeyboard([
 
       <!-- 外部插件加载中 -->
       <div v-else-if="isExternalPlugin && !externalPluginHtml && viewReady" class="plugin-loading">
-        <p>{{ $t('pluginView.loading', '加载中...') }}</p>
+        <p>{{ $t('pluginView.loading') }}</p>
       </div>
 
       <!-- 未找到对应组件（仅监听就绪后判断，避免初始化瞬间误闪提示） -->

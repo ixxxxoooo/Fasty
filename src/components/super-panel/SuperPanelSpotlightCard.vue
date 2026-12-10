@@ -192,7 +192,7 @@ function speakWord(word: string) {
         <FileCode :size="18" />
       </div>
       <div class="sp-card-info">
-        <span class="sp-card-title">Base64 {{ t('common.preview', '预览') }}</span>
+        <span class="sp-card-title">Base64 {{ t('common.preview') }}</span>
         <span class="sp-card-sub text-truncate">{{ primaryPreview.decoded }}</span>
       </div>
       <button class="sp-pill-btn" @click="emit('copy', primaryPreview.decoded!)">

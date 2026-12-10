@@ -52,6 +52,7 @@ export default {
     code: '行内代码',
     undo: '撤销',
     redo: '重做',
+    preview: '预览',
   },
 
   // ─── 上下文菜单 ───
@@ -561,6 +562,7 @@ export default {
     pinWindow: '置顶窗口',
     unpinWindow: '取消置顶',
     closeWindow: '关闭窗口',
+    loading: '加载中...',
   },
 
   // ─── 插件上下文菜单 ───
@@ -752,7 +754,6 @@ export default {
   // ─── JSON 格式化 ───
   jsonFormatter: {
     title: 'JSON 格式化',
-    inputPlaceholder: '粘贴或输入 JSON...',
     editorPlaceholder: '粘贴或输入 JSON...',
     format: '格式化',
     minify: '压缩',
@@ -760,8 +761,6 @@ export default {
     clear: '清空',
     invalidJson: '无效的 JSON',
     validJson: '有效的 JSON',
-    formatted: '已格式化',
-    minified: '已压缩',
     indent: '缩进',
     indentSpaces: '{n} 个空格',
     nodeCount: '{n} 个节点',
@@ -769,6 +768,8 @@ export default {
     minifyFailed: '压缩失败',
     formatShortcut: '格式化 (⌘⇧F)',
     minifyShortcut: '压缩 (⌘⇧M)',
+    input: '输入',
+    output: '输出',
   },
 
   // ─── SQL 格式化 ───
@@ -783,7 +784,6 @@ export default {
     clear: '清空',
     dialect: '方言',
     indent: '缩进',
-    indentSpaces: '{n} 个空格',
     formatted: '已格式化',
     formatFailed: '格式化失败',
     minifyFailed: '压缩失败',
@@ -809,18 +809,7 @@ export default {
     now: '此刻',
     emptyHint: '输入时间戳或日期',
     title: '时间戳转换',
-    currentTime: '当前时间戳',
-    currentTimeLabel: '当前时间',
-    toDate: '时间戳 → 日期',
-    toTimestamp: '日期 → 时间戳',
-    inputTimestamp: '输入时间戳',
-    inputDate: '输入日期',
     inputPlaceholder: '输入时间戳或日期，如 1693526400 或 2026-09-05 12:00:00',
-    badgeTimestamp: '时间戳',
-    badgeDate: '日期',
-    result: '结果',
-    seconds: '秒',
-    milliseconds: '毫秒',
     copy: '复制',
     copyLabel: '复制 {label}',
     localDateTime: '{tz} 中国标准时间(本地时间)',
@@ -830,8 +819,6 @@ export default {
     utcTime: '标准时间(UTC)',
     relativeTime: '相对时间',
     invalidInput: '无法识别输入格式，请检查内容',
-    fill: '填入',
-    fillCurrentTimestamp: '填入当前时间戳',
     relativeDays: '{n} 天',
     relativeHours: '{n} 小时',
     relativeMinutes: '{n} 分钟',
@@ -851,17 +838,13 @@ export default {
     title: 'Base64 编解码',
     encode: '编码',
     decode: '解码',
-    inputPlaceholder: '输入文本...',
     encodePlaceholder: '输入要编码的文本，如 Hello, Fasty!',
     decodePlaceholder: '粘贴 Base64 字符串，如 SGVsbG8sIEZhc3R5IQ==',
-    result: '结果',
     copy: '复制',
     clear: '清空',
     transformShortcut: '转换 (⌘↵)',
     switchMode: '切换模式 (⌘⇧T)',
     switch: '切换',
-    readyEncode: '准备编码',
-    readyDecode: '准备解码',
     encodeFailed: '编码失败',
     decodeFailed: '解码失败',
   },
@@ -932,7 +915,6 @@ export default {
     title: 'URL 编解码',
     encode: '编码',
     decode: '解码',
-    inputPlaceholder: '输入 URL 或文本...',
     encodeInputPlaceholder: '输入要编码的文本或 URL...',
     decodeInputPlaceholder: '输入已编码的文本...',
     originalText: '原始文本',
@@ -942,7 +924,6 @@ export default {
     encodeError: '编码错误',
     decodeError: '解码错误',
     swap: '交换',
-    result: '结果',
     copy: '复制',
     clear: '清空',
   },
@@ -1033,12 +1014,7 @@ export default {
     original: '原始文本',
     modified: '修改后',
     modifiedText: '修改文本',
-    inputPlaceholder: '粘贴文本...',
-    compare: '对比',
-    noDiff: '没有差异',
     identical: '完全一致',
-    additions: '{n} 处新增',
-    deletions: '{n} 处删除',
     swap: '左右互换',
     copyDiff: '复制差异',
     modeCompare: '左右对比',
@@ -1285,6 +1261,7 @@ console.log(greeting);
     emptyHint: '选择一个文件夹开始批量重命名',
     willRename: '{n} 个文件将被重命名',
     executeRename: '执行重命名',
+    backupBeforeRename: '重命名前备份',
   },
 
   // ─── 端口扫描 ───
@@ -1387,6 +1364,8 @@ console.log(greeting);
     loadMore: '向下滚动加载更多…',
     killFailed: '终止失败: {error}',
     killStillAlive: '进程 {name}（PID: {pid}）仍在列表中，可能被系统或守护进程重新拉起',
+    cpuAlert: '高 CPU 占用告警',
+    cpuAlertThreshold: 'CPU 告警阈值',
   },
 
   // ─── Hosts 管理 ───
@@ -1422,23 +1401,18 @@ console.log(greeting);
   // ─── DNS 切换 ───
   dns: {
     title: 'DNS 切换',
-    current: '当前 DNS',
-    presets: '预设',
-    custom: '自定义',
-    apply: '应用',
-    applied: '已应用',
     restoreDefault: '恢复默认',
-    inputPlaceholder: '输入 DNS 服务器...',
     networkService: '网络服务',
-    systemDefault: '系统默认 (DHCP)',
     dhcpAuto: 'DHCP 自动获取',
     customProfiles: '自定义方案',
-    add: '添加',
     profileName: '方案名称',
     serversPlaceholder: 'DNS 地址，空格或逗号分隔',
     builtinAli: '阿里',
     builtinTencent: '腾讯',
     builtin114: '114',
+    testAll: '全部测速',
+    flushCache: '刷新 DNS 缓存',
+    timeout: '超时',
   },
 
   // ─── 网页快开 ───
@@ -1634,7 +1608,6 @@ console.log(greeting);
 
   systemControl: {
     title: '系统控制',
-    executing: '正在执行系统命令...',
     screensaver: '启动屏幕保护',
     trash: '打开废纸篓',
     emptytrash: '清空废纸篓',
@@ -1645,14 +1618,21 @@ console.log(greeting);
     restart: '重启',
     shutdown: '关机',
     ejectall: '全部弹出',
-    permissionTitle: '自动化',
     permissionDesc: '注销 / 重启 / 关机可能需要「系统事件」自动化权限。',
     openAutomationSettings: '系统设置',
-    commandsSection: '命令',
-    enable: '启用',
-    disable: '关闭',
-    needsAutomation: '自动化',
     tryRun: '试运行',
+
+    modeRun: '执行',
+
+    modeManage: '管理',
+
+    confirmTitle: '确认「{name}」？',
+
+    confirmDesc: '此操作会立即影响当前系统，未保存的内容可能丢失。',
+
+    cancel: '取消',
+
+    lastRun: '上次执行：{name}',
   },
 
   // ─── AI 助手 ───
@@ -1891,6 +1871,15 @@ console.log(greeting);
     lineHeightLoose: '宽松',
     pageModePage: '平滑翻页',
     pageModeScroll: '连续滚动',
+    searchChapterPlaceholder: '搜索章节…',
+    sortAsc: '切换为正序',
+    sortDesc: '切换为倒序',
+    desc: '倒序',
+    asc: '正序',
+    matchedChapters: '匹配 {count} 章',
+    cached: '已缓存',
+    noChapterMatch: '没有匹配的章节',
+    wordCountK: '{n}k 字',
   },
 
   // ─── 便签 ───
@@ -1979,6 +1968,7 @@ console.log(greeting);
     sunriseAndSunset: '{sunrise}与{sunset}',
     standardPressure: '标准常压 1013 hPa',
     toggleUnitTitle: '切换为 {unit}',
+    fetchFailed: '获取天气失败',
   },
 
   // ─── 字数统计 ───
@@ -2000,7 +1990,6 @@ console.log(greeting);
     totalWords: '总词数',
     totalWordsSub: '中文字 + 英文词',
     totalChars: '总字符数',
-    totalCharsSub: '包含所有字符',
     charsNoSpace: '不含空格字符',
     lines: '总行数',
     paragraphs: '有效段落',

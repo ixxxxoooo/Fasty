@@ -103,7 +103,7 @@ function handleSelect(index: number) {
 
           <!-- 统计信息 -->
           <div class="toc-info">
-            <span>{{ t('novelReader.totalChapters', { count: chapters.length }) }}</span>
+            <span>{{ t('novelReader.totalChapters', { n: chapters.length }) }}</span>
             <span v-if="searchKey"> · {{ t('novelReader.matchedChapters', { count: displayChapters.length }) }}</span>
           </div>
 
@@ -126,7 +126,9 @@ function handleSelect(index: number) {
               </div>
               <div class="toc-item-meta">
                 <span v-if="item.cached" class="cached-dot" :title="t('novelReader.cached')" />
-                <span v-if="item.wordCount" class="word-count">{{ Math.round(item.wordCount / 1000) }}k字</span>
+                <span v-if="item.wordCount" class="word-count">{{
+                  t('novelReader.wordCountK', { n: Math.round(item.wordCount / 1000) })
+                }}</span>
               </div>
             </div>
 

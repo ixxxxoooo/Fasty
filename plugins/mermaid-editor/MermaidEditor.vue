@@ -120,7 +120,7 @@ const {
           <Download :size="13" />
           <span>SVG</span>
         </button>
-        <button class="tool-btn" :title="$t('mermaidEditor.exportPng')" @click="exportPng">
+        <button class="tool-btn primary" :title="$t('mermaidEditor.exportPng')" @click="exportPng">
           <Download :size="13" />
           <span>PNG</span>
         </button>
