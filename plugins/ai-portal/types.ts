@@ -38,21 +38,9 @@ export interface AiPortalSettings {
   windowSizes: Partial<Record<AiProviderId, WindowSize>>
 }
 
-/** 窗口运行态 */
-export interface AiPortalWindowState {
-  providerId: AiProviderId
-  isOpen: boolean
-  isAlwaysOnTop: boolean
-  windowId: string
-  lastActiveTime?: number
-}
-
 /** Rust 侧 browser-resized 事件载荷 */
 export interface BrowserResizedPayload {
   id: string
   width: number
   height: number
 }
-
-/** 兼容旧命名 */
-export type UbrowserResizedPayload = BrowserResizedPayload;

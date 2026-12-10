@@ -12,8 +12,6 @@ import { LogicalSize } from '@tauri-apps/api/dpi';
 import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 
-export type PluginWebviewWindow = WebviewWindow;
-
 export type CreatePluginWebviewOptions = WindowOptions & Omit<WebviewOptions, 'x' | 'y' | 'width' | 'height'>;
 
 /** 供插件创建 HUD 风格透明窗时复用（避免插件直连 @tauri-apps/api/window） */

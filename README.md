@@ -28,6 +28,7 @@
 - [数据存储](#数据存储)
 - [测试](#测试)
 - [开发](#开发)
+- [发布与自动更新](#发布与自动更新)
 - [当前工程重点](#当前工程重点)
 - [文档索引](#文档索引)
 
@@ -161,7 +162,7 @@ fasty/
 │       ├── services/                  # 业务服务（含 plugin_manager/ smart_preview/ dictionary/ 子模块）
 │       ├── storage/database.rs        # SQLite（WAL + 读写分离，11 表 + FTS5）
 │       └── models/mod.rs              # serde 数据模型
-└── scripts/                           # gen-sdk.ts / inject-dmg-quarantine-fix.sh
+└── scripts/                           # gen-sdk.ts / gen-app-icon.ts / inject-dmg-quarantine-fix.sh / publish.sh
 ```
 
 运行时数据目录：
@@ -563,6 +564,29 @@ pnpm gen-sdk
 
 ---
 
+## 发布与自动更新
+
+不使用 GitHub CI，发布在本机完成（仅 macOS）：
+
+```bash
+# 1. 把 package.json / src-tauri/tauri.conf.json / src-tauri/Cargo.toml 的版本号改成同一个新版本，提交并推送
+# 2. 一键发布：构建 DMG → 生成 appcast.json → 打 tag → 推送 → 创建 GitHub Release
+scripts/publish.sh
+# FASTY_NOTES="更新说明;第二条"   可选；缺省取上一个 tag 以来的提交标题
+# FASTY_DRY_RUN=1                 只构建并生成 appcast，不打 tag、不推送、不创建 Release
+```
+
+应用内更新（`src-tauri/src/services/update_service/`）：
+
+1. 启动 30 秒后及此后每小时静默检查 `releases/latest/download/appcast.json`（`{version, url, sha256, notes}`）；「设置 → 关于」与托盘「检查更新」可手动检查。
+2. 发现新版本后，默认自动下载 DMG → 校验 sha256 → 解包出新 `.app`；关闭「自动下载更新」时停在「发现新版本」，由用户点「下载并安装」。
+3. 用户点「重启更新」后应用退出，由脚本等待旧进程结束、替换 `.app`、清除隔离属性并重新打开。
+4. 开发版（非 `.app` 包内运行）不会后台检查；本地联调可用 `FASTY_APPCAST_URL=http://127.0.0.1:端口/appcast.json` 指向本机 appcast。
+
+> 仓库必须保持公开，应用才能匿名读取 Release 里的 `appcast.json` 与 DMG。
+
+---
+
 ## 当前工程重点
 
 高性能 + 高稳定性优先于新功能：
@@ -582,7 +606,6 @@ pnpm gen-sdk
 
 - [开发进度.md](./开发进度.md) — 以代码为准的进度真相源
 - [docs/ui-guidelines.md](./docs/ui-guidelines.md) — **UI / 视觉 / 交互唯一权威规范（Design Tokens、组件、反模式、Checklist）**
-- [docs/audits/](./docs/audits/) — 性能、可靠性、插件与原生拍摄的审计与整改记录
 - [20260905_Fasty开发设计规范.md](./.specstory/history/docs/20260905_Fasty开发设计规范.md) — 产品/设计/UI/数据/测试全量规范
 - [20260905_Fasty插件开发指南.md](./.specstory/history/docs/20260905_Fasty插件开发指南.md) — 插件 plugin.json 规范 + 系统 API + 示例
 - [20260905_核心数据表.sql](./.specstory/history/sql/20260905_核心数据表.sql) — 核心表 DDL

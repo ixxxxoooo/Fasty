@@ -95,16 +95,3 @@ export function formatClipboardTime(
     minute: '2-digit',
   });
 }
-
-/** 内容类型显示标签（依赖 i18n） */
-export function contentTypeLabel(type: string, t: (key: string) => string): string {
-  const keyMap: Record<string, string> = {
-    text: 'clipboard.text',
-    image: 'clipboard.image',
-    link: 'clipboard.link',
-    code: 'clipboard.code',
-    file: 'common.file',
-  };
-  const key = keyMap[type];
-  return key ? t(key) : type;
-}

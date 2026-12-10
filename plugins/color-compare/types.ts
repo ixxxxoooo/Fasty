@@ -19,15 +19,3 @@ export interface ParsedColor {
 
 /** WCAG 对比度等级 */
 export type ContrastLevel = 'AAA' | 'AA' | 'AA_Large' | 'fail';
-
-/** 两个颜色之间的对比度结果 */
-export interface ContrastPair {
-  /** 前景色（文字色） */
-  foreground: ParsedColor
-  /** 背景色 */
-  background: ParsedColor
-  /** WCAG 对比度比值 */
-  ratio: number
-  /** 对比度等级（normal 与 large 文本两套阈值取更高者） */
-  level: ContrastLevel
-}
