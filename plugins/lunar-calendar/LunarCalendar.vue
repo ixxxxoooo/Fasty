@@ -4,7 +4,7 @@
 import type { DayCellData } from './lunarUtils';
 import { CalendarDays, ChevronLeft, ChevronRight, Settings2, X } from 'lucide-vue-next';
 import { SolarDay } from 'tyme4ts';
-import { computed, inject, onMounted, ref } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useLunarCalendarHoliday } from './composables/useLunarCalendarHoliday';
 import { useLunarCalendarSettings } from './composables/useLunarCalendarSettings';
@@ -41,6 +41,7 @@ const {
 const { holidayData, toggleRemind } = useLunarCalendarHoliday({
   remindEnabled,
   viewYear,
+  viewMonth,
   saveSettings,
 });
 
@@ -58,7 +59,9 @@ const weekHead = computed<string[]>(() => {
 });
 
 /** 当前月份的日历网格 */
-const grid = computed<DayCellData[]>(() => buildMonthGrid(viewYear.value, viewMonth.value, today, holidayData.value));
+const grid = computed<DayCellData[]>(() =>
+  buildMonthGrid(viewYear.value, viewMonth.value, today, holidayData.value, weekStart.value),
+);
 
 /** 选中日期单元格 */
 const selectedCell = computed<DayCellData | null>(() => {
@@ -74,15 +77,10 @@ function cKey(c: DayCellData): string {
   return `${c.year}-${c.month}-${c.day}`;
 }
 
-/** 判断该格是否为周末列（依周起始日计算列索引） */
-function isWeekendCell(c: DayCellData): boolean {
-  const solar = SolarDay.fromYmd(c.year, c.month, c.day);
-  const idx = solar.getWeek().getIndex();
-  if (weekStart.value === 1) {
-    // 周一开头：index 0=周日 → 周末列 index 0(周日) 与 6(周六)
-    return idx === 0 || idx === 6;
-  }
-  return idx === 0 || idx === 6;
+/** 表头第 i 列是否为周末（周日=0、周六=6，随周起始日换算） */
+function isWeekendColumn(i: number): boolean {
+  const weekday = (i + weekStart.value) % 7;
+  return weekday === 0 || weekday === 6;
 }
 
 /** 选中某一天 */
@@ -130,26 +128,45 @@ const monthTitle = computed(() => {
   });
 });
 
+/** 键盘 ←/→ 切换月份（输入控件内不响应） */
+function onKeydown(e: KeyboardEvent): void {
+  const target = e.target;
+  if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]'))
+    return;
+  if (e.key === 'ArrowLeft')
+    prevMonth();
+  else if (e.key === 'ArrowRight')
+    nextMonth();
+}
+
 onMounted(() => {
   restoreData();
   backToday();
+  document.addEventListener('keydown', onKeydown);
+});
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', onKeydown);
 });
 </script>
 
 <template>
   <div class="lunar-calendar">
-    <!-- 头部：年月切换 + 设置 -->
+    <!-- 头部：标题（左） | 上月 今天 下月 + 设置（右） -->
     <div class="cal-header">
-      <button class="cal-nav-btn" :title="$t('calendar.prevMonth')" @click="prevMonth">
-        <ChevronLeft :size="14" />
-      </button>
       <div class="cal-title">
         <span class="cal-title-main">{{ monthTitle }}</span>
+      </div>
+      <div class="cal-header-actions">
+        <button class="cal-nav-btn cal-nav-prev" :title="$t('calendar.prevMonth')" @click="prevMonth">
+          <ChevronLeft :size="14" />
+        </button>
         <button class="cal-today-btn" @click="backToday">
           {{ $t('calendar.today') }}
         </button>
-      </div>
-      <div class="cal-header-actions">
+        <button class="cal-nav-btn cal-nav-next" :title="$t('calendar.nextMonth')" @click="nextMonth">
+          <ChevronRight :size="14" />
+        </button>
         <button
           class="cal-nav-btn cal-settings-btn"
           :class="{ active: showSettings }"
@@ -157,9 +174,6 @@ onMounted(() => {
           @click="toggleSettings"
         >
           <Settings2 :size="13" />
-        </button>
-        <button class="cal-nav-btn" :title="$t('calendar.nextMonth')" @click="nextMonth">
-          <ChevronRight :size="14" />
         </button>
       </div>
     </div>
@@ -291,7 +305,7 @@ onMounted(() => {
         v-for="(wd, i) in weekHead"
         :key="wd"
         class="cal-week-cell"
-        :class="{ 'cal-weekend': weekendShade && (i === 0 || i === 6) }"
+        :class="{ 'cal-weekend': weekendShade && isWeekendColumn(i) }"
       >
         {{ wd }}
       </div>
@@ -307,7 +321,7 @@ onMounted(() => {
           'cal-cell--out': !cell.inMonth,
           'cal-cell--today': cell.isToday,
           'cal-cell--selected': selectedKey === cKey(cell),
-          'cal-cell--weekend': weekendShade && isWeekendCell(cell),
+          'cal-cell--weekend': weekendShade && cell.isWeekend,
           'cal-cell--holiday': !!cell.holiday && !cell.isWorkday,
           'cal-cell--workday': cell.isWorkday,
         }"

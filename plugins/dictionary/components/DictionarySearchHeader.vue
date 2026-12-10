@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 词典顶部搜索栏与模式徽章 -->
 <script setup lang="ts">
-import { Languages, Search, Sparkles, X } from 'lucide-vue-next';
+import { Globe, Languages, Search, Sparkles, X } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 defineProps<{
@@ -9,6 +9,7 @@ defineProps<{
   isChineseSearch: boolean
   hasSearched: boolean
   resultCount: number
+  onlineEnabled: boolean
 }>();
 
 const emit = defineEmits<{
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   'selectNext': []
   'selectPrev': []
   'enter': []
+  'toggleOnline': []
 }>();
 
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -52,6 +54,15 @@ defineExpose({
       </button>
     </div>
 
+    <button
+      class="dict-online-toggle"
+      :class="{ active: onlineEnabled }"
+      :title="$t(onlineEnabled ? 'dictionary.online.toggleOn' : 'dictionary.online.toggleOff')"
+      @click="emit('toggleOnline')"
+    >
+      <Globe :size="14" />
+    </button>
+
     <div v-if="isChineseSearch" class="dict-mode-badge chinese" :title="$t('dictionary.reverseLookup')">
       <Languages :size="12" />
       <span>{{ $t('dictionary.reverseLookup') }}</span>
@@ -66,7 +77,7 @@ defineExpose({
     </div>
     <div v-else class="dict-mode-badge default" :title="$t('dictionary.offlineSpeedHint')">
       <Sparkles :size="12" class="sparkle-icon" />
-      <span>{{ $t('dictionary.offlineSpeedHint') }}</span>
+      <span>{{ $t(onlineEnabled ? 'dictionary.hybridHint' : 'dictionary.offlineSpeedHint') }}</span>
     </div>
   </header>
 </template>
@@ -169,5 +180,29 @@ defineExpose({
 
 .sparkle-icon {
   color: var(--color-success);
+}
+
+.dict-online-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: background var(--duration-normal) var(--ease-standard);
+}
+
+.dict-online-toggle:hover {
+  background: var(--color-fill-hover);
+}
+
+.dict-online-toggle.active {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 </style>

@@ -61,12 +61,13 @@ import {
 } from 'lucide-vue-next';
 import { defineComponent, h } from 'vue';
 
-import logoChatgpt from '../../plugins/ai-portal/assets/chatgpt.png';
-import logoDeepseek from '../../plugins/ai-portal/assets/deepseek.png';
-import logoDoubao from '../../plugins/ai-portal/assets/doubao.png';
-import logoGemini from '../../plugins/ai-portal/assets/gemini.png';
-import logoGlm from '../../plugins/ai-portal/assets/glm.png';
-import logoKimi from '../../plugins/ai-portal/assets/kimi.png';
+import logoChatgpt from '../../plugins/ai-portal/assets/chatgpt.svg';
+import logoClaude from '../../plugins/ai-portal/assets/claude.svg';
+import logoDeepseek from '../../plugins/ai-portal/assets/deepseek.svg';
+import logoDoubao from '../../plugins/ai-portal/assets/doubao.svg';
+import logoGemini from '../../plugins/ai-portal/assets/gemini.svg';
+import logoGlm from '../../plugins/ai-portal/assets/glm.svg';
+import logoKimi from '../../plugins/ai-portal/assets/kimi.svg';
 
 /**
  * 将 PNG/SVG logo 包装为可接收 size 的图标组件（供搜索列表使用）
@@ -157,6 +158,7 @@ export const pluginIconMap: Record<string, Component> = {
   // AI Portal 各品牌 Logo
   'ai-deepseek': makeLogoIcon(logoDeepseek, 'AiDeepseekIcon'),
   'ai-chatgpt': makeLogoIcon(logoChatgpt, 'AiChatgptIcon'),
+  'ai-claude': makeLogoIcon(logoClaude, 'AiClaudeIcon'),
   'ai-gemini': makeLogoIcon(logoGemini, 'AiGeminiIcon'),
   'ai-doubao': makeLogoIcon(logoDoubao, 'AiDoubaoIcon'),
   'ai-kimi': makeLogoIcon(logoKimi, 'AiKimiIcon'),

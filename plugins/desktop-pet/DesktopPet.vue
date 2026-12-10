@@ -180,7 +180,20 @@ async function closePet() {
   }
 }
 
+/** 窗口不可见时暂停自主动作，可见后恢复，避免后台空转耗电 */
+function onVisibilityChange() {
+  if (document.hidden) {
+    if (actionTimer)
+      clearTimeout(actionTimer);
+    actionTimer = null;
+  }
+  else if (!actionTimer) {
+    scheduleNextAction();
+  }
+}
+
 onMounted(async () => {
+  document.addEventListener('visibilitychange', onVisibilityChange);
   loadData();
   if (!petName.value)
     petName.value = t('desktopPet.defaultName');
@@ -199,6 +212,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
   if (moodTimer)
     clearTimeout(moodTimer);
   if (actionTimer)

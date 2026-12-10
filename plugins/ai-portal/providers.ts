@@ -3,12 +3,13 @@
 
 import type { AiPortalSettings, AiProviderDef, AiProviderId } from './types';
 
-import logoChatgpt from './assets/chatgpt.png';
-import logoDeepseek from './assets/deepseek.png';
-import logoDoubao from './assets/doubao.png';
-import logoGemini from './assets/gemini.png';
-import logoGlm from './assets/glm.png';
-import logoKimi from './assets/kimi.png';
+import logoChatgpt from './assets/chatgpt.svg';
+import logoClaude from './assets/claude.svg';
+import logoDeepseek from './assets/deepseek.svg';
+import logoDoubao from './assets/doubao.svg';
+import logoGemini from './assets/gemini.svg';
+import logoGlm from './assets/glm.svg';
+import logoKimi from './assets/kimi.svg';
 
 /** 全部内置 Provider（顺序即设置页展示顺序） */
 export const AI_PROVIDERS: AiProviderDef[] = [
@@ -17,42 +18,49 @@ export const AI_PROVIDERS: AiProviderDef[] = [
     name: 'DeepSeek',
     url: 'https://chat.deepseek.com',
     windowId: 'fbrowser_ai_deepseek',
-    logoFile: 'deepseek.png',
+    logoFile: 'deepseek.svg',
   },
   {
     id: 'chatgpt',
     name: 'ChatGPT',
     url: 'https://chatgpt.com',
     windowId: 'fbrowser_ai_chatgpt',
-    logoFile: 'chatgpt.png',
+    logoFile: 'chatgpt.svg',
+  },
+  {
+    id: 'claude',
+    name: 'Claude',
+    url: 'https://claude.ai',
+    windowId: 'fbrowser_ai_claude',
+    logoFile: 'claude.svg',
   },
   {
     id: 'gemini',
     name: 'Gemini',
     url: 'https://gemini.google.com',
     windowId: 'fbrowser_ai_gemini',
-    logoFile: 'gemini.png',
+    logoFile: 'gemini.svg',
   },
   {
     id: 'doubao',
     name: '豆包',
     url: 'https://www.doubao.com/chat/',
     windowId: 'fbrowser_ai_doubao',
-    logoFile: 'doubao.png',
+    logoFile: 'doubao.svg',
   },
   {
     id: 'kimi',
     name: 'Kimi',
     url: 'https://kimi.moonshot.cn',
     windowId: 'fbrowser_ai_kimi',
-    logoFile: 'kimi.png',
+    logoFile: 'kimi.svg',
   },
   {
     id: 'glm',
     name: 'GLM',
     url: 'https://chatglm.cn',
     windowId: 'fbrowser_ai_glm',
-    logoFile: 'glm.png',
+    logoFile: 'glm.svg',
   },
 ];
 
@@ -60,6 +68,7 @@ export const AI_PROVIDERS: AiProviderDef[] = [
 export const PROVIDER_LOGO_URL: Record<AiProviderId, string> = {
   deepseek: logoDeepseek,
   chatgpt: logoChatgpt,
+  claude: logoClaude,
   gemini: logoGemini,
   doubao: logoDoubao,
   kimi: logoKimi,
@@ -75,6 +84,7 @@ export const DEFAULT_SETTINGS: AiPortalSettings = {
   enabledProviders: {
     deepseek: true,
     chatgpt: true,
+    claude: true,
     gemini: true,
     doubao: true,
     kimi: true,

@@ -356,3 +356,11 @@
     transform: scale(1);
   }
 }
+
+/* 系统开启「减少动态效果」时关闭宠物循环动画 */
+@media (prefers-reduced-motion: reduce) {
+  .robot,
+  .robot * {
+    animation: none !important;
+  }
+}

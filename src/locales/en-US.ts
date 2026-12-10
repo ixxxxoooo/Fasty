@@ -434,6 +434,9 @@ export default {
       title: 'Super Panel',
       desc: 'Instantly summon intelligent quick panel anywhere with mouse long-press or middle-click',
       // Groups
+      enabled: 'Enable Super Panel',
+      enabledDesc:
+        'When off, the shortcut, long-press right click and middle click no longer open the Super Panel, and the system key is released',
       groupTrigger: 'Wake & Triggers',
       groupAppearance: 'Appearance & Glass',
       groupContent: 'Hub Content',
@@ -1710,6 +1713,7 @@ export default {
     daysRemaining: '{n} days left',
     holidayDays: '{n} days off',
     todayIsHoliday: 'Holiday today',
+    holidayDefaultName: 'Holiday',
     remindEnabled: 'Holiday reminder',
     remindHint: 'Remind one day before and on the holiday',
     leapMonth: 'Leap ',
@@ -1756,6 +1760,28 @@ export default {
     featureFuzzy: 'Millisecond offline English fuzzy matching',
     featureReverse: 'Chinese reverse lookup (CN ↔ EN)',
     featurePronunciation: 'Native instant natural pronunciation',
+    hybridHint: 'Offline fast · Online enhanced',
+    online: {
+      toggleOn: 'Online enhancement is on (the word is sent to Youdao). Click to turn off',
+      toggleOff: 'Online enhancement is off (offline lexicon only). Click to turn on',
+      loading: 'Loading Youdao details…',
+      error: 'Online dictionary unavailable. Showing offline definitions',
+      retry: 'Retry',
+      empty: 'Youdao has no extended content for this entry',
+      web: 'Web senses',
+      phrases: 'Phrases',
+      synonyms: 'Synonyms',
+      related: 'Related words',
+      etymology: 'Etymology',
+      source: 'Source: Youdao Dictionary',
+      tab: {
+        meaning: 'Youdao',
+        collins: 'Collins',
+        sentences: 'Examples',
+        more: 'Phrases · Synonyms · Origin',
+        english: 'English',
+      },
+    },
   },
   novelReader: {
     noContent: 'No content available',
@@ -1959,7 +1985,7 @@ export default {
   // ─── AI 聚合中文 / AI Portal aggregated official web hubs ───
   aiPortal: {
     title: 'AI Portal',
-    subtitle: 'DeepSeek · ChatGPT · Gemini · Doubao · Kimi · GLM official web hubs',
+    subtitle: 'DeepSeek · ChatGPT · Claude · Gemini · Doubao · Kimi · GLM official web hubs',
     hubHint: 'Hub Settings',
     statusReady: 'Ready',
     statusActive: 'Running',
@@ -1977,7 +2003,7 @@ export default {
     defaultAlwaysOnTop: 'Pin new windows by default',
     defaultAlwaysOnTopDesc: 'Newly opened official AI windows float above other apps',
     shortcutTip:
-      'Tip: Search “AI 聚合中文” or AI Portal for settings; DeepSeek / GPT / Gemini / Doubao / Kimi / GLM open each window. Window sizes are remembered per provider.',
+      'Tip: Search “AI 聚合中文” or AI Portal for settings; DeepSeek / GPT / Claude / Gemini / Doubao / Kimi / GLM open each window. Window sizes are remembered per provider.',
     openedInBrowser: 'Opened in default browser',
     openedProvider: 'Opened {name}',
     toggleEnabled: 'Show/hide on hub page',

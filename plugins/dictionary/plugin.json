@@ -3,11 +3,11 @@
   "name": "简明词典",
   "main": "Dictionary.vue",
   "logo": "logo.png",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ixxxxoooo",
-  "description": "离线英文简明词典，支持秒级极速查词、模糊匹配与中文反查",
+  "description": "离线极速 + 有道在线增强的英汉词典：模糊匹配、中文反查、柯林斯释义、双语例句、词组近义与真人发音",
   "category": "utility",
-  "permissions": ["clipboard.write", "media.tts"],
+  "permissions": ["clipboard.write", "media.tts", "network"],
   "pluginSetting": {
     "height": 480
   },

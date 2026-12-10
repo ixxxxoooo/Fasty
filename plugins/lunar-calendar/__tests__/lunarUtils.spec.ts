@@ -120,3 +120,31 @@ describe('lunarUtils', () => {
     expect(isLeapYear(2000)).toBe(true);
   });
 });
+
+describe('buildMonthGrid 周起始日', () => {
+  it('周一开头时首格必为周一，且 1 号落在正确列', () => {
+    // 2026-09-01 为周二
+    const grid = buildMonthGrid(2026, 9, new Date(2026, 8, 7), {}, 1);
+    expect(SolarDay.fromYmd(grid[0].year, grid[0].month, grid[0].day).getWeek().getIndex()).toBe(1);
+    const firstIdx = grid.findIndex(c => c.inMonth && c.day === 1);
+    expect(firstIdx).toBe(1);
+  });
+
+  it('周日开头时首格必为周日', () => {
+    const grid = buildMonthGrid(2026, 9, new Date(2026, 8, 7), {}, 0);
+    expect(SolarDay.fromYmd(grid[0].year, grid[0].month, grid[0].day).getWeek().getIndex()).toBe(0);
+    expect(grid.findIndex(c => c.inMonth && c.day === 1)).toBe(2);
+  });
+
+  it('在线节假日数据（含调休补班）优先于内置', () => {
+    const data = {
+      '2026-09-12': { holiday: false, name: '测试调休', date: '2026-09-12' },
+      '2026-09-14': { holiday: true, name: '测试假日', date: '2026-09-14' },
+    };
+    const grid = buildMonthGrid(2026, 9, new Date(2026, 8, 7), data, 0);
+    const work = grid.find(c => c.inMonth && c.day === 12);
+    const off = grid.find(c => c.inMonth && c.day === 14);
+    expect(work?.isWorkday).toBe(true);
+    expect(off?.holiday).toBe('测试假日');
+  });
+});

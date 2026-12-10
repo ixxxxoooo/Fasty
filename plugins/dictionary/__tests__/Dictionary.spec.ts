@@ -11,8 +11,9 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-const { dictSearchMock } = vi.hoisted(() => ({
+const { dictSearchMock, httpRequestMock } = vi.hoisted(() => ({
   dictSearchMock: vi.fn(),
+  httpRequestMock: vi.fn(),
 }));
 
 async function dictSearchImpl(query: string) {
@@ -75,6 +76,7 @@ vi.mock('@/services/fasty-api', () => ({
     remove: vi.fn().mockResolvedValue(undefined),
   }),
   fasty: {
+    httpRequest: (...args: unknown[]) => httpRequestMock(...args),
     tools: {
       dictSearch: (...args: unknown[]) => dictSearchMock(...args),
     },
@@ -85,6 +87,8 @@ describe('dictionary.vue', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    // 默认在线接口不可用 → 仅离线结果（降级路径）
+    httpRequestMock.mockRejectedValue(new Error('offline'));
   });
 
   it('初始无输入且无历史时，展示欢迎状态', async () => {
@@ -247,6 +251,64 @@ describe('dictionary.vue', () => {
     await flushPromises();
 
     expect(wrapper.find('.dict-history-panel').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('在线增强：离线命中后加载有道详情，并按标签页展示', async () => {
+    httpRequestMock.mockResolvedValue({
+      status: 200,
+      body: JSON.stringify({
+        ec: { word: { trs: [{ pos: 'v.', tran: '跑，奔跑' }] }, exam_type: ['CET4'] },
+        blng_sents_part: {
+          'sentence-pair': [{ 'sentence-eng': 'Let her <b>run</b>.', 'sentence-translation': '让她跑。' }],
+        },
+      }),
+    });
+    const wrapper = mountWithI18n(Dictionary, { global: { provide: { pluginData: {} } } });
+    await flushPromises();
+    await wrapper.find('.dict-search-input').setValue('ran');
+    await new Promise(r => setTimeout(r, 400));
+    await flushPromises();
+
+    expect(wrapper.find('.dict-online').exists()).toBe(true);
+    const tabs = wrapper.findAll('.dict-online-tab');
+    expect(tabs.length).toBe(2);
+    expect(wrapper.find('.dict-online-chip.exam').text()).toBe('CET4');
+    await tabs[1].trigger('click');
+    expect(wrapper.find('.dict-online-card').text()).toContain('让她跑');
+    wrapper.unmount();
+  });
+
+  it('在线增强：关闭开关后不请求有道，且持久化', async () => {
+    const wrapper = mountWithI18n(Dictionary, { global: { provide: { pluginData: {} } } });
+    await flushPromises();
+    await wrapper.find('.dict-online-toggle').trigger('click');
+    expect(localStorage.getItem('fasty_dictionary_online')).toBe('false');
+    await wrapper.find('.dict-search-input').setValue('ran');
+    await new Promise(r => setTimeout(r, 400));
+    await flushPromises();
+    expect(httpRequestMock).not.toHaveBeenCalled();
+    expect(wrapper.find('.dict-online').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('在线增强：离线无结果时用有道联想补充候选', async () => {
+    httpRequestMock.mockImplementation(async (opts: { url: string }) => {
+      if (opts.url.includes('/suggest')) {
+        return {
+          status: 200,
+          body: JSON.stringify({ data: { entries: [{ entry: 'serene', explain: 'adj. 平静的' }] } }),
+        };
+      }
+      return { status: 200, body: '{}' };
+    });
+    const wrapper = mountWithI18n(Dictionary, { global: { provide: { pluginData: {} } } });
+    await flushPromises();
+    await wrapper.find('.dict-search-input').setValue('seren');
+    await new Promise(r => setTimeout(r, 400));
+    await flushPromises();
+    expect(wrapper.findAll('.dict-candidate-item').length).toBe(1);
+    expect(wrapper.find('.dict-candidate-item').text()).toContain('serene');
     wrapper.unmount();
   });
 });

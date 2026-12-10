@@ -1,7 +1,7 @@
 {
   "id": "ai-portal",
   "name": "AI 聚合中文",
-  "description": "AI 聚合中文 / AI Portal — DeepSeek, ChatGPT, Gemini, Doubao, Kimi, GLM official web hubs with independent windows and persistent login",
+  "description": "AI 聚合中文 / AI Portal — DeepSeek, ChatGPT, Claude, Gemini, Doubao, Kimi, GLM official web hubs with independent windows and persistent login",
   "version": "1.1.0",
   "author": "ixxxxoooo",
   "main": "AiPortal.vue",
@@ -40,6 +40,12 @@
       "explain": "打开 ChatGPT 官方会话窗口",
       "cmds": ["ChatGPT", "chatgpt", "gpt", "openai"],
       "icon": "ai-chatgpt"
+    },
+    {
+      "code": "claude",
+      "explain": "打开 Claude 官方会话窗口",
+      "cmds": ["Claude", "claude", "Anthropic", "anthropic"],
+      "icon": "ai-claude"
     },
     {
       "code": "gemini",

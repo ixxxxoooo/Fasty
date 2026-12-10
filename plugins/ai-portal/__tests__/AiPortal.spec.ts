@@ -78,14 +78,14 @@ vi.mock('@/services/fasty-api', () => {
 });
 
 describe('aiPortal providers 注册表', () => {
-  it('应包含 6 个官网 Provider', () => {
-    expect(AI_PROVIDERS).toHaveLength(6);
-    expect(AI_PROVIDERS.map(p => p.id)).toEqual(['deepseek', 'chatgpt', 'gemini', 'doubao', 'kimi', 'glm']);
+  it('应包含 7 个官网 Provider', () => {
+    expect(AI_PROVIDERS).toHaveLength(7);
+    expect(AI_PROVIDERS.map(p => p.id)).toEqual(['deepseek', 'chatgpt', 'claude', 'gemini', 'doubao', 'kimi', 'glm']);
   });
 
   it('每个 Provider 应有独立 windowId 与 URL', () => {
     const windowIds = new Set(AI_PROVIDERS.map(p => p.windowId));
-    expect(windowIds.size).toBe(6);
+    expect(windowIds.size).toBe(7);
     for (const p of AI_PROVIDERS) {
       expect(p.url.startsWith('https://')).toBe(true);
       expect(p.windowId.startsWith('fbrowser_ai_')).toBe(true);
@@ -96,6 +96,11 @@ describe('aiPortal providers 注册表', () => {
     expect(isProviderId('deepseek')).toBe(true);
     expect(isProviderId('settings')).toBe(false);
     expect(getProvider('kimi')?.name).toBe('Kimi');
+    expect(getProvider('claude')).toMatchObject({
+      name: 'Claude',
+      url: 'https://claude.ai',
+      windowId: 'fbrowser_ai_claude',
+    });
     const size = resolveWindowSize(
       {
         ...DEFAULT_SETTINGS,

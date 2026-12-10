@@ -2000,12 +2000,13 @@
     ['豆包', '字节 · 语音', 8],
     ['Gemini', 'Google', 205],
   ];
+  const AI_LOGO = { DeepSeek: 'deepseek', ChatGPT: 'chatgpt', Claude: 'claude', Kimi: 'kimi', 通义千问: 'qwen', 文心一言: 'wenxin', 豆包: 'doubao', Gemini: 'gemini' };
   U['ai-portal'] = {
     init: () => ({ q: '', fav: ['DeepSeek', 'Claude'] }),
     html(S) {
       const q = S.q.toLowerCase();
       const list = AIS.filter((a) => !q || a[0].toLowerCase().includes(q) || a[1].includes(q));
-      return `<div class="pl-pad fill"><label class="sub-in big">${ic('search')}<input id="q" data-pi="q" value="${esc(S.q)}" placeholder="搜索 AI 服务…" autocomplete="off" /></label><div class="ai-grid pl-scroll">${list.map(([n, d, h]) => `<div class="ai-card"><span class="ai-logo" style="--h:${h}">${n[0]}</span><b>${n}</b><small>${d}</small><div class="pl-line">${btn('打开', 'open', 'primary', n)}${ibtn('sparkles', 'fav', n, '收藏', S.fav.includes(n) ? 'on' : '')}</div></div>`).join('') || empty('search', '没有匹配的服务')}</div></div>`;
+      return `<div class="pl-pad fill"><label class="sub-in big">${ic('search')}<input id="q" data-pi="q" value="${esc(S.q)}" placeholder="搜索 AI 服务…" autocomplete="off" /></label><div class="ai-grid pl-scroll">${list.map(([n, d, h]) => `<div class="ai-card"><span class="ai-logo">${AI_LOGO[n] ? `<img src="assets/ai/${AI_LOGO[n]}.svg" alt="${n}" draggable="false" />` : n[0]}</span><b>${n}</b><small>${d}</small><div class="pl-line">${btn('打开', 'open', 'primary', n)}${ibtn('sparkles', 'fav', n, '收藏', S.fav.includes(n) ? 'on' : '')}</div></div>`).join('') || empty('search', '没有匹配的服务')}</div></div>`;
     },
     acts: {
       open: (e, S, api) => api.toast(`正在打开 ${e.dataset.v}`),

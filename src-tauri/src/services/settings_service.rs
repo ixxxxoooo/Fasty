@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("auto_paste_search", "5000"),
     ("auto_clear_search", "180000"),
     // ── 超级面板 ──
+    ("super_panel_enabled", "true"),
     ("super_panel_mouse_enabled", "false"),
     ("super_panel_mouse_threshold", "450"),
     ("super_panel_middle_click_enabled", "true"),

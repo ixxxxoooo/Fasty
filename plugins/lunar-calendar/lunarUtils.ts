@@ -2,10 +2,10 @@
 /**
  * 日历插件的核心逻辑模块（公历/农历/节气/节日/倒计时）
  *
- * 数据来源设计（第三方插件立场，不内置逐年数据表）：
+ * 数据来源设计：
  * - 农历换算 / 节气 / 干支 / 宜忌：tyme4ts（纯算法，任何年份可用）
  * - 农历传统节日：固定历法规则映射（如 正月初一=春节），非逐年数据
- * - 法定节假日（含调休）：由插件调用公共 API（timor.tech）按年拉取并传入
+ * - 法定节假日（含调休）：优先 holidayApi 在线数据（holiday-cn），缺失时回退 tyme4ts 内置
  */
 
 import type { LunarDay } from 'tyme4ts';
@@ -27,8 +27,6 @@ const ZODIAC_MAP: Record<string, string> = {
   亥: '猪',
 };
 
-/** 周起始日：0=周日（与中国日历习惯一致） */
-const WEEK_START = 0;
 /** 网格总格数（6 行 × 7 列） */
 const GRID_CELLS = 42;
 
@@ -49,6 +47,7 @@ const LUNAR_FESTIVAL_RULES: Record<string, string> = {
   '9-9': '重阳节',
   '10-1': '寒衣节',
   '12-8': '腊八节',
+  '12-23': '小年',
 };
 
 /**
@@ -109,7 +108,7 @@ export interface DayCellData {
 }
 
 /**
- * 公共 API 拉取的法定节假日条目（timor.tech 格式）
+ * 在线拉取的法定节假日条目
  * holiday=true 表示放假，false 表示调休补班
  */
 export interface ApiHolidayItem {
@@ -179,7 +178,7 @@ export function buildDayCell(solar: SolarDay, today: Date, holidayData: HolidayD
     : false;
   const term = isTermToday ? termObj.getName() : '';
 
-  // 法定节假日：优先公共 API 数据，缺失时回退 tyme4ts 内置（2002-2026）
+  // 法定节假日：优先在线数据，缺失时回退 tyme4ts 内置
   const apiHoliday = holidayData[`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`];
   let holidayName = '';
   let isWorkday = false;
@@ -233,7 +232,8 @@ export function buildDayCell(solar: SolarDay, today: Date, holidayData: HolidayD
  * @param year 公历年
  * @param month 公历月（1-12）
  * @param today 今日 Date
- * @param holidayData 可选：公共 API 拉取的法定节假日数据
+ * @param holidayData 可选：在线拉取的法定节假日数据
+ * @param weekStart 周起始日：0=周日，1=周一
  * @returns 42 个格子数据
  */
 export function buildMonthGrid(
@@ -241,11 +241,12 @@ export function buildMonthGrid(
   month: number,
   today: Date,
   holidayData: HolidayDataMap = {},
+  weekStart: 0 | 1 = 0,
 ): DayCellData[] {
   // 当月 1 日
   const first = SolarDay.fromYmd(year, month, 1);
-  // 1 日星期索引（0=周日）——决定前面补多少个上月日期
-  const leading = first.getWeek().getIndex() - WEEK_START;
+  // 1 日星期索引（0=周日）——结合周起始日决定前面补多少个上月日期
+  const leading = (first.getWeek().getIndex() - weekStart + 7) % 7;
 
   // 从「当月1日 - leading 天」开始
   let cursor = first.next(-leading);

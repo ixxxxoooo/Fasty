@@ -7,9 +7,13 @@ import { onUnmounted, ref } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { SEARCH_DEBOUNCE_MS } from '../constants';
+import { isChineseQuery } from '../dictionaryParseUtils';
+import { fetchYoudaoSuggest } from '../youdaoApi';
 
 export interface UseDictionarySearchOptions {
   saveHistory: (word: string) => void
+  /** 在线增强是否开启（开启后离线结果不足时用有道联想补充） */
+  onlineEnabled: Ref<boolean>
 }
 
 export interface UseDictionarySearchReturn {
@@ -25,14 +29,27 @@ export interface UseDictionarySearchReturn {
   selectPrev: () => void
 }
 
+/** 中文反查离线结果少于该数量时，补充在线候选 */
+const ONLINE_SUPPLEMENT_THRESHOLD = 3;
+
 export function useDictionarySearch(options: UseDictionarySearchOptions): UseDictionarySearchReturn {
-  const { saveHistory } = options;
+  const { saveHistory, onlineEnabled } = options;
 
   const searchWord = ref('');
   const searchResults = ref<WordDefinition[]>([]);
   const selectedIndex = ref(0);
   const hasSearched = ref(false);
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** 离线结果不足时，用在线联想补充（中文反查需要英文候选，离线为空时补查） */
+  async function supplementOnline(q: string, offline: WordDefinition[]): Promise<WordDefinition[]> {
+    const need = isChineseQuery(q) ? offline.length < ONLINE_SUPPLEMENT_THRESHOLD : offline.length === 0;
+    if (!onlineEnabled.value || !need)
+      return offline;
+    const online = await fetchYoudaoSuggest(q);
+    const known = new Set(offline.map(w => w.word.toLowerCase()));
+    return [...offline, ...online.filter(w => !known.has(w.word.toLowerCase()))];
+  }
 
   /** 执行多维搜索（支持前缀、模糊与中文反查） */
   async function doSearch(query: string, addToHist = false): Promise<void> {
@@ -46,7 +63,11 @@ export function useDictionarySearch(options: UseDictionarySearchOptions): UseDic
 
     hasSearched.value = true;
     try {
-      const list = (await fasty.tools.dictSearch(q, 30)) as WordDefinition[];
+      let list = (await fasty.tools.dictSearch(q, 30)) as WordDefinition[];
+      list = await supplementOnline(q, list);
+      // 输入已变化则丢弃过期结果
+      if (q !== searchWord.value.trim() && !addToHist)
+        return;
       searchResults.value = list;
       selectedIndex.value = 0;
 

@@ -107,6 +107,16 @@ export async function openAccessibilitySettings(): Promise<void> {
   return invoke('open_accessibility_settings');
 }
 
+/** 获取超级面板总开关 */
+export async function getSuperPanelEnabled(): Promise<boolean> {
+  return invoke('get_super_panel_enabled');
+}
+
+/** 设置超级面板总开关（关闭后快捷键 / 长按 / 中键均不再触发） */
+export async function setSuperPanelEnabled(enabled: boolean): Promise<void> {
+  return invoke('set_super_panel_enabled', { enabled });
+}
+
 /** 获取超级面板鼠标触发状态 */
 export async function getSuperPanelMouseEnabled(): Promise<boolean> {
   return invoke('get_super_panel_mouse_enabled');

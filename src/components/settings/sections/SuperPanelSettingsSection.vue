@@ -22,6 +22,7 @@ import { useSuperPanelSettings } from './useSuperPanelSettings';
 
 const {
   settingsStore,
+  superPanelEnabled,
   superPanelMouseEnabled,
   superPanelMouseThreshold,
   superPanelMiddleClickEnabled,
@@ -33,6 +34,7 @@ const {
   activeQuickTools,
   availableToolsToAdd,
   availableToolSelectOptions,
+  toggleSuperPanel,
   toggleSuperPanelMouse,
   toggleSuperPanelMiddleClick,
   updateMouseThreshold,
@@ -68,8 +70,29 @@ const {
       </div>
     </div>
 
-    <!-- 1. 唤醒与触发方式 -->
+    <!-- 0. 总开关：关闭后快捷键 / 长按 / 中键均不再触发 -->
     <div class="setting-group">
+      <div class="setting-row">
+        <div class="setting-info">
+          <Sparkles :size="16" class="setting-row-icon" />
+          <div>
+            <span class="setting-label">{{ $t('settings.superPanel.enabled') }}</span>
+            <span class="setting-desc">{{ $t('settings.superPanel.enabledDesc') }}</span>
+          </div>
+        </div>
+        <label class="toggle">
+          <input
+            type="checkbox"
+            :checked="superPanelEnabled"
+            @change="toggleSuperPanel(($event.target as HTMLInputElement).checked)"
+          >
+          <span class="toggle-slider" />
+        </label>
+      </div>
+    </div>
+
+    <!-- 1. 唤醒与触发方式 -->
+    <div v-if="superPanelEnabled" class="setting-group">
       <h3 class="group-title">
         {{ $t('settings.superPanel.groupTrigger') }}
       </h3>
@@ -186,7 +209,7 @@ const {
     </div>
 
     <!-- 2. 面板外观与质感 -->
-    <div class="setting-group">
+    <div v-if="superPanelEnabled" class="setting-group">
       <h3 class="group-title">
         {{ $t('settings.superPanel.groupAppearance') }}
       </h3>
@@ -244,7 +267,7 @@ const {
     </div>
 
     <!-- 3. 工作台内容定制 -->
-    <div class="setting-group">
+    <div v-if="superPanelEnabled" class="setting-group">
       <h3 class="group-title">
         {{ $t('settings.superPanel.groupContent') }}
       </h3>
@@ -308,7 +331,7 @@ const {
     </div>
 
     <!-- 4. 常用工具自定义与排序 -->
-    <div class="setting-group">
+    <div v-if="superPanelEnabled" class="setting-group">
       <div class="group-header-with-action">
         <div>
           <h3 class="group-title">

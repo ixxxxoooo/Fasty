@@ -62,8 +62,8 @@
 
 .brand-title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.01em;
 }
 
@@ -93,87 +93,99 @@
 
 .provider-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: var(--space-3);
 }
 
 .provider-card {
-  background: var(--color-fill-hover);
-  border: none;
-  border-radius: var(--radius-lg);
-  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--card-ring);
   transition:
-    opacity 0.15s ease,
-    border-color 0.15s ease;
+    opacity var(--duration-normal) var(--ease-standard),
+    transform var(--duration-normal) var(--ease-standard);
+}
+
+.provider-card:hover:not(.disabled) {
+  transform: translateY(-1px);
 }
 
 .provider-card.disabled {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
-.provider-top {
+.card-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-2xs);
+  color: var(--color-text-tertiary);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+  opacity: 0.5;
+}
+
+.live-pill.active {
+  color: var(--color-success);
+}
+
+.live-pill.active .live-dot {
+  background: var(--color-success);
+  opacity: 1;
 }
 
 .provider-identity {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+.logo-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-primary);
+  box-shadow: var(--card-ring);
 }
 
 .provider-logo {
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-md);
   object-fit: contain;
-  background: var(--color-bg-primary);
-  border: 0.5px solid var(--color-separator);
-  flex-shrink: 0;
-}
-
-.provider-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.provider-name-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 
 .provider-name {
   margin: 0;
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
-.live-pill {
-  font-size: var(--text-2xs);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-tertiary);
-}
-
-.live-pill.active {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 
 .provider-url {
+  max-width: 100%;
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--text-2xs);
   color: var(--color-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -181,33 +193,23 @@
   user-select: text;
 }
 
-.provider-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .action-primary {
-  flex: 1;
-  height: 28px;
-  border-radius: var(--radius-md);
-  border: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
+  height: 30px;
+  border: none;
+  border-radius: var(--radius-md);
   background: var(--color-accent);
   color: var(--color-btn-primary-fg);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
-  transition:
-    background 0.12s ease,
-    opacity 0.12s ease;
+  transition: filter var(--duration-fast) var(--ease-standard);
 }
 
 .action-primary:hover:not(:disabled) {
-  background: var(--surface-btn-primary, var(--color-accent));
   filter: brightness(1.08);
 }
 
@@ -216,24 +218,30 @@
   cursor: not-allowed;
 }
 
+.provider-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
 .action-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm, 6px);
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all var(--duration-fast) ease;
-  flex-shrink: 0;
+  transition: background var(--duration-fast) var(--ease-standard);
 }
 
 .action-icon:hover:not(:disabled) {
   color: var(--color-text-primary);
-  background: var(--color-bg-tertiary);
+  background: var(--color-fill-hover);
 }
 
 .action-icon:disabled {
@@ -242,11 +250,11 @@
 }
 
 .action-icon.danger:hover:not(:disabled) {
-  color: var(--color-error, #ef4444);
-  background: color-mix(in srgb, var(--color-error, #ef4444) 12%, transparent);
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
 }
 
-.action-icon.spinning :deep(svg) {
+.action-icon.spinning svg {
   animation: spin 0.8s linear infinite;
 }
 
@@ -260,7 +268,8 @@
 }
 
 .preferences-panel {
-  background: var(--color-fill-hover);
+  background: var(--card-bg);
+  box-shadow: var(--card-ring);
   border: none;
   border-radius: var(--radius-lg);
   padding: 12px 14px;
@@ -330,11 +339,11 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 20px;
-  background: rgba(0, 0, 0, 0.85);
-  color: var(--color-on-accent);
+  background: var(--color-text-primary);
+  color: var(--color-bg-primary);
   font-size: var(--text-sm);
   font-weight: 500;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-md);
   z-index: 1000;
   pointer-events: none;
 }
@@ -348,10 +357,4 @@
 .toast-fade-leave-to {
   opacity: 0;
   transform: translate(-50%, 8px);
-}
-
-@media (max-width: 560px) {
-  .provider-grid {
-    grid-template-columns: 1fr;
-  }
 }

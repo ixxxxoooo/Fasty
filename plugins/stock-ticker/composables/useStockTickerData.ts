@@ -2,11 +2,13 @@
 // 股票盯盘插件 — 股票数据获取与自动刷新
 
 import type { ComputedRef, Ref } from 'vue';
+import type { QuoteSource } from '../stockSources';
 import type { StockItem, StockQuote } from '../types';
 import { reactive, ref, shallowRef, watch } from 'vue';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
 import { HISTORY_MAX_POINTS } from '../constants';
+import { fetchQuotesWithFallback } from '../stockSources';
 
 export interface UseStockTickerDataOptions {
   stocks: Ref<StockItem[]>
@@ -24,6 +26,8 @@ export interface UseStockTickerDataReturn {
   /** 各股票近期价格序列（内存保留，用于迷你走势线） */
   history: Ref<Record<string, number[]>>
   lastRefreshTime: Ref<string>
+  /** 最近一次行情来自哪个数据源 */
+  dataSource: Ref<QuoteSource | null>
   fetchQuotes: () => Promise<void>
   startAutoRefresh: () => void
   stopAutoRefresh: () => void
@@ -34,6 +38,7 @@ export function useStockTickerData(options: UseStockTickerDataOptions): UseStock
 
   const quotes = reactive<Record<string, StockQuote>>({});
   const lastRefreshTime = ref('');
+  const dataSource = ref<QuoteSource | null>(null);
   const history = shallowRef<Record<string, number[]>>({});
 
   let refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -80,52 +85,33 @@ export function useStockTickerData(options: UseStockTickerDataOptions): UseStock
   }
 
   /**
-   * 批量获取实时行情（东方财富 push2 API）
-   *
-   * 接口: https://push2.eastmoney.com/api/qt/ulist.np/get
-   * 参数:
-   *   fltt=2     — 数据已除以 100（直接可用）
-   *   fields     — 请求字段
-   *   secids     — 证券 ID 列表（market.code）
-   *
-   * 字段说明:
-   *   f2=现价, f3=涨跌幅%, f4=涨跌额, f5=成交量(手),
-   *   f12=代码, f14=名称, f15=最高, f16=最低, f17=今开, f18=昨收
+   * 批量获取实时行情（腾讯为主，新浪备用，详见 stockSources.ts）
    */
   async function fetchQuotes(): Promise<void> {
     if (stocks.value.length === 0)
       return;
     isRefreshing.value = true;
     try {
-      const secids = stocks.value.map(s => `${s.market}.${s.code}`).join(',');
-      const url = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f5,f12,f14,f15,f16,f17,f18&secids=${secids}`;
-      const resp = await fasty.httpRequest({ url, method: 'GET', timeout: 10000 });
-
-      if (resp.status === 200) {
-        const data = JSON.parse(resp.body) as {
-          data?: { diff?: Array<Record<string, number | string>> }
+      const { quotes: fetched, source } = await fetchQuotesWithFallback(stocks.value);
+      for (const item of fetched) {
+        quotes[item.code] = {
+          code: item.code,
+          name: item.name,
+          price: item.price,
+          change: item.change,
+          changePercent: item.changePercent,
+          open: item.open,
+          high: item.high,
+          low: item.low,
+          preClose: item.preClose,
+          volume: formatVolume(item.volumeLots || null),
+          loaded: true,
         };
-        if (data?.data?.diff) {
-          for (const item of data.data.diff) {
-            const code = String(item.f12);
-            quotes[code] = {
-              code,
-              name: String(item.f14 ?? '--'),
-              price: Number(item.f2 ?? 0),
-              change: Number(item.f4 ?? 0),
-              changePercent: Number(item.f3 ?? 0),
-              open: Number(item.f17 ?? 0),
-              high: Number(item.f15 ?? 0),
-              low: Number(item.f16 ?? 0),
-              preClose: Number(item.f18 ?? 0),
-              volume: formatVolume(item.f5 != null ? Number(item.f5) : null),
-              loaded: true,
-            };
-            appendHistory(code, quotes[code].price, quotes[code].preClose);
-          }
-        }
+        appendHistory(item.code, item.price, item.preClose);
       }
-      lastRefreshTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      dataSource.value = source;
+      if (fetched.length > 0)
+        lastRefreshTime.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
       await checkPriceAlerts();
     }
     catch (e: unknown) {
@@ -178,6 +164,7 @@ export function useStockTickerData(options: UseStockTickerDataOptions): UseStock
     quotes,
     history,
     lastRefreshTime,
+    dataSource,
     fetchQuotes,
     startAutoRefresh,
     stopAutoRefresh,

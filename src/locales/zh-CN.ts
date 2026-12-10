@@ -432,6 +432,8 @@ export default {
     superPanel: {
       title: '超级面板',
       desc: '在任意应用中一键呼出智能快捷面板，支持长按右键或鼠标中键瞬时触发',
+      enabled: '启用超级面板',
+      enabledDesc: '关闭后，快捷键、长按右键与鼠标中键都不会再呼出超级面板，并释放对应的系统按键',
       // 分组
       groupTrigger: '唤醒与触发',
       groupAppearance: '外观与质感',
@@ -1724,6 +1726,7 @@ console.log(greeting);
     daysRemaining: '还有 {n} 天',
     holidayDays: '连休 {n} 天',
     todayIsHoliday: '今天放假',
+    holidayDefaultName: '假日',
     remindEnabled: '假期提醒',
     remindHint: '放假前一天与当天提醒',
     leapMonth: '闰',
@@ -1770,6 +1773,28 @@ console.log(greeting);
     featureFuzzy: '毫秒级离线英文模糊匹配',
     featureReverse: '支持中文反向查询（汉英互查）',
     featurePronunciation: '纯原生即时真人质感发音',
+    hybridHint: '离线极速 · 在线增强',
+    online: {
+      toggleOn: '在线增强已开启（查询词会发送至有道词典），点击关闭',
+      toggleOff: '在线增强已关闭，仅使用离线词库，点击开启',
+      loading: '正在获取有道词典详情…',
+      error: '在线词典暂时不可用，已显示离线释义',
+      retry: '重试',
+      empty: '有道词典未收录该词条的扩展内容',
+      web: '网络释义',
+      phrases: '常用词组',
+      synonyms: '近义词',
+      related: '派生 / 同根词',
+      etymology: '词源',
+      source: '数据来源：有道词典',
+      tab: {
+        meaning: '有道释义',
+        collins: '柯林斯',
+        sentences: '双语例句',
+        more: '词组 · 近义 · 词源',
+        english: '英英释义',
+      },
+    },
   },
   novelReader: {
     title: '小说阅读',
@@ -1973,7 +1998,7 @@ console.log(greeting);
   // ─── AI 聚合中文 / AI Portal ───
   aiPortal: {
     title: 'AI 聚合中文',
-    subtitle: 'DeepSeek · ChatGPT · Gemini · 豆包 · Kimi · GLM 官方网页聚合',
+    subtitle: 'DeepSeek · ChatGPT · Claude · Gemini · 豆包 · Kimi · GLM 官方网页聚合',
     hubHint: '聚合设置',
     statusReady: '已就绪',
     statusActive: '运行中',
@@ -1991,7 +2016,7 @@ console.log(greeting);
     defaultAlwaysOnTop: '新建窗口默认置顶',
     defaultAlwaysOnTopDesc: '打开各官网窗口时默认浮动显示在其他应用之上',
     shortcutTip:
-      '提示：搜索「AI 聚合中文」或 AI Portal 进入设置；搜索 DeepSeek / GPT / Gemini / 豆包 / Kimi / GLM 可直达对应窗口。各窗口尺寸会自动记忆。',
+      '提示：搜索「AI 聚合中文」或 AI Portal 进入设置；搜索 DeepSeek / GPT / Claude / Gemini / 豆包 / Kimi / GLM 可直达对应窗口。各窗口尺寸会自动记忆。',
     openedInBrowser: '已在系统默认浏览器中打开',
     openedProvider: '已打开 {name}',
     toggleEnabled: '在聚合页启用/隐藏',

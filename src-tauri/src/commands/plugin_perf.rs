@@ -120,6 +120,7 @@ fn classify_window(label: &str) -> (String, Option<String>) {
         let plugin_id = if label.contains("_ai_")
             || label.contains("deepseek")
             || label.contains("chatgpt")
+            || label.contains("claude")
             || label.contains("gemini")
             || label.contains("doubao")
             || label.contains("kimi")
@@ -155,6 +156,7 @@ fn window_display_name(label: &str, title: &str, kind: &str) -> String {
     let known = [
         ("fbrowser_ai_deepseek", "DeepSeek"),
         ("fbrowser_ai_chatgpt", "ChatGPT"),
+        ("fbrowser_ai_claude", "Claude"),
         ("fbrowser_ai_gemini", "Gemini"),
         ("fbrowser_ai_doubao", "豆包"),
         ("fbrowser_ai_kimi", "Kimi"),

@@ -70,7 +70,7 @@ const { getDefaultIndices, addStock, removeStock, isStockAdded, setAlertThreshol
   t,
 });
 
-const { searchQuery, searchResults, onSearchInput, clearSearch, cleanupSearchTimer } = useStockTickerSearch(t);
+const { searchQuery, searchResults, onSearchInput, clearSearch, cleanupSearchTimer } = useStockTickerSearch();
 
 /** 从迷你小窗返回主窗口的插件页面 */
 async function returnToMainWindow(): Promise<void> {

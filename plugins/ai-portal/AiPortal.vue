@@ -37,6 +37,7 @@ const activeMap = ref<Record<AiProviderId, boolean>>({
   doubao: false,
   kimi: false,
   glm: false,
+  claude: false,
 });
 const isActionFeedback = ref(false);
 const feedbackText = ref('');
@@ -233,23 +234,11 @@ onUnmounted(() => {
         class="provider-card"
         :class="{ disabled: settings.enabledProviders[provider.id] === false }"
       >
-        <div class="provider-top">
-          <div class="provider-identity">
-            <img class="provider-logo" :src="PROVIDER_LOGO_URL[provider.id]" :alt="provider.name" draggable="false">
-            <div class="provider-text">
-              <div class="provider-name-row">
-                <h2 class="provider-name">
-                  {{ provider.name }}
-                </h2>
-                <span class="live-pill" :class="{ active: activeMap[provider.id] }">
-                  {{ activeMap[provider.id] ? $t('aiPortal.statusActive') : $t('aiPortal.statusReady') }}
-                </span>
-              </div>
-              <p class="provider-url">
-                {{ provider.url.replace(/^https?:\/\//, '') }}
-              </p>
-            </div>
-          </div>
+        <div class="card-top">
+          <span class="live-pill" :class="{ active: activeMap[provider.id] }">
+            <i class="live-dot" />
+            {{ activeMap[provider.id] ? $t('aiPortal.statusActive') : $t('aiPortal.statusReady') }}
+          </span>
           <AppSwitch
             :model-value="settings.enabledProviders[provider.id] !== false"
             :title="$t('aiPortal.toggleEnabled')"
@@ -257,15 +246,28 @@ onUnmounted(() => {
           />
         </div>
 
+        <div class="provider-identity">
+          <div class="logo-tile">
+            <img class="provider-logo" :src="PROVIDER_LOGO_URL[provider.id]" :alt="provider.name" draggable="false">
+          </div>
+          <h2 class="provider-name">
+            {{ provider.name }}
+          </h2>
+          <p class="provider-url">
+            {{ provider.url.replace(/^https?:\/\//, '').replace(/\/$/, '') }}
+          </p>
+        </div>
+
+        <button
+          class="action-primary"
+          :disabled="settings.enabledProviders[provider.id] === false"
+          @click="handleOpenProvider(provider.id)"
+        >
+          <AppWindow :size="13" />
+          <span>{{ activeMap[provider.id] ? $t('aiPortal.focusWindow') : $t('aiPortal.openWindow') }}</span>
+        </button>
+
         <div class="provider-actions">
-          <button
-            class="action-primary"
-            :disabled="settings.enabledProviders[provider.id] === false"
-            @click="handleOpenProvider(provider.id)"
-          >
-            <AppWindow :size="13" />
-            <span>{{ activeMap[provider.id] ? $t('aiPortal.focusWindow') : $t('aiPortal.openWindow') }}</span>
-          </button>
           <button
             class="action-icon"
             :class="{ spinning: reloadingId === provider.id }"

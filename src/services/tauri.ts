@@ -30,12 +30,14 @@ export { getAllSettings, setSetting } from './tauri/tauri-settings';
 export type { AccessibilityStatus, SmartPreview } from './tauri/tauri-super-panel';
 export {
   getAccessibilityStatus,
+  getSuperPanelEnabled,
   getSuperPanelMiddleClickEnabled,
   getSuperPanelMouseEnabled,
   getSuperPanelMouseThreshold,
   openAccessibilitySettings,
   pasteAndReplaceText,
   requestAccessibilityPermission,
+  setSuperPanelEnabled,
   setSuperPanelMiddleClickEnabled,
   setSuperPanelMouseEnabled,
   setSuperPanelMouseThreshold,

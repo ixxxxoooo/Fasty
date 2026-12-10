@@ -6,11 +6,13 @@ import type { AccessibilityStatus } from '@/services/tauri';
 import { computed, onMounted, ref } from 'vue';
 import {
   getAccessibilityStatus,
+  getSuperPanelEnabled,
   getSuperPanelMiddleClickEnabled,
   getSuperPanelMouseEnabled,
   getSuperPanelMouseThreshold,
   openAccessibilitySettings,
   requestAccessibilityPermission,
+  setSuperPanelEnabled,
   setSuperPanelMiddleClickEnabled,
   setSuperPanelMouseEnabled,
   setSuperPanelMouseThreshold,
@@ -22,6 +24,7 @@ import { getPluginIconComponent } from '@/utils/pluginIcons';
 
 export interface UseSuperPanelSettingsReturn {
   settingsStore: ReturnType<typeof useSettingsStore>
+  superPanelEnabled: Ref<boolean>
   superPanelMouseEnabled: Ref<boolean>
   superPanelMouseThreshold: Ref<number>
   superPanelMiddleClickEnabled: Ref<boolean>
@@ -33,6 +36,7 @@ export interface UseSuperPanelSettingsReturn {
   activeQuickTools: ComputedRef<Array<{ id: string, name: string, icon: string }>>
   availableToolsToAdd: ComputedRef<ReturnType<typeof usePluginsStore>['plugins']>
   availableToolSelectOptions: ComputedRef<Array<{ value: string, label: string }>>
+  toggleSuperPanel: (enabled: boolean) => Promise<void>
   toggleSuperPanelMouse: (enabled: boolean) => Promise<void>
   toggleSuperPanelMiddleClick: (enabled: boolean) => Promise<void>
   updateMouseThreshold: (value: number) => Promise<void>
@@ -58,6 +62,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
   const pluginsStore = usePluginsStore();
 
   // ─── 超级面板配置状态 ───
+  const superPanelEnabled = ref(true);
   const superPanelMouseEnabled = ref(true);
   const superPanelMouseThreshold = ref(450);
   const superPanelMiddleClickEnabled = ref(false);
@@ -68,6 +73,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
   /** 加载超级面板配置 */
   async function loadSuperPanelConfig(): Promise<void> {
     try {
+      superPanelEnabled.value = await getSuperPanelEnabled();
       superPanelMouseEnabled.value = await getSuperPanelMouseEnabled();
       superPanelMouseThreshold.value = await getSuperPanelMouseThreshold();
       superPanelMiddleClickEnabled.value = await getSuperPanelMiddleClickEnabled();
@@ -75,6 +81,19 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
     }
     catch (e) {
       logger.error('super-panel-settings', '加载超级面板配置失败', e);
+    }
+  }
+
+  /** 切换超级面板总开关（失败时回滚界面状态） */
+  async function toggleSuperPanel(enabled: boolean): Promise<void> {
+    const previous = superPanelEnabled.value;
+    superPanelEnabled.value = enabled;
+    try {
+      await setSuperPanelEnabled(enabled);
+    }
+    catch (e) {
+      superPanelEnabled.value = previous;
+      logger.error('super-panel-settings', '设置超级面板总开关失败', e);
     }
   }
 
@@ -284,6 +303,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
 
   return {
     settingsStore,
+    superPanelEnabled,
     superPanelMouseEnabled,
     superPanelMouseThreshold,
     superPanelMiddleClickEnabled,
@@ -295,6 +315,7 @@ export function useSuperPanelSettings(): UseSuperPanelSettingsReturn {
     activeQuickTools,
     availableToolsToAdd,
     availableToolSelectOptions,
+    toggleSuperPanel,
     toggleSuperPanelMouse,
     toggleSuperPanelMiddleClick,
     updateMouseThreshold,

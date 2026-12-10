@@ -58,6 +58,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         crate::commands::shortcuts::set_plugin_shortcut,
         crate::commands::shortcuts::set_shortcuts_suspended,
         crate::commands::shortcuts::set_super_panel_shortcut,
+        crate::commands::shortcuts::get_super_panel_enabled,
+        crate::commands::shortcuts::set_super_panel_enabled,
         crate::commands::shortcuts::get_super_panel_mouse_enabled,
         crate::commands::shortcuts::set_super_panel_mouse_enabled,
         crate::commands::shortcuts::get_super_panel_mouse_threshold,

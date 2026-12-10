@@ -2,7 +2,7 @@
 // ! AI 聚合入口插件类型定义与配置契约
 
 /** 支持的 AI 官网 Provider ID */
-export type AiProviderId = 'deepseek' | 'chatgpt' | 'gemini' | 'doubao' | 'kimi' | 'glm';
+export type AiProviderId = 'deepseek' | 'chatgpt' | 'gemini' | 'doubao' | 'kimi' | 'glm' | 'claude';
 
 /** 单个 Provider 的静态描述 */
 export interface AiProviderDef {
@@ -16,7 +16,6 @@ export interface AiProviderDef {
   windowId: string
   /** logo 资源文件名（位于 assets/） */
   logoFile: string
-  /** 品牌主色（用于卡片点缀） */
 }
 
 /** 单个窗口的逻辑像素尺寸 */

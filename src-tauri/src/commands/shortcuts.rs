@@ -66,6 +66,21 @@ pub fn set_super_panel_shortcut(app: AppHandle, shortcut: String) -> AppResult<S
 
 // ─────────────────────── 超级面板配置 ───────────────────────
 
+/// 获取超级面板总开关
+#[tauri::command]
+pub fn get_super_panel_enabled() -> bool {
+    shortcut_service::is_super_panel_enabled()
+}
+
+/// 设置超级面板总开关（关闭后快捷键 / 长按 / 中键均不再触发）
+///
+/// @param enabled 是否启用
+#[tauri::command]
+pub fn set_super_panel_enabled(app: AppHandle, enabled: bool) {
+    log::info!("设置超级面板总开关: {enabled}");
+    shortcut_service::set_super_panel_enabled(&app, enabled);
+}
+
 /// 获取超级面板鼠标触发是否启用
 #[tauri::command]
 pub fn get_super_panel_mouse_enabled() -> bool {

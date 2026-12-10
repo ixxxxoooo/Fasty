@@ -158,7 +158,7 @@ fn is_ai_portal_provider_command(plugin_id: &str, command: &str) -> bool {
         && !command.is_empty()
         && matches!(
             command,
-            "deepseek" | "chatgpt" | "gemini" | "doubao" | "kimi" | "glm"
+            "deepseek" | "chatgpt" | "claude" | "gemini" | "doubao" | "kimi" | "glm"
         )
 }
 
@@ -455,7 +455,7 @@ pub fn init_global_shortcuts(app: &AppHandle) {
 
     // 注册超级面板快捷键
     let super_panel = get_super_panel_shortcut();
-    if !super_panel.is_empty() {
+    if !super_panel.is_empty() && is_super_panel_enabled() {
         match register_shortcut(app, &super_panel, ShortcutOwner::SuperPanel) {
             Ok(canonical) => log::info!("已注册超级面板快捷键: {canonical}"),
             Err(e) => log::error!("注册超级面板快捷键失败 {super_panel}: {e}"),
@@ -589,6 +589,12 @@ pub fn set_super_panel_shortcut(app: &AppHandle, shortcut: &str) -> AppResult<St
         return Ok(String::new());
     }
 
+    if !is_super_panel_enabled() {
+        // 总开关关闭时只校验并保存，不占用系统按键
+        let canonical = normalize_shortcut(shortcut)?;
+        settings_service::set_setting("super_panel_shortcut", &canonical);
+        return Ok(canonical);
+    }
     let canonical = register_shortcut(app, shortcut, ShortcutOwner::SuperPanel)?;
     settings_service::set_setting("super_panel_shortcut", &canonical);
     Ok(canonical)
@@ -644,6 +650,7 @@ mod tests {
         assert!(is_ai_portal_provider_command("ai-portal", "doubao"));
         assert!(is_ai_portal_provider_command("ai-portal", "kimi"));
         assert!(is_ai_portal_provider_command("ai-portal", "glm"));
+        assert!(is_ai_portal_provider_command("ai-portal", "claude"));
         assert!(!is_ai_portal_provider_command("ai-portal", "settings"));
         assert!(!is_ai_portal_provider_command("ai-portal", ""));
         assert!(!is_ai_portal_provider_command("calc-pad", "deepseek"));

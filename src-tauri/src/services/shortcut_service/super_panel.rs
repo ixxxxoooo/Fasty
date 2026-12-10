@@ -3,6 +3,43 @@
 
 use super::*;
 
+/// 超级面板总开关是否开启（默认开启）
+pub fn is_super_panel_enabled() -> bool {
+    settings_service::get_setting("super_panel_enabled")
+        .map(|v| v != "false")
+        .unwrap_or(true)
+}
+
+/// 设置超级面板总开关
+///
+/// 关闭：注销全局快捷键并停止鼠标监听，释放系统按键；
+/// 开启：按各触发方式的独立设置恢复快捷键与鼠标监听。
+pub fn set_super_panel_enabled(app: &AppHandle, enabled: bool) {
+    settings_service::set_setting("super_panel_enabled", if enabled { "true" } else { "false" });
+    let shortcut = get_super_panel_shortcut();
+    if enabled {
+        if !shortcut.is_empty() {
+            if let Err(e) = register_shortcut(app, &shortcut, ShortcutOwner::SuperPanel) {
+                log::error!("恢复超级面板快捷键失败 {shortcut}: {e}");
+            }
+        }
+        let flag = |key: &str, default: bool| {
+            settings_service::get_setting(key)
+                .map(|v| v == "true")
+                .unwrap_or(default)
+        };
+        if flag("super_panel_mouse_enabled", false) || flag("super_panel_middle_click_enabled", true)
+        {
+            crate::services::mouse_listener::start_mouse_listener(app.clone());
+        }
+    } else {
+        if !shortcut.is_empty() {
+            unregister_shortcut(app, &shortcut);
+        }
+        crate::services::mouse_listener::stop_mouse_listener();
+    }
+}
+
 /// 触发超级面板（旧版 — 在 launcher 窗口内显示 overlay）
 ///
 /// 保留兼容性，实际转发到 v2 版本
@@ -18,6 +55,11 @@ pub(super) fn trigger_super_panel(app: &AppHandle) {
 ///
 /// @param app Tauri 应用句柄
 pub fn trigger_super_panel_v2(app: &AppHandle) {
+    // 总开关关闭时，任何触发方式（快捷键 / 长按 / 中键）都不响应
+    if !is_super_panel_enabled() {
+        log::debug!("超级面板已关闭，忽略触发");
+        return;
+    }
     let app = app.clone();
     std::thread::spawn(move || {
         // ── 后台线程：数据采集（可能阻塞，不能放主线程） ──

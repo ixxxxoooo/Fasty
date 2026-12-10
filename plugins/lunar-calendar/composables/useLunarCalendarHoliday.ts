@@ -4,7 +4,7 @@
 import type { Ref } from 'vue';
 import type { HolidayDataMap } from '../lunarUtils';
 import { SolarDay } from 'tyme4ts';
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fasty } from '@/services/fasty-api';
 import { logger } from '@/utils/logger';
@@ -14,14 +14,15 @@ import { getHolidayName, isOffDay } from '../lunarUtils';
 export interface UseLunarCalendarHolidayOptions {
   remindEnabled: Ref<boolean>
   viewYear: Ref<number>
+  viewMonth: Ref<number>
   saveSettings: () => void
 }
 
 export function useLunarCalendarHoliday(options: UseLunarCalendarHolidayOptions) {
-  const { remindEnabled, viewYear, saveSettings } = options;
+  const { remindEnabled, viewYear, viewMonth, saveSettings } = options;
   const { t } = useI18n();
 
-  /** 公共 API 拉取的法定节假日数据（按日期索引） */
+  /** 在线拉取的法定节假日数据（按日期索引） */
   const holidayData = ref<HolidayDataMap>({});
 
   /** 提醒检查定时器 */
@@ -44,7 +45,7 @@ export function useLunarCalendarHoliday(options: UseLunarCalendarHolidayOptions)
 
     const todaySolar = SolarDay.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
     if (isOffDay(todaySolar, holidayData.value)) {
-      const name = getHolidayName(todaySolar, holidayData.value) || '假日';
+      const name = getHolidayName(todaySolar, holidayData.value) || t('calendar.holidayDefaultName');
       try {
         await fasty.showNotificationWithId(t('calendar.todayIsHoliday'), name, `lunar-holiday-${key}`);
         remindedKeys.add(key);
@@ -77,10 +78,24 @@ export function useLunarCalendarHoliday(options: UseLunarCalendarHolidayOptions)
 
   async function initHolidayData(): Promise<void> {
     const y = new Date().getFullYear();
-    const [cur, next] = await Promise.all([fetchHolidayYear(y), fetchHolidayYear(y + 1)]);
-    holidayData.value = { ...cur, ...next };
-    void ensureHolidayFor(viewYear.value);
+    await Promise.all([ensureHolidayFor(y), ensureHolidayFor(y + 1)]);
+    await ensureViewHoliday();
   }
+
+  /** 确保当前视图涉及的年份（含跨年的相邻月份补格）数据已加载 */
+  async function ensureViewHoliday(): Promise<void> {
+    const years = new Set<number>([viewYear.value]);
+    if (viewMonth.value === 1)
+      years.add(viewYear.value - 1);
+    if (viewMonth.value === 12)
+      years.add(viewYear.value + 1);
+    await Promise.all([...years].map(y => ensureHolidayFor(y)));
+  }
+
+  // 翻月 / 翻年时按需加载对应年份
+  watch([viewYear, viewMonth], () => {
+    void ensureViewHoliday();
+  });
 
   onMounted(async () => {
     await initHolidayData();

@@ -1,7 +1,7 @@
 <!-- @author ixxxxoooo -->
 <!-- 简明英汉词典 — 纳秒级离线查词、英文模糊匹配、汉英反向查询、原生发音与主从联动布局 -->
 <script setup lang="ts">
-import { inject, onMounted, ref } from 'vue';
+import { computed, inject, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import DictionaryDetailPanel from './components/DictionaryDetailPanel.vue';
 import DictionaryMasterPanel from './components/DictionaryMasterPanel.vue';
@@ -9,6 +9,7 @@ import DictionarySearchHeader from './components/DictionarySearchHeader.vue';
 import { useDictionaryClipboard } from './composables/useDictionaryClipboard';
 import { useDictionaryExternalSync } from './composables/useDictionaryExternalSync';
 import { useDictionaryHistory } from './composables/useDictionaryHistory';
+import { useDictionaryOnline, useOnlineSwitch } from './composables/useDictionaryOnline';
 import { useDictionaryResult } from './composables/useDictionaryResult';
 import { useDictionarySearch } from './composables/useDictionarySearch';
 import { useDictionaryTts } from './composables/useDictionaryTts';
@@ -17,6 +18,8 @@ const router = useRouter();
 const pluginData = inject<Record<string, string>>('pluginData', {});
 
 const { searchHistory, loadHistory, saveHistory, clearHistory, removeHistoryItem } = useDictionaryHistory();
+
+const { onlineEnabled, toggleOnline } = useOnlineSwitch();
 
 const searchHeaderRef = ref<InstanceType<typeof DictionarySearchHeader> | null>(null);
 
@@ -35,7 +38,7 @@ const {
   selectEntry,
   selectNext,
   selectPrev,
-} = useDictionarySearch({ saveHistory });
+} = useDictionarySearch({ saveHistory, onlineEnabled });
 
 const { currentResult, isChineseSearch, parsedDefinitions, extractedExamples, lemmaTip } = useDictionaryResult({
   searchWord,
@@ -43,7 +46,14 @@ const { currentResult, isChineseSearch, parsedDefinitions, extractedExamples, le
   selectedIndex,
 });
 
-const { isSpeaking, playPronunciation } = useDictionaryTts();
+const currentWord = computed(() => currentResult.value?.word ?? null);
+const {
+  detail: onlineDetail,
+  state: onlineState,
+  retry: retryOnline,
+} = useDictionaryOnline(currentWord, onlineEnabled);
+
+const { isSpeaking, playPronunciation } = useDictionaryTts({ preferRealVoice: onlineEnabled });
 const { copiedField, handleCopy } = useDictionaryClipboard();
 
 useDictionaryExternalSync({
@@ -95,6 +105,7 @@ onMounted(() => {
       :is-chinese-search="isChineseSearch"
       :has-searched="hasSearched"
       :result-count="searchResults.length"
+      :online-enabled="onlineEnabled"
       @input="handleInputChange"
       @clear="
         clearSearch();
@@ -103,6 +114,7 @@ onMounted(() => {
       @select-next="selectNext"
       @select-prev="selectPrev"
       @enter="handleEnter"
+      @toggle-online="toggleOnline"
     />
 
     <main class="dict-split-layout">
@@ -127,9 +139,13 @@ onMounted(() => {
         :lemma-tip="lemmaTip"
         :is-speaking="isSpeaking"
         :copied-field="copiedField"
+        :online-detail="onlineDetail"
+        :online-state="onlineState"
         @pronounce="playPronunciation"
         @copy="handleCopy"
         @go-to-translator="goToTranslator"
+        @retry-online="retryOnline"
+        @lookup="selectHistory"
       />
     </main>
   </div>
