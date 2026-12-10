@@ -41,3 +41,6 @@ coverage/
 .mimosa/
 src-tauri/.mimosa/
 .v2c/
+
+# 本地发布产物（scripts/publish.sh）
+dist-release/
